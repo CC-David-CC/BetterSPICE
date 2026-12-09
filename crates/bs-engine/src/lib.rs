@@ -40,6 +40,7 @@ pub mod tf;
 pub mod threads;
 pub mod tolerance;
 pub mod types;
+pub mod wavemath;
 
 mod live;
 

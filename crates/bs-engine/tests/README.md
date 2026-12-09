@@ -179,6 +179,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `value_text.rs` | A part value stored as text is read as ngspice reads it: RKM values on R, C and L, first number and scale letter elsewhere. |
 | `vfunc.rs` | Function generator sources (`vfunc`, `ifunc`): shapes, levels, duty, edges, phase and export. |
 | `w2b_params.rs` | Datasheet parameters of the generic voltage reference, op-amp, comparator and regulator blocks, each against a hand calculation. |
+| `wave_math.rs` | Waveform math (P1): `ddt`, `integ`, `avg`, `rms`, `db` and `xy` as signal functions on closed-form signals, on uniform and non-uniform grids, with units, nesting and one `E_PARAM` per bad expression. The contract of `src/wavemath.rs` (17 tests). |
 | `wireseg.rs` | Plain wire: resistance and self-inductance from length, size, material and temperature. |
 | `xfmr_wdg.rs` | `xfmr_wdg`: every number checked against a hand calculation, with the formulas in `docs/TRANSFORMER.md`. |
 

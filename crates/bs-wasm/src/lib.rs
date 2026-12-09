@@ -21,7 +21,7 @@
 //! eng.netOfPoint();                         // { "x,y": netId }   (changes only on edit)
 //! eng.netNames(); eng.partIds();
 //! op(json); tran(json, stop, maxStep); tranArrays(json, stop, maxStep); tranPick(json, stop, maxStep, names); netMap(json); ac(json, source, fStart, fStop, ptsPerDec);
-//! dcSweep(json, source, start, stop, step, names?); validate(json); fourier(t, y, f0, harmonics?, grid?, periods?, settle?)  // plain JS objects; analyses throw EngineError
+//! dcSweep(json, source, start, stop, step, names?); validate(json); fourier(t, y, f0, harmonics?, grid?, periods?, settle?); wavemath(t, series, name)  // plain JS objects; analyses throw EngineError
 //! ```
 //!
 //! Errors are thrown as a JS `Error` whose `name` is `"EngineError"`, `message` is the first error's
@@ -613,6 +613,40 @@ mod imp {
         o.settle = settle;
         e::fourier::four(t, y, &o).map(|r| to_js(&r)).map_err(|d| throw(&d))
     }
+    /// Waveform math (tracker item P1): the engine's [`e::wavemath`] on the typed arrays the UI already has
+    /// (`tranArrays` / `tranPick`). One name - a plain series name or an expression such as `ddt(V(OUT))`,
+    /// `avg(I(R1))`, `db(V(OUT))`, `xy(V(A),V(B))` - returned as the JSON text the UI parses:
+    /// `{"kind":"series","name","unit","x","y"}` or
+    /// `{"kind":"xy","name","xName","yName","xUnit","yUnit","x","y"}`. NaN reads as `null` (JSON has no NaN).
+    pub fn wavemath(t: &[f64], series: &Array, name: &str) -> Result<String, JsValue> {
+        let mut cols = Vec::with_capacity(series.length() as usize);
+        for v in series.iter() {
+            let get = |k: &str| Reflect::get(&v, &JsValue::from_str(k)).ok();
+            let n = get("name").and_then(|x| x.as_string()).unwrap_or_default();
+            let u = get("unit").and_then(|x| x.as_string()).unwrap_or_default();
+            let values = get("values").map(|x| Float64Array::from(x).to_vec()).unwrap_or_default();
+            cols.push(e::Series { name: n, unit: u, values });
+        }
+        wave_math_json(t, cols, name).map_err(|d| throw(&d))
+    }
+    /// The JSON text of one waveform-math name over typed arrays, as a pure function so the native tests can call it
+    /// (the export only unpacks the JS array). `t` is the run's x axis; every series carries its own name and unit.
+    pub fn wave_math_json(t: &[f64], series: Vec<e::Series>, name: &str) -> Result<String, Vec<e::Diag>> {
+        let run = e::Waves { t: t.to_vec(), series, x_name: "time".into(), diags: Vec::new() };
+        let v = match e::wavemath::eval(&run, name)? {
+            e::wavemath::Wave::Series { name, unit, y } => serde_json::json!({"kind": "series", "name": name, "unit": unit, "x": &run.t, "y": y}),
+            e::wavemath::Wave::Xy { name, x_name, y_name, x_unit, y_unit, x, y } => {
+                serde_json::json!({"kind": "xy", "name": name, "xName": x_name, "yName": y_name, "xUnit": x_unit, "yUnit": y_unit, "x": x, "y": y})
+            }
+        };
+        serde_json::to_string(&v).map_err(|err| {
+            vec![e::Diag::error(
+                "E_INTERNAL",
+                format!("Could not write the waveform math as JSON: {err}."),
+                "Report this with the expression and the circuit attached.",
+            )]
+        })
+    }
     pub fn ac(json: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
         let c = load(json)?;
         let r = e::analysis::ac(&c, source, f_start, f_stop, pts_per_dec).map_err(|d| throw(&d))?;
@@ -809,6 +843,9 @@ mod imp {
     pub fn fourier(_t: &[f64], _y: &[f64], _f0: f64, _h: Option<u32>, _g: Option<u32>, _p: Option<u32>, _s: Option<f64>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
+    pub fn wavemath(_t: &[f64], _s: &Array, _n: &str) -> Result<String, JsValue> {
+        Err(missing())
+    }
     pub fn dc_sweep(_j: &str, _s: &str, _a: f64, _b: f64, _c: f64, _n: Option<Array>, _p: Option<js_sys::Function>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
@@ -913,6 +950,18 @@ pub fn pz(bsc_json: &str, output: &str, source: &str) -> Result<JsValue, JsValue
 #[wasm_bindgen]
 pub fn fourier(t: &[f64], y: &[f64], f0: f64, harmonics: Option<u32>, grid: Option<u32>, periods: Option<u32>, settle: Option<f64>) -> Result<JsValue, JsValue> {
     imp::fourier(t, y, f0, harmonics, grid, periods, settle)
+}
+
+/// Waveform math (tracker item P1): `ddt`, `integ`, `avg`, `rms`, `db` and `xy` on the typed arrays the app already
+/// has. `t` is the run's x axis, `series` is the `tranArrays` shape `[{ name, unit, values: Float64Array }]`, and
+/// `name` is a plain series name or an expression (`ddt(V(OUT))`, `avg(I(R1))`, `db(V(OUT))`, `xy(V(A),V(B))`).
+/// The result is the JSON text of the evaluated wave: `{"kind":"series","name","unit","x","y"}` or
+/// `{"kind":"xy","name","xName","yName","xUnit","yUnit","x","y"}` (no time axis for a curve). NaN reads as `null`
+/// because JSON has no NaN. Throws EngineError with the engine's Diags. The engine twin is `bs_engine::wavemath::eval`;
+/// the UI keeps its own plot math until it switches to this export.
+#[wasm_bindgen]
+pub fn wavemath(t: &[f64], series: &Array, name: &str) -> Result<String, JsValue> {
+    imp::wavemath(t, series, name)
 }
 
 /// DC sweep of a source (Waves). `names` (optional): keep only these series (`"V(OUT)"`, `"I(R1)"`, a name ending in
@@ -1147,5 +1196,42 @@ mod tests {
         let all = format!("{e:?}");
         assert!(all.contains("U1") && all.contains("LM358") && all.contains("does not write vendor models"), "{all}");
         assert!(export_spice_deck(doc, false).unwrap().contains("not exported"));
+    }
+
+    /// P1: the WASM `wavemath` export's JSON text: a plain expression is the `{kind:"series",…,x,y}` shape with the
+    /// closed-form numbers, `xy` is `{kind:"xy",xName,yName,x,y}`, and a bad name is an `Err` carrying the engine's one
+    /// `E_PARAM` Diag (the export throws it as an EngineError).
+    #[cfg(feature = "engine")]
+    #[test]
+    fn wavemath_export_shapes_the_series_and_the_curve() {
+        let h = 5e-6;
+        let t: Vec<f64> = (0..=1000).map(|k| k as f64 * h).collect();
+        let w = 2.0 * std::f64::consts::PI * 1e3;
+        let series = vec![
+            bs_engine::Series { name: "V(S)".into(), unit: "V".into(), values: t.iter().map(|&x| 2.0 * (w * x).sin()).collect() },
+            bs_engine::Series { name: "V(C)".into(), unit: "V".into(), values: t.iter().map(|&x| (w * x).cos()).collect() },
+        ];
+        let v: serde_json::Value = serde_json::from_str(&super::imp::wave_math_json(&t, series.clone(), "ddt(V(S))").unwrap()).unwrap();
+        assert_eq!(v["kind"], "series");
+        assert_eq!(v["unit"], "V/s");
+        let x = v["x"].as_array().unwrap();
+        let y = v["y"].as_array().unwrap();
+        assert_eq!(x.len(), t.len());
+        assert_eq!(y.len(), t.len());
+        let tol = 2.0 * w.powi(3) * h * h / 2.0;
+        for k in 0..t.len() {
+            let want = 2.0 * w * (w * t[k]).cos();
+            assert!((y[k].as_f64().unwrap() - want).abs() <= tol, "ddt at sample {k}: {} for {want} (tolerance {tol})", y[k]);
+        }
+        let xy: serde_json::Value = serde_json::from_str(&super::imp::wave_math_json(&t, series.clone(), "xy(V(S),V(C))").unwrap()).unwrap();
+        assert_eq!(xy["kind"], "xy");
+        assert_eq!(xy["xName"], "V(S)");
+        assert_eq!(xy["yName"], "V(C)");
+        assert_eq!(xy["x"].as_array().unwrap().len(), t.len());
+        assert_eq!(xy["y"].as_array().unwrap().len(), t.len());
+        let bad = super::imp::wave_math_json(&t, series, "ddt(V(NOPE))").expect_err("a missing signal is a Diag");
+        assert_eq!(bad.len(), 1);
+        assert_eq!(bad[0].code, "E_PARAM");
+        assert!(bad[0].message.contains("V(NOPE)"), "{}", bad[0].message);
     }
 }

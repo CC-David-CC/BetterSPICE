@@ -939,6 +939,29 @@ pub fn parse_si(s: &str) -> Option<f64> {
 }
 
 #[cfg(feature = "engine")]
+/// The `--probes` names of a transient as written: the raw string split against the circuit's signal names (a comma
+/// may belong to `V(A,B)`, a readout or an `xy(V(A),V(B))`), or the array the app sends.
+fn probe_names(c: &bs_engine::Circuit, params: &Value) -> Vec<String> {
+    match params.get("probes") {
+        Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+        Some(Value::String(s)) => budget::split_signals(s, &bs_engine::analysis::series_names(c)),
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(feature = "engine")]
+/// Whether a `--probes` name is a plain signal of the circuit: an exact series name, or a bare net with its `V(net)`
+/// series. Those are recorded as their own column; everything else that parses is waveform math.
+fn plain_signal(c: &bs_engine::Circuit, name: &str) -> bool {
+    let names = bs_engine::analysis::series_names(c);
+    let w = name.trim();
+    if names.iter().any(|n| n.eq_ignore_ascii_case(w)) {
+        return true;
+    }
+    !w.contains('(') && !w.starts_with('@') && names.iter().any(|n| n.eq_ignore_ascii_case(&format!("V({w})")))
+}
+
+#[cfg(feature = "engine")]
 mod imp {
     use super::*;
     use bs_engine as e;
@@ -1063,6 +1086,39 @@ mod imp {
         let mut v = super::waves_value(w);
         if let Value::Object(m) = &mut v {
             m.insert("analysis".into(), Value::String(analysis.into()));
+        }
+        Ok(v)
+    }
+
+    /// [`ser_waves`] for a transient that carries waveform math in `--probes`: `ddt(V(OUT))`, `avg(I(R1))`, `db(...)`,
+    /// a difference (`V(A,B)`) and `xy(V(A),V(B))` are evaluated on the finished run and become one more column, or the
+    /// result's `curves` array for a curve (`{"name","xName","yName","xUnit","yUnit","x","y"}`, no time axis). A plain
+    /// signal name is already a column and is left alone; the pre-run [`keep_mask`](super::budget::keep_mask) kept the
+    /// series an expression reads so the run could record them.
+    fn ser_tran(r: e::Waves, c: &e::Circuit, params: &Value) -> Result<Value, Vec<DiagJson>> {
+        let mut r = r;
+        let mut columns: Vec<e::Series> = Vec::new();
+        let mut curves: Vec<Value> = Vec::new();
+        for w in super::probe_names(c, params) {
+            if super::plain_signal(c, &w) {
+                continue;
+            }
+            if e::wavemath::parse(&w).is_err() {
+                continue;
+            }
+            match e::wavemath::eval(&r, &w).map_err(conv)? {
+                e::wavemath::Wave::Series { name, unit, y } => columns.push(e::Series { name, unit, values: y.into_owned() }),
+                e::wavemath::Wave::Xy { name, x_name, y_name, x_unit, y_unit, x, y } => {
+                    curves.push(serde_json::json!({"name": name, "xName": x_name, "yName": y_name, "xUnit": x_unit, "yUnit": y_unit, "x": x, "y": y}));
+                }
+            }
+        }
+        r.series.extend(columns);
+        let mut v = ser_waves(r, "tran")?;
+        if !curves.is_empty() {
+            if let Value::Object(m) = &mut v {
+                m.insert("curves".into(), Value::Array(curves));
+            }
         }
         Ok(v)
     }
@@ -1338,10 +1394,10 @@ mod imp {
                             k.get(i - 1).copied().unwrap_or(false)
                         });
                     }
-                    return ser_waves(r, "tran");
+                    return ser_tran(r, &c, params);
                 }
                 let r = e::analysis::tran_with(&c, stop, max_step, &o).map_err(conv)?;
-                ser_waves(r, "tran")
+                ser_tran(r, &c, params)
             }
             "ac" => {
                 let source = text(params, &["source", "src"])
@@ -2365,16 +2421,34 @@ pub mod budget {
     }
 
     #[cfg(feature = "engine")]
-    /// A `--probes` list as the signals it names. Commas separate signals, but auto-named nets hold one (`N@8,0`) and so
-    /// does a difference `V(OUT,REF)`: at each place the longest run of comma-separated pieces that is a signal of the
-    /// circuit (with or without V( )) is taken as one name, else the piece stands alone.
+    /// A `--probes` list as the names it holds. Commas separate names, but auto-named nets hold one (`N@8,0`), and so
+    /// do a difference `V(OUT,REF)` and a waveform-math expression (`xy(V(A),V(B))`): a comma inside brackets belongs
+    /// to the name, so the text is split at depth 0 only. At each place the longest run of pieces that is a signal of
+    /// the circuit (with or without `V( )`) is then taken as one name, else the piece stands alone.
     pub fn split_signals(text: &str, names: &[String]) -> Vec<String> {
         let low: std::collections::HashSet<String> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
         let known = |s: &str| {
             let l = s.trim().to_ascii_lowercase();
             low.contains(&l) || low.contains(&format!("v({l})"))
         };
-        let pieces: Vec<&str> = text.split(',').collect();
+        let mut pieces: Vec<String> = Vec::new();
+        let mut cur = String::new();
+        let mut depth = 0i32;
+        for c in text.chars() {
+            match c {
+                '(' | '[' => {
+                    depth += 1;
+                    cur.push(c);
+                }
+                ')' | ']' => {
+                    depth = (depth - 1).max(0);
+                    cur.push(c);
+                }
+                ',' if depth == 0 => pieces.push(std::mem::take(&mut cur)),
+                _ => cur.push(c),
+            }
+        }
+        pieces.push(cur);
         let mut out = vec![];
         let mut i = 0;
         while i < pieces.len() {
@@ -2395,7 +2469,42 @@ pub mod budget {
     }
 
     #[cfg(feature = "engine")]
+    /// The series of the run one `--probes` name reads: the exact name, the two nets of `V(a,b)`, or the `V(net)` of
+    /// a bare net name. `None` for a name the circuit does not have (and for an expression, whose refs are resolved
+    /// one by one).
+    fn signal_refs(name: &str, low: &[String]) -> Option<Vec<usize>> {
+        let l = name.trim().to_ascii_lowercase();
+        if l.is_empty() {
+            return None;
+        }
+        if let Some(k) = low.iter().position(|n| *n == l) {
+            return Some(vec![k]);
+        }
+        if l.len() > 2 && l.get(..2) == Some("v(") && l.ends_with(')') {
+            let inner = &l[2..l.len() - 1];
+            for (i, _) in inner.match_indices(',') {
+                let (a, b) = (inner[..i].trim(), inner[i + 1..].trim());
+                if a.is_empty() || b.is_empty() {
+                    continue;
+                }
+                let ia = low.iter().position(|n| *n == format!("v({a})"));
+                let ib = low.iter().position(|n| *n == format!("v({b})"));
+                if let (Some(x), Some(y)) = (ia, ib) {
+                    return Some(vec![x, y]);
+                }
+            }
+            return None;
+        }
+        if l.starts_with('@') {
+            return None;
+        }
+        low.iter().position(|n| *n == format!("v({l})")).map(|k| vec![k])
+    }
+
+    #[cfg(feature = "engine")]
     /// `--probes V(OUT),I(L1)` (or `probes` as an array) as a mask over the transient's series; None to keep all.
+    /// A waveform-math name (`ddt(V(OUT))`, `avg(I(R1))`, `xy(V(A),V(B))`) keeps the series it reads; the expression's
+    /// own column is added to the result after the run ([`super::imp`]'s `ser_tran`).
     pub fn keep_mask(c: &bs_engine::Circuit, params: &Value) -> Result<Option<Vec<bool>>, Vec<DiagJson>> {
         let want: Vec<String> = match params.get("probes") {
             Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
@@ -2409,22 +2518,51 @@ pub mod budget {
         let low: Vec<String> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
         let mut mask = vec![false; names.len()];
         for w in &want {
-            let l = w.to_ascii_lowercase();
-            // (a part's readout `@M1[rpm]` is a signal name as it is; a bare net name means its voltage)
-            let l = if l.contains('(') || l.starts_with('@') { l } else { format!("v({l})") };
-            match low.iter().position(|n| *n == l) {
-                Some(k) => mask[k] = true,
-                None => {
-                    let some: Vec<&str> = names.iter().take(8).map(|s| s.as_str()).collect();
-                    return Err(vec![DiagJson::error(
-                        "E_PARAM",
-                        format!("--probes names `{}`, which is not a signal of this circuit.", crate::mcp::clip_text(w, 60)),
-                        format!("Use the signal names of the result, for example {}.", some.join(", ")),
-                    )]);
+            if let Some(idx) = signal_refs(w, &low) {
+                for k in idx {
+                    mask[k] = true;
+                }
+                continue;
+            }
+            // waveform math: keep what the expression reads, and let the post-run evaluation build its column
+            if let Ok(expr) = bs_engine::wavemath::parse(w) {
+                let mut idx: Vec<usize> = Vec::new();
+                let mut all = true;
+                for r in expr.refs() {
+                    match signal_refs(&r, &low) {
+                        Some(k) => idx.extend(k),
+                        None => {
+                            all = false;
+                            break;
+                        }
+                    }
+                }
+                if all {
+                    for k in idx {
+                        mask[k] = true;
+                    }
+                    continue;
                 }
             }
+            let some: Vec<&str> = names.iter().take(8).map(|s| s.as_str()).collect();
+            return Err(vec![DiagJson::error(
+                "E_PARAM",
+                format!("--probes names `{}`, which is not a signal of this circuit.", crate::mcp::clip_text(w, 60)),
+                format!("Use the signal names of the result, for example {}.", some.join(", ")),
+            )]);
         }
         Ok(Some(mask))
+    }
+
+    #[cfg(feature = "engine")]
+    /// The `--probes` names that become an extra column after the run (the waveform math and the `V(a,b)` differences):
+    /// no series of the circuit, and a valid expression.
+    fn expression_count(c: &bs_engine::Circuit, params: &Value) -> usize {
+        let names = bs_engine::analysis::series_names(c);
+        super::probe_names(c, params)
+            .into_iter()
+            .filter(|w| !names.iter().any(|n| n.eq_ignore_ascii_case(w)) && !super::plain_signal(c, w) && bs_engine::wavemath::parse(w).is_ok())
+            .count()
     }
 
     #[cfg(feature = "engine")]
@@ -2435,7 +2573,8 @@ pub mod budget {
         let factor = FACTOR.with(|f| f.get());
         timeout_secs(params)?;
         let (limit, from) = limit(params)?;
-        let series = keep.map(|k| k.iter().filter(|b| **b).count()).unwrap_or_else(|| bs_engine::analysis::series_names(c).len());
+        // the kept series plus one column per waveform-math expression (the result carries both)
+        let series = keep.map(|k| k.iter().filter(|b| **b).count()).unwrap_or_else(|| bs_engine::analysis::series_names(c).len()) + expression_count(c, params);
         let result_of = |floor: f64| ((stop / floor).ceil() * 1.05 + 1024.0) * (series + 1) as f64 * 8.0;
         // the maximum step alone gives a lower bound; the parts' own limits (a sine's 20 steps a cycle) only add points
         let mut floor = max_step;

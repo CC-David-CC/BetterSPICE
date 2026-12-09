@@ -1959,10 +1959,6 @@ fn signal_names(r: &Value) -> Vec<String> {
 fn waveform(last: &Last, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
     let r = &last.v;
     let series = r.get("series").and_then(|x| x.as_array()).ok_or_else(|| tool_err("The last run (operating point) has no waveforms. Run tran, ac or dc."))?;
-    let s = series
-        .iter()
-        .find(|s| s["name"].as_str().map(|n| n.eq_ignore_ascii_case(name)).unwrap_or(false))
-        .ok_or_else(|| tool_err(format!("No signal `{name}` in the last run. Signals: {}.", series.iter().filter_map(|s| s["name"].as_str()).collect::<Vec<_>>().join(", "))))?;
     let x = last.present(r.get("t").or(r.get("f")));
     let max = a.get("maxPoints").and_then(|v| v.as_u64()).unwrap_or(500) as usize;
     let from = a.get("from").and_then(|v| v.as_f64());
@@ -1976,6 +1972,17 @@ fn waveform(last: &Last, name: &str, a: &Value) -> Result<Value, hub::RpcError> 
     if from.is_some_and(|f| f > x1) || to.is_some_and(|t| t < x0) {
         return Err(tool_err(format!("get_waveform: the window from {} to {} lies outside the run, which spans {x0} to {x1}.", from.map_or("start".into(), |f| f.to_string()), to.map_or("end".into(), |t| t.to_string()))));
     }
+    let Some(s) = series.iter().find(|s| s["name"].as_str().map(|n| n.eq_ignore_ascii_case(name)).unwrap_or(false)) else {
+        // waveform math (`ddt(V(OUT))`, `avg(I(R1))`, `xy(V(A),V(B))`, or a `V(a,b)` difference): evaluated on the
+        // columns of the stored run. A name that is no expression keeps the answer this tool always gave.
+        if name.contains('(') {
+            if let Some(v) = waveform_math(last, r, series, name, max, from, to)? {
+                return Ok(v);
+            }
+        }
+        let have = series.iter().filter_map(|s| s["name"].as_str()).collect::<Vec<_>>().join(", ");
+        return Err(tool_err(format!("No signal `{name}` in the last run. Signals: {have}.")));
+    };
     // null = NaN in the result: dropping it would slide every later sample to the wrong time
     let num = |k: &str| last.col(s.get(k));
     if s.get("values").is_some() {
@@ -1986,6 +1993,98 @@ fn waveform(last: &Last, name: &str, a: &Value) -> Result<Value, hub::RpcError> 
         let (_, ph) = decimate(&x, &num("phase_deg"), max, from, to);
         Ok(json!({"name": s["name"], "f": ox, "magDb": mag, "phaseDeg": ph}))
     }
+}
+
+/// The waveform math of `get_waveform` (P1, `bs_engine::wavemath`): the columns an expression reads are copied out of
+/// the stored result (`Last::col`: a marker's numbers, or a plain array) into a `Waves`, and the engine's one evaluator
+/// runs there. `None` when the name is no valid expression or a signal the run does not have, so the caller answers
+/// with the run's signal list exactly as before.
+///
+/// An AC run stores `mag_db`, already in dB: it is handed to `db` with unit `"dB"`, whose value is the identity (the AC
+/// analysis' own -300 dB floor stays). `xy` is a pair of arrays with no x axis, so `from`/`to` do not apply to it.
+fn waveform_math(last: &Last, r: &Value, series: &[Value], name: &str, max: usize, from: Option<f64>, to: Option<f64>) -> Result<Option<Value>, hub::RpcError> {
+    let Ok(expr) = bs_engine::wavemath::parse(name) else { return Ok(None) };
+    let t = last.col(r.get("t").or(r.get("f"))).into_owned();
+    let ac = r.get("t").is_none() && r.get("f").is_some();
+    let x_name = r
+        .get("x_name")
+        .and_then(|x| x.as_str())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| if ac { "f".to_string() } else { "time".to_string() });
+    let find = |n: &str| series.iter().find(|s| s["name"].as_str().is_some_and(|x| x.eq_ignore_ascii_case(n)));
+    // the stored series the expression reads: exact names, the two nets of a difference, or a bare net's V(net)
+    let mut needed: Vec<&Value> = Vec::new();
+    for rf in expr.refs() {
+        if let Some(s) = find(&rf) {
+            needed.push(s);
+            continue;
+        }
+        let inner = if rf.get(..2).is_some_and(|p| p.eq_ignore_ascii_case("v(")) && rf.ends_with(')') && rf.len() > 2 { &rf[2..rf.len() - 1] } else { rf.as_str() };
+        let mut both = true;
+        let mut pair = Vec::new();
+        for (i, _) in inner.match_indices(',') {
+            let (a, b) = (inner[..i].trim(), inner[i + 1..].trim());
+            match (a.is_empty(), b.is_empty()) {
+                (false, false) => {}
+                _ => {
+                    both = false;
+                    break;
+                }
+            }
+            match (find(&format!("V({a})")), find(&format!("V({b})"))) {
+                (Some(sa), Some(sb)) => {
+                    pair.push(sa);
+                    pair.push(sb);
+                    both = true;
+                    break;
+                }
+                _ => both = false,
+            }
+        }
+        if both && !pair.is_empty() {
+            needed.extend(pair);
+            continue;
+        }
+        if !rf.contains('(') && !rf.starts_with('@') {
+            if let Some(s) = find(&format!("V({rf})")) {
+                needed.push(s);
+            }
+        }
+    }
+    let mut cols: Vec<bs_engine::Series> = Vec::new();
+    for s in needed {
+        let n = s["name"].as_str().unwrap_or("").to_string();
+        if cols.iter().any(|c| c.name.eq_ignore_ascii_case(&n)) {
+            continue;
+        }
+        let (unit, values) = if s.get("values").is_some() {
+            (s["unit"].as_str().unwrap_or("").to_string(), last.col(s.get("values")).into_owned())
+        } else {
+            ("dB".to_string(), last.col(s.get("mag_db")).into_owned())
+        };
+        cols.push(bs_engine::Series { name: n, unit, values });
+    }
+    let run = bs_engine::Waves { t, series: cols, x_name, diags: Vec::new() };
+    let Ok(wave) = bs_engine::wavemath::eval(&run, name) else { return Ok(None) };
+    match wave {
+        bs_engine::wavemath::Wave::Series { name, unit, y } => {
+            let (ox, oy) = decimate(&run.t, y.as_ref(), max, from, to);
+            Ok(Some(json!({"name": name, "unit": unit, "x": ox, "y": oy, "xName": run.x_name})))
+        }
+        bs_engine::wavemath::Wave::Xy { name, x_name, y_name, x_unit, y_unit, x, y } => {
+            let (ox, oy) = decimate_pairs(&x, &y, max);
+            Ok(Some(json!({"name": name, "unit": "", "xName": x_name, "yName": y_name, "xUnit": x_unit, "yUnit": y_unit, "x": ox, "y": oy})))
+        }
+    }
+}
+
+/// A curve as at most `max` pairs, the first and the last always among them (no x axis to window on).
+fn decimate_pairs(x: &[f64], y: &[f64], max: usize) -> (Vec<f64>, Vec<f64>) {
+    let n = x.len().min(y.len());
+    let max = max.max(2);
+    let picks: Vec<usize> = if n <= max { (0..n).collect() } else { (0..max).map(|j| j * (n - 1) / (max - 1)).collect() };
+    (picks.iter().map(|&i| x[i]).collect(), picks.iter().map(|&i| y[i]).collect())
 }
 
 // ---------------------------------------------------------------- server loop
@@ -3535,6 +3634,30 @@ mod platform_tests {
         let w = waveform(&r.into(), "V(A)", &json!({})).unwrap();
         assert_eq!(w["x"], json!([0.0, 1.0, 2.0, 3.0]));
         assert_eq!(w["y"], json!([1.0, null, 3.0, 4.0]));
+    }
+
+    /// P1: `get_waveform` accepts waveform math: `ddt(V(OUT))` of a ramp is its slope, `avg` runs from the first
+    /// sample, `xy(V(A),V(B))` is a curve of pairs with no time axis, and a name that is no signal still answers with
+    /// the run's signals (the error this tool always gave).
+    #[test]
+    fn a_waveform_may_be_an_expression() {
+        let r = json!({"analysis": "tran", "t": [0.0, 1.0, 2.0], "x_name": "time", "series": [
+            {"name": "V(OUT)", "unit": "V", "values": [0.0, 2.0, 4.0]},
+            {"name": "V(B)", "unit": "V", "values": [1.0, 1.0, 1.0]}]});
+        let last: Last = r.into();
+        let d = waveform(&last, "ddt(V(OUT))", &json!({})).unwrap();
+        assert_eq!(d["name"], "ddt(V(OUT))");
+        assert_eq!(d["unit"], "V/s");
+        assert_eq!(d["y"], json!([2.0, 2.0, 2.0]));
+        let a = waveform(&last, "avg(V(OUT))", &json!({})).unwrap();
+        assert_eq!(a["y"], json!([0.0, 1.0, 2.0]), "running from t0");
+        let c = waveform(&last, "xy(V(OUT),V(B))", &json!({})).unwrap();
+        assert_eq!(c["xName"], "V(OUT)");
+        assert_eq!(c["yName"], "V(B)");
+        assert_eq!(c["x"], json!([0.0, 2.0, 4.0]), "x is the signal, not time");
+        assert_eq!(c["y"], json!([1.0, 1.0, 1.0]));
+        let e = waveform(&last, "ddt(V(NOPE))", &json!({})).unwrap_err();
+        assert!(e.message.contains("No signal `ddt(V(NOPE))`") && e.message.contains("V(OUT)"), "{}", e.message);
     }
 
     /// V1 (owner, 28 Nov): an empty schematic has nothing to run. simulate, tolerance and temp_sweep said "The circuit has

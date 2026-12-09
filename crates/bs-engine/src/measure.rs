@@ -186,7 +186,20 @@ pub fn eval_with_diags(m: &MeasureDef, d: &Data) -> (MeasureResult, Vec<Diag>) {
         (Data::Ac(_), false) => Err(format!("{} needs a transient, DC or operating-point result, not an AC sweep.", m.kind)),
         (_, true) => Err(format!("{} needs an AC sweep result.", m.kind)),
         (Data::Waves(w), false) => {
-            let sigs: Vec<Sig> = w.series.iter().map(|s| Sig { name: s.name.clone(), unit: s.unit.clone(), y: std::borrow::Cow::Borrowed(&s.values) }).collect();
+            let mut sigs: Vec<Sig> = w.series.iter().map(|s| Sig { name: s.name.clone(), unit: s.unit.clone(), y: std::borrow::Cow::Borrowed(&s.values) }).collect();
+            // Waveform math (`ddt(V(OUT))`, `avg(I(R1))`, ...): a signal that is no series of the run is evaluated on
+            // the run and joins the signals the kind code reads. `efficiency` is left out: its two fields are power
+            // expressions (`V(OUT)*I(RL)`), read by the same parser in `expr_series`, not one signal.
+            if kind != "efficiency" {
+                for name in [&m.signal, &m.signal2] {
+                    if name.trim().is_empty() || find(&sigs, name).is_some() {
+                        continue;
+                    }
+                    if let Ok(crate::wavemath::Wave::Series { name, unit, y }) = crate::wavemath::eval(w, name) {
+                        sigs.push(Sig { name, unit, y });
+                    }
+                }
+            }
             if unit.is_empty() {
                 unit = find(&sigs, &m.signal).map(|s| s.unit.clone()).unwrap_or_default();
             }
@@ -203,7 +216,7 @@ pub fn eval_with_diags(m: &MeasureDef, d: &Data) -> (MeasureResult, Vec<Diag>) {
                     r.map_err(|e| e.0)
                 }
             } else {
-                time_value(m, &w.t, &sigs)
+                time_value(m, &w.x_name, &w.t, &sigs)
             }
         }
         (Data::Op(o), false) => {
@@ -244,8 +257,8 @@ pub fn eval_with_diags(m: &MeasureDef, d: &Data) -> (MeasureResult, Vec<Diag>) {
 }
 
 /// Whether a `Waves` x axis is time: a transient says `"time"`, an old stored result may say nothing, and a DC sweep
-/// names the swept source.
-fn is_time_axis(x_name: &str) -> bool {
+/// names the swept source. (`crate::wavemath` uses the same rule for the time operators.)
+pub(crate) fn is_time_axis(x_name: &str) -> bool {
     let n = x_name.trim();
     n.is_empty() || n.eq_ignore_ascii_case("time")
 }
@@ -471,8 +484,9 @@ fn op_value(m: &MeasureDef, sigs: &[Sig]) -> Result<f64, String> {
         "pp" => Ok(0.0),
         "efficiency" => {
             let x = [0.0, 1.0];
-            let p = expr_series(&m.signal, &x, sigs, 2, true)?;
-            let q = expr_series(&m.signal2, &x, sigs, 2, true)?;
+            // an operating point has no x axis; scalar mode rejects the time operators before the axis is consulted
+            let p = expr_series(&m.signal, &x, "", sigs, 2, true)?;
+            let q = expr_series(&m.signal2, &x, "", sigs, 2, true)?;
             ratio_pct(p[0], q[0])
         }
         k => Err(format!("{k} needs a transient result. An operating point has no waveform.")),
@@ -634,12 +648,13 @@ fn step_levels(y: &[f64]) -> (f64, f64, bool) {
     }
 }
 
-fn time_value(m: &MeasureDef, t: &[f64], sigs: &[Sig]) -> Result<f64, String> {
+fn time_value(m: &MeasureDef, x_name: &str, t: &[f64], sigs: &[Sig]) -> Result<f64, String> {
     let kind = m.kind.as_str();
     if kind == "efficiency" {
         let (lo, hi) = (m.from, m.to);
-        let p = expr_series(&m.signal, t, sigs, t.len(), false)?;
-        let q = expr_series(&m.signal2, t, sigs, t.len(), false)?;
+        // the run's own x axis: a ddt/integ/avg/rms inside a power expression obeys the "needs a transient" rule
+        let p = expr_series(&m.signal, t, x_name, sigs, t.len(), false)?;
+        let q = expr_series(&m.signal2, t, x_name, sigs, t.len(), false)?;
         let (tx, py) = window_ends(t, &p, lo, hi);
         let (_, qy) = window_ends(t, &q, lo, hi);
         if py.len() < 2 || py.len() != qy.len() {
@@ -900,149 +915,24 @@ pub fn unwrap_phase(p: &[f64]) -> Vec<f64> {
 
 // ------------------------------------------------------------------------------------------------ expressions
 
-/// Evaluate a signal expression ("V(OUT)*I(RL)", "-V(IN)*I(V1)") sample by sample. Operators + - * / and brackets, numbers,
-/// `V(name)` / `I(name)` and "quoted series names". `n` samples; with `scalar` signals are single values.
-fn expr_series(src: &str, _x: &[f64], sigs: &[Sig], n: usize, scalar: bool) -> Result<Vec<f64>, String> {
+/// Evaluate a signal expression ("V(OUT)*I(RL)", "-V(IN)*I(V1)", "integ(I(R1))") sample by sample. Operators + - * /
+/// and brackets, numbers, `V(name)` / `I(name)`, "quoted series names" and the waveform functions (`ddt(...)`) are the
+/// arithmetic layer of [`crate::wavemath`], so a `measure` and a waveform name have one parser and cannot drift apart.
+/// `x` is the run's x axis and `x_name` its name: the four time operators need an axis that is time (a DC sweep's x is
+/// the swept source, so they are refused there, exactly as for a waveform name). `n` samples; with `scalar` signals are
+/// single values (an operating point). The `String` errors are the notes the measurement row shows.
+fn expr_series(src: &str, x: &[f64], x_name: &str, sigs: &[Sig], n: usize, scalar: bool) -> Result<Vec<f64>, String> {
     if src.trim().is_empty() {
         return Err("Give the power expression, for example V(OUT)*I(RL).".into());
     }
-    let b: Vec<char> = src.chars().collect();
-    let mut p = Parser { b: &b, i: 0, sigs, n, scalar };
-    let v = p.expr()?;
-    p.ws();
-    if p.i < b.len() {
-        return Err(format!("Unexpected \"{}\" in the expression.", b[p.i..].iter().collect::<String>()));
-    }
-    Ok(match v {
-        V::S(s) => vec![s; n],
-        V::A(a) => a,
-    })
+    let e = crate::wavemath::parse(src).map_err(|d| diag_text(&d))?;
+    let cols: Vec<(&str, &[f64])> = sigs.iter().map(|s| (s.name.as_str(), s.y.as_ref())).collect();
+    crate::wavemath::eval_columns(&e, &cols, x, x_name, n, scalar).map_err(|d| diag_text(&d))
 }
 
-enum V {
-    S(f64),
-    A(Vec<f64>),
-}
-
-fn zip(a: V, b: V, f: impl Fn(f64, f64) -> f64) -> V {
-    match (a, b) {
-        (V::S(x), V::S(y)) => V::S(f(x, y)),
-        (V::S(x), V::A(y)) => V::A(y.iter().map(|v| f(x, *v)).collect()),
-        (V::A(x), V::S(y)) => V::A(x.iter().map(|v| f(*v, y)).collect()),
-        (V::A(x), V::A(y)) => V::A(x.iter().zip(&y).map(|(a, b)| f(*a, *b)).collect()),
-    }
-}
-
-struct Parser<'a> {
-    b: &'a [char],
-    i: usize,
-    sigs: &'a [Sig<'a>],
-    n: usize,
-    scalar: bool,
-}
-
-impl Parser<'_> {
-    fn ws(&mut self) {
-        while self.i < self.b.len() && self.b[self.i].is_whitespace() {
-            self.i += 1;
-        }
-    }
-    fn expr(&mut self) -> Result<V, String> {
-        let mut v = self.term()?;
-        loop {
-            self.ws();
-            match self.b.get(self.i) {
-                Some('+') => {
-                    self.i += 1;
-                    v = zip(v, self.term()?, |a, b| a + b);
-                }
-                Some('-') => {
-                    self.i += 1;
-                    v = zip(v, self.term()?, |a, b| a - b);
-                }
-                _ => return Ok(v),
-            }
-        }
-    }
-    fn term(&mut self) -> Result<V, String> {
-        let mut v = self.unary()?;
-        loop {
-            self.ws();
-            match self.b.get(self.i) {
-                Some('*') => {
-                    self.i += 1;
-                    v = zip(v, self.unary()?, |a, b| a * b);
-                }
-                Some('/') => {
-                    self.i += 1;
-                    v = zip(v, self.unary()?, |a, b| a / b);
-                }
-                _ => return Ok(v),
-            }
-        }
-    }
-    fn unary(&mut self) -> Result<V, String> {
-        self.ws();
-        if self.b.get(self.i) == Some(&'-') {
-            self.i += 1;
-            return Ok(zip(V::S(0.0), self.unary()?, |a, b| a - b));
-        }
-        self.atom()
-    }
-    fn atom(&mut self) -> Result<V, String> {
-        self.ws();
-        let Some(&c) = self.b.get(self.i) else { return Err("The expression ends early.".into()) };
-        if c == '(' {
-            self.i += 1;
-            let v = self.expr()?;
-            self.ws();
-            if self.b.get(self.i) != Some(&')') {
-                return Err("Missing a closing bracket.".into());
-            }
-            self.i += 1;
-            return Ok(v);
-        }
-        if c == '"' {
-            let s = self.i + 1;
-            let e = self.b[s..].iter().position(|ch| *ch == '"').ok_or("Missing a closing quote.")? + s;
-            let name: String = self.b[s..e].iter().collect();
-            self.i = e + 1;
-            return self.lookup(&name);
-        }
-        if c.is_ascii_digit() || c == '.' {
-            let s = self.i;
-            while self.i < self.b.len() && (self.b[self.i].is_ascii_digit() || self.b[self.i] == '.' || ((self.b[self.i] == 'e' || self.b[self.i] == 'E') && self.i + 1 < self.b.len() && (self.b[self.i + 1].is_ascii_digit() || self.b[self.i + 1] == '-' || self.b[self.i + 1] == '+')) || ((self.b[self.i] == '-' || self.b[self.i] == '+') && matches!(self.b[self.i - 1], 'e' | 'E'))) {
-                self.i += 1;
-            }
-            let t: String = self.b[s..self.i].iter().collect();
-            return t.parse::<f64>().map(V::S).map_err(|_| format!("\"{t}\" is not a number."));
-        }
-        if c.is_ascii_alphabetic() {
-            let s = self.i;
-            while self.i < self.b.len() && (self.b[self.i].is_ascii_alphanumeric() || self.b[self.i] == '_') {
-                self.i += 1;
-            }
-            if self.b.get(self.i) == Some(&'(') {
-                let e = self.b[self.i..].iter().position(|ch| *ch == ')').ok_or("Missing a closing bracket.")? + self.i;
-                let name: String = self.b[s..=e].iter().collect();
-                self.i = e + 1;
-                return self.lookup(&name);
-            }
-            let name: String = self.b[s..self.i].iter().collect();
-            return self.lookup(&name);
-        }
-        Err(format!("Unexpected \"{c}\" in the expression."))
-    }
-    fn lookup(&self, name: &str) -> Result<V, String> {
-        let s = find(self.sigs, name).ok_or_else(|| no_signal(name, self.sigs))?;
-        if self.scalar {
-            return Ok(V::S(s.y[0]));
-        }
-        if s.y.len() != self.n {
-            return Err(format!("The signal \"{name}\" has a different number of points."));
-        }
-        Ok(V::A(s.y.to_vec()))
-    }
+/// One diagnostic as the one-line note text a measurement row shows: its message and its fix.
+fn diag_text(d: &[Diag]) -> String {
+    d.first().map(|d| format!("{} {}", d.message, d.fix)).unwrap_or_else(|| "The signal expression is not valid.".into())
 }
 
 // ------------------------------------------------------------------------------------------------ tests
@@ -1227,6 +1117,27 @@ mod tests {
         assert!((val(&m, &w) - 100.0 * 5.0 / 6.0).abs() < 1e-9);
         m.signal2 = "V(IN".into();
         assert!(eval(&m, &Data::Waves(&w)).value.is_none());
+    }
+
+    /// W139 F5: an `efficiency` expression cannot slip a time operator past the "needs a transient" rule. On a DC
+    /// sweep (`x_name` = the swept source) `ddt(V(OUT))` gives no value and a note that says it needs a transient; the
+    /// same expression on a transient gives the closed form: V(OUT) = 1000 t V/s is a constant 1000 V/s, the mean of
+    /// V(OUT) is 1 V, so 100 * 1000 / 1 = 100000 %.
+    #[test]
+    fn efficiency_time_operators_need_a_time_axis() {
+        let t = vec![0.0, 1e-3, 2e-3];
+        let mut w = waves(t, vec![("V(OUT)", vec![0.0, 1.0, 2.0])]);
+        let mut m = def("efficiency", "ddt(V(OUT))");
+        m.signal2 = "V(OUT)".into();
+        let on_transient = val(&m, &w);
+        assert!((on_transient - 100_000.0).abs() < 1e-6, "the transient value: {on_transient}");
+        // a DC sweep: the x axis is the swept source, not time, so the operator is refused with a note
+        w.x_name = "V1".into();
+        let r = eval(&m, &Data::Waves(&w));
+        assert!(r.value.is_none(), "no value off a time axis: {r:?}");
+        assert_eq!(r.unit, "%");
+        let note = r.note.expect("a note says why");
+        assert!(note.contains("transient"), "the note says it needs a transient: {note}");
     }
 
     #[test]

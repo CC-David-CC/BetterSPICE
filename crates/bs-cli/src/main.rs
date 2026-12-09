@@ -879,6 +879,19 @@ fn write_result(v: &Value, out: Option<&str>, src: &str, analysis: &str) -> Exit
     if let Some(e) = path.and_then(|p| refuse_overwrite(src, p)) {
         return e;
     }
+    // P1/W135: a curve of pairs (`xy(...)`) has no CSV column; it used to be left out while the other columns were
+    // written, so a CSV run of such a probe looked complete.
+    if fmt == "csv" && v.get("curves").and_then(|c| c.as_array()).is_some_and(|c| !c.is_empty()) {
+        print_diags(
+            Some(src),
+            &[DiagJson::error(
+                "E_FORMAT",
+                "A curve of pairs (xy(...)) cannot be a CSV column.",
+                "Use --out json: the curve is under curves next to series, or probe its two signals separately.",
+            )],
+        );
+        return ExitCode::from(1);
+    }
     // the text is formatted in pieces on the Threads setting's cores (bs_cli::textout), then written in order
     let parts = if fmt == "csv" {
         match sens_csv(v).or_else(|| bs_cli::textout::csv_parts(v)) {

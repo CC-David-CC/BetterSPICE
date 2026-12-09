@@ -145,7 +145,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 47 tools (`t
 | `fmea` | `{path?, analysis?: op\|tran\|ac\|dc (tran), modes?: string[], seed? (1), band? (1), maxFaults?, force?, estimate?, csv?, json?, measurements?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?, maxMemory?, timeout?}` | `{file, analysis, seed, maxRuns, faultsPlanned, faultsRun, failedRuns, unsupported, partsTotal, partsWithData, noFailureData, defaults: {parts, part, family, kind, none}, noRating, maxParallelRuns, summary: {severity: {"0","1","2","4"}, notJudged, warnings, unsupported, failedRuns}, nominal: MeasureResult[], rows: [{part, kind, mode, pins, share, rateFit, source, severity: 0\|1\|2\|4\|null, detected, measurements: [{name, kind, nominal, value, unit, min, max, pass, delta, deltaPct, detector}], warnings, diagnostic}], estimate: {parts, faults, runs, nominalRunSec, totalSec, maxParallelRuns}, csv?, notes: string[]}`. Single-fault failure analysis (stage 1): the nominal run, then one run per failure mode of every part, judged through the measurements and their limits. Severity 0/1/2/4 (3 is stage 2); a mode the part cannot carry has `severity: null`, keeps its diagnostic and is counted in `unsupported`, not in `failedRuns`. Plan order is rate x share; at most 6 runs at once; a plan over 2000 runs needs `force`. `estimate: true` returns the count and time without running a fault. Parts with no failure data are listed. The modes, shares and rates are generic starting values (three lists quote a published source; every other row is our own estimate), editable per part with the top-level `fm`, `fit` and `family` notes. See Failure analysis below. `fmea` can run as an MCP task (`execution.taskSupport: "optional"`): see Tasks |
 | `measure` | `{measurements?, save?}`: definitions to evaluate on the last `simulate` result, default the ones saved in the circuit. `save: true` stores the given ones. A definition has the per-kind fields of [Measurements](#measurements); the schema lists `f0`, `harmonics`, `periods` and `settle` for the `thd`/`thdn` kinds | `{results: [{name, kind, value, unit, pass, min, max, note}], allPass, diags: [Diag]}`. `allPass` is false when any result has `pass: false` (a missing value with a limit fails). `diags` holds the Fourier guards (`W_FOUR_WINDOW`, `W_FOUR_STEP`), always present and empty when none fired; each has `apply`, the `sim.simulate` field to write. See Measurements below |
 | `get_energy` | `{mode?: average\|instant (average), windowMs? (800, up to 5000), limit? (40)}` | App only. The Energy view's ledger of the live simulation: `{t, mode, running, windowMs, measurable, reason?, input, load, loss, stored, residual, residualRel, balanced, efficiency, gross, energy, check: {storedPower, dEdt, diff, rel}, unread, parts: [{id, type, role, p, heat, loss, stored, energy}], partsTotal, note?}`. `measurable` is false when an average cannot be trusted at this timebase (a switching circuit whose edges the engine's steps miss): `reason` says why, `input`, `load`, `loss`, `stored` and `efficiency` are null and `parts` is empty. Try again at a slower timebase or with `mode: instant`. `heat` is `max(0, p)` for dissipating parts. Watts and joules. `p` is the power the part absorbs (negative: it gives). `role` is source, load, loss, cap, ind, magnetic or module. `efficiency` is null when no load is marked: name the load resistor RL or set its parameter `load` to true. The meter runs for `windowMs` and stops again if the view is off |
-| `get_waveform` | `{name, maxPoints? (500), from?, to?}`; `name` is an engine signal (`V(OUT)`, `I(R1)`, a part's physical quantity `@M1[rpm]`) or a probe by its own name or automatic one (`"Output ripple"`, `"V OUT"`, `"rpm M1"`). In `measure`, a `signal` may be written the same way | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}`; `from >= to` or a window outside the run is an error |
+| `get_waveform` | `{name, maxPoints? (500), from?, to?}`; `name` is an engine signal (`V(OUT)`, `I(R1)`, a part's physical quantity `@M1[rpm]`) or a probe by its own name or automatic one (`"Output ripple"`, `"V OUT"`, `"rpm M1"`). In `measure`, a `signal` may be written the same way. A name may also be a [waveform-math](#waveform-math) expression (`ddt(V(OUT))`, `avg(I(R1))`, `xy(V(A),V(B))`) | tran/dc `{name, unit, x, y, xName}`, or `{name, unit: "", xName, yName, xUnit, yUnit, x, y}` for an `xy` curve (no time axis); ac `{name, f, magDb, phaseDeg}` for a plain signal, and an expression on an AC result keeps the `{name, unit, x, y, xName}` shape with `xName: "f"` (no phase: see [Waveform math](#waveform-math)); `from >= to` or a window outside the run is an error |
 | `get_diags` | | `{diags: Diag[]}` (code, message, fix, parts, at, time) |
 | `get_derating` (MCP and `bspice app` only, no control-API method) | `{limit?, stop?, maxStep?, op?, out?}`: `limit` is a percent over 0 and at most 1000 (default 80); `stop` / `maxStep` are SI text or numbers (default: the circuit's `sim.simulate`, else 10 ms and Auto); `op: true` runs the operating point alone, no transient; `out` also writes the HTML page | `{file, limit, analysis: {op, tran: {stop, maxStep} \| null}, summary: {parts, rated, pass, derate, smoke, noRating, notChecked}, rows, note?, out?, bytes?}`: the derating and smoke report, every non-ground part against every rating its kind carries, the worst peak over the run as a percent, PASS / DERATE / SMOKE at `limit`. The row fields are in [Derating and smoke report](#derating-and-smoke-report); a part with no rating has `key: "none"` and null numbers, a part not checked has the reason in `note`. `out` adds `out` and `bytes`; the server adds `mode`. `bspice app get-derating ...` runs the same tool |
 | `check_drawing` (MCP and `bspice app` only, no control-API method) | `{path?, json?}` (default the open circuit) | `{ok, faults, todo, hints, lines, findings, justified}`: the drawing check of [Drawing for the user](#drawing-for-the-user) |
@@ -184,7 +184,7 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 | Command | What it does |
 |---|---|
 | `validate <file\|dir>` | diagnostics as JSON lines |
-| `op`, `tran`, `ac`, `dc`, `noise`, `pz`, `loopgain` `<file.bsc>` | one analysis, JSON or CSV with `--out csv\|json\|<path>`. `tran` takes `--stop`, `--max-step`, `--method trap\|gear\|be`, `--probes V(OUT),I(L1)` (keep only those signals, every step of them), `--predictor` (a Newton predictor: faster, the results differ slightly from the exact run), `--max-memory 8G` and `--timeout <s>`. These two take their own units, not the SPICE suffixes of circuit values: `--timeout` is seconds (`30`, `30s`), minutes (`5min`) or hours (`2h`), `--max-memory` is bytes with `k`, `meg`, `G` or `T` (`500meg`, `8G`, an optional `B` after it). A bare `m` is refused with E_PARAM in both (it is milli in SPICE values, so `--timeout 2m` meant 2 ms and `--max-memory 500M` half a byte): write `2min` or `500meg`. `bspice ngspice --timeout` takes the same time units. A transient keeps every step: one estimated to need more memory than the limit (default 80 % of the free memory) is refused at once with E_MEMORY, which names the points, the signals and the ways out; one that grows past it, or past `--timeout`, is stopped with E_MEMORY / E_TIMEOUT. A circuit with vendor models runs in ngspice, whose points are known only while it runs (it adds a point at every switching edge): from 3 % of the run on, its points so far give the size of the whole run, and one heading over the limit stops with E_MEMORY at once. The MCP `simulate` tool takes `maxMemory`, `timeout` and `probes` the same way headless. `ac`: `--source --fstart --fstop --ppd`. `dc`: `--source --start --stop --step` |
+| `op`, `tran`, `ac`, `dc`, `noise`, `pz`, `loopgain` `<file.bsc>` | one analysis, JSON or CSV with `--out csv\|json\|<path>`. `tran` takes `--stop`, `--max-step`, `--method trap\|gear\|be`, `--probes V(OUT),I(L1)` (keep only those signals, every step of them), `--predictor` (a Newton predictor: faster, the results differ slightly from the exact run), `--max-memory 8G` and `--timeout <s>`. A `--probes` name may be waveform math (`ddt(V(OUT))`, `integ(I(R1))`, `xy(V(A),V(B))`): the series it reads are kept and its column is added after the run; `--out json` puts a curve under `curves` (a curve has no CSV column). These two take their own units, not the SPICE suffixes of circuit values: `--timeout` is seconds (`30`, `30s`), minutes (`5min`) or hours (`2h`), `--max-memory` is bytes with `k`, `meg`, `G` or `T` (`500meg`, `8G`, an optional `B` after it). A bare `m` is refused with E_PARAM in both (it is milli in SPICE values, so `--timeout 2m` meant 2 ms and `--max-memory 500M` half a byte): write `2min` or `500meg`. `bspice ngspice --timeout` takes the same time units. A transient keeps every step: one estimated to need more memory than the limit (default 80 % of the free memory) is refused at once with E_MEMORY, which names the points, the signals and the ways out; one that grows past it, or past `--timeout`, is stopped with E_MEMORY / E_TIMEOUT. A circuit with vendor models runs in ngspice, whose points are known only while it runs (it adds a point at every switching edge): from 3 % of the run on, its points so far give the size of the whole run, and one heading over the limit stops with E_MEMORY at once. The MCP `simulate` tool takes `maxMemory`, `timeout` and `probes` the same way headless. `ac`: `--source --fstart --fstop --ppd`. `dc`: `--source --start --stop --step` |
 | `tf`, `sens`, `four` `<file.bsc>` | `tf`: the DC transfer function (`--source`, `--output`): gain, input and output resistance, the DC output. `sens`: the DC sensitivity of one output (`--output`: `V(OUT)`, `V(OUT,REF)` or `I(V1)`) to every part parameter, only the rows `--param` names (`R1`, `R1.r` or `r`); JSON, or `--out csv` as one row per parameter. `four`: the Fourier analysis (`--freq`/`--f0`, `--output`/`--node`/`--signal`, `--harmonics`, `--grid`, `--periods`, `--settle`, `--stop`, `--max-step`). `tf` and `four` are JSON only: `--out csv` is `E_FORMAT`. See [Transfer function](#transfer-function), [DC sensitivity](#dc-sensitivity) and [Fourier analysis](#fourier-analysis) |
 | `op`, `tran`, `ac`, `dc`, `noise` `... --temp -40,25,85` | the analysis once per circuit temperature (°C), side by side on the Threads setting: a list or a range (`--temp "-40 to 125 step 25"`), at most 12 runs. `--corners VIN=10.8,12,13.2` crosses the supply values with the temperatures (default `-40,25,85`); `--corners VIN` takes the source's own value and 10 % either side, `--corners ""` the first DC source. JSON: `{analysis, sweep, threads, runs: [{label, temp, supply?: {id, key, value}, result}]}`, each `result` the plain command's own. CSV: every signal once per run (`V(OUT) · 85 °C`) on the first run's axis; an operating point as one row per signal and one column per run. See Temperature sweep and corners below |
 | `render <file> --png out.png [--scale 20]` | schematic picture |
@@ -633,9 +633,71 @@ go side by side on the Threads setting. Each run is labelled as the app labels i
 {"analysis": "op", "corners": {"supply": "VIN", "values": [10.8, 12, 13.2]}, "temps": [-40, 25, 85]}
 ```
 
+## Waveform math
+
+A signal name may be an expression in these headless paths: `get_waveform` and a measurement's `signal` and
+`signal2` while no window is connected, `bspice tran --probes` (and therefore `--out`), and the WASM
+`wavemath(t, series, name)` export. Two places do not take one today: the report's plots (its probe names are built from
+`V(net)` and `I(part)`, so an expression reaches that resolver only from code or a test), and a window that is
+connected (`get_waveform` and `measure` are then answered by the app, which keeps the UI's own expression math until it
+switches to this module). An exact series name always wins first, so every name that worked before still means the
+same series (a net literally named `ddt` included).
+
+| Function | Value | Unit |
+|---|---|---|
+| `ddt(x)` | derivative with respect to the run's x axis, on the real (non-uniform) steps: second order, the three-point Lagrange stencil inside and a second-order one-sided stencil at the two ends; a two-sample run uses the secant (first order) | `V/s`, `A/s`, `<operand>/s` |
+| `integ(x)` | cumulative trapezoid from the first sample (`I[0] = 0`) | `C` for a current, `V*s` for a voltage, `<operand>*s` |
+| `avg(x)` | running time-weighted mean from the first sample: `integ(x)/(t-t0)`, `A[0] = x[0]` | the operand's unit |
+| `rms(x)` | running RMS from the first sample: `sqrt(integ(x^2)/(t-t0))`, `R[0] = |x[0]|`; a sine of amplitude A over whole periods gives `A/sqrt(2)` | the operand's unit |
+| `db(x)` | `20*log10|x|` sample by sample. The sign is dropped (a level, not a signed gain), NaN stays NaN, and 0 or anything below `1e-20` reads exactly `-400 dB` (a `-inf` cannot be written in JSON). On an AC result the series is already `mag_db`, so `db(V(OUT))` is the identity there and keeps the AC analysis' own -300 dB floor | `dB` |
+| `xy(a,b)` | a curve of pairs on the same sample grid: x from `a`, y from `b`, one value per sample each, no x axis. A number as one operand is a constant axis; `xy(1,2)` reads no signal and is refused | x: `a`'s unit, y: `b`'s unit |
+
+`avg` and `rms` run from the run's first sample, not from a measurement window: a `measure` with `from`/`to` windows
+the already-running series afterwards (the LTspice convention). At the last sample they equal the `mean`/`rms`
+measurements over the whole run, because both are the same time-weighted trapezoid.
+
+The parser allows 32 levels in total: a bracket, a unary minus, a call and each `+ - * /` operator take one level of
+the same counter, so `db(ddt(avg(V(OUT))))`, `((((V(OUT))))`, `----V(OUT)` and `V(OUT)+V(OUT)+...` are measured the
+same way. Deeper is one `E_PARAM` that names the limit, so a pathological agent-typed string (40 KB of brackets, or a
+500-term `+` chain, which crashed the process before) cannot overflow the stack:
+
+```text
+expr    := term (('+'|'-') term)*
+term    := unary (('*'|'/') unary)*
+unary   := '-' unary | atom
+atom    := number | '(' expr ')' | function | signal
+function:= ("ddt"|"integ"|"avg"|"rms"|"db") '(' expr ')'   (case-insensitive)
+        |  "xy" '(' expr ',' expr ')'                       (only as the whole expression)
+signal  := V(name) | I(name) | @M1[rpm] | net | "quoted series name"
+number  := plain decimal, optional '.' and exponent; NO SI suffix (1m is ambiguous: write 0.001)
+```
+
+`db(ddt(V(OUT)))` and `avg(integ(V(OUT)))` are expressions; `db(xy(...))` and `xy(...) + 1` are refused, because a
+curve is not a number, and `xy(1,2)` is refused because a curve of two numbers reads no signal. `db` needs no time axis
+(it works on a DC sweep and on one sample); `ddt`, `integ`, `avg` and `rms` need a transient and at least two samples.
+The same rule holds inside an `efficiency` expression: a `ddt`/`integ`/`avg`/`rms` there is refused on a DC sweep with
+that one `E_PARAM` (the sweep's x axis is the swept source, not time and not a parameter to differentiate against).
+
+Each failure of the parser or the evaluator is one `E_PARAM` error naming the bad function, signal or axis and a fix
+that says what to use. The `get_waveform` and `measure` tools answer a name that is no signal with their older, shorter
+refusal (the run's signal list, or a measurement note), so the detailed text is what `bs_engine::wavemath::eval`
+returns. The derivative is only as good as the sampling: it uses the recorded steps, so a run thinned by `max_points` or
+a peak-detect copy is for drawing, not for differentiating, and a stencil across a source's breakpoint is not the
+analytic derivative of either piece.
+
+`get_waveform` answers with the two arrays a plot needs: `{name, unit, x, y, xName}` for an expression, and
+`{name, unit: "", xName, yName, xUnit, yUnit, x, y}` for `xy` (no time axis). On an AC result an expression keeps that
+shape with `xName: "f"` (the frequency axis), not the AC row's `{name, f, magDb, phaseDeg}`: `db(V(OUT))` is the run's
+`mag_db` column with `unit: "dB"`, and an expression has no phase of its own. `bspice tran --out json` carries an `xy`
+probe under `curves` next to `series`; the CSV writer cannot write a curve (a curve has no column on the time axis).
+
+For the engine-side API see `bs_engine::wavemath` (`parse`, `eval`, `Expr::refs`, `Wave::{Series, Xy}`); the WASM
+export `wavemath(t, series, name)` takes the `tranArrays` shape `[{name, unit, values: Float64Array}]` and returns the
+JSON text of the same `Series`/`Xy` shapes (`NaN` as `null`).
+
 ## Measurements
 
-A measurement has a name, a kind, a signal and optional limits `min` and `max`. With a limit it gets `pass: true` or `pass: false`. A limit on a value that cannot be measured (the signal is missing, the output never settles) fails. The circuit stores them as the top-level array `measurements` in the `.bsc`. `measure` with `save: true` writes them. Signals are series names of the run, such as `V(OUT)` or `I(R1)`. A bare net name finds `V(NET)`. Matching ignores case.
+A measurement has a name, a kind, a signal and optional limits `min` and `max`. With a limit it gets `pass: true` or `pass: false`. A limit on a value that cannot be measured (the signal is missing, the output never settles) fails. The circuit stores them as the top-level array `measurements` in the `.bsc`. `measure` with `save: true` writes them. Signals are series names of the run, such as `V(OUT)` or `I(R1)`, or a [waveform-math](#waveform-math) expression (`avg(V(OUT))`, `db(ddt(V(OUT)))`); the running `avg`/`rms` start at the run's first sample and the measurement's `from`/`to` window the computed waveform afterwards. A bare net name finds `V(NET)`. Matching ignores case.
 
 Definition fields: `name`, `kind`, `signal`, `signal2`, `from`, `to`, `at`, `band`, `low`, `high`, `level`, `edge`,
 `f0`, `harmonics`, `periods`, `settle`, `min`, `max`. `from` and `to` are a window on the x axis (seconds, hertz or the
@@ -661,7 +723,7 @@ other kinds do not read them.
 | `ugf` | frequency where the gain first crosses 0 dB downward | |
 | `phase_margin`, `gain_margin` | for a loop gain. 180 degrees plus the phase at `ugf`, and minus the gain where the phase reaches minus 180 degrees (where it reaches that several times, the point nearest 0 dB, as MATLAB and python-control margin(); the loop-gain analysis and the report use the same rule) | |
 
-Efficiency expressions use `+ - * /`, brackets, numbers, `V(name)`, `I(name)` and `"quoted series name"`. Time measurements need a transient, DC or operating-point result and AC kinds need an AC result. Otherwise `value` is null and `note` says why.
+Efficiency expressions use the same parser as [Waveform math](#waveform-math): `+ - * /`, brackets, numbers, `V(name)`, `I(name)`, `"quoted series name"`, and the waveform functions (`integ(I(R1))` works; the four time operators need a transient there too, so on a DC sweep the expression is refused and `note` says why). Time measurements need a transient, DC or operating-point result and AC kinds need an AC result. Otherwise `value` is null and `note` says why.
 
 ```json
 {"measurements": [

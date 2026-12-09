@@ -380,7 +380,16 @@ fn series_values(w: &Waves, name: &str) -> Option<Vec<f64>> {
     if name == "0" {
         return Some(vec![0.0; w.t.len()]);
     }
-    w.get(name).map(|s| s.values.clone())
+    if let Some(s) = w.get(name) {
+        return Some(s.values.clone());
+    }
+    // a probe name that is no series of the run may be waveform math (`ddt(V(OUT))`, `avg(I(R1))`, `db(V(OUT))`):
+    // resolved through the engine's one evaluator on the same run. A bad name stays None, so the section keeps its
+    // "no waveform (… is not in the results)" row.
+    match bs_engine::wavemath::eval(w, name) {
+        Ok(bs_engine::wavemath::Wave::Series { y, .. }) => Some(y.into_owned()),
+        _ => None,
+    }
 }
 
 pub fn probe_values(w: &Waves, p: &Probe) -> Option<Vec<f64>> {
@@ -579,6 +588,23 @@ mod tests {
     fn a_malformed_svg_file_is_refused_not_a_panic() {
         assert!(super::safe_svg("</svg> text <svg").is_none());
         assert!(super::safe_svg("<svg></svg>").is_some());
+    }
+
+    /// P1: a report probe that is no series of the run resolves through the engine's waveform math (`ddt(V(OUT))`);
+    /// a bad name stays `None`, so the transient section keeps its "no waveform (… is not in the results)" row.
+    #[test]
+    fn a_probe_may_be_a_waveform_expression() {
+        let t: Vec<f64> = (0..=100).map(|k| k as f64 * 1e-6).collect();
+        let v: Vec<f64> = t.iter().map(|x| 2.0 * x).collect();
+        let w = Waves { t, series: vec![bs_engine::Series { name: "V(OUT)".into(), unit: "V".into(), values: v }], x_name: "time".into(), diags: vec![] };
+        let p = Probe { label: "slope".into(), unit: "V", plus: "ddt(V(OUT))".into(), minus: None };
+        let y = super::probe_values(&w, &p).expect("the derivative resolves");
+        assert_eq!(y.len(), w.t.len());
+        for v in &y {
+            assert!((v - 2.0).abs() <= 1e-9, "ddt of 2t: {v} V/s");
+        }
+        let bad = Probe { label: "bad".into(), unit: "V", plus: "ddt(V(NOPE))".into(), minus: None };
+        assert!(super::probe_values(&w, &bad).is_none(), "a bad name keeps the no-waveform row");
     }
 
     #[test]

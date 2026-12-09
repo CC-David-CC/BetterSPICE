@@ -153,6 +153,48 @@ fn tran_rc_step() {
     assert!(text.lines().next().unwrap().starts_with("time,"));
 }
 
+/// P1/W135: `--out csv` wrote the other columns and silently left an `xy(...)` curve out (a curve of pairs has no CSV
+/// column). It is refused with E_FORMAT and exit 1 before anything is written; `--out json` still carries the curve
+/// under `curves`, and ordinary and one-column probes still write their CSV columns.
+#[test]
+fn csv_refuses_an_xy_probe_instead_of_dropping_the_curve() {
+    let d = scratch("xycsv");
+    let file = fixture("rc.bsc");
+    let probe = "xy(V(OUT),I(R1))";
+    // a CSV file: the diagnostic, exit 1, and no partial file
+    let csv = d.join("xy.csv");
+    let csv_arg = csv.to_string_lossy().to_string();
+    let (code, out, err) = run(&["tran", &file, "--stop", "1m", "--max-step", "10u", "--probes", probe, "--out", &csv_arg]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(out.contains("E_FORMAT"), "{out}");
+    assert!(out.contains("curve of pairs") && out.contains("CSV column"), "{out}");
+    assert!(out.contains("--out json") && out.contains("separately"), "{out}");
+    assert!(!csv.exists(), "the refusal must not write a partial CSV: {csv_arg}");
+    // CSV on stdout: the same refusal, and none of the other columns are printed
+    let (code, out, err) = run(&["tran", &file, "--stop", "1m", "--max-step", "10u", "--probes", probe, "--out", "csv"]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(!out.contains("time,"), "no partial CSV on stdout: {out}");
+    // an ordinary signal and a one-column expression still write their CSV file
+    let plain = d.join("plain.csv");
+    let plain_arg = plain.to_string_lossy().to_string();
+    let (code, out, err) = run(&["tran", &file, "--stop", "1m", "--max-step", "10u", "--probes", "V(OUT),integ(I(R1))", "--out", &plain_arg]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    let text = std::fs::read_to_string(&plain).unwrap_or_else(|e| panic!("no CSV written: {e}"));
+    let head = text.lines().next().unwrap_or("");
+    assert!(head.contains("V(OUT)") && head.contains("integ(I(R1))"), "{head}");
+    assert!(text.lines().count() > 2, "{text}");
+    // JSON keeps carrying the curve of pairs
+    let (code, out, err) = run(&["tran", &file, "--stop", "1m", "--max-step", "10u", "--probes", probe, "--out", "json"]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    let v: Value = serde_json::from_str(&out).unwrap();
+    let curves = v["curves"].as_array().unwrap_or_else(|| panic!("no curves in the JSON: {out}"));
+    assert_eq!(curves.len(), 1, "{curves:?}");
+    assert_eq!(curves[0]["name"], probe, "{curves:?}");
+    let (x, y) = (curves[0]["x"].as_array().unwrap(), curves[0]["y"].as_array().unwrap());
+    assert!(!x.is_empty() && y.len() == x.len(), "curve lengths: {} / {}", x.len(), y.len());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 #[test]
 fn render_png() {
     let out = std::env::temp_dir().join(format!("bspice-render-{}.png", std::process::id()));

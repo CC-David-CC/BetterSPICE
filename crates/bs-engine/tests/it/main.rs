@@ -168,5 +168,6 @@ mod validate_beta_f1;
 mod value_text;
 mod vfunc;
 mod w2b_params;
+mod wave_math;
 mod wireseg;
 mod xfmr_wdg;
