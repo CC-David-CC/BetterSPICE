@@ -142,7 +142,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 47 tools (`t
 | `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}, missing?, note?}`; `missing` lists asked-for names the run does not have. With named measurements saved in the circuit it adds `named` (the results below) and `allPass` |
 | `tolerance` | `{analysis?: op\|tran\|ac\|dc (tran), mode?: mc\|worst (mc), runs? (200, 1 to 20000), seed? (1), measurements?, metric?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{tolMode, analysis, seed, runs, failedRuns, yieldPct, parts, measurements: [{name, unit, nominal, count, mean, sigma, min, max, minRun, maxRun, limitMin, limitMax, pass, yieldPct}], sensitivity: {<measurement>: [{id, key, corr?, effect?, share}]}, nominal}`. See Tolerance analysis below |
 | `temp_sweep` | `{analysis?: op\|tran\|ac\|dc\|noise (tran), temps? ([-40, 25, 85], or text "-40, 25, 85" or "-40 to 125 step 25"), corners?: {supply?, values?}, measurements?, stop?, maxStep?, source?, out?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{analysis, sweep: temperature\|corners, runs: [{label, temp, supply?, summary \| signals, named?}]}`. See Temperature sweep and corners below |
-| `fmea` | `{path?, analysis?: op\|tran\|ac\|dc (tran), modes?: string[], seed? (1), band? (1), maxFaults?, force?, estimate?, csv?, json?, measurements?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?, maxMemory?, timeout?}` | `{file, analysis, seed, maxRuns, faultsPlanned, faultsRun, failedRuns, unsupported, partsTotal, partsWithData, noFailureData, defaults: {parts, part, family, kind, none}, noRating, maxParallelRuns, summary: {severity: {"0","1","2","4"}, notJudged, warnings, unsupported, failedRuns}, nominal: MeasureResult[], rows: [{part, kind, mode, pins, share, rateFit, source, severity: 0\|1\|2\|4\|null, detected, measurements: [{name, kind, nominal, value, unit, min, max, pass, delta, deltaPct, detector}], warnings, diagnostic}], estimate: {parts, faults, runs, nominalRunSec, totalSec, maxParallelRuns}, csv?, notes: string[]}`. Single-fault failure analysis (stage 1): the nominal run, then one run per failure mode of every part, judged through the measurements and their limits. Severity 0/1/2/4 (3 is stage 2); a mode the part cannot carry has `severity: null`, keeps its diagnostic and is counted in `unsupported`, not in `failedRuns`. Plan order is rate x share; at most 6 runs at once; a plan over 2000 runs needs `force`. `estimate: true` returns the count and time without running a fault. Parts with no failure data are listed. The modes, shares and rates are generic starting values (three lists quote a published source; every other row is our own estimate), editable per part with the top-level `fm`, `fit` and `family` notes. See Failure analysis below |
+| `fmea` | `{path?, analysis?: op\|tran\|ac\|dc (tran), modes?: string[], seed? (1), band? (1), maxFaults?, force?, estimate?, csv?, json?, measurements?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?, maxMemory?, timeout?}` | `{file, analysis, seed, maxRuns, faultsPlanned, faultsRun, failedRuns, unsupported, partsTotal, partsWithData, noFailureData, defaults: {parts, part, family, kind, none}, noRating, maxParallelRuns, summary: {severity: {"0","1","2","4"}, notJudged, warnings, unsupported, failedRuns}, nominal: MeasureResult[], rows: [{part, kind, mode, pins, share, rateFit, source, severity: 0\|1\|2\|4\|null, detected, measurements: [{name, kind, nominal, value, unit, min, max, pass, delta, deltaPct, detector}], warnings, diagnostic}], estimate: {parts, faults, runs, nominalRunSec, totalSec, maxParallelRuns}, csv?, notes: string[]}`. Single-fault failure analysis (stage 1): the nominal run, then one run per failure mode of every part, judged through the measurements and their limits. Severity 0/1/2/4 (3 is stage 2); a mode the part cannot carry has `severity: null`, keeps its diagnostic and is counted in `unsupported`, not in `failedRuns`. Plan order is rate x share; at most 6 runs at once; a plan over 2000 runs needs `force`. `estimate: true` returns the count and time without running a fault. Parts with no failure data are listed. The modes, shares and rates are generic starting values (three lists quote a published source; every other row is our own estimate), editable per part with the top-level `fm`, `fit` and `family` notes. See Failure analysis below. `fmea` can run as an MCP task (`execution.taskSupport: "optional"`): see Tasks |
 | `measure` | `{measurements?, save?}`: definitions to evaluate on the last `simulate` result, default the ones saved in the circuit. `save: true` stores the given ones. A definition has the per-kind fields of [Measurements](#measurements); the schema lists `f0`, `harmonics`, `periods` and `settle` for the `thd`/`thdn` kinds | `{results: [{name, kind, value, unit, pass, min, max, note}], allPass, diags: [Diag]}`. `allPass` is false when any result has `pass: false` (a missing value with a limit fails). `diags` holds the Fourier guards (`W_FOUR_WINDOW`, `W_FOUR_STEP`), always present and empty when none fired; each has `apply`, the `sim.simulate` field to write. See Measurements below |
 | `get_energy` | `{mode?: average\|instant (average), windowMs? (800, up to 5000), limit? (40)}` | App only. The Energy view's ledger of the live simulation: `{t, mode, running, windowMs, measurable, reason?, input, load, loss, stored, residual, residualRel, balanced, efficiency, gross, energy, check: {storedPower, dEdt, diff, rel}, unread, parts: [{id, type, role, p, heat, loss, stored, energy}], partsTotal, note?}`. `measurable` is false when an average cannot be trusted at this timebase (a switching circuit whose edges the engine's steps miss): `reason` says why, `input`, `load`, `loss`, `stored` and `efficiency` are null and `parts` is empty. Try again at a slower timebase or with `mode: instant`. `heat` is `max(0, p)` for dissipating parts. Watts and joules. `p` is the power the part absorbs (negative: it gives). `role` is source, load, loss, cap, ind, magnetic or module. `efficiency` is null when no load is marked: name the load resistor RL or set its parameter `load` to true. The meter runs for `windowMs` and stops again if the view is off |
 | `get_waveform` | `{name, maxPoints? (500), from?, to?}`; `name` is an engine signal (`V(OUT)`, `I(R1)`, a part's physical quantity `@M1[rpm]`) or a probe by its own name or automatic one (`"Output ripple"`, `"V OUT"`, `"rpm M1"`). In `measure`, a `signal` may be written the same way | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}`; `from >= to` or a window outside the run is an error |
@@ -544,7 +544,7 @@ The added elements are `res`, `vdc` and `gnd` parts with ids `F1`, `F2`, ... and
 | `json` | accepted so `--json` works; JSON is the default |
 | `measurements` | the measurement definitions to judge; default the circuit's saved ones |
 
-Plus `stop`, `maxStep`, `source`, `fStart`, `fStop`, `ptsPerDec`, `start`, `step`, `maxMemory` and `timeout` (a transient estimated over the memory limit is refused before it starts; `timeout` stops the run through the engine's cancel flag after the given seconds).
+Plus `stop`, `maxStep`, `source`, `fStart`, `fStop`, `ptsPerDec`, `start`, `step`, `maxMemory` and `timeout` (a transient estimated over the memory limit is refused before it starts; `timeout` stops the run through the engine's cancel flag after the given seconds, a process-wide stop like the window's Cancel, so a `fmea` timeout also stops another task's runs; a follow-up will scope it to this call).
 
 ### The result
 
@@ -937,10 +937,10 @@ sends `task` sees today's behaviour and today's results.
 
 `requests` is exhaustive (only `tools/call` runs as a task) and `list` is deliberately absent: stdio has no auth
 context, so the server cannot tell requestors apart and the spec says such a receiver SHOULD NOT declare `tasks/list`
-(`tasks/list` answers `-32601`). `tools/list` marks exactly the seven tools that can take seconds or minutes with
-`execution.taskSupport: "optional"`: `get_derating`, `get_report`, `run_analysis`, `simulate`, `temp_sweep`, `tolerance`,
-`verify_circuit`. Every other tool carries no `execution` object (the spec's default, `"forbidden"`), and none is
-`"required"`: an old client keeps calling everything plainly.
+(`tasks/list` answers `-32601`). `tools/list` marks exactly the eight tools that can take seconds or minutes with
+`execution.taskSupport: "optional"`: `fmea`, `get_derating`, `get_report`, `run_analysis`, `simulate`, `temp_sweep`,
+`tolerance`, `verify_circuit`. Every other tool carries no `execution` object (the spec's default, `"forbidden"`), and none
+is `"required"`: an old client keeps calling everything plainly.
 
 **Creating a task.** Add `params.task` to a normal `tools/call` (`ttl` in milliseconds, optional):
 
@@ -977,8 +977,8 @@ On every status change the server sends `{"jsonrpc":"2.0","method":"notification
 `working` at creation, then the terminal status. The notification carries no related-task `_meta` (the spec says SHOULD
 NOT) and a client must not depend on it (`tasks/get` is the truth). When the original request carried
 `_meta.progressToken`, the server forwards `notifications/progress` for it while an honest fraction exists (single
-transients; the tolerance pool and the report/verify builds do not report one) with the related-task `_meta`; no fake
-progress is sent.
+transients; the tolerance and fmea pools and the report/verify builds do not report one) with the related-task `_meta`;
+no fake progress is sent.
 
 **Errors.** `-32601` a task on a tool without `"optional"` (`get_circuit` and every other short call; the spec's MUST);
 `-32602` a malformed `task` or `ttl`, an unknown or malformed `taskId` (get/result/cancel), a cancel of a terminal task,
@@ -997,21 +997,22 @@ workers): a long run does not outlive `bspice mcp`.
 
 **What a task reads and writes.** A task is a snapshot: at creation it gets a copy of the open document (and path,
 no_save, scratch) and runs its tool on a headless session of its own; it never touches the session's open document and
-never writes it (none of the seven optional tools would in a plain call). It writes the session's last result only when
+never writes it (none of the eight optional tools would in a plain call). It writes the session's last result only when
 the plain call would (`simulate`, `run_analysis`, `temp_sweep`), only when it completes, only while the open document is
 still the one it read, and only when its run ended after the session's own last result: a plain run that finished later
 is not replaced by an older task result, and two tasks install in the order their runs ended. A stale completion is
 returned by `tasks/result` but not installed. `get_report` and `get_derating` write their `out` HTML file as the plain
-call does.
+call does. `fmea` writes no session result in a plain call (it runs every analysis on a copy of the circuit and keeps
+nothing on the session), so a task writes none either: its report lives on the task until its ttl.
 
 **Cancellation.** A cancelled single transient stops at the engine's next progress tick (`run_state` owner of the
-task's worker thread). The tolerance pool, `temp_sweep`, the report and verify builds expose only a process-wide stop
-today, and so does an accurate (vendor-model) `simulate` / `run_analysis`: its ngspice path opens a job scope of its own
-inside the task's, so the per-task ngspice group cancel cannot reach it, and it stops only through the process-wide
-ngspice cancel. That stop is used only when no other task is working, so cancelling one task never kills another task's
-run. With another task working, such a tool finishes its batch in the background (its status is already `cancelled` and
-the late result is dropped); a lone one is stopped at once. Either way `tasks/get` shows `cancelled` immediately and
-never changes.
+task's worker thread). The tolerance and fmea pools, `temp_sweep`, the report and verify builds expose only a
+process-wide stop today, and so does an accurate (vendor-model) `simulate` / `run_analysis`: its ngspice path opens a
+job scope of its own inside the task's, so the per-task ngspice group cancel cannot reach it, and it stops only through
+the process-wide ngspice cancel. That stop is used only when no other task is working, so cancelling one task never
+kills another task's run. With another task working, such a tool finishes its batch in the background (its status is
+already `cancelled` and the late result is dropped); a lone one is stopped at once. Either way `tasks/get` shows
+`cancelled` immediately and never changes.
 
 **App mode.** A task always runs headless on a snapshot, so while the BetterSPICE window is reachable a task-augmented
 call is refused with `-32603` naming the tool: call it plainly and the user sees the run in the window. Without the app

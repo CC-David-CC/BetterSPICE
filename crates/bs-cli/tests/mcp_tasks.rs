@@ -27,10 +27,11 @@
 //!   these tests do not assert the modern era.
 //!
 //! `tools/list` marks the tools that may be task-augmented with `execution.taskSupport: "optional"`. Exactly these
-//! seven: `get_derating`, `get_report`, `run_analysis`, `simulate`, `temp_sweep`, `tolerance`, `verify_circuit` (the
-//! tools that can run long: a transient, a Monte Carlo, a multi-corner sweep, an ngspice comparison, a report or a
-//! derating that runs its own analyses). Every other tool carries no `execution` object or `taskSupport: "forbidden"`;
-//! none is `"required"` (an old client that never sends `task` keeps working; the spec forbids asking it for a task).
+//! eight: `fmea`, `get_derating`, `get_report`, `run_analysis`, `simulate`, `temp_sweep`, `tolerance`, `verify_circuit`
+//! (the tools that can run long: a transient, a Monte Carlo, a multi-corner sweep, a single-fault failure analysis of up
+//! to 2,000 runs, an ngspice comparison, a report or a derating that runs its own analyses). Every other tool carries no
+//! `execution` object or `taskSupport: "forbidden"`; none is `"required"` (an old client that never sends `task` keeps
+//! working; the spec forbids asking it for a task).
 //!
 //! ## 2. Creating a task (`tools/call` with `params.task`)
 //!
@@ -145,7 +146,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// The tools `tools/list` must mark `execution.taskSupport: "optional"`, and no others (see the contract, section 1).
-const OPTIONAL_TOOLS: [&str; 7] = ["get_derating", "get_report", "run_analysis", "simulate", "temp_sweep", "tolerance", "verify_circuit"];
+const OPTIONAL_TOOLS: [&str; 8] = ["fmea", "get_derating", "get_report", "run_analysis", "simulate", "temp_sweep", "tolerance", "verify_circuit"];
 /// Largest ttl the server may grant (1 hour), from the contract.
 const MAX_TTL_MS: u64 = 3_600_000;
 /// A plain run of [`long_args`] must take at least this long, or the case cannot tell a background task from a blocking
@@ -888,5 +889,120 @@ fn a_task_finishing_during_a_plain_run_does_not_replace_its_newer_result() {
     let reply = m.rpc("tasks/result", json!({"taskId": id}));
     assert!(reply.get("error").is_none(), "the completed task still answers tasks/result: {reply}");
     assert!(reply["result"]["content"].is_array(), "the completed task returns its stored result: {reply}");
+    m.finish();
+}
+
+/// 9. `fmea` may run as a task (M1b): the CreateTaskResult answers long before the analysis ends, `tasks/result` is
+///    the plain call's answer (the same rows and summary, with the related-task `_meta`), a working `fmea` task
+///    cancels and stays cancelled, and neither the plain call nor the task writes a session result (`fmea` keeps
+///    nothing on the session: a plain `get_measurements` still says there is no result after both).
+#[test]
+fn an_fmea_task_is_the_plain_call_and_writes_no_session_result() {
+    let _serial = serial();
+    let mut m = Mcp::start("fmea");
+    // The bs-engine failure fixture (10 V into R1/R2, OUT at the junction): its own file, never changed. It has no
+    // transient source, so `tran` is a 250 ms simulated run per fault; the nominal and six R1/R2 fault runs end in
+    // seconds in the dev profile, which is long enough for the task to answer first and to be cancelled while it
+    // works. The measurement makes every row judge a limit (severity 1/2), not only the structural data.
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../bs-engine/tests/fixtures/failure/divider.bsc");
+    assert!(fixture.is_file(), "the fmea fixture is missing at {}: the case cannot run", fixture.display());
+    let args = json!({
+        "path": fixture.to_string_lossy(),
+        "analysis": "tran",
+        "stop": "250m",
+        "maxStep": "1u",
+        "measurements": [{"name": "Vout", "kind": "final", "signal": "V(OUT)", "min": 4.9, "max": 5.1}],
+    });
+
+    let plain_start = Instant::now();
+    let plain = m.result("tools/call", json!({"name": "fmea", "arguments": args.clone()}));
+    let plain_time = plain_start.elapsed();
+    assert!(plain.get("isError").is_none(), "the plain fmea call failed: {plain}");
+    let plain_data = data_object(&plain);
+    assert_eq!(plain_data["analysis"], "tran", "the plain call ran the tran analysis: {plain_data}");
+    assert_eq!(plain_data["faultsPlanned"], 6, "the fixture's six R1/R2 fault rows: {plain_data}");
+    let plain_rows = plain_data["rows"].as_array().unwrap_or_else(|| panic!("the plain fmea call returned no `rows`: {plain_data}"));
+    assert_eq!(plain_rows.len(), 6, "one row per fault: {plain_data}");
+    assert!(
+        plain_time >= MIN_RUN,
+        "the fmea workload runs in {plain_time:?}, under MIN_RUN {MIN_RUN:?}: a blocking call and a background task cannot be told apart. Raise the stop time."
+    );
+
+    // the same call as a task answers at once with a CreateTaskResult
+    let create_start = Instant::now();
+    let reply = m.rpc("tools/call", json!({"name": "fmea", "arguments": args.clone(), "task": {"ttl": 60000}}));
+    let create_time = create_start.elapsed();
+    assert!(reply.get("error").is_none(), "the task-augmented fmea call was refused: {reply}");
+    let result = reply.get("result").unwrap_or_else(|| panic!("the task-augmented call has no result: {reply}"));
+    assert!(result.get("content").is_none(), "a task-augmented call must answer with a CreateTaskResult, not the tool result: {reply}");
+    let task = result.get("task").unwrap_or_else(|| panic!("no CreateTaskResult: the result has no `task` object: {reply}")).clone();
+    check_task(&task, "CreateTaskResult");
+    assert_eq!(task["status"], "working", "a fmea task is working: {task}");
+    assert_eq!(task["ttl"], 60000, "the granted ttl is the requested 60000 ms: {task}");
+    assert!(
+        create_time * 3 < plain_time && create_time < Duration::from_secs(2),
+        "the CreateTaskResult took {create_time:?} while the plain fmea run takes {plain_time:?}: the call had to answer long before the work ends"
+    );
+    let id = task["taskId"].as_str().unwrap().to_string();
+
+    let seen = m.wait_status(&id, &["completed"], LIMIT);
+    assert_eq!(seen.last().unwrap()["status"], "completed", "the fmea task completes: {seen:?}");
+
+    // tasks/result is the plain call's answer: same analysis, faults, rows and summary (the measured numbers included).
+    // `estimate` is compared below without its two measured wall times (`nominalRunSec`, `totalSec`), which differ run
+    // to run; its other fields (parts, faults, runs, maxParallelRuns) are deterministic and must match.
+    let reply = m.rpc("tasks/result", json!({"taskId": id}));
+    assert!(reply.get("error").is_none(), "tasks/result of the fmea task failed: {reply}");
+    let got = reply["result"].clone();
+    let meta = got.get("_meta").unwrap_or_else(|| panic!("tasks/result carries no `_meta` (the related-task metadata): {got}"));
+    assert_eq!(meta["io.modelcontextprotocol/related-task"]["taskId"], id, "the related-task metadata names the task: {meta}");
+    let task_data = data_object(&without_meta(got));
+    assert_eq!(task_data["analysis"], plain_data["analysis"], "the task ran the plain call's analysis: {task_data}");
+    assert_eq!(task_data["faultsPlanned"], plain_data["faultsPlanned"], "the task planned the plain call's faults: {task_data}");
+    assert_eq!(task_data["faultsRun"], plain_data["faultsRun"], "the task ran the plain call's faults: {task_data}");
+    assert_eq!(task_data["rows"], plain_data["rows"], "the task's rows are the plain call's rows (the same faults, values and severity)");
+    assert_eq!(task_data["summary"], plain_data["summary"], "the task's summary is the plain call's summary");
+    assert_eq!(task_data["nominal"], plain_data["nominal"], "the task's nominal measurements are the plain call's");
+    // the deterministic estimate fields are the plain call's too; only the two measured wall times are left out
+    let estimate_of = |data: &Value| {
+        let mut e = data["estimate"].clone();
+        let o = e.as_object_mut().unwrap_or_else(|| panic!("the fmea answer has no `estimate` object: {data}"));
+        for measured in ["nominalRunSec", "totalSec"] {
+            assert!(o.remove(measured).is_some(), "the fmea estimate carries no measured wall time `{measured}`: {data}");
+        }
+        e
+    };
+    assert_eq!(
+        estimate_of(&task_data),
+        estimate_of(&plain_data),
+        "the task's estimate is the plain call's apart from the two measured wall times"
+    );
+
+    // a completed fmea task cannot be cancelled (terminal), like every other task
+    let (code, message) = m.error("tasks/cancel", json!({"taskId": id}));
+    assert_eq!(code, -32602, "cancel of the completed fmea task is -32602: {message}");
+    assert_eq!(m.status(&id), "completed", "the refused cancel keeps the completed fmea task");
+
+    // fmea writes no session result in a plain call and a task writes none either: the session still has no last result
+    let none = m.result("tools/call", json!({"name": "get_measurements", "arguments": {}}));
+    assert_eq!(none["isError"], true, "fmea writes no session result, so get_measurements still has none after both calls: {none}");
+    let text = none["content"][0]["text"].as_str().unwrap_or_default();
+    assert!(text.contains("No simulation results yet"), "get_measurements still says no result was written: {text}");
+
+    // a working fmea task cancels: fmea runs on the tolerance pool, so cancellation follows the tolerance rule; the
+    // task is cancelled before the run would have ended and stays cancelled afterwards
+    let second = m.create_task("fmea", args.clone(), json!({}));
+    let second_id = second["taskId"].as_str().unwrap().to_string();
+    assert_ne!(second_id, id, "two tasks have two ids");
+    assert_eq!(m.status(&second_id), "working", "the second fmea task works before it is cancelled");
+    let cancelled = m.result("tasks/cancel", json!({"taskId": second_id}));
+    assert_eq!(cancelled["task"]["status"], "cancelled", "a working fmea task is cancelled: {cancelled}");
+    assert_eq!(m.status(&second_id), "cancelled", "a cancelled fmea task stays cancelled");
+    std::thread::sleep(plain_time + Duration::from_millis(300));
+    assert_eq!(
+        m.status(&second_id),
+        "cancelled",
+        "a cancelled fmea task must not become `completed` when its work would have finished ({plain_time:?} after it started)"
+    );
     m.finish();
 }

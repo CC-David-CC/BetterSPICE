@@ -207,10 +207,11 @@ pub const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel"
 const LOCAL_WITH_DOC: &[&str] = &["get_report", "verify_circuit", "get_derating", "fmea", "export_faust"];
 
 /// Tools that may run as an MCP task (`tools/call` with `params.task`): the calls that can take seconds or minutes (a
-/// transient, a Monte Carlo, a multi-corner sweep, a report or derating that runs its own analyses, an ngspice
-/// comparison). `tools/list` marks exactly these `execution.taskSupport: "optional"`. The short tools (edits, reads,
-/// the catalog) stay plain calls: absent means `"forbidden"`, the spec's default.
-pub const TASK_OPTIONAL: &[&str] = &["get_derating", "get_report", "run_analysis", "simulate", "temp_sweep", "tolerance", "verify_circuit"];
+/// transient, a Monte Carlo, a multi-corner sweep, a report or derating that runs its own analyses, a single-fault
+/// failure analysis of up to 2,000 runs, an ngspice comparison). `tools/list` marks exactly these
+/// `execution.taskSupport: "optional"`. The short tools (edits, reads, the catalog) stay plain calls: absent means
+/// `"forbidden"`, the spec's default.
+pub const TASK_OPTIONAL: &[&str] = &["fmea", "get_derating", "get_report", "run_analysis", "simulate", "temp_sweep", "tolerance", "verify_circuit"];
 
 // ---------------------------------------------------------------- app connection
 
@@ -2445,16 +2446,16 @@ pub fn data_text(s: &str) -> &str {
 //   the oldest dropped first, so the table and the retained results stay bounded (F3);
 // - a task is a snapshot: at creation it gets a copy of the open document, path, no_save and scratch, runs its tool on
 //   a `Headless` of its own and never touches `Session`. It never writes the session's open document. It writes the
-//   session's last result only when the plain call would (`simulate`, `run_analysis`, `temp_sweep`), only when it
-//   completes, only while the document is still the one it read (`Headless::doc_gen`) and only when its run ended after
-//   the session's own last result (`LAST_WRITE_SEQ`, so a task finishing during a plain run never replaces the newer
-//   plain result); the loop installs it (F4);
+//   session's last result only when the plain call would (`simulate`, `run_analysis`, `temp_sweep`; `fmea` writes none
+//   at all), only when it completes, only while the document is still the one it read (`Headless::doc_gen`) and only
+//   when its run ended after the session's own last result (`LAST_WRITE_SEQ`, so a task finishing during a plain run
+//   never replaces the newer plain result); the loop installs it (F4);
 // - the worker's whole run is inside `catch_unwind`: a panic in a tool fails the task with a `statusMessage` and
 //   answers the blocked `tasks/result` instead of leaving it `working` for ever (F2);
 // - cancellation: the task becomes `cancelled` before the reply and stays so; the worker is asked to stop where the
-//   engine has a stop (run_state owner, ngspice group, the process-wide batch stop the tolerance pool/temp_sweep/
-//   report/verify builds expose today). Where only a between-runs check exists, the status is already terminal and the
-//   late result is dropped;
+//   engine has a stop (run_state owner, ngspice group, the process-wide batch stop the tolerance/fmea pools and the
+//   temp_sweep/report/verify builds expose today). Where only a between-runs check exists, the status is already
+//   terminal and the late result is dropped;
 // - progress is forwarded only when the original request carried `_meta.progressToken`, and only from the engine's
 //   honest fraction (`run_state::progress_of`, a single transient); no fake progress;
 // - traffic is logged on stderr only (stdout carries JSON-RPC and nothing else): creation, completion, cancel, expiry,
@@ -2712,10 +2713,10 @@ fn result_with_task_meta(task_id: &str, mut result: Value) -> Value {
 }
 
 /// Ask the work of a cancelled (or expired working) task to stop. Every call is idempotent. The per-run stops are
-/// always used (`run_state` owner of the worker thread, an ngspice job group). The tolerance pool, the report and the
-/// verify builds expose only a process-wide stop today (`bs-engine`/`bs-verify`): it is used only while no other task
-/// is working (`alone`), so cancelling one task never kills another task's run; when other tasks work, those tools
-/// finish their batch in the background and the late result is dropped (the status is already terminal).
+/// always used (`run_state` owner of the worker thread, an ngspice job group). The tolerance and fmea pools, the
+/// report and the verify builds expose only a process-wide stop today (`bs-engine`/`bs-verify`): it is used only while
+/// no other task is working (`alone`), so cancelling one task never kills another task's run; when other tasks work,
+/// those tools finish their batch in the background and the late result is dropped (the status is already terminal).
 fn stop_task_work(tool: &str, owner: u64, group: u64, cancel: &Arc<AtomicBool>, alone: bool) {
     cancel.store(true, Ordering::SeqCst);
     bs_engine::analysis::run_state::cancel_of(owner);
@@ -2724,8 +2725,8 @@ fn stop_task_work(tool: &str, owner: u64, group: u64, cancel: &Arc<AtomicBool>, 
         return;
     }
     match tool {
-        // the pools and the report / verify builds: a process-wide stop of their runs
-        "tolerance" | "temp_sweep" | "get_report" | "verify_circuit" => {
+        // the pools (tolerance and fmea share `threads::map_n`) and the report / verify builds: a process-wide stop
+        "tolerance" | "temp_sweep" | "get_report" | "verify_circuit" | "fmea" => {
             bs_engine::analysis::run_state::cancel();
             bs_ngspice::cancel();
         }
