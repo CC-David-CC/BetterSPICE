@@ -5,6 +5,7 @@
 //! - `save_file({ text, path?, suggestedName?, filters? }) -> path | null` (no `path`: shows Save dialog)
 //! - `save_bytes({ base64, suggestedName?, filters?, title? }) -> path | null` (binary files such as PNG, always the Save dialog)
 //! - `read_text({ path }) -> string`, `write_text({ path, text })`
+//! - `read_sheet_text({ circuit, file }) -> string`, `write_sheet_text({ circuit, file, text })`: a module file (a sheet's `file`), only inside the folder of `circuit`, links resolved
 //! - `simulate({ json | doc, analysis, params, path? }) -> result` (bs-engine, or ngspice with vendor models via
 //!   accurate.rs, same result shape; worker thread; rejects with Diag[])
 //! - `simulate_progress({ id? })`, `simulate_cancel({ id? })` (`id`: the `params.runId` of one run: only its progress, only it stopped), `simulate_cancel_group({ group })` (the runs with that `params.runGroup`)
@@ -202,6 +203,8 @@ pub fn run() {
             commands::save_bytes,
             commands::read_text,
             commands::write_text,
+            commands::read_sheet_text,
+            commands::write_sheet_text,
             commands::simulate,
             commands::simulate_progress,
             commands::simulate_cancel,

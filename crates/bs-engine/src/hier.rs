@@ -246,9 +246,10 @@ pub const MAX_SHEET_LOADS: usize = 10_000;
 /// Largest sheet file read, in bytes (the same 64 MB limit as every circuit file the app and `bspice` open).
 pub const MAX_SHEET_BYTES: u64 = 64 * 1024 * 1024;
 
-/// A sheet `file` is a path relative to the parent file's folder: plain names, `.` and `..` (a sibling folder). A path
-/// with a root, a drive or a share (`/x`, `\x`, `C:x`, `C:\x`, `\\host\x`) is refused on every system, so a circuit
-/// reads the same files wherever it is opened.
+/// A sheet `file` is a path relative to the parent file's folder: plain names, `.` and `..`. A path with a root, a
+/// drive or a share (`/x`, `\x`, `C:x`, `C:\x`, `\\host\x`) is refused on every system, so a circuit reads the same
+/// files wherever it is opened. This is only the form of the path: where it leads is checked by
+/// [`sheet_path_inside`], which every read and write of a sheet file goes through.
 pub fn sheet_file_is_relative(file: &str) -> bool {
     let b = file.as_bytes();
     if file.is_empty() || b[0] == b'/' || b[0] == b'\\' || (b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic()) {
@@ -257,6 +258,62 @@ pub fn sheet_file_is_relative(file: &str) -> bool {
     std::path::Path::new(file).components().all(|c| {
         matches!(c, std::path::Component::Normal(_) | std::path::Component::CurDir | std::path::Component::ParentDir)
     })
+}
+
+/// `p` with `.` and `x/..` folded away (no file system access; a `..` that has nothing to remove stays).
+fn fold_path(p: &std::path::Path) -> std::path::PathBuf {
+    use std::path::Component;
+    let mut out = std::path::PathBuf::new();
+    for c in p.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !out.pop() {
+                    out.push("..");
+                }
+            }
+            c => out.push(c.as_os_str()),
+        }
+    }
+    out
+}
+
+/// Where the sheet file `path` really is, if it lies inside the folder `root` of the circuit that was opened (a
+/// subfolder is fine), else why not. Checked twice: by name (`..` folded, so `sub/../../x.bsc` is out), then on the
+/// file system with links followed: the deepest part of `path` that exists is made canonical, so a folder or a file
+/// inside `root` that is a link to somewhere else is out, and so is a link that points nowhere. The returned path is
+/// the canonical one: read or write that, not `path`. Used for every read and write of a sheet file (the engine's
+/// loader here, and the desktop commands that open and save modules).
+pub fn sheet_path_inside(root: &std::path::Path, path: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let abs = |p: &std::path::Path| std::path::absolute(p).map(|a| fold_path(&a)).map_err(|e| e.to_string());
+    let (root_abs, path_abs) = (abs(root)?, abs(path)?);
+    if !path_abs.starts_with(&root_abs) {
+        return Err("it is outside the circuit's folder".into());
+    }
+    let root_real = std::fs::canonicalize(root).map_err(|e| format!("the circuit's folder cannot be read ({e})"))?;
+    // the deepest part that exists, then the names below it that do not exist yet (a file about to be written)
+    let mut here = path_abs.clone();
+    let mut tail: Vec<std::ffi::OsString> = Vec::new();
+    loop {
+        match std::fs::symlink_metadata(&here) {
+            Ok(_) => break,
+            Err(_) => {
+                let (Some(name), Some(parent)) = (here.file_name().map(|n| n.to_os_string()), here.parent().map(|p| p.to_path_buf())) else {
+                    return Err("it cannot be resolved".into());
+                };
+                tail.push(name);
+                here = parent;
+            }
+        }
+    }
+    let mut real = std::fs::canonicalize(&here).map_err(|_| "it is a link that leads nowhere".to_string())?;
+    for n in tail.iter().rev() {
+        real.push(n);
+    }
+    if !real.starts_with(&root_real) {
+        return Err("it is outside the circuit's folder (a link leads out of it)".into());
+    }
+    Ok(real)
 }
 
 /// Read one sheet file: a regular file of at most [`MAX_SHEET_BYTES`], read with that bound (a size the file system
@@ -282,14 +339,15 @@ fn read_sheet(path: &std::path::Path) -> Result<String, String> {
 /// Load every sheet `file` (relative to `base`) into its `doc`, recursively. A sheet file that is already open
 /// further up (a sheet naming its own file, or two files naming each other) gets one clear error and is not read again;
 /// the depth is limited to 16 levels and the whole tree to `MAX_SHEET_LOADS` file reads. A `file` that is not relative
-/// ([`sheet_file_is_relative`]) or is larger than [`MAX_SHEET_BYTES`] gets an error and is not read.
+/// ([`sheet_file_is_relative`]), that leads outside `base`, the folder of the circuit that was opened, by name or through
+/// a link ([`sheet_path_inside`]), or that is larger than [`MAX_SHEET_BYTES`] gets an error and is not read.
 pub fn resolve_sheet_files(f: &mut BscFile, base: &std::path::Path, depth: usize) -> Vec<Diag> {
     let mut stack = Vec::new();
     let mut loads = 0usize;
-    resolve_sheets(f, base, depth, &mut stack, &mut loads)
+    resolve_sheets(f, base, base, depth, &mut stack, &mut loads)
 }
 
-fn resolve_sheets(f: &mut BscFile, base: &std::path::Path, depth: usize, stack: &mut Vec<std::path::PathBuf>, loads: &mut usize) -> Vec<Diag> {
+fn resolve_sheets(f: &mut BscFile, root: &std::path::Path, base: &std::path::Path, depth: usize, stack: &mut Vec<std::path::PathBuf>, loads: &mut usize) -> Vec<Diag> {
     let mut diags = Vec::new();
     for sh in f.sheets.iter_mut() {
         let mut child_base = base.to_path_buf();
@@ -299,17 +357,31 @@ fn resolve_sheets(f: &mut BscFile, base: &std::path::Path, depth: usize, stack: 
             if !sheet_file_is_relative(&file) {
                 diags.push(Diag::error(
                     codes::E_MODEL,
-                    format!("Sheet {} ({}) refers to {file}, a path with a drive, share or root. A sheet file is named relative to the parent file's folder, and this one is not read.", sh.id, sh.name),
-                    format!("Put the file next to the parent file (or in a folder beside it) and give sheet {} a relative path such as stage.bsc or ../blocks/stage.bsc.", sh.id),
+                    format!("Sheet {} ({}) refers to {file}, a path with a drive, share or root. A sheet file is read only from inside the folder of the circuit that was opened, and this one is not read.", sh.id, sh.name),
+                    format!("Put the file in the circuit's folder or a folder inside it, and give sheet {} a relative path such as stage.bsc or blocks/stage.bsc.", sh.id),
                 ));
                 continue;
             }
-            let path = base.join(&file);
-            if let Some(p) = path.parent() {
+            let joined = base.join(&file);
+            // a file outside the folder of the circuit that was opened is never read, and never the folder its
+            // embedded sheet's own sheets are read from
+            let inside = sheet_path_inside(root, &joined);
+            if let (Ok(_), Some(p)) = (&inside, joined.parent()) {
                 child_base = p.to_path_buf();
             }
             if sh.doc.is_none() {
-                let key = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+                let path = match inside {
+                    Ok(p) => p,
+                    Err(why) => {
+                        diags.push(Diag::error(
+                            codes::E_MODEL,
+                            format!("Sheet {} ({}) refers to {file}, and {why}. A sheet file is read only from inside the folder of the circuit that was opened, and this one is not read.", sh.id, sh.name),
+                            format!("Put the file in the circuit's folder or a folder inside it, and give sheet {} a path such as stage.bsc or blocks/stage.bsc.", sh.id),
+                        ));
+                        continue;
+                    }
+                };
+                let key = path.clone();
                 if stack.contains(&key) {
                     diags.push(Diag::error(
                         codes::E_MODEL,
@@ -349,7 +421,7 @@ fn resolve_sheets(f: &mut BscFile, base: &std::path::Path, depth: usize, stack: 
                 if let Some(k) = canon {
                     stack.push(k);
                 }
-                diags.extend(resolve_sheets(doc, &child_base, depth + 1, stack, loads));
+                diags.extend(resolve_sheets(doc, root, &child_base, depth + 1, stack, loads));
                 if pushed {
                     stack.pop();
                 }

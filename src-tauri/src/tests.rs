@@ -122,6 +122,50 @@ fn read_and_write_text_touch_only_the_apps_own_kinds_of_file() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// Module files (a sheet's `file`) are read and written only inside the folder of their circuit: a path with a root,
+/// one that climbs out with `..`, and one through a link are refused before any read or write.
+#[test]
+fn module_files_are_read_and_written_only_inside_the_circuit_folder() {
+    let a = app();
+    let h = a.handle().clone();
+    let root = tmp("sheetfiles");
+    let (top, other) = (root.join("top"), root.join("elsewhere"));
+    std::fs::create_dir_all(top.join("sub")).unwrap();
+    std::fs::create_dir_all(&other).unwrap();
+    let circuit = s(&top.join("top.bsc"));
+    std::fs::write(top.join("sub").join("m.bsc"), RC).unwrap();
+    std::fs::write(root.join("outside.bsc"), "outside").unwrap();
+    std::fs::write(other.join("o.bsc"), "other").unwrap();
+    // inside: read, write, and a new file in a subfolder
+    assert_eq!(block(commands::read_sheet_text(circuit.clone(), "sub/m.bsc".into())).unwrap(), RC);
+    block(commands::write_sheet_text(h.clone(), circuit.clone(), "sub/m.bsc".into(), "{}".into())).unwrap();
+    block(commands::write_sheet_text(h.clone(), circuit.clone(), "sub/new.bsc".into(), RC.into())).unwrap();
+    assert_eq!(std::fs::read_to_string(top.join("sub").join("new.bsc")).unwrap(), RC);
+    // out: climbing, an absolute path, and a link
+    let abs = s(&root.join("outside.bsc"));
+    let mut bad = vec!["../outside.bsc".to_string(), "../../outside.bsc".into(), "sub/../../outside.bsc".into(), "../elsewhere/o.bsc".into(), abs];
+    let link = top.join("linked");
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(&other, &link).is_ok();
+    #[cfg(windows)]
+    let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(&other).output().map(|o| o.status.success()).unwrap_or(false);
+    #[cfg(not(any(unix, windows)))]
+    let made = false;
+    assert!(made, "the test could not make a link");
+    bad.push("linked/o.bsc".into());
+    bad.push("linked/new.bsc".into());
+    for f in &bad {
+        assert!(block(commands::read_sheet_text(circuit.clone(), f.clone())).is_err(), "{f} was read");
+        assert!(block(commands::write_sheet_text(h.clone(), circuit.clone(), f.clone(), "x".into())).is_err(), "{f} was written");
+    }
+    let _ = std::fs::remove_dir(&link);
+    let _ = std::fs::remove_file(&link);
+    assert_eq!(std::fs::read_to_string(root.join("outside.bsc")).unwrap(), "outside");
+    assert_eq!(std::fs::read_to_string(other.join("o.bsc")).unwrap(), "other");
+    assert!(!other.join("new.bsc").exists(), "a file was written through the link");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn read_text_refuses_huge_files_quickly() {
     let d = tmp("huge");

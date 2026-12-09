@@ -14,7 +14,7 @@ import { buildTopology, type Topology } from '../engine/topology';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { openFile, saveFile, isDesktop } from './file';
-import { readText } from '../agent/desktop';
+import { readSheetText } from '../agent/desktop';
 import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds, groundDomains, freeDomain, isBlankSubckt, graphicId } from './docops';
 import { showToast } from '../state/ui';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
@@ -2740,7 +2740,7 @@ C.setSheetReader(isDesktop() ? (file: string) => readSheetFile(C.filePath.peek()
  *  before any read (C.sheetFilePath), as in the engine. */
 function readSheetFile(fp: string | null, file: string): Promise<string> {
   const at = C.sheetFilePath(fp, file);
-  return at === null ? Promise.reject(new Error(`${file} is not a path relative to the circuit's folder`)) : readText(at);
+  return at === null || !fp ? Promise.reject(new Error(`${file} is not inside the circuit's folder`)) : readSheetText(fp, file);
 }
 async function openSheetById(id: string) {
   const fp = C.filePath.peek();

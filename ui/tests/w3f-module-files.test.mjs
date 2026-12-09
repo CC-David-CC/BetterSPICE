@@ -23,6 +23,8 @@ globalThis.__TAURI_INTERNALS__ = {
   async invoke(cmd, a) {
     if (cmd === 'read_text') { if (!files.has(a.path)) throw new Error('not found: ' + a.path); return files.get(a.path); }
     if (cmd === 'save_file') { const p = a.path ?? dialogPath; files.set(p, a.text); writes.push(p); return p; }
+    if (cmd === 'read_sheet_text') { const p = a.circuit.replace(/[\/][^\/]*$/, '') + '/' + a.file; if (!files.has(p)) throw new Error('not found: ' + p); return files.get(p); }
+    if (cmd === 'write_sheet_text') { const p = a.circuit.replace(/[\/][^\/]*$/, '') + '/' + a.file; files.set(p, a.text); writes.push(p); return null; }
     if (cmd === 'write_text') { files.set(a.path, a.text); writes.push(a.path); return null; }
     return null;
   },
@@ -45,7 +47,7 @@ const top = file => ({ bsc: 1, name: 'top', parts: [], wires: [], labels: [], pr
 const r1 = text => JSON.parse(text).parts[0].p.r;
 
 function open(dir, d) {
-  C.setSheetReader(f => D.readText(C.sheetFilePath(`${dir}/top.bsc`, f)));
+  C.setSheetReader(f => D.readSheetText(`${dir}/top.bsc`, f));
   assert.equal(C.openDoc(d, `${dir}/top.bsc`), true);
 }
 

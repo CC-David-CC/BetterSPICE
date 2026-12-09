@@ -1534,7 +1534,8 @@ edits the same document you see, with the same operations as your own clicks.
   copy, because a dropped file brings no path: when it has sheet files, a notice names **File > Open**,
   which finds them. Sheets kept in files of their own are read, every level, as the circuit opens, so the live view and
   Simulate run them without opening each one first. A sheet file that cannot be read, or that holds its own circuit, is
-  named in Diagnostics.
+  named in Diagnostics. A sheet file is read and saved only inside the circuit's own folder or a folder in it: a path that
+  leaves that folder (with `..`, a drive, or a link) is refused and named in Diagnostics.
 - **Autosave:** every circuit with unsaved edits is copied (browser storage) a moment after each change. If the
   window closes or reloads before you save, the next start reopens those circuits in their own tabs, marked
   unsaved, with a note. Saving or closing a circuit drops its copy. In a browser, leaving the page with unsaved

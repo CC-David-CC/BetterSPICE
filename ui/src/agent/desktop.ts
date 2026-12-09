@@ -45,6 +45,9 @@ export const saveBytes = async (base64: string, suggestedName?: string, filters?
   remember(await call<string | null>('save_bytes', { base64, suggestedName, filters, title, directory: await startDir() }));
 export const readText = (path: string) => call<string>('read_text', { path });
 export const writeText = (path: string, text: string) => call<void>('write_text', { path, text });
+/** A module file (a sheet's file) of the circuit at `circuit`: read and written only inside that circuit's folder, links resolved. */
+export const readSheetText = (circuit: string, file: string) => call<string>('read_sheet_text', { circuit, file });
+export const writeSheetText = (circuit: string, file: string, text: string) => call<void>('write_sheet_text', { circuit, file, text });
 export const listExamples = () => call<ExampleInfo[]>('list_examples');
 
 /** Native engine on a worker thread. analysis: op | tran | ac | dc. Rejects with Diag[] (engine diagnostics). */

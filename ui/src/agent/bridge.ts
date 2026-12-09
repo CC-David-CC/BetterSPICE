@@ -404,7 +404,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const at = p.path || (cur && /^([a-zA-Z]:|[\\/])/.test(cur) ? cur : undefined);
     const path = await D.saveFile(C.serialize(r), at, `${r.name || 'circuit'}.bsc`).catch((e: any) => { throw new RpcError(E_TOOL, String(e)); });
     if (!path) return { saved: false, reason: 'The user cancelled the Save dialog.' };
-    const kept = await C.writeSheetFiles(path, cur, sheets, { read: D.readText, write: (to, text) => D.writeText(to, text).catch((e: any) => { throw new RpcError(E_TOOL, `${path} was saved, but its module file ${to} was not (${e}). The circuit stays marked unsaved.`); }) });
+    const kept = await C.writeSheetFiles(path, cur, sheets, { read: (_to, circuit, file) => D.readSheetText(circuit, file), write: (to, text, circuit, file) => D.writeSheetText(circuit, file, text).catch((e: any) => { throw new RpcError(E_TOOL, `${path} was saved, but its module file ${to} was not (${e}). The circuit stays marked unsaved.`); }) });
     // a Save As copy never goes over another design's file of the same name
     if (kept.length) throw new RpcError(E_TOOL, `${path} was saved, but not its module files ${kept.join(', ')}: another file of that name is there. The circuit stays marked unsaved; save into another folder.`);
     C.markSaved(path, r, tab);

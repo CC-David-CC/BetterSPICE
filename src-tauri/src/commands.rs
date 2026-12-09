@@ -256,6 +256,35 @@ pub async fn write_text<R: tauri::Runtime>(app: tauri::AppHandle<R>, path: Strin
     write_text_file(&p, &text)
 }
 
+/// Where the module file `file` (a sheet's `file`, relative to the folder of the circuit at `circuit`) is, for reading or
+/// writing: the same rule as the engine's sheet loader (`bs_engine::hier::sheet_path_inside`). A path with a drive,
+/// share or root, one that climbs out of the circuit's folder, and one that leaves it through a link are refused here,
+/// before any read or write. The result is the canonical path.
+fn sheet_file_at(circuit: &str, file: &str) -> Result<std::path::PathBuf, String> {
+    if !bs_engine::hier::sheet_file_is_relative(file) {
+        return Err(format!("{file} is a path with a drive, share or root; a module file is named relative to the circuit's folder."));
+    }
+    let dir = std::path::Path::new(circuit).parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
+    bs_engine::hier::sheet_path_inside(dir, &dir.join(file)).map_err(|why| format!("{file}: {why}. A module file is read and saved only inside the folder of its circuit."))
+}
+
+/// Read the module file `file` of the circuit at `circuit` (see [`sheet_file_at`]).
+#[tauri::command]
+pub async fn read_sheet_text(circuit: String, file: String) -> Result<String, String> {
+    own_file(&file, &READABLE, "reads")?;
+    let at = sheet_file_at(&circuit, &file)?;
+    read_text_file(&at)
+}
+
+/// Write the module file `file` of the circuit at `circuit` (see [`sheet_file_at`]).
+#[tauri::command]
+pub async fn write_sheet_text<R: tauri::Runtime>(app: tauri::AppHandle<R>, circuit: String, file: String, text: String) -> Result<(), String> {
+    own_file(&file, &WRITABLE, "writes")?;
+    let at = sheet_file_at(&circuit, &file)?;
+    crate::watcher::note_own_write(&app, &at, &text);
+    write_text_file(&at, &text)
+}
+
 /// Run analysis `analysis` (`op` | `tran` | `ac` | `dc`) on a worker thread.
 /// The circuit is `json` (text) or `doc` (the editor's engine-input document as an object: flattened, tied
 /// package pins as labels). Circuits with vendor / accurate-only models (`p.model` + `p.lib` | `p.modelId`,

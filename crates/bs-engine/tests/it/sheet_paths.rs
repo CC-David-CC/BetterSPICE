@@ -1,6 +1,6 @@
 //! Where a sheet file may be read from. A sheet `file` names a circuit relative to its parent's folder
-//! (docs/ARCHITECTURE.md, the "Put the file next to the parent file" fix text): a plain name, or a path through `..`
-//! to a folder beside it. A path with a root, a drive or a share prefix is refused with an error and never read, and
+//! (docs/ARCHITECTURE.md): a plain name or a path into a subfolder. A path that leaves the circuit's folder (through
+//! `..` or a link) is refused too. A path with a root, a drive or a share prefix is refused with an error and never read, and
 //! a sheet file larger than the 64 MB circuit-file limit is not read either.
 
 use bs_engine::*;
@@ -53,19 +53,92 @@ fn a_sheet_file_next_to_the_parent_is_read() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// Owner decision of 5 Dec 2026: a sheet in a folder beside the parent's (`../elsewhere/stage.bsc`) stays allowed.
+/// A sheet file inside the circuit's folder (a subfolder, or `sub/..` folded back) is read.
 #[test]
-fn a_sheet_file_in_a_folder_beside_the_parent_is_read() {
-    let (root, top, _) = scratch("up", &["elsewhere"]);
-    for file in ["../elsewhere/stage.bsc", "..\\elsewhere\\stage.bsc", "./../elsewhere/stage.bsc"] {
-        if cfg!(not(windows)) && file.contains('\\') {
-            continue; // a backslash is a plain name character outside Windows
-        }
+fn a_sheet_file_in_a_subfolder_is_read() {
+    let (root, top, _) = scratch("sub", &[]);
+    std::fs::create_dir_all(top.join("sub")).unwrap();
+    std::fs::copy(fixture("stage.bsc"), top.join("sub").join("stage.bsc")).unwrap();
+    for file in ["sub/stage.bsc", "./sub/stage.bsc", "sub/../sub/stage.bsc"] {
         let mut f = parent_with(file);
         let d = hier::resolve_sheet_files(&mut f, &top, 0);
         assert!(!diag::has_errors(&d), "{file}: {d:#?}");
-        assert!(s2_loaded(&f), "the sheet {file} beside the parent folder was not loaded");
+        assert!(s2_loaded(&f), "the sheet {file} inside the folder was not loaded");
     }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A sheet file outside the circuit's folder is refused and never read, however it climbs out: the file exists there.
+#[test]
+fn a_sheet_file_outside_the_circuit_folder_is_refused() {
+    let (root, top, _) = scratch("up", &["elsewhere"]);
+    std::fs::copy(fixture("stage.bsc"), root.join("stage.bsc")).unwrap();
+    std::fs::create_dir_all(top.join("sub")).unwrap();
+    let mut cases = vec![
+        "../elsewhere/stage.bsc",
+        "./../elsewhere/stage.bsc",
+        "../stage.bsc",
+        "../../stage.bsc",
+        "../../../../../../../../../../../../stage.bsc",
+        "sub/../../stage.bsc",
+        "sub/../../elsewhere/stage.bsc",
+    ];
+    if cfg!(windows) {
+        cases.push("..\\elsewhere\\stage.bsc");
+        cases.push("sub\\..\\..\\stage.bsc");
+    }
+    for file in cases {
+        let mut f = parent_with(file);
+        let d = hier::resolve_sheet_files(&mut f, &top, 0);
+        assert!(!s2_loaded(&f), "the sheet {file} outside the circuit's folder was read");
+        assert!(s2_error(&d).is_some(), "no error for sheet file {file}: {d:#?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A module in a subfolder names its own sheets relative to that subfolder: back to the circuit's folder is fine,
+/// out of it is not.
+#[test]
+fn a_sheet_inside_a_subfolder_module_stays_inside_the_circuit_folder() {
+    let (root, top, _) = scratch("nest", &["elsewhere", "top"]);
+    std::fs::create_dir_all(top.join("sub")).unwrap();
+    let mid = |file: &str| std::fs::read_to_string(fixture("hier_flags.bsc")).unwrap().replace("\"file\": \"stage.bsc\"", &format!("\"file\": {}", serde_json::to_string(file).unwrap()));
+    // inside: sub/mid.bsc names ../stage.bsc, which is top/stage.bsc
+    std::fs::write(top.join("sub").join("mid.bsc"), mid("../stage.bsc")).unwrap();
+    let mut f = parent_with("sub/mid.bsc");
+    let d = hier::resolve_sheet_files(&mut f, &top, 0);
+    let inner = |f: &BscFile| sheet(f, "S2").and_then(|s| s.doc.as_deref()).map(s2_loaded).unwrap_or(false);
+    assert!(s2_loaded(&f) && inner(&f), "a nested sheet back in the circuit's folder was not read: {d:#?}");
+    // outside: sub/mid.bsc names ../../elsewhere/stage.bsc
+    std::fs::write(top.join("sub").join("mid.bsc"), mid("../../elsewhere/stage.bsc")).unwrap();
+    let mut f = parent_with("sub/mid.bsc");
+    let d = hier::resolve_sheet_files(&mut f, &top, 0);
+    assert!(s2_loaded(&f), "the module in the subfolder itself was not read");
+    assert!(!inner(&f), "a nested sheet outside the circuit's folder was read");
+    assert!(diag::has_errors(&d), "{d:#?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A folder inside the circuit's folder that is a link to a folder elsewhere does not let a sheet file out.
+#[test]
+fn a_link_out_of_the_circuit_folder_is_refused() {
+    let (root, top, other) = scratch("link", &["elsewhere"]);
+    let link = top.join("linked");
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(&other, &link).is_ok();
+    #[cfg(windows)]
+    let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(&other).output().map(|o| o.status.success()).unwrap_or(false);
+    #[cfg(not(any(unix, windows)))]
+    let made = false;
+    assert!(made, "the test could not make a link");
+    let mut f = parent_with("linked/stage.bsc");
+    let d = hier::resolve_sheet_files(&mut f, &top, 0);
+    // the link itself is removed first (a junction is removed with remove_dir, never through its target)
+    let _ = std::fs::remove_dir(&link);
+    let _ = std::fs::remove_file(&link);
+    assert!(!s2_loaded(&f), "a sheet file was read through a link that leaves the circuit's folder");
+    assert!(s2_error(&d).is_some(), "{d:#?}");
+    assert!(other.join("stage.bsc").exists(), "the target of the link was touched");
     let _ = std::fs::remove_dir_all(&root);
 }
 
