@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Cascade fixture: rated divider R1/R2 (10 V, 1 k + 1 k, OUT at the junction)",
+  "description": "Stage 2 (E3) closed form: R1 short puts 10 V across R2, 100 mW = 200 % of its 50 mW prated, so R2 smokes; its overstress mode (open) is applied and the final circuit reads V(OUT) = 10 V and I(V1) = 0. R2 short does the same to R1 (200 %), and the final circuit has the OUT net on ground and I(V1) = 0.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "prated": 0.05 },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 }, "prated": 0.05 },
+    { "id": "GND", "type": "gnd", "pins": [[12, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT", "at": [4, 4] },
+    { "name": "OUT", "at": [8, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] }
+  ]
+}

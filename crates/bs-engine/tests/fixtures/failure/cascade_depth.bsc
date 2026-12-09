@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Cascade fixture: a two-step chain (10 V, RS 1 k series, four rated shunts at X)",
+  "description": "Stage 2 (E3), a chain of two steps: nominal X = 0.76864 V with R2 100 ohm, R3 1 k, R4 1 k and R5 100 k to ground. The stage-1 fault R2 open raises X: R3 is 11.037 mW = 110.374 % of its 10 mW prated (step 1, open), then R4 is 24.752 mW = 123.759 % of its 20 mW (step 2, open), then nothing is over 100 % and the cascade stops. The final circuit reads X = 9.90099 V (R4 and R3 gone, only R5 left). With maxDepth 1 the cut leaves X = 4.97512 V after step 1 and names R4 in W_CASCADE_DEPTH.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "RS", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "prated": 1.0 },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 100 }, "prated": 0.01 },
+    { "id": "R3", "type": "res", "pins": [[12, 4], [12, 8]], "p": { "r": 1000 }, "prated": 0.01 },
+    { "id": "R4", "type": "res", "pins": [[16, 4], [16, 8]], "p": { "r": 1000 }, "prated": 0.02 },
+    { "id": "R5", "type": "res", "pins": [[20, 4], [20, 8]], "p": { "r": 100000 }, "prated": 0.1 },
+    { "id": "GND", "type": "gnd", "pins": [[24, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "X", "at": [4, 4] },
+    { "name": "X", "at": [8, 4] },
+    { "name": "X", "at": [12, 4] },
+    { "name": "X", "at": [16, 4] },
+    { "name": "X", "at": [20, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] },
+    { "name": "0", "at": [16, 8] },
+    { "name": "0", "at": [20, 8] },
+    { "name": "0", "at": [24, 8] }
+  ]
+}

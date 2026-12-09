@@ -249,7 +249,7 @@ fn headless_cases() -> Vec<(&'static str, Vec<&'static str>, i32, &'static str)>
         ("get_measurements", vec!["--file", "{rc}", "get-measurements"], 1, "call simulate first"),
         ("tolerance", vec!["--file", "{rc}", "tolerance", "tran", "--stop", "1m", "--max-step", "20u", "--runs", "5"], 0, "\"failedRuns\":0"),
         ("temp_sweep", vec!["--file", "{rc}", "temp-sweep", "op", "--temps", "-40,85"], 0, "\"temp\":85"),
-        ("fmea", vec!["--file", "{rc}", "fmea", "--analysis", "op", "--max-faults", "2"], 0, "\"faultsRun\":2"),
+        ("fmea", vec!["--file", "{rc}", "fmea", "--analysis", "op", "--max-faults", "2", "--max-depth", "1"], 0, "\"faultsRun\":2"),
         ("measure", vec!["--file", "{rc}", "measure"], 1, "No measurements"),
         ("get_waveform", vec!["--file", "{rc}", "get-waveform", "V(OUT)"], 1, "call simulate first"),
         ("get_diags", vec!["--file", "{rc}", "get-diags"], 0, "\"diags\""),

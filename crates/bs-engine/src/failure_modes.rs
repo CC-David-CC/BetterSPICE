@@ -132,6 +132,38 @@ pub struct FamilyModes {
     pub modes: Vec<ModeRow>,
 }
 
+/// The transforms an overstress entry may name: what a destroyed part becomes when the rating the run went over is
+/// exceeded (E3 stage 2, BRIEF-E3 section 3). A whole-part `short` is refused for a part with more than two pins, so a
+/// transistor always takes `pin_short`.
+pub const OVERSTRESS_MODES: &[&str] = &["open", "short", "pin_short"];
+
+/// The rating keys an overstress entry may name: exactly the keys `stress::derate` can report a `SMOKE` on (the keys
+/// `stress::limits` reads per kind), plus the polarised capacitor's derived `vreverse` margin.
+pub const OVERSTRESS_KEYS: &[&str] = &["prated", "vwork", "iwork", "ifmax", "vrmax", "vmax", "imax", "pmax", "vreverse"];
+
+/// One overstress entry: the transform a part takes when a rating the derating report finds it over is exceeded
+/// (E3 stage 2). The table's entries name one of [`OVERSTRESS_MODES`] and carry a source; a part's own
+/// `"overstress"` note uses the same shape and overrides the table for it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OverstressRow {
+    /// One of [`OVERSTRESS_MODES`].
+    pub mode: String,
+    /// `pin_short`: the two pin names to join ("c", "e" / "d", "s").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pins: Option<Vec<String>>,
+    /// Where the behaviour comes from, under the table's own-estimate rule. A part's own note needs none.
+    #[serde(default)]
+    pub source: String,
+}
+
+impl OverstressRow {
+    /// The failure-mode table row [`faults_for_row`] builds the fault from (the share is not used by a fault).
+    fn as_mode_row(&self) -> ModeRow {
+        ModeRow { mode: self.mode.clone(), share: 1.0, source: self.source.clone(), pins: self.pins.clone(), ..ModeRow::default() }
+    }
+}
+
 /// The whole failure-mode table.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Table {
@@ -145,6 +177,10 @@ pub struct Table {
     pub kinds: BTreeMap<String, KindModes>,
     #[serde(default)]
     pub families: BTreeMap<String, FamilyModes>,
+    /// E3 stage 2: the transform a destroyed part takes per kind (or `kind:variant`, which wins over the kind) and
+    /// rating key. A kind that `stress::derate` cannot report a `SMOKE` for has no entry.
+    #[serde(default)]
+    pub overstress: BTreeMap<String, BTreeMap<String, OverstressRow>>,
 }
 
 impl Table {
@@ -164,6 +200,17 @@ impl Table {
             }
         }
         Some((&km.modes, km.fit))
+    }
+
+    /// The overstress entry for a part of this kind and variant over this rating key: a `kind:variant` entry wins over
+    /// the kind's, and `None` means the table does not expect that kind to smoke over that key.
+    pub fn overstress(&self, kind: &str, variant: Option<&str>, key: &str) -> Option<&OverstressRow> {
+        if let Some(v) = variant {
+            if let Some(row) = self.overstress.get(&format!("{kind}:{v}")).and_then(|rows| rows.get(key)) {
+                return Some(row);
+            }
+        }
+        self.overstress.get(kind).and_then(|rows| rows.get(key))
     }
 }
 
@@ -215,6 +262,93 @@ fn positive(what: &str, value: f64) -> Result<(), TableError> {
 
 fn pin_listed(pins: &[&str], name: &str) -> bool {
     pins.iter().any(|p| p.eq_ignore_ascii_case(name.trim()))
+}
+
+/// The pins of an overstress table key: `"res"`, or `"diode:zener"` for a variant entry.
+fn overstress_kind_pins<'a>(kind_key: &'a str) -> Result<(&'a str, Option<&'a str>, &'static [&'static str]), TableError> {
+    let (kind, variant) = match kind_key.split_once(':') {
+        Some((kind, variant)) => (kind.trim(), Some(variant.trim())),
+        None => (kind_key.trim(), None),
+    };
+    if kind.is_empty() {
+        return err(format!("overstress: {kind_key:?} names no part kind"));
+    }
+    let pins = crate::params::pin_names(kind, variant).ok_or_else(|| TableError::new(format!("overstress: {kind_key} is not a part type")))?;
+    Ok((kind, variant, pins))
+}
+
+/// The source rule for an overstress entry, the same own-estimate policy as the mode table: a published citation only
+/// when a worker has read the page (none has yet), else "Own estimate" with the not-yet-checked note.
+fn check_overstress_source(what: &str, source: &str) -> Result<(), TableError> {
+    let low = source.trim().to_ascii_lowercase();
+    if low.is_empty() {
+        return err(format!("{what}: it has no source"));
+    }
+    if !low.contains("own estimate") {
+        return err(format!("{what}: the source {source:?} is not a published citation, so it must say \"Own estimate\""));
+    }
+    if !low.contains("published distribution not yet checked") {
+        return err(format!("{what}: an own estimate must say \"published distribution not yet checked\""));
+    }
+    for handbook in ["mil-", "dsiac", "nswc", "navsea", "crane", "handbook", "quoting"] {
+        if low.contains(handbook) {
+            return err(format!("{what}: an own estimate must not name {handbook:?}"));
+        }
+    }
+    Ok(())
+}
+
+/// One overstress entry: a known transform, the pins it needs, and (in the table) a source.
+fn check_overstress_row(what: &str, row: &OverstressRow, pins: &[&str], require_source: bool) -> Result<(), TableError> {
+    if !OVERSTRESS_MODES.contains(&row.mode.as_str()) {
+        return err(format!("{what}: \"{}\" is not an overstress transform; use open, short or pin_short", row.mode));
+    }
+    if require_source {
+        check_overstress_source(what, &row.source)?;
+    }
+    let named = row.pins.as_deref().filter(|p| !p.is_empty());
+    match row.mode.as_str() {
+        "open" => {
+            if named.is_some() {
+                return err(format!("{what}: \"open\" takes no pins"));
+            }
+        }
+        "short" => {
+            if named.is_some() {
+                return err(format!("{what}: \"short\" takes no pins"));
+            }
+            if pins.len() != 2 {
+                return err(format!("{what}: \"short\" needs a two-pin part, but this kind has {} pins; use pin_short", pins.len()));
+            }
+        }
+        _ => {
+            let named = row.pins.as_deref().filter(|p| p.len() == 2).ok_or_else(|| TableError::new(format!("{what}: \"pin_short\" needs exactly two pins")))?;
+            for name in named {
+                if !pin_listed(pins, name) {
+                    return err(format!("{what}: \"pin_short\" names pin {name}, which this kind has no pin for"));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Every overstress entry a hand-edited table gives. The built-in table's coverage of exactly the kinds and rating keys
+/// `stress::derate` can smoke is pinned by `the_overstress_table_covers_every_smokeable_rating`.
+fn validate_overstress(t: &Table) -> Result<(), TableError> {
+    for (kind_key, rows) in &t.overstress {
+        let (_kind, _variant, pins) = overstress_kind_pins(kind_key)?;
+        if rows.is_empty() {
+            return err(format!("overstress: {kind_key} has no entries"));
+        }
+        for (key, row) in rows {
+            if !OVERSTRESS_KEYS.contains(&key.as_str()) {
+                return err(format!("overstress: {kind_key} names rating {key:?}, which no derating report produces"));
+            }
+            check_overstress_row(&format!("overstress {kind_key} {key}"), row, pins, true)?;
+        }
+    }
+    Ok(())
 }
 
 /// One mode list: shares sum to 1, known modes, a source (table rows) and the fields each transform needs, with pin
@@ -359,6 +493,7 @@ pub fn validate_table(t: &Table) -> Result<(), TableError> {
             positive(&format!("family {family}: fit"), f)?;
         }
     }
+    validate_overstress(t)?;
     Ok(())
 }
 
@@ -629,6 +764,74 @@ pub fn faults_for_row(p: &Part, row: &ModeRow) -> Result<Vec<Fault>, Diag> {
 /// Pin index of a named pin of a part (case-insensitive), `None` when the part has no such pin.
 pub fn pin_index(p: &Part, name: &str) -> Option<usize> {
     crate::params::pin_names_of(p)?.iter().position(|n| n.eq_ignore_ascii_case(name.trim()))
+}
+
+// ------------------------------------------------------------------------------------------------ overstress
+
+/// The part's own `"overstress"` note, when it has one (a top-level part field, like `fm`).
+fn part_overstress_note<'a>(c: &'a Circuit, p: &Part) -> Option<&'a Value> {
+    c.file.parts.iter().find(|fp| fp.id == p.id).and_then(|fp| fp.extra.get("overstress"))
+}
+
+/// The overstress entries a part sets itself: `"overstress": {"prated": {"mode": "short"}}`, the way `fm` overrides its
+/// mode list. A broken note is a request error, never silently replaced by the table.
+pub fn part_overstress(c: &Circuit, p: &Part) -> Result<BTreeMap<String, OverstressRow>, Diag> {
+    let Some(value) = part_overstress_note(c, p) else { return Ok(BTreeMap::new()) };
+    let rows: BTreeMap<String, OverstressRow> = serde_json::from_value(value.clone()).map_err(|e| {
+        Diag::error(codes::E_PARAM, format!("{}: its \"overstress\" note is not usable: {e}.", p.id), "Write it as {\"<rating>\": {\"mode\": \"open\" | \"short\" | \"pin_short\", \"pins\": [\"c\", \"e\"]}}.")
+            .with_parts([p.id.clone()])
+    })?;
+    let names = crate::params::pin_names_of(p).unwrap_or_default();
+    let pins: Vec<&str> = names.iter().map(String::as_str).collect();
+    for (key, row) in &rows {
+        if !OVERSTRESS_KEYS.contains(&key.as_str()) {
+            return Err(Diag::error(
+                codes::E_PARAM,
+                format!("{}: its \"overstress\" names rating {key:?}, which no derating report produces.", p.id),
+                format!("Use one of: {}.", OVERSTRESS_KEYS.join(", ")),
+            )
+            .with_parts([p.id.clone()]));
+        }
+        if let Err(e) = check_overstress_row(&format!("{} overstress {key}", p.id), row, &pins, false) {
+            return Err(Diag::error(codes::E_PARAM, format!("{e}."), format!("Give {} an overstress entry its pins can carry (open, short, or pin_short with two of its pins).", p.id)).with_parts([p.id.clone()]));
+        }
+    }
+    Ok(rows)
+}
+
+/// Check the `"overstress"` note of every part once per call: a broken note refuses the request with its part named.
+pub fn check_overstress_overrides(c: &Circuit) -> Result<(), Vec<Diag>> {
+    let mut diags = Vec::new();
+    for p in &c.parts {
+        if let Err(d) = part_overstress(c, p) {
+            diags.push(d);
+        }
+    }
+    if diags.is_empty() {
+        Ok(())
+    } else {
+        Err(diags)
+    }
+}
+
+/// The transform a destroyed part takes for the rating the run went over: its own `"overstress"` note wins over the
+/// table, and a kind/key the table does not cover is an error (never a silent "no damage").
+pub fn overstress_fault(c: &Circuit, p: &Part, key: &str) -> Result<Fault, Diag> {
+    let own = part_overstress(c, p)?;
+    let row = match own.get(key) {
+        Some(row) => row.as_mode_row(),
+        None => Table::builtin().overstress(&p.kind, p.variant.as_deref(), key).map(OverstressRow::as_mode_row).ok_or_else(|| {
+            Diag::error(
+                codes::E_PARAM,
+                format!("{}: no overstress mode is listed for its \"{key}\" rating, so the cascade cannot follow the damage.", p.id),
+                "Give the part its own \"overstress\" note for that rating.",
+            )
+            .with_parts([p.id.clone()])
+        })?,
+    };
+    faults_for_row(p, &row)?.into_iter().next().ok_or_else(|| {
+        Diag::error(codes::E_PARAM, format!("{}: the overstress mode for \"{key}\" built no transform.", p.id), "Use open, short or pin_short in the overstress entry.").with_parts([p.id.clone()])
+    })
 }
 
 // ------------------------------------------------------------------------------------------------ transforms
@@ -1042,6 +1245,91 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// E3: every kind and rating key P4's derating report can smoke has an overstress transform, the resistor opens (the
+    /// brief's mode), every transistor takes a `pin_short` (a whole-part short is refused above two pins), and every
+    /// entry carries a source under the own-estimate rule. A kind that can never smoke has no entry.
+    #[test]
+    fn the_overstress_table_covers_every_smokeable_rating() {
+        struct Want(&'static str, Option<&'static str>, &'static [&'static str], &'static str, &'static [&'static str]);
+        let wants = [
+            Want("res", None, &["prated"], "open", &[]),
+            Want("pot", None, &["prated"], "open", &[]),
+            Want("ind", None, &["iwork"], "open", &[]),
+            Want("cap", None, &["vwork", "vreverse"], "short", &[]),
+            Want("diode", None, &["ifmax", "vrmax"], "short", &[]),
+            Want("diode", Some("zener"), &["prated", "ifmax"], "short", &[]),
+            Want("led", None, &["ifmax"], "open", &[]),
+            Want("npn", None, &["vmax", "imax", "pmax"], "pin_short", &["c", "e"]),
+            Want("pnp", None, &["vmax", "imax", "pmax"], "pin_short", &["c", "e"]),
+            Want("nmos", None, &["vmax", "imax", "pmax"], "pin_short", &["d", "s"]),
+            Want("pmos", None, &["vmax", "imax", "pmax"], "pin_short", &["d", "s"]),
+            Want("njf", None, &["vmax", "imax", "pmax"], "pin_short", &["d", "s"]),
+            Want("pjf", None, &["vmax", "imax", "pmax"], "pin_short", &["d", "s"]),
+            Want("igbt", None, &["vmax", "imax", "pmax"], "pin_short", &["c", "e"]),
+        ];
+        let t = Table::builtin();
+        for w in wants {
+            for key in w.2 {
+                let row = t.overstress(w.0, w.1, key).unwrap_or_else(|| panic!("no overstress entry for {} {:?} {key}", w.0, w.1));
+                assert_eq!(row.mode, w.3, "{} {:?} {key}", w.0, w.1);
+                let pins = row.pins.clone().unwrap_or_default();
+                assert_eq!(pins, w.4.iter().map(|s| s.to_string()).collect::<Vec<_>>(), "{} {:?} {key}: the pins", w.0, w.1);
+                check_overstress_source(&format!("{} {:?} {key}", w.0, w.1), &row.source).unwrap_or_else(|e| panic!("{e}"));
+            }
+        }
+        // a polarised capacitor's derived reverse margin falls back to the cap entry
+        assert_eq!(t.overstress("cap", Some("polarized"), "vreverse").map(|r| r.mode.as_str()), Some("short"));
+        // only the smokeable kinds are listed
+        for kind_key in t.overstress.keys() {
+            let (kind, _variant, _pins) = overstress_kind_pins(kind_key).unwrap_or_else(|e| panic!("{e}"));
+            assert!(
+                matches!(kind, "res" | "pot" | "ind" | "cap" | "diode" | "led" | "npn" | "pnp" | "nmos" | "pmos" | "njf" | "pjf" | "igbt"),
+                "overstress names {kind}, which the derating report cannot smoke"
+            );
+        }
+        for kind in ["fuse", "reg", "ldo", "opamp", "comparator", "conn", "switch", "relay", "opto", "vref"] {
+            assert!(t.overstress(kind, None, "prated").is_none(), "{kind} can never smoke, so it must have no overstress entry");
+        }
+    }
+
+    /// The overstress transform of a destroyed part: the table's entry, a part's own `"overstress"` override (the way
+    /// `fm` overrides a mode list), and a broken override refused with the part named instead of silently replaced.
+    #[test]
+    fn overstress_faults_and_the_part_override() {
+        let c = load(
+            r#"{"bsc":1,"name":"ov","parts":[
+                {"id":"V1","type":"vdc","pins":[[0,0],[0,10]],"p":{"v":10}},
+                {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000},"prated":0.05},
+                {"id":"R2","type":"res","pins":[[10,0],[10,10]],"p":{"r":1000},"prated":0.05,"overstress":{"prated":{"mode":"short"}}},
+                {"id":"G","type":"gnd","pins":[[0,10]]}],
+              "wires":[[10,10,0,10]],"labels":[{"name":"OUT","at":[10,0]}],"probes":[]}"#,
+        );
+        // the table: a resistor opens, a transistor's voltage rating joins collector to emitter
+        let r1 = c.part("R1").unwrap_or_else(|| panic!("no R1"));
+        assert!(matches!(overstress_fault(&c, r1, "prated"), Ok(Fault::Open { part }) if part == "R1"));
+        let q1 = Part { id: "Q1".into(), kind: "npn".into(), variant: None, pins: vec![[20, 0], [20, 4], [20, 8]], nets: vec![0, 0, 0], p: Map::new() };
+        assert!(matches!(overstress_fault(&c, &q1, "vmax"), Ok(Fault::PinShort { a: 0, b: 2, .. })), "an npn over vmax shorts c to e");
+        // the part's own note wins over the table
+        let r2 = c.part("R2").unwrap_or_else(|| panic!("no R2"));
+        assert!(matches!(overstress_fault(&c, r2, "prated"), Ok(Fault::Short { part }) if part == "R2"));
+        assert!(overstress_fault(&c, r1, "vmax").is_err(), "a resistor has no vmax overstress entry");
+        check_overstress_overrides(&c).unwrap_or_else(|d| panic!("{d:#?}"));
+        // a broken note is refused with the part named, and does not fall back to the table
+        let mut bad = c.clone();
+        if let Some(fp) = bad.file.parts.iter_mut().find(|fp| fp.id == "R2") {
+            fp.extra.insert("overstress".into(), serde_json::json!({"prated": {"mode": "explode"}}));
+        }
+        let e = check_overstress_overrides(&bad).expect_err("a broken overstress note must be refused");
+        assert!(e[0].parts.iter().any(|p| p == "R2") && e[0].message.contains("R2"), "{e:#?}");
+        // the table validator refuses a source-less entry and a pin_short on a two-pin part
+        let bad_source = TINY.replace("\"families\":{}", "\"families\":{},\"overstress\":{\"res\":{\"prated\":{\"mode\":\"short\",\"source\":\"\"}}}");
+        let e = parse_table(&bad_source).expect_err("an overstress entry with no source was accepted").to_string();
+        assert!(e.contains("source"), "{e}");
+        let bad_pins = TINY.replace("\"families\":{}", "\"families\":{},\"overstress\":{\"res\":{\"prated\":{\"mode\":\"pin_short\",\"pins\":[\"c\",\"e\"],\"source\":\"Own estimate; published distribution not yet checked.\"}}}");
+        let e = parse_table(&bad_pins).expect_err("a pin_short on a two-pin part was accepted").to_string();
+        assert!(e.contains("pin c") || e.contains("no pin"), "{e}");
     }
 
     /// The variant lists resolve through [`Table::rows_for`] (polarized and zener are read here; the tantalum chip list

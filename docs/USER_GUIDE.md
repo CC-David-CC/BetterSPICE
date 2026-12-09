@@ -936,11 +936,13 @@ first probes (the -3 dB frequency for an AC sweep). Signals are the circuit's pr
 ### Failure analysis (FMEA)
 
 The failure analysis runs the circuit once as built, then once per failure mode of every part, one fault at a time, and
-judges each run with the circuit's measurements and their limits. It answers which single part failures change a
-measurement, which break the spec, and which the circuit does not notice. It is a guide from generic starting values, not
-a certification: the modes, shares and rates are generic starting values, three lists quote a published source (film
-resistors, and ceramic and tantalum chip capacitors), every other row is our own estimate, every row carries a source
-string, and a part with no rating note gets no overstress judgement.
+judges each run with the circuit's measurements and their limits. It follows what the damage does to the other parts: a
+fault that pushes another part over its rating destroys it, the destroyed part takes the failure mode its kind gives an
+overstressed part, and the circuit is run again with that damage (a cascade). It answers which single part failures
+change a measurement, which break the spec, which the circuit does not notice, and which start a chain that destroys more
+parts. It is a guide from generic starting values, not a certification: the modes, shares and rates are generic starting
+values, three lists quote a published source (film resistors, and ceramic and tantalum chip capacitors), every other row
+is our own estimate, every row carries a source string, and a part with no rating note gets no overstress judgement.
 
 A part gets its failure data from its kind: resistor, capacitor, inductor, diode or LED, transistor, IC, fuse, connector,
 switch or relay. Sources, subcircuits, MCUs and the kinds the table does not cover are listed as having no failure data.
@@ -965,30 +967,54 @@ With the divider R1/R2 (10 V, 1 k + 1 k) and a `Vout` measurement of 3 to 7 V on
 | `R2 drift` | 1 | `Vout` 6.0 V, +20 %: inside the limits, past the band, PASS |
 
 **Reading a row.** `part`, `mode` and `pins` name the fault (a pin open or pin-to-pin short names its pins). `severity` is
-0, 1, 2 or 4, or "not supported" when the failure mode does not fit the part. `nominal` is the fault-free value; `value`,
-`delta` and `deltaPct` are the faulted run's value and its change. `pass` is PASS or FAIL, or "not judged" when the
-measurement has no `min`/`max`. `detected` is not set in this release. `warnings` lists new overstress warnings (a part
-over its rating, a diode across a source) compared with the nominal run. `diagnostic` says why a row has no severity or
-could not be judged.
+0, 1, 2, 3 or 4, or "not supported" when the failure mode does not fit the part. `nominal` is the fault-free value;
+`value`, `delta` and `deltaPct` are the value and change of the last circuit of the row (after any cascade), judged
+against the same nominal. `pass` is PASS or FAIL, or "not judged" when the measurement has no `min`/`max`. `cascade`
+lists the parts this fault destroyed, one entry per part: `step`, `part`, `kind`, the rating key, the figure reached, the
+rating, its percent and the failure mode applied; it is empty when nothing was destroyed. `detected` is not set in this
+release. `warnings` lists new overstress warnings (a part over its rating, a diode across a source) compared with the
+nominal run, and the `W_CASCADE_DEPTH` warning of a chain cut at the depth limit. `diagnostic` says why a row has no
+severity or could not be judged.
 
 **Severity.**
 
 - **0 no effect**: every limited measurement passes and nothing moved more than the band (1 % by default).
 - **1 degraded**: everything passes, but a measurement moved more than the band, or a new overstress warning appeared.
 - **2 fails spec**: a measurement leaves its limits.
-- **4 could not be judged**: the faulted circuit does not load or solve, or the result is unphysical. The diagnostic says
-  why.
+- **3 destructive**: the fault destroyed at least one more part (the cascade) and the last circuit was judged. It
+  overrides 0, 1 and 2: a chain whose last circuit passes every measurement is still destructive.
+- **4 could not be judged**: the faulted circuit does not load or solve, or the result is unphysical, or a cascade step
+  could not be loaded or solved (the diagnostic names the step). The diagnostic says why.
 - **not supported**: the failure mode does not fit the part (a pin or parameter it has not, a drift with no value to
   change, an ESR rise with no ESR). The row keeps the reason and is not counted as a failure.
 - A measurement with no limits is "not judged"; the row still gets its severity from the limited ones.
-- Level 3 (a destructive fault and what it does to the other parts) is not in this release.
+
+**Cascades.** The divider R1/R2 above with a `prated` of 0.05 W on both resistors shows it. Nominal: 5 V on OUT and
+25 mW in each resistor, 50 % of the rating. The fault `R1 short` puts OUT at 10 V, so R2 now carries 0.1 W, 200 % of its
+rating: it is destroyed and takes the failure mode of a resistor over `prated`, which is `open`. The row reads
+`cascade: [{"step": 1, "part": "R2", "kind": "res", "rating": "prated", "value": 0.1, "ratingValue": 0.05, "pct": 200,
+"mode": "open"}]` with severity 3, and its values are the last circuit's, after R2 opened: `Vout` = 10 V and the supply
+current `I(V1)` = 0, where a stage-1 row for the same fault reads −10 mA because R2 was still in the circuit.
+`--max-depth N` (`maxDepth`) follows at most N steps after the first fault, default 3; `0` gives the single-fault
+analysis alone. A chain cut at the limit while a part is still over its rating gets a `W_CASCADE_DEPTH` warning naming
+that part and the argument to raise (the next step). A part can only be destroyed over a rating its kind carries:
+resistors and potentiometers over `prated`, inductors over `iwork`, capacitors over `vwork` (and a polarised capacitor
+over its reverse margin), diodes, LEDs and transistors over the keys in
+[DEVICES.md](DEVICES.md#ratings-and-the-derating-report). A part with no rating can never be part of a cascade, so a
+green result on an unrated circuit is not "no risk". The failure modes of overstressed parts are in
+`crates/bs-engine/data/failure-modes.json`; every entry there is an own estimate (its source says "published
+distribution not yet checked"), and a part can override its entry with the top-level `overstress` note. A circuit the
+derating report refuses (a vendor model or a `subckt`) gets no cascade: its rows carry a `cascadeNote` saying the
+cascade was not checked, with the refusal's message.
 
 At most 6 runs go at the same time and the plan is ordered by likely faults. The same circuit and seed give the same
 rows; the run time in the result is measured and differs from run to run. `--estimate` gives the run count and a time
-estimate before any fault runs, `--max-faults N` runs only the first N, and more than 2000 runs need `--force`.
-`--timeout` and `--max-memory` stop a long transient. The result also says which parts have no failure data, which carry
-no rating, and which fault rows do not fit their part; the shipped examples carry no rating at all (0 of 14,707 parts), so
-their "no overstress" result means only that no rating was set, not that no part can be stressed.
+estimate before any fault runs, with the cascade counted as an upper bound, `--max-faults N` runs only the first N,
+`--max-depth N` limits the cascade steps, and more than 2000 analyses need `--force` (the cascade's steps count into
+that upper bound). `--timeout` and `--max-memory` stop a long transient. The result also says which parts have no failure
+data, which carry no rating, and which fault rows do not fit their part; the shipped examples carry no rating at all
+(0 of 14,707 parts), so their "no overstress" result means only that no rating was set, not that no part can be
+stressed.
 
 ### Temperature sweep and corners
 

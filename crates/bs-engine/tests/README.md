@@ -14,6 +14,8 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `blocks.rs` | The mixed-signal building blocks against hand calculations. |
 | `boards.rs` | Imported real boards (ignored by default): the DC operating point of KiCad boards read from a local list of paths. |
 | `bypass.rs` | A part bypassed open or short gives the same bits as the circuit with the part deleted or replaced by a wire, in operating point, transient, AC and live. |
+| `cascade.rs` | Failure analysis stage 2: the cascade from overstress and severity 3, the closed-form chains, the last-circuit judgement, the `maxDepth` cut and its `W_CASCADE_DEPTH` warning, the vendor refusal and the same seed on 1 and 6 threads. |
+| `cascade_extra.rs` | The stage-2 tool surface on top of `cascade.rs`: the `report_json`/`csv_report` cascade shape (`ratingValue`, the `part:mode` CSV column), the estimate and run-cap arithmetic, the `maxDepth` default/`0`/`2` contract, the vendor refusal and a same-seed repeat. |
 | `ccsources.rs` | Current-controlled sources (CCVS, CCCS) against hand calculations and their SPICE export. |
 | `ce_engine.rs` | Regressions from an engine bug hunt: operating point and transient cases that once failed. |
 | `close_rel.rs` | The relative helpers `close_rel` and `close_rel_floor` against `close`: a 10x error on 1 uA and a dead 1 mA supply pass `close` and fail `close_rel`. |
@@ -22,6 +24,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `ctrl_edit.rs` | Live code edits of a `ctrl` block keep its script state and PWM timing. |
 | `dc_cycle_kcl.rs` | An operating point of switching devices (555 astable, latch, comparator with hysteresis) reports pin currents of the same device state as its node voltages. |
 | `deadtime_edge_timing.rs` | The dead-time generator's edges start at the input's crossing, interpolated between accepted points. |
+| `derate.rs` | Derating and smoke (P4), engine side: `stress::derate` on operating points and transients gives each rating's percent and state, the summary counts, and lists parts without a rating. |
 | `devices.rs` | Basic devices: a divider operating point and a forward diode. |
 | `devices2.rs` | Passives, sources, switches, diodes, BJT, MOSFET and JFET against closed forms and hand calculations. |
 | `df_mos2.rs` | MOSFET level 2 with `vmax` below the threshold converges. |
@@ -72,6 +75,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `f13_uc384x_latch.rs` | The `uc384x` PWM latch is set by the oscillator pulse and reset by the current comparator, as the vendor model and datasheet do. |
 | `f5_live_fixes.rs` | Live engine fixes: first step from the set maximum step, the step after a value edit, the LDO's source and sink split and the note for unused Setup options. |
 | `f9_uc384x.rs` | The `uc384x` controller against the RC oscillator, the current-sense threshold and the UVLO thresholds. |
+| `failure.rs` | Failure analysis stage 1 (E2): the failure-mode table and its shares, every fault transform, and the single-fault runner's severities, JSON/CSV and same-seed rows. |
 | `four.rs` | P2: `.four` (ngspice Fourier analysis) on the shared Fourier core: signal and window picking, the table shape, a bad option as one diagnostic, and the `verification/circuits` runs against W43's ngspice-47 tables. |
 | `fx1_final.rs` | Engine regressions found by bug hunters and fixed together. |
 | `fx2_inamp_newton.rs` | The `inamp` at plus and minus 5 V meets its own step equations because its target row has an exact Jacobian. |

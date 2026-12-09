@@ -10,6 +10,8 @@ mod bj_engine;
 mod blocks;
 mod boards;
 mod bypass;
+mod cascade;
+mod cascade_extra;
 mod ccsources;
 mod ce_engine;
 mod close_rel;

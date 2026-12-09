@@ -78,8 +78,8 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "fmea",
-            "Single-fault failure analysis (FMEA) of the open circuit: run it once with no fault, then once per failure mode of every part (open, short, pin open/short, drift, stuck output, leak, ESR rise) on a copy, and judge each run through the circuit's measurements and their min/max limits. Severity: 0 no effect (every limited measurement PASSes and nothing moved more than `band` %), 1 degraded (all PASS but a measurement moved more than `band` %, or a new overstress warning), 2 fails spec (a measurement leaves its limits), 4 no solution or could not be judged (load error, engine error, new W_UNPHYSICAL). A mode the part cannot carry (a pin it has not, no value to drift, no ESR to raise) is listed with its diagnostic and counted in `summary.unsupported`, not as a failed run and not as level 4 (its severity is null). Level 3 (destructive cascade) is stage 2 and is never produced. The generic per-kind modes, shares and rates are built in and editable per part with the top-level `fm` list, `fit`, `family` (a part with no data is listed, not skipped). Rows carry the part, mode, pin expansion, rate x share, severity, the faulted value and change of every measurement, the diagnostic of an unsupported transform and any new stress warning. The plan is ordered by rate x share, so a cancelled run keeps the likely faults; at most 6 runs go at once. `estimate: true` returns the run count and a time estimate from the nominal run without running a fault; a plan over 2000 runs is refused unless `force`. `csv: true` adds the rows as CSV text (one line per fault and measurement).",
-            json!({"path": {"type": "string", "description": "the .bsc file (default: the open circuit; also the word after the command)"}, "analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"], "description": "the analysis to repeat, default tran"}, "modes": {"type": "array", "items": {"type": "string"}, "description": "only these failure modes, e.g. [\"open\",\"short\"]; default every mode the table gives"}, "seed": {"type": "integer", "description": "default 1, echoed (the shipped transforms are fixed)"}, "band": {"type": "number", "description": "severity 0/1 threshold as percent of nominal, default 1"}, "maxFaults": {"type": "integer", "description": "run at most this many faults, in plan order (rate x share)"}, "force": {"type": "boolean", "description": "allow a plan over 2000 runs"}, "estimate": {"type": "boolean", "description": "only the run count, the time estimate and the parts with/without failure data"}, "csv": {"type": "boolean", "description": "also return the rows as CSV text"}, "json": {"type": "boolean", "description": "JSON result (the default; accepted so --json works)"}, "measurements": measurements_schema(), "stop": {}, "maxStep": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "maxMemory": {"description": "tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg'). A transient estimated over it is refused before it starts (the budget of the app tools)"}, "timeout": {"description": "stop the analysis after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h')"}}),
+            "Single-fault failure analysis (FMEA) of the open circuit: run it once with no fault, then once per failure mode of every part (open, short, pin open/short, drift, stuck output, leak, ESR rise) on a copy, and judge each run through the circuit's measurements and their min/max limits. Severity: 0 no effect (every limited measurement PASSes and nothing moved more than `band` %), 1 degraded (all PASS but a measurement moved more than `band` %, or a new overstress warning), 2 fails spec (a measurement leaves its limits), 3 destructive (a fault pushes a further part over a rating: that part's overstress mode is applied and the circuit runs again, up to `maxDepth` steps; the row is judged on the last circuit), 4 no solution or could not be judged (load error, engine error, new W_UNPHYSICAL). Stage 2 follows the damage: every part a run pushes over a rating takes its overstress mode (the `overstress` table, or a part's own `overstress` note) and the circuit runs again, up to `maxDepth` cascade steps after each fault (default 3; 0 = the single-fault stage 1); a part fails once, several parts that smoke in one run fail together, and a chain cut at `maxDepth` while a part still smokes keeps severity 3 and gets one W_CASCADE_DEPTH warning naming it. A mode the part cannot carry (a pin it has not, no value to drift, no ESR to raise) is listed with its diagnostic and counted in `summary.unsupported`, not as a failed run and not as level 4 (its severity is null). The generic per-kind modes, shares and rates are built in and editable per part with the top-level `fm` list, `fit`, `family` (a part with no data is listed, not skipped). Rows carry the part, mode, pin expansion, rate x share, severity, the faulted value and change of every measurement, the diagnostic of an unsupported transform, any new stress warning, and `cascade` ({step, part, kind, rating, value, ratingValue, pct, mode}; empty when nothing was destroyed) plus `cascadeNote` when the cascade could not be checked (a vendor/accurate circuit, an AC analysis). The plan is ordered by rate x share, so a cancelled run keeps the likely faults; at most 6 runs go at once. `estimate: true` returns the run count and a time estimate from the nominal run without running a fault; `runs` counts every fault plus up to `maxDepth` cascade analyses each (an upper bound), and a plan over 2000 upper-bound runs is refused unless `force`. `csv: true` adds the rows as CSV text (one line per fault and measurement, with the `part:mode` cascade chain in the last column).",
+            json!({"path": {"type": "string", "description": "the .bsc file (default: the open circuit; also the word after the command)"}, "analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"], "description": "the analysis to repeat, default tran"}, "modes": {"type": "array", "items": {"type": "string"}, "description": "only these failure modes, e.g. [\"open\",\"short\"]; default every mode the table gives"}, "seed": {"type": "integer", "description": "default 1, echoed (the shipped transforms are fixed)"}, "band": {"type": "number", "description": "severity 0/1 threshold as percent of nominal, default 1"}, "maxFaults": {"type": "integer", "description": "run at most this many faults, in plan order (rate x share)"}, "maxDepth": {"type": "integer", "description": "cascade steps after the first fault (stage 2), default 3; 0 = the single-fault stage 1 only"}, "force": {"type": "boolean", "description": "allow a plan over 2000 runs"}, "estimate": {"type": "boolean", "description": "only the run count, the time estimate and the parts with/without failure data"}, "csv": {"type": "boolean", "description": "also return the rows as CSV text"}, "json": {"type": "boolean", "description": "JSON result (the default; accepted so --json works)"}, "measurements": measurements_schema(), "stop": {}, "maxStep": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "maxMemory": {"description": "tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg'). A transient estimated over it is refused before it starts (the budget of the app tools)"}, "timeout": {"description": "stop the analysis after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h')"}}),
             &[],
         ),
         tool(
@@ -1445,6 +1445,16 @@ fn fmea_max_faults(a: &Value) -> Result<Option<usize>, FmeaError> {
     }
 }
 
+/// `maxDepth`: the cascade steps after the first fault, a whole number from 0 up, default
+/// `bs_engine::fmea::DEFAULT_MAX_DEPTH` (3). A fraction is refused the way `maxFaults` refuses one.
+fn fmea_max_depth(a: &Value) -> Result<usize, FmeaError> {
+    match fmea_num(a, &["maxDepth", "max_depth"])? {
+        Some(x) if x.is_finite() && x >= 0.0 && x.fract() == 0.0 => Ok(x as usize),
+        Some(x) => Err(FmeaError(format!("`maxDepth` must be 0 or a positive whole number, got {x}."))),
+        None => Ok(bs_engine::fmea::DEFAULT_MAX_DEPTH),
+    }
+}
+
 /// The analysis a fmea run repeats: op, tran (default), ac or dc, from the arguments else the circuit's `sim`.
 fn fmea_base(c: &bs_engine::Circuit, a: &Value) -> Result<(String, bs_engine::tolerance::Base), FmeaError> {
     use bs_engine::tolerance::Base;
@@ -1551,6 +1561,9 @@ pub fn fmea_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Result
         return Err("`band` must be a number of percent from 0 up (1 = 1 % of nominal).".into());
     }
     let max_faults = fmea_max_faults(a)?;
+    let max_depth = fmea_max_depth(a)?;
+    // the cascade cannot judge a vendor/accurate part (P4's refusal): no derating runs, and every row says so
+    let cascade_refusal = if max_depth == 0 { None } else { bs_verify::report_sec::accurate_derate_refusal(&c).map(|r| r.text()) };
     let estimate = a.get("estimate").and_then(|v| v.as_bool()).unwrap_or(false);
     let tran_budget = match &base {
         bs_engine::tolerance::Base::Tran { stop, max_step } => Some((*stop, *max_step)),
@@ -1563,6 +1576,8 @@ pub fn fmea_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Result
         max_faults: if estimate { Some(0) } else { max_faults },
         modes: fmea_modes(a),
         force: a.get("force").and_then(|v| v.as_bool()).unwrap_or(false),
+        max_depth,
+        cascade_refusal,
     };
     let rep = {
         // the budget watch of the app tools (D03): a transient that keeps more points than the memory limit is
@@ -1621,11 +1636,29 @@ pub fn fmea_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Result
         notes.push(format!("{} of {} fault rows do not apply to their part (a pin or parameter it has not, no value to drift, no ESR to raise); they are listed with their diagnostic and counted as unsupported, not as failed runs.", rep.unsupported, rep.faults_run));
     }
     if !rep.no_rating.is_empty() {
-        notes.push(format!("{} of {} parts carry no rating (prated, vmax, ...), so an overstress warning cannot fire for them.", rep.no_rating.len(), rep.parts_total));
+        notes.push(format!("{} of {} parts carry no rating (prated, vmax, ...), so an overstress warning cannot fire for them and no cascade can start from them (a cascade needs a rating).", rep.no_rating.len(), rep.parts_total));
+    }
+    if max_depth == 0 {
+        notes.push("Stage 2 is off (`maxDepth` 0): the single-fault rows only, no derating and no cascade.".into());
+    } else if let Some(refusal) = &opts.cascade_refusal {
+        notes.push(format!("Cascade not checked: {refusal}"));
+    } else if matches!(opts.base, bs_engine::tolerance::Base::Ac { .. }) {
+        notes.push("Cascade not checked: the AC analysis has no rating figures (derating needs an operating point or a recorded run).".into());
+    } else {
+        if rep.summary.level_3 > 0 {
+            notes.push(format!(
+                "{} of {} fault rows destroy at least one further part (severity 3); their `cascade` lists the parts, the rating each went over, its percent and the overstress mode applied.",
+                rep.summary.level_3, rep.faults_run
+            ));
+        }
+        let cut = rep.rows.iter().filter(|r| r.warnings.iter().any(|w| w.starts_with(bs_engine::fmea::W_CASCADE_DEPTH))).count();
+        if cut > 0 {
+            notes.push(format!("{cut} chain(s) stopped at `maxDepth` while a part was still over its rating (W_CASCADE_DEPTH); raise `maxDepth` to follow the damage further."));
+        }
     }
     notes.push("No shipped example part carries a rating (0 of 14,707), so the overstress half of severity 1 needs a rating you set. Generic rates are not a certification.".into());
     if estimate {
-        notes.push("Estimate only: the nominal analysis ran once to time it; no fault was run (maxFaults 0).".into());
+        notes.push("Estimate only: the nominal analysis ran once to time it; no fault was run (maxFaults 0). `runs` counts every planned fault plus up to `maxDepth` cascade analyses each, an upper bound.".into());
     }
     out["notes"] = json!(notes);
     Ok(out)
@@ -4660,6 +4693,20 @@ mod platform_tests {
         assert_eq!(fmea_max_faults(&json!({})).unwrap_or_else(|e| panic!("absent: {e}")), None);
         for bad in [json!(1.5), json!(-1), json!(0.25)] {
             let e = parse(bad.clone()).expect_err("a fraction or a negative count must be refused").to_string();
+            assert!(e.contains("whole number"), "{bad}: {e}");
+        }
+    }
+
+    /// Stage 2's `maxDepth`: absent means the engine default 3, 0 is stage 1, a fraction or a negative depth is refused
+    /// the way `maxFaults` is (the CLI's `--max-depth 1.5` refuses it at the flag parser, the MCP JSON here).
+    #[test]
+    fn fmea_max_depth_is_a_whole_number() {
+        let parse = |v: Value| fmea_max_depth(&json!({"maxDepth": v}));
+        assert_eq!(parse(json!(0)).unwrap_or_else(|e| panic!("0: {e}")), 0);
+        assert_eq!(parse(json!(3)).unwrap_or_else(|e| panic!("3: {e}")), 3);
+        assert_eq!(fmea_max_depth(&json!({})).unwrap_or_else(|e| panic!("absent: {e}")), bs_engine::fmea::DEFAULT_MAX_DEPTH);
+        for bad in [json!(1.5), json!(-1), json!(0.25)] {
+            let e = parse(bad.clone()).expect_err("a fraction or a negative depth must be refused").to_string();
             assert!(e.contains("whole number"), "{bad}: {e}");
         }
     }

@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Cascade extra fixture: rated pair R1/R2 (12 V, 2 k + 2 k, OUT at the junction)",
+  "description": "Stage 2 (E3), the two-fault case of the extra test binary (`tests/cascade_extra.rs`): the plan is exactly R1 short and R2 short, and each one destroys the other resistor. Nominal V(OUT) = 6 V, P(R1) = P(R2) = 36^2/2000 = 18 mW = 36 % of their 50 mW prated. R1 short puts 12 V across R2: 144^2/2000 = 72 mW = 144 % -> SMOKE -> overstress mode open -> the final circuit reads V(OUT) = 12 V and I(V1) = 0. R2 short is the mirror: OUT is ground, R1 takes 12 V, 72 mW = 144 % -> open, and the final circuit has no V(OUT) signal and I(V1) = 0 (R2 is bypassed, R1 is gone).",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 12 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 2000 }, "prated": 0.05 },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 2000 }, "prated": 0.05 },
+    { "id": "GND", "type": "gnd", "pins": [[12, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT", "at": [4, 4] },
+    { "name": "OUT", "at": [8, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] }
+  ]
+}

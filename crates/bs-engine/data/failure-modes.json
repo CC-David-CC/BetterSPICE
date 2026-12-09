@@ -210,5 +210,66 @@
         {"mode": "drift", "share": 0.10, "param": "ron", "factor": 10.0, "source": "Own estimate: contact resistance rise with ron x10 (our own factor); published distribution not yet checked. our share 10 %"}
       ]
     }
+  },
+  "overstress": {
+    "res": {
+      "prated": {"mode": "open", "source": "Own estimate: a resistor taken past its power rating burns its film away and opens; published distribution not yet checked."}
+    },
+    "pot": {
+      "prated": {"mode": "open", "source": "Own estimate: a potentiometer taken past its power rating burns the track or the wiper contact open; published distribution not yet checked."}
+    },
+    "ind": {
+      "iwork": {"mode": "open", "source": "Own estimate: an inductor taken past its rated current opens its winding; published distribution not yet checked."}
+    },
+    "cap": {
+      "vwork": {"mode": "short", "source": "Own estimate: a capacitor taken past its working voltage breaks down into a short; published distribution not yet checked."},
+      "vreverse": {"mode": "short", "source": "Own estimate: a polarised capacitor taken past its reverse margin breaks down into a short; published distribution not yet checked."}
+    },
+    "diode": {
+      "ifmax": {"mode": "short", "source": "Own estimate: a diode taken past its forward current melts its junction into a short; published distribution not yet checked."},
+      "vrmax": {"mode": "short", "source": "Own estimate: a diode taken past its reverse voltage breaks down into a short; published distribution not yet checked."}
+    },
+    "diode:zener": {
+      "prated": {"mode": "short", "source": "Own estimate: a zener diode taken past its power rating melts its junction into a short; published distribution not yet checked."},
+      "ifmax": {"mode": "short", "source": "Own estimate: a zener diode taken past its forward current melts its junction into a short; published distribution not yet checked."}
+    },
+    "led": {
+      "ifmax": {"mode": "open", "source": "Own estimate: an LED taken past its forward current fails open; published distribution not yet checked."}
+    },
+    "npn": {
+      "vmax": {"mode": "pin_short", "pins": ["c", "e"], "source": "Own estimate: an npn transistor taken past its voltage rating (second breakdown) shorts collector to emitter; published distribution not yet checked."},
+      "imax": {"mode": "pin_short", "pins": ["c", "e"], "source": "Own estimate: an npn transistor taken past its current rating (bond melt) shorts collector to emitter; published distribution not yet checked."},
+      "pmax": {"mode": "pin_short", "pins": ["c", "e"], "source": "Own estimate: an npn transistor taken past its power rating (second breakdown) shorts collector to emitter; published distribution not yet checked."}
+    },
+    "pnp": {
+      "vmax": {"mode": "pin_short", "pins": ["c", "e"], "source": "Own estimate: a pnp transistor taken past its voltage rating (second breakdown) shorts collector to emitter; published distribution not yet checked."},
+      "imax": {"mode": "pin_short", "pins": ["c", "e"], "source": "Own estimate: a pnp transistor taken past its current rating (bond melt) shorts collector to emitter; published distribution not yet checked."},
+      "pmax": {"mode": "pin_short", "pins": ["c", "e"], "source": "Own estimate: a pnp transistor taken past its power rating (second breakdown) shorts collector to emitter; published distribution not yet checked."}
+    },
+    "nmos": {
+      "vmax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: an nmos transistor taken past its voltage rating (avalanche breakdown) shorts drain to source; published distribution not yet checked."},
+      "imax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: an nmos transistor taken past its current rating (bond melt) shorts drain to source; published distribution not yet checked."},
+      "pmax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: an nmos transistor taken past its power rating (thermal runaway) shorts drain to source; published distribution not yet checked."}
+    },
+    "pmos": {
+      "vmax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: a pmos transistor taken past its voltage rating (avalanche breakdown) shorts drain to source; published distribution not yet checked."},
+      "imax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: a pmos transistor taken past its current rating (bond melt) shorts drain to source; published distribution not yet checked."},
+      "pmax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: a pmos transistor taken past its power rating (thermal runaway) shorts drain to source; published distribution not yet checked."}
+    },
+    "njf": {
+      "vmax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: an n-channel JFET taken past its voltage rating shorts drain to source; published distribution not yet checked."},
+      "imax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: an n-channel JFET taken past its current rating (bond melt) shorts drain to source; published distribution not yet checked."},
+      "pmax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: an n-channel JFET taken past its power rating (thermal runaway) shorts drain to source; published distribution not yet checked."}
+    },
+    "pjf": {
+      "vmax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: a p-channel JFET taken past its voltage rating shorts drain to source; published distribution not yet checked."},
+      "imax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: a p-channel JFET taken past its current rating (bond melt) shorts drain to source; published distribution not yet checked."},
+      "pmax": {"mode": "pin_short", "pins": ["d", "s"], "source": "Own estimate: a p-channel JFET taken past its power rating (thermal runaway) shorts drain to source; published distribution not yet checked."}
+    },
+    "igbt": {
+      "vmax": {"mode": "pin_short", "pins": ["c", "e"], "source": "Own estimate: an IGBT taken past its voltage rating (avalanche breakdown) shorts collector to emitter; published distribution not yet checked."},
+      "imax": {"mode": "pin_short", "pins": ["c", "e"], "source": "Own estimate: an IGBT taken past its current rating (bond melt) shorts collector to emitter; published distribution not yet checked."},
+      "pmax": {"mode": "pin_short", "pins": ["c", "e"], "source": "Own estimate: an IGBT taken past its power rating (thermal runaway) shorts collector to emitter; published distribution not yet checked."}
+    }
   }
 }

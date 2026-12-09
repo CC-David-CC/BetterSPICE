@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Cascade extra fixture: a two-step chain at node X (10 V, RS 1 k series, R2..R5 rated shunts)",
+  "description": "Stage 2 (E3), the two-step chain of the extra test binary (`tests/cascade_extra.rs`): nominal X = 10 * 1 / (1 + 2.51) = 2.849002849 V (the shunt conductances in mS are R2 1, R3 1, R4 0.5, R5 0.01), every part PASS. Only the stage-1 fault R2 open starts a chain: X = 10 / 2.51 = 3.984063745 V and R3 is 15.872763895 mW = 132.273032 % of its 12 mW prated -> SMOKE -> open (step 1); X = 10 / 1.51 = 6.622516556 V and R4 is 21.928862733 mW = 219.288627 % of its 10 mW -> open (step 2); with only R5 left X = 10 / 1.01 = 9.900990099 V and nothing is over its rating, so the chain stops by itself. The other single opens cascade nothing: RS open gives 0 V; R3 open leaves R2 and R4 at 79.36 %; R4 open leaves R3 at 91.98 %; R5 open is 2.857 V. This is the fixture of the JSON/CSV shape test, the estimate test and the determinism repeat.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "RS", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "prated": 1.0 },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 }, "prated": 0.02 },
+    { "id": "R3", "type": "res", "pins": [[12, 4], [12, 8]], "p": { "r": 1000 }, "prated": 0.012 },
+    { "id": "R4", "type": "res", "pins": [[16, 4], [16, 8]], "p": { "r": 2000 }, "prated": 0.01 },
+    { "id": "R5", "type": "res", "pins": [[20, 4], [20, 8]], "p": { "r": 100000 }, "prated": 0.1 },
+    { "id": "GND", "type": "gnd", "pins": [[24, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "X", "at": [4, 4] },
+    { "name": "X", "at": [8, 4] },
+    { "name": "X", "at": [12, 4] },
+    { "name": "X", "at": [16, 4] },
+    { "name": "X", "at": [20, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] },
+    { "name": "0", "at": [16, 8] },
+    { "name": "0", "at": [20, 8] },
+    { "name": "0", "at": [24, 8] }
+  ]
+}

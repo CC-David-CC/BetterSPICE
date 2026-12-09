@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Cascade fixture: op-amp follower with a rated load (1 V in, +-5 V rails, R1 1 k on the output)",
+  "description": "Stage 2 (E3), op-amp stage: the follower drives R1 1 k to ground (nominal V(OUT) = 0.99999 V, 1.000 mW = 10.0 % of a 10 mW prated). The stage-1 fault U1 stuck_hi moves the output pin off the OUT net and joins OUT to the +5 V rail through 10 ohm, so R1 sees 5 * 1 k / 1.010 k = 4.950495 V, 24.507 mW = 245.074 % -> SMOKE -> R1 open. Without R1 the 10 ohm carries nothing, so the final circuit reads V(OUT) = 5 V exactly.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 1 } },
+    { "id": "VP", "type": "vdc", "pins": [[4, 0], [4, 8]], "p": { "v": 5 } },
+    { "id": "VN", "type": "vdc", "pins": [[8, 0], [8, 8]], "p": { "v": -5 } },
+    { "id": "U1", "type": "opamp", "pins": [[12, 3], [16, 3], [20, 3], [24, 3], [28, 3]], "p": {} },
+    { "id": "R1", "type": "res", "pins": [[32, 3], [32, 8]], "p": { "r": 1000 }, "prated": 0.01 },
+    { "id": "GND", "type": "gnd", "pins": [[36, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [12, 3] },
+    { "name": "OUT", "at": [16, 3] },
+    { "name": "OUT", "at": [20, 3] },
+    { "name": "OUT", "at": [32, 3] },
+    { "name": "VP", "at": [4, 0] },
+    { "name": "VP", "at": [24, 3] },
+    { "name": "VN", "at": [8, 0] },
+    { "name": "VN", "at": [28, 3] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [4, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [32, 8] },
+    { "name": "0", "at": [36, 8] }
+  ]
+}
