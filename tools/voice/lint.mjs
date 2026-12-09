@@ -115,6 +115,128 @@ export function lintText(text, allow = []) {
   return out;
 }
 
+/* ---------------------------------------------------------------- the app text rules (TX): docs/design-120/text-rules.md */
+
+// The TX rules are the rules of the app text page (owner approved 9 Dec) that a program can check, over the text the
+// inventory lists (tools/text/inventory.mjs): the UI strings of ui/src and the Rust diagnostic messages and fixes the app
+// shows. The surfaces are the inventory's: button, menu, label, tooltip, toast, error, diag-message, diag-fix and so on.
+// The page number of each rule is kept, so a report can say "rule 6" as the page does. The owner's choices: Analysis
+// view; net, not node; reltol and Gear stay where Setup shows them; a tooltip is at most 2 sentences and 120 characters,
+// a toast one sentence and 100 characters.
+//   lintTx('button', 'Currents on the voltage chart (right axis)')
+//     -> [{ id: 'TX5', rule: 6, match: '7 words', index: 0, instead: 'three words at most: the detail goes in the tooltip' }]
+
+/** Words of a label (rule 6): white space separates words. */
+const wordCount = s => String(s).trim().split(/\s+/).filter(Boolean).length;
+
+/** Sentence ends in a piece of text: . ! or ? followed by white space and a capital (or the end). Decimals (1.2), versions
+ *  (1.2.0), file names (.bsc), abbreviations (e.g., i.e., vs., etc., max.) and a mid-sentence ellipsis ("m, u, k... if")
+ *  are not sentence ends. */
+export function sentenceCount(s) {
+  const t = String(s)
+    .replace(/\b\d+\.\d+/g, '0')
+    .replace(/\b([A-Za-z])\.([A-Za-z])\.?/g, '$1$2')
+    .replace(/\b(approx|max|min|typ|nom|etc|vs|fig|ref|cf|resp|incl|al|temp)\./gi, '$1');
+  return Math.max(1, [...t.matchAll(/[.!?]+(?=\s+(?=[A-Z0-9"'“‘(\[{])|\s*$)/g)].length);
+}
+
+/** The units of rule 15, longest first (the same family as LT90). */
+const UNIT = 'mV|kV|V|mA|uA|µA|A|mW|kW|W|kHz|MHz|GHz|Hz|ms|us|µs|ns|ps|mm|kPa|bar|psi|rpm|Nm|kg|g|kΩ|MΩ|Ω|dBV|dB|°C|degC|S|s|%';
+/** A unit right after a placeholder ("{x} V", "{x}V", "{x} %"). */
+const UNIT_AFTER = new RegExp(`^\\s*(?:${UNIT})(?![A-Za-z])`);
+/** A unit elsewhere in the message, after a figure or a placeholder ("1e-12 S", "37 µs", "stop at {x} V"): the message
+ *  is about physical quantities, so its placeholders carry the unit too. */
+const FIGURE_UNIT = new RegExp(`(?:\\{x\\}|\\d(?:\\.\\d+)?(?:e[-+]?\\d+)?)\\s*(?:${UNIT})(?![A-Za-z])`);
+/** A quoted placeholder is a name the user typed ("{x}"), not a figure. */
+const QUOTED = /["'“‘«]$/;
+
+/** A TX rule: { id, rule, surfaces (null = every surface), side ('ui' or 'rust', null = both), instead, check(text) }. */
+export const TX_RULES = [
+  {
+    // rule 3: no chatty openers or apologies
+    id: 'TX2', rule: 3, surfaces: null, side: null,
+    instead: 'say what happened: no oops, sorry, please, successfully, let us or note that',
+    check: t => [...t.matchAll(/\b(oops|whoops|sorry|unfortunately|please|successfully)\b|\blet['’]s\b|\bnote that\b|\bkeep in mind\b|\bit['’]s worth noting\b/giu)]
+      .map(m => ({ match: m[0], index: m.index })),
+  },
+  {
+    // rule 4: hedge once or not at all
+    id: 'TX3', rule: 4, surfaces: ['toast', 'error', 'banner', 'diag-fix'], side: null,
+    instead: 'one hedge or none: a fix says the step, a diagnosis the cause',
+    check: t => [...t.matchAll(/\b(may|might|perhaps|probably|possibly)\b/giu)].map(m => ({ match: m[0], index: m.index })),
+  },
+  {
+    // rule 6: one to three words on a button or a menu item
+    id: 'TX5', rule: 6, surfaces: ['button', 'menu'], side: null,
+    instead: 'three words at most: the detail goes in the tooltip',
+    check: t => wordCount(t) > 3 ? [{ match: `${wordCount(t)} words`, index: 0 }] : [],
+  },
+  {
+    // rule 7: a tooltip, at most 2 short sentences and under 120 characters
+    id: 'TX6', rule: 7, surfaces: ['tooltip'], side: null,
+    instead: 'two short sentences at most, under 120 characters: lead with what it does',
+    check: t => {
+      const n = sentenceCount(t), c = t.length;
+      return n > 2 || c > 120 ? [{ match: `${n} sentence${n === 1 ? '' : 's'}, ${c} chars`, index: 0 }] : [];
+    },
+  },
+  {
+    // rule 8: a toast, one line, one sentence, 100 characters at most
+    id: 'TX6', rule: 8, surfaces: ['toast'], side: null,
+    instead: 'one sentence and one line, 100 characters at most: what happened',
+    check: t => {
+      const n = sentenceCount(t), c = t.length;
+      return n > 1 || c > 100 ? [{ match: `${n} sentence${n === 1 ? '' : 's'}, ${c} chars`, index: 0 }] : [];
+    },
+  },
+  {
+    // rule 13: the Analysis view, not pane, panel, window or plot
+    id: 'TX10', rule: 13, surfaces: null, side: null,
+    instead: 'one name everywhere: the Analysis view',
+    check: t => [...t.matchAll(/\bAnalysis (pane|panel|window|plot)\b/giu)].map(m => ({ match: m[0], index: m.index })),
+  },
+  {
+    // rule 13: net, not node (the UI text only). Switch node, stiff node and thermal node are the names of a circuit
+    // point and of a heat path, and node voltage is the SPICE term for a result; those stay (rule 12 covers jargon).
+    id: 'TX10', rule: 13, surfaces: null, side: 'ui',
+    instead: 'the owner chose net, not node; switch node, stiff node, thermal node and node voltage stay',
+    check: t => {
+      const keep = [...t.matchAll(/\bswitch(?:ing)? nodes?\b|\bstiff (?:switching )?nodes?\b|\bthermal nodes?\b|\bnodes? voltages?\b/giu)].map(m => [m.index, m.index + m[0].length]);
+      return [...t.matchAll(/\bnodes?\b/giu)]
+        .filter(m => !keep.some(([a, b]) => m.index >= a && m.index < b))
+        .map(m => ({ match: m[0], index: m.index }));
+    },
+  },
+  {
+    // rule 14: name the subject, no got and no was not / were not
+    id: 'TX11', rule: 14, surfaces: ['error', 'diag-message', 'diag-fix', 'toast'], side: null,
+    instead: 'name the subject ("Runs must be 1 to {x}. You set {x}."); no got',
+    check: t => [...t.matchAll(/\bgot\b|\b(?:was|were) not\b/giu)].map(m => ({ match: m[0], index: m.index })),
+  },
+  {
+    // rule 15: a placeholder carries the unit the message states elsewhere
+    id: 'TX12', rule: 15, surfaces: ['error', 'diag-message', 'diag-fix', 'toast'], side: null,
+    instead: 'interpolate with the unit: {x} V to {x} V, not {x} to {x}',
+    check: t => {
+      if (!FIGURE_UNIT.test(t)) return [];
+      return [...t.matchAll(/\{x\}/g)]
+        .filter(m => !QUOTED.test(t.slice(0, m.index)) && !/^["'”’»]/.test(t.slice(m.index + 3)) && !UNIT_AFTER.test(t.slice(m.index + 3)))
+        .map(m => ({ match: '{x}', index: m.index }));
+    },
+  },
+];
+
+/** Every TX hit in one piece of app text. `surface` is the text inventory surface, `side` is 'ui' or 'rust'. */
+export function lintTx(surface, text, { side = 'ui' } = {}) {
+  const out = [];
+  for (const r of TX_RULES) {
+    if (r.surfaces && !r.surfaces.includes(surface)) continue;
+    if (r.side && r.side !== side) continue;
+    for (const h of r.check(String(text))) out.push({ id: r.id, rule: r.rule, match: h.match, index: h.index, instead: r.instead });
+  }
+  return out;
+}
+
 const blank = s => s.replace(/[^\n]/g, ' ');
 /** Markdown or HTML with everything that is not prose blanked out, line numbers kept (lint_copy.py's clean()). */
 export function proseOf(text) {

@@ -1,13 +1,19 @@
 // The voice lint over each body of BetterSPICE text, with what is allowed and why (tools/voice/lint.mjs has the rules,
 // tools/voice/texts.mjs finds the text). Used by ui/tests/voice-lint.test.mjs and tools/manual/build.mjs. The bar is
 // zero hits: each function returns the hits left, as one line each.
-//   node tools/voice/check.mjs [ui|pages|rust|docs|manual|examples|website|whatsnew|codedocs|agent|installer|userdocs|refdocs]...   prints the hits, exit code 1 when there are any
+//   node tools/voice/check.mjs [ui|pages|rust|docs|manual|examples|website|whatsnew|codedocs|agent|installer|userdocs|refdocs|text]...
+//   node tools/voice/check.mjs text [--all] [--strict] [--update-baseline] [--inventory DIR]
+// prints the hits, exit code 1 when there are any. The `text` area is the app text rules (TX) over ui/src and the shown
+// Rust messages; it runs in report mode against tools/voice/text-baseline.json, so the hits that are there today do not
+// fail and a new one does. `--all` lists every TX hit, `--strict` fails on every TX hit, `--update-baseline` records
+// today's hits after a rewrite landed.
 // The examples, website, whatsnew and codedocs areas also hold prose to VOICE.md P3, no semicolon (rule id P3).
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { lintText, lintMarkdown, proseOf } from './lint.mjs';
+import { lintText, lintMarkdown, proseOf, lintTx } from './lint.mjs';
 import { checkReadmes } from '../codedocs/check.mjs';
 import { uiTexts, pageTexts, rustTexts, docFiles, jsTexts, looksProse, root, exampleTexts, websiteFiles, whatsNewTexts, agentTexts, agentDocFiles, installerTexts, installerDocFiles, userDocFiles, refDocFiles } from './texts.mjs';
 
@@ -294,10 +300,123 @@ export const userDocHits = () => docHits(userDocFiles());
 /** The reference documents of docs/ (file contracts, model pipeline, generated tables): only the vague tails (LT63), because they hold notation the other prose rules do not fit. */
 export const refDocHits = () => docHits(refDocFiles()).filter(h => / LT63 /.test(h));
 
+/* ---------------------------------------------------------------- the app text rules (TX): ui/src and the shown Rust messages */
+
+/** The baseline of the TX gate: the hits that were in the app text when the gate started. A run fails only on a hit that
+ *  is not in it. After a rewrite lands, run `node tools/voice/check.mjs text --update-baseline`; the entries of the
+ *  rewritten strings no longer occur and drop out, so the file shrinks to zero as the rewrites land. */
+export const TX_BASELINE = path.join(root, 'tools', 'voice', 'text-baseline.json');
+
+/** The text inventory (tools/text/inventory.mjs) run into a temporary folder and read back: the app
+ *  text with its surfaces. `inventory` reuses the folder of an earlier run (`--inventory`), `src` and `crates` read
+ *  another tree (the self test's planted one). */
+export function textRows({ src, crates, inventory } = {}) {
+  const dir = inventory ?? fs.mkdtempSync(path.join(os.tmpdir(), 'bspice-tx-'));
+  try {
+    if (!fs.existsSync(path.join(dir, 'inventory.json'))) {
+      fs.mkdirSync(dir, { recursive: true });
+      const args = [path.join(root, 'tools', 'text', 'inventory.mjs'), '--out', dir, '--summary', path.join(dir, 'summary.md')];
+      if (src) args.push('--src', src);
+      if (crates) args.push('--crates', crates);
+      const r = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout: 300000 });
+      if (r.status !== 0) throw new Error(`tools/text/inventory.mjs failed (exit ${r.status}): ${((r.stderr ?? '') + (r.stdout ?? '')).trim().slice(-1500)}`);
+    }
+    return JSON.parse(fs.readFileSync(path.join(dir, 'inventory.json'), 'utf8'));
+  } finally {
+    if (!inventory) fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Every TX hit in ui/src and the shown Rust messages: [{ id, rule, surface, side, where, line, match, instead, text }]. */
+export function textHits(opts = {}) {
+  const out = [];
+  for (const row of textRows(opts)) {
+    if (row.dynamic) continue; // a message whose text is not in the source (the inventory writes "{x}")
+    for (const h of lintTx(row.surface, row.text, { side: row.side })) {
+      out.push({ id: h.id, rule: h.rule, match: h.match, instead: h.instead, surface: row.surface, side: row.side,
+        where: row.side === 'ui' ? `ui/${row.file}` : row.file, line: row.line, text: row.text });
+    }
+  }
+  return out;
+}
+
+/** The key of one hit in the baseline: the rule, where it is and the text. A rewritten text is a new key, so a new bad
+ *  string at the same place still fails; an unchanged one is allowed as often as it was in the baseline. */
+const textKey = h => `${h.id}|${h.where}|${h.surface}|${h.text}`;
+
+/** The baseline counts, or null when the file is missing (then every hit is new). */
+export function textBaseline(file = TX_BASELINE) {
+  if (!fs.existsSync(file)) return null;
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return data.counts ?? {};
+}
+
+/** The hits the baseline does not cover. The counts are a multiset: a second equal hit is new as well. */
+export function textNew(hits, baseline) {
+  if (!baseline) return hits;
+  const left = { ...baseline };
+  const out = [];
+  for (const h of hits) {
+    const k = textKey(h);
+    if (left[k] > 0) left[k]--;
+    else out.push(h);
+  }
+  return out;
+}
+
+/** Write the baseline of a run: the gate then fails only on a hit that is not in this one. */
+export function writeTextBaseline(hits, file = TX_BASELINE) {
+  const counts = {};
+  for (const h of hits) counts[textKey(h)] = (counts[textKey(h)] ?? 0) + 1;
+  const doc = 'The app text rules (TX) hits in ui/src and the shown Rust messages when this gate started: only a hit that is not in this file fails. After a rewrite lands, run "node tools/voice/check.mjs text --update-baseline"; the entries that no longer occur drop out, so the file shrinks to zero as the rewrites land.';
+  const data = { _doc: doc, counts: Object.fromEntries(Object.keys(counts).sort().map(k => [k, counts[k]])) };
+  fs.writeFileSync(file, `${JSON.stringify(data, null, 1)}\n`);
+}
+
+/** One line per hit. */
+export const textLine = h => `${h.where}:${h.line} ${h.id} (rule ${h.rule}, ${h.surface}) '${h.match}' in "${h.text.replace(/\s+/g, ' ').slice(0, 120)}" (${h.instead})`;
+
+/** The per-rule counts of a run: "TX2 0, TX3 5, ...". */
+export function textSummary(hits) {
+  const per = {};
+  for (const h of hits) per[h.id] = (per[h.id] ?? 0) + 1;
+  const ids = Object.keys(per).sort();
+  return ids.length ? ids.map(id => `${id} ${per[id]}`).join(', ') : 'none';
+}
+
+/** The `text` area of the command line: the TX hits, the baseline, the new hits. Returns the number that fails. */
+function textArea(args, opt) {
+  const hits = textHits({ src: opt('--src'), crates: opt('--crates'), inventory: opt('--inventory') });
+  if (args.includes('--update-baseline')) {
+    writeTextBaseline(hits);
+    console.log(`text: ${hits.length} hit(s) by rule: ${textSummary(hits)}; baseline written to ${path.relative(root, TX_BASELINE)}`);
+    return 0;
+  }
+  const baseline = textBaseline();
+  const fresh = textNew(hits, baseline);
+  const known = baseline ? Object.values(baseline).reduce((a, b) => a + b, 0) : 0;
+  console.log(`text: ${hits.length} hit(s) by rule: ${textSummary(hits)}; baseline ${baseline ? `${known} hit(s)` : 'missing'}, ${fresh.length} new`);
+  if (args.includes('--strict') || args.includes('--all')) for (const h of hits) console.log(textLine(h));
+  for (const h of fresh) if (!args.includes('--all')) console.log(`NEW ${textLine(h)}`);
+  if (!baseline && hits.length) console.log('text: no baseline file: run with --update-baseline to record today\'s hits');
+  return args.includes('--strict') ? hits.length : fresh.length;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const what = process.argv.slice(2).length ? process.argv.slice(2) : ['ui', 'pages', 'rust', 'docs', 'manual', 'examples', 'website', 'whatsnew', 'codedocs', 'agent', 'installer', 'userdocs', 'refdocs'];
+  const args = process.argv.slice(2);
+  const opt = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+  const areas = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--inventory' || args[i] === '--src' || args[i] === '--crates') { i++; continue; }
+    if (args[i].startsWith('--')) continue;
+    areas.push(args[i]);
+  }
+  const what = areas.length ? areas : ['ui', 'pages', 'rust', 'docs', 'manual', 'examples', 'website', 'whatsnew', 'codedocs', 'agent', 'installer', 'userdocs', 'refdocs', 'text'];
   const run = { ui: uiHits, pages: pageHits, rust: rustHits, docs: () => docHits(), manual: manualHits, examples: () => exampleHits(), website: () => websiteHits(), whatsnew: () => whatsNewHits(), codedocs: () => codeDocHits(), agent: agentHits, installer: installerHits, userdocs: userDocHits, refdocs: refDocHits };
   let n = 0;
-  for (const w of what) { const h = run[w](); n += h.length; for (const l of h) console.log(l); console.log(`${w}: ${h.length} hit(s)`); }
+  for (const w of what) {
+    if (w === 'text') { n += textArea(args, opt); continue; }
+    const h = run[w](); n += h.length; for (const l of h) console.log(l); console.log(`${w}: ${h.length} hit(s)`);
+  }
   process.exit(n ? 1 : 0);
 }

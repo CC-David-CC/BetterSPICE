@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "id": "text-gate-selftest",
+      "tier": "quick",
+      "cmd": ["{node}", "tools/voice/selftest.mjs"],
+      "timeout_s": 300,
+      "lane": "text",
+      "parse": "exit",
+      "est_s": 5,
+      "doc": "The self test of the app text rules (TX). One planted bad string per rule must be found on the surface the rule names, every good string must pass, and a small planted UI and Rust tree is run through the text inventory and tools/voice/check.mjs, so a rule that is not wired to the surfaces fails too. Fails on a lint that has no TX rules."
+    },
+    {
+      "id": "text-gate",
+      "tier": "quick",
+      "cmd": ["{node}", "tools/voice/check.mjs", "text"],
+      "timeout_s": 600,
+      "lane": "text",
+      "parse": "exit",
+      "est_s": 30,
+      "doc": "The approved app text rules (docs/design-120/text-rules.md) over ui/src and the shown Rust messages, with the surfaces of the text inventory: rule 3 chatty words, rule 4 hedges in errors, toasts and fixes, rule 13 the Analysis view and net not node, rule 6 label words, rule 7 tooltips, rule 8 toasts, rule 14 got and was not, rule 15 placeholder units. Report mode against tools/voice/text-baseline.json: the hits that were there at the start do not fail, a new one does."
+    }
+  ]
+}
