@@ -303,7 +303,7 @@ T('howto-sim', 'Set a pass or fail limit on a result', ['measurement', 'pass fai
   goal: 'Name a result of a run, such as a rise time or a -3 dB frequency, and have the app judge it against limits.',
   before: 'A circuit with a result on screen, for example an AC sweep of a filter.',
   steps: [
-    'Run the analysis. Under the plot, the <b>Measurements</b> panel opens.',
+    'Run the analysis. Under the plot is the <b>Measurements</b> bar (closed at the start).',
     'Click <b>Add measurement</b>.',
     'Choose what to measure, for example the -3 dB frequency, and the signal, for example <code>V out</code>.',
     'Type the lowest and highest allowed value, for example <code>1.5k</code> and <code>1.7k</code>, and click <b>Add</b>.' + see('A row with the value and <b>PASS</b> or <b>FAIL</b>.'),

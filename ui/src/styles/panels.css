@@ -714,7 +714,7 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .sp-legend .lg-x { width: 16px; height: 16px; margin-left: -2px; display: grid; place-items: center; border: 0; border-radius: var(--radius-surface); background: none; color: var(--muted); padding: 0; visibility: hidden; cursor: pointer; }
 .sp-legend .lg:hover .lg-x, .sp-legend .lg-x:focus-visible { visibility: visible; }
 .sp-legend .lg-x:hover { color: var(--text); background: var(--raised); }
-/* "Current: Own chart | On V chart" switch in a scope's header */
+/* "Currents: Own row | Right axis" switch in a pane's header */
 .sp-seg { flex: none; display: inline-flex; align-items: center; gap: 0; margin-right: 4px; font-size: 11px; }
 .sp-seg-l { color: var(--muted); margin-right: 6px; font-weight: 500; }
 .sp-seg button { height: 22px; padding: 0 8px; border: 1px solid var(--rule); background: none; color: var(--muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
@@ -1177,8 +1177,6 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .sl-foot { flex: none; padding: 5px 10px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 11px; }
 .signal-list .sl-row.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .signal-list .sl-row[draggable="true"] { cursor: grab; }
-.wave-legend .an-pg.an-new { color: var(--muted); font-size: 11px; cursor: default; }
-.wave-legend .an-pg.an-new.armed { border-color: var(--accent); color: var(--text); }
 .lg-find { display: inline-flex; align-items: center; gap: 4px; }
 .lg-scrub { flex: none; padding-left: 12px; }
 

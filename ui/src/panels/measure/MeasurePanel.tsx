@@ -12,8 +12,9 @@ import type { AnalysisResult } from '@/panels/analysis/types';
 import { evalAll, KINDS, type MData, type MeasureDef, type MeasureResult } from './measure';
 import './measure.css';
 
-/** The panel is open (module signal: it survives a switch of the analysis kind). */
-const open = signal(true);
+/** The panel is open (module signal: it survives a switch of the analysis kind). Closed at the start so the plot has
+ *  the room; the header still shows the count and the PASS / FAIL badge, and Add measurement opens it. */
+const open = signal(false);
 
 export function savedMeasurements(): MeasureDef[] {
   const m = root.value.measurements as MeasureDef[] | undefined;

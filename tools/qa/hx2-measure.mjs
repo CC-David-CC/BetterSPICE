@@ -47,6 +47,7 @@ try {
   for (const kind of ['tran', 'ac']) {
     await page.evaluate(async (kind) => { const A = window.__bs.A; if (kind === 'ac') { A.setParam('ac', 'source', 'V1'); A.setParam('ac', 'fStart', '1'); A.setParam('ac', 'fStop', '1Meg'); A.setParam('ac', 'ppd', '50'); } A.analysisKind.value = kind; await A.runCurrentAnalysis(); }, kind);
     await sleep(800);
+    await page.evaluate(async () => { const t = document.querySelector('.ms .ms-t'); if (t && t.getAttribute('aria-expanded') === 'false') { t.click(); await new Promise(r => setTimeout(r, 300)); } });  // the Measurements panel starts closed
     const rows = await page.evaluate(() => [...document.querySelectorAll('.ms-tab tbody tr')].map(tr => [tr.querySelector('td')?.textContent.trim(), tr.querySelector('td.ms-val')?.textContent.trim()]));
     for (const [name, txt] of rows) {
       if (!want[name] || !txt || /^–/.test(txt) && /Applies to/.test(txt)) continue;
@@ -72,6 +73,7 @@ try {
     await sleep(600);
     await page.evaluate(async () => { const A = window.__bs.A; A.setParam('ac', 'source', 'V1'); A.setParam('ac', 'fStart', '10'); A.setParam('ac', 'fStop', '1Meg'); A.setParam('ac', 'ppd', '50'); A.analysisKind.value = 'ac'; await A.runCurrentAnalysis(); });
     await sleep(600);
+    await page.evaluate(async () => { const t = document.querySelector('.ms .ms-t'); if (t && t.getAttribute('aria-expanded') === 'false') { t.click(); await new Promise(r => setTimeout(r, 300)); } });  // the Measurements panel starts closed
     const rows = await page.evaluate(() => [...document.querySelectorAll('.ms-tab tbody tr')].map(tr => [tr.querySelector('td')?.textContent.trim(), tr.querySelector('td.ms-val')?.textContent.trim()]));
     for (const [name, txt] of rows) {
       const [w, rel] = want[name], v = num(txt), ok = Math.abs(v - w) <= Math.abs(w) * (rel + 5e-3);

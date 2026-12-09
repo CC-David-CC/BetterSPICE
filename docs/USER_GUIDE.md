@@ -424,10 +424,14 @@ An agent's run on an empty circuit gets the same answer instead of a missing-gro
   chip to light its net on the schematic, click it to add that probe, or press **Add these N** to add them all in one undo
   step. It shows once per circuit. **Not now**, using a suggestion or adding probes any other way hides it for good, and
   **View > Suggest probes for circuits without any** turns it off. A scope with probes is unchanged.
-- **Several scopes**: **+ Scope** in the dock header adds another scope below. Click a scope to make it the
-  target (its name turns orange): new probes and *Add to scope* go there. Drag a trace name onto another scope to
-  move it, click a name to hide it, and use the probe icon on a scope's header to add a probe straight to it.
-  The scope a probe lives in is saved with the circuit.
+- **Several panes**: there is one way to make a pane. Drag a trace chip, and a strip, **Drop here for a new pane**,
+  shows under the last pane while you drag; drop the trace on it and it gets a pane of its own below, on the same
+  time axis. The strip is there only during the drag and takes no room from the panes. *Move to a new pane* in a
+  chip's right-click menu does the same without a drag, and the Analysis and Split views make panes the same way.
+  Click a pane to make it the target (its name turns orange): new probes and *Add to scope* go there. Drag a trace
+  chip onto another pane to move it, click a chip to hide it, and use the probe icon on a pane's header to add a probe
+  straight to it. The **x** on a pane's header removes it, and its traces join the pane above. The pane a probe lives
+  in is saved with the circuit.
 - **One probe, voltage, current or both**: select a probe (or right-click it) and pick *Measures*: *Voltage*,
   *Current* or *Both*. Current is offered on a pin of a two-pin part, and on a wire with exactly two part pins on it.
   It is the current into the part's first pin, as before. On a net where several pins meet there is no single current
@@ -594,7 +598,8 @@ keeps its trailing zeros, so a readout keeps its width while the value moves ("1
 follow the zoom and keep their own digits.
 
 **Notes about a result.** Warnings about a result (a node held only by leakage, a switch to Gear after ringing and
-the like) are one small chip at the end of the plot's legend, such as "4 notes". Click it to read them in a panel
+the like) are one small chip in the header of the first pane (at the end of the legend for the other analyses), such
+as "4 notes". Click it to read them in a panel
 (Close, Esc or a click outside closes it). Any note longer than one line opens this way, never over the traces.
 
 **Newton predictor** (**Simulate > Newton predictor**, also in Simulation setup, Transient tab, off by default) starts
@@ -723,7 +728,7 @@ on any run, and switching between **All signals** and **Probes only** never runs
 the analysis again. **All signals** opens a list beside the plot: type in the filter (several words, all must match), pick
 **V** or **I**, click a row to plot it or take it off, Shift or Ctrl click to pick several. Each row shows the value at the
 pointer, else at the playhead, else at the end of the run, and hovering a row marks the net or part on the schematic. Drag
-rows onto a chart, or onto **New chart** to make one. **Delete**, the **x** on a trace's name or right-click > Remove takes a
+rows onto a pane, or onto the strip that shows under the last pane while you drag to make a new one. **Delete**, the **x** on a trace's name or right-click > Remove takes a
 trace off, and a chart left empty goes. With more than 16 traces the hover box lists the ten nearest the pointer. The pop-out
 button puts the whole Analysis view in its own window, and the main window shows the schematic until you dock it back.
 
@@ -1055,8 +1060,9 @@ and `noise`, and agents with the `temp_sweep` tool (docs/AGENT_API.md).
 ### Measurements
 
 Under the plot of a transient, DC sweep, AC sweep, operating point or parameter step, the **Measurements** panel
-lists named measurements with a value and, when limits are set, **PASS** or **FAIL**. **Add measurement** opens the
-editor. They are saved in the circuit (`measurements`), evaluated after every run, shown for every value of a parameter
+lists named measurements with a value and, when limits are set, **PASS** or **FAIL**. It starts closed, so the plot
+has the room: its header still shows the count and the PASS or FAIL badge, a click on **Measurements** opens it, and
+**Add measurement** opens it with the editor. They are saved in the circuit (`measurements`), evaluated after every run, shown for every value of a parameter
 step, and judged in every run of a tolerance analysis. **Export CSV** saves the table.
 
 | Measurement | What it reads |

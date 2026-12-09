@@ -1,6 +1,6 @@
 // "All signals" for a run with many traces: a list beside the plot instead of a hundred lines at once. The list is searchable
 // and scrolls; a row's box plots or hides its trace; the row under the pointer is drawn thick on the plot and marked on the
-// schematic; Shift or Ctrl click picks several rows, and the picked rows drag onto a chart (or the New chart box) together;
+// schematic; Shift or Ctrl click picks several rows, and the picked rows drag onto a pane (or the new-pane strip under the last one) together;
 // each row shows the signal's value where the pointer is on the plot (else at the playhead, else at the run's end).
 import { signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';

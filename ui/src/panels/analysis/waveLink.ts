@@ -17,5 +17,5 @@ export function parseDrop(d: string): string[] {
 export const selTraces = signal<string[]>([]);
 /** The trace nearest the pointer on the plot (within a few pixels), null when none. */
 export const plotHot = signal<string | null>(null);
-/** A trace is being dragged: the "New chart" drop target in the legend strip lights up. */
+/** A trace is being dragged: the "Drop here for a new pane" strip under the last pane shows. */
 export const anDragging = signal(false);

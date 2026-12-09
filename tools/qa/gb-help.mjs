@@ -245,7 +245,7 @@ await run('dock', async () => {
     if (body) await f1At(body[0], body[1], id === 'scope#The scope' ? 'scope#The scope' : id, `dock body (${t})`);
   }
   await ev(() => [...document.querySelectorAll('.scope .stabs button')].find(b => b.textContent.trim().startsWith('Scope'))?.click()); await sleep(300);
-  for (const [sel, id] of [['.scope .scope-h button[aria-label="Cursors"]', 'scope#Cursors'], ['.scope .scope-h button[aria-label="Zoom in"]', 'scope#The scope'], ['.scope .scope-h button[aria-label="Add scope"]', 'scope#Several scopes'], ['.scope .scope-h button[aria-label="Pop out the dock"]', 'window#Pop-out windows'], ['.scope .sp-btn', 'scope#Several scopes'], ['.scope .rsz', 'window#Resizing panes']])
+  for (const [sel, id] of [['.scope .scope-h button[aria-label="Cursors"]', 'scope#Cursors'], ['.scope .scope-h button[aria-label="Zoom in"]', 'scope#The scope'], ['.scope .scope-h button[aria-label="Pop out the dock"]', 'window#Pop-out windows'], ['.scope .sp-btn', 'scope#Several panes'], ['.scope .rsz', 'window#Resizing panes']])
     await f1On(sel, id, `dock ${sel}`);
   await f1On('.status .diag', 'diagnostics#Where diagnostics appear', 'status diagnostics button');
   await f1On('.status .f1-hint', 'menus#The user guide', 'status F1 hint');

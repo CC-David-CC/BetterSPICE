@@ -42,7 +42,7 @@ await page.evaluate(() => {
     },
     res() {
       const r = A().analysisResult.value;
-      const legend = [...document.querySelectorAll('main.analysis .wave-legend .lg')].map(e => e.textContent);
+      const legend = [...document.querySelectorAll('main.analysis .wave-legend .lg, main.analysis .wave-pane-head .lg')].map(e => e.textContent);
       const hint = document.querySelector('main.analysis .an-noprobe')?.textContent ?? null;
       const err = document.querySelector('main.analysis .an-error')?.textContent ?? null;
       if (!r) return { kind: null, legend, hint, err, error: A().analysisError.value };
@@ -87,7 +87,7 @@ await test('with probes: every analysis plots only the probes', async (check, no
   check(same(tr.legend, probes), `tran legend ${tr.legend}`);
   check(tr.all === null, 'a WASM transient computes only the probes by default');
   // hovering a probe's legend entry highlights its point on the schematic
-  await page.hover('main.analysis .wave-legend .lg:nth-child(2)');
+  await (await page.$$('main.analysis .wave-legend .lg, main.analysis .wave-pane-head .lg'))[1].hover();
   const hl = await ev(() => window.__bsState.C.netHighlight.peek());
   const p2 = await ev(() => window.__qa.doc().probes[1]);
   check(hl && JSON.stringify(hl.at) === JSON.stringify(p2.at), `hover ${p2.label}: highlight ${JSON.stringify(hl)}`);
@@ -399,12 +399,12 @@ await test('Analysis view popped out into its own window shows the same probes',
   const t = await Promise.race([target, sleep(5000).then(() => null)]);
   const pop = t ? await t.page() : null;
   await sleep(800);
-  const legend = pop ? await pop.evaluate(() => [...document.querySelectorAll('main.analysis .wave-legend .lg')].map(e => e.textContent)) : null;
+  const legend = pop ? await pop.evaluate(() => [...document.querySelectorAll('main.analysis .wave-legend .lg, main.analysis .wave-pane-head .lg')].map(e => e.textContent)) : null;
   check(legend && same(legend, probes), `popout legend ${legend}`);
   const mainNote = await ev(() => document.querySelector('main.analysis .an-empty')?.textContent ?? '');
   check(/in its own window/.test(mainNote), `main window says where it went: ${mainNote}`);
   if (pop) { await pop.evaluate(() => [...document.querySelectorAll('button')].find(b => /Dock back/.test(b.textContent))?.click()); await sleep(500); }
-  check(await ev(() => !!document.querySelector('main.analysis .wave-legend')), 'docked back');
+  check(await ev(() => !!document.querySelector('main.analysis .wave-legend, main.analysis .wave-pane-head')), 'docked back');
 });
 
 await test('scope stats against known signals (even and uneven sampling)', async (check, note) => {
@@ -512,10 +512,9 @@ await test('live scope: stats table, trigger, hold, time /2 x2, scale modes, sev
   await menu('Max hold'); await sleep(200);
   check(await ev(() => window.__bs.scopeOpts.optsOf(0).scale === 'max'), 'max-hold scale set');
   await menu('Auto fit');
-  // several scopes: + Scope, move a trace, hide one
-  await page.evaluate(() => [...document.querySelectorAll('.scope-h button')].find(b => b.getAttribute('aria-label') === 'Add scope')?.click()); await sleep(200);
+  // several panes: a new pane (as a drop on the new-pane strip does), move a trace, hide one
+  await ev(() => window.__bs.scopes.moveTrace('V C1', window.__bs.scopes.addScope())); await sleep(300);
   const panes = await ev(() => document.querySelectorAll('.scope-stack .sp').length);
-  await ev(() => window.__bs.scopes.moveTrace('V C1', 1)); await sleep(300);
   const legends = await ev(() => [...document.querySelectorAll('.scope-stack .sp')].map(p => [...p.querySelectorAll('.sp-legend .lg')].map(l => l.firstChild?.nextSibling?.textContent ?? l.textContent)));
   check(panes === 2 && legends[1]?.some(t => /V C1/.test(t)) && !legends[0]?.some(t => /V C1/.test(t)), `two scopes, V C1 moved: ${JSON.stringify(legends)}`);
   await page.evaluate(() => [...document.querySelectorAll('.scope-stack .sp')][0].querySelector('.sp-legend .lg')?.click()); await sleep(150);
@@ -534,22 +533,30 @@ await test('live scope: stats table, trigger, hold, time /2 x2, scale modes, sev
   await page.evaluate(() => window.__bs.run('view.analysis'));
 });
 
-await test('live scope: drag a trace chip onto another scope', async check => {
+await test('live scope: drag a trace chip onto the new-pane strip, and back onto the first pane', async check => {
   await openEx(EX);
-  await page.evaluate(() => window.__bs.run('view.schematic'));
-  await page.evaluate(() => [...document.querySelectorAll('.scope-h button')].find(b => b.getAttribute('aria-label') === 'Add scope')?.click()); await sleep(200);
-  const moved = await ev(async () => {
-    const panes = [...document.querySelectorAll('.scope-stack .sp')];
-    const chip = [...panes[0].querySelectorAll('.sp-legend .lg')].find(l => l.textContent.startsWith('V C1'));
+  await page.evaluate(() => window.__bs.run('view.schematic')); await sleep(200);
+  check(await ev(() => !document.querySelector('.scope-stack .sp-new')), 'no new-pane strip while nothing is dragged');
+  // the strip shows once a chip is dragged; a drop on it gives the trace a pane of its own
+  const drag = (to) => ev(async (to) => {
+    const chip = [...document.querySelectorAll('.scope-stack .sp-legend .lg')].find(l => l.textContent.startsWith('V C1'));
     const dt = new DataTransfer();
     chip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
-    panes[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
-    panes[1].dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    await new Promise(r => setTimeout(r, 150));
+    const t = to === 'new' ? document.querySelector('.scope-stack .sp-new') : document.querySelectorAll('.scope-stack .sp')[to];
+    const shown = !!document.querySelector('.scope-stack .sp-new');
+    t.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    t.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    chip.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
     await new Promise(r => setTimeout(r, 300));
-    return window.__bsState.C.doc.peek().probes.find(p => p.label === 'V C1')?.scope;
-  });
-  check(moved === 1, `V C1 scope after the drop: ${moved}`);
-  await ev(() => window.__bs.scopes.removeScope(1));
+    return { shown, scope: window.__bsState.C.doc.peek().probes.find(p => p.label === 'V C1')?.scope ?? 0, panes: document.querySelectorAll('.scope-stack .sp').length, left: !!document.querySelector('.scope-stack .sp-new') };
+  }, to);
+  const a = await drag('new');
+  check(a.shown && a.scope === 1 && a.panes === 2 && !a.left, `dropped on the strip: ${JSON.stringify(a)}`);
+  const b = await drag(0);
+  check(!b.scope, `dropped back on pane 1: ${JSON.stringify(b)}`);
+  check(await ev(() => !document.querySelector('.scope-h button[aria-label="Add a pane"], .scope-h button[aria-label="Add scope"]')), 'no other button makes a pane');
+  await ev(() => { if (document.querySelectorAll('.scope-stack .sp').length > 1) window.__bs.scopes.removeScope(1); });
   await page.evaluate(() => window.__bs.run('view.analysis'));
 });
 
@@ -985,7 +992,7 @@ await test('large accurate-mode result (a vendor-model circuit: 5 probes, 94 vec
     const t = await ev(async () => {
       const t0 = performance.now();
       await window.__bs.runAnalysis('tran');
-      while (!document.querySelector('main.analysis .wave-legend')) await new Promise(r => requestAnimationFrame(r));
+      while (!document.querySelector('main.analysis .wave-legend, main.analysis .wave-pane-head')) await new Promise(r => requestAnimationFrame(r));
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       return performance.now() - t0;
     });

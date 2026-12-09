@@ -121,10 +121,10 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
         <div class="ctx-trace"><span class="ctx-note">Colour</span><span class="ctx-swatches" role="group" aria-label={`Colour of ${t.name}`}>
           {SWATCHES.map(c => <button key={c} class={'sw' + ((colourOf(t.name) ?? '') === c ? ' on' : '')} title={c ? 'Colour' : 'Default colour (by order)'} style={{ background: c || 'transparent' }} onClick={() => setColour(t.name, c)}>{c ? '' : '×'}</button>)}
         </span></div>
-        {mixed && <button onClick={act(() => set({ currents: o.currents === 'overlay' ? 'own' : 'overlay' }))}>{ck(o.currents === 'overlay')}Currents on the voltage chart (right axis)<span /></button>}
+        {mixed && <button onClick={act(() => set({ currents: o.currents === 'overlay' ? 'own' : 'overlay' }))}>{ck(o.currents === 'overlay')}Currents on a right axis<span /></button>}
         <hr />
-        {others.map(i => <button key={i} onClick={act(() => moveTrace(t.name, i))}><span />Move to scope {i + 1}<span /></button>)}
-        <button onClick={act(() => { const k = addScope(); if (home) sendScope(k, home); moveTrace(t.name, k); })}><span />Move to a new scope<span /></button>
+        {others.map(i => <button key={i} onClick={act(() => moveTrace(t.name, i))}><span />Move to pane {i + 1}<span /></button>)}
+        <button onClick={act(() => { const k = addScope(); if (home) sendScope(k, home); moveTrace(t.name, k); })}><span />Move to a new pane<span /></button>
         <button onClick={act(() => { fftTrace.value = t.name; scopeTab.value = 'fft'; })}><span />Spectrum (FFT)<span /></button>
       </div>,
       doc.body,
@@ -133,10 +133,10 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
 
   // portal to <body>: the dock is a CSS container (containment), which would make position: fixed relative to it
   return createPortal(
-    <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`Scope ${scope + 1} options`} style={{ left: toCss(at.x, doc) + 'px', top: toCss(at.y, doc) + 'px' }}>
-      <div class="ctx-h">Scope {scope + 1}</div>
+    <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`Pane ${scope + 1} options`} style={{ left: toCss(at.x, doc) + 'px', top: toCss(at.y, doc) + 'px' }}>
+      <div class="ctx-h">Pane {scope + 1}</div>
       {group('traces', `Traces (${list.length})`, () => <>
-        {list.length === 0 && <div class="ctx-note">No probes in this scope yet.</div>}
+        {list.length === 0 && <div class="ctx-note">No probes in this pane yet.</div>}
         {list.map(t => (
           <div class="ctx-trace" key={t.name}>
             {renaming === t.name
@@ -147,12 +147,12 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
             <span class="ctx-swatches" role="group" aria-label={`Colour of ${t.name}`}>
               {SWATCHES.map(c => <button key={c} class={'sw' + ((colourOf(t.name) ?? '') === c ? ' on' : '')} title={c ? 'Colour' : 'Default colour (by order)'} style={{ background: c || 'transparent' }} onClick={() => setColour(t.name, c)}>{c ? '' : '×'}</button>)}
             </span>
-            {others.slice(0, 3).map(i => <button key={i} class="mini" title={`Move ${t.name} to scope ${i + 1}`} onClick={act(() => moveTrace(t.name, i))}>→ {i + 1}</button>)}
+            {others.slice(0, 3).map(i => <button key={i} class="mini" title={`Move ${t.name} to pane ${i + 1}`} onClick={act(() => moveTrace(t.name, i))}>→ {i + 1}</button>)}
             <button class="mini" title={`Spectrum of ${t.name}`} onClick={act(() => { fftTrace.value = t.name; scopeTab.value = 'fft'; })}>FFT</button>
             <button class="mini" title={`Remove ${t.name}`} onClick={act(() => removeTrace(t.name))}>Remove</button>
           </div>
         ))}
-        <button onClick={act(() => { activeScope.value = scope; C.setTool('probe'); })}><span />Add probe to this scope<kbd>P</kbd></button>
+        <button onClick={act(() => { activeScope.value = scope; C.setTool('probe'); })}><span />Add probe to this pane<kbd>P</kbd></button>
       </>)}
       {group('scale', 'Scale', () => <>
         <button onClick={act(() => setScale('auto'))}>{ck(o.scale === 'auto')}Auto fit<span /></button>
@@ -177,24 +177,23 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
       </>)}
       {group('display', 'Display', () => <>
         <button onClick={act(() => set({ stacked: !o.stacked }))}>{ck(o.stacked)}Stack traces<span /></button>
-        <button onClick={act(() => set({ currents: o.currents === 'overlay' ? 'own' : 'overlay' }))}>{ck(o.currents === 'overlay')}Currents on the voltage chart (right axis)<span /></button>
+        <button onClick={act(() => set({ currents: o.currents === 'overlay' ? 'own' : 'overlay' }))}>{ck(o.currents === 'overlay')}Currents on a right axis<span /></button>
         <button onClick={act(() => set({ stats: !o.stats }))}>{ck(o.stats)}Show stats (max, min, RMS, freq, duty)<span /></button>
         <button onClick={act(() => { scopeCursors.value = !scopeCursors.peek(); })}>{ck(scopeCursors.value)}Cursors<span /></button>
         <button onClick={act(() => set({ hold: !o.hold }))}>{ck(o.hold)}Hold picture<span /></button>
         <button role="menuitemcheckbox" aria-checked={bandOn.value} title="Shade the band each trace can take with the parts at the ends of their tolerance, from corner engines beside the live view" onClick={act(toggleBand)}>{ck(bandOn.value)}Tolerance band<span /></button>
         <button role="menuitemcheckbox" aria-checked={bandEvery.value} disabled={!bandOn.value} title="Every corner of the toleranced parts (2 to the power of their number) on every free engine of this computer. Off: at most 8 engines, else the 2 extreme corners" onClick={act(() => setBandEvery(!bandEvery.peek()))}>{ck(bandEvery.value)}Tolerance band: every corner<span /></button>
       </>)}
-      {group('scopes', 'Scopes and windows', () => <>
-        <button onClick={act(() => { const k = addScope(); if (home) sendScope(k, home); activeScope.value = k; })}><span />New scope{home ? ' in this window' : ''}<span /></button>
-        {list.length > 1 && <button onClick={act(() => { const n = addScope(); if (home) sendScope(n, home); moveTrace(list[list.length - 1].name, n); })}><span />Move {list[list.length - 1].name} to a new scope<span /></button>}
-        {count > 1 && <button onClick={act(() => removeScope(scope))}><span />Remove scope {scope + 1}{list.length ? ` (traces move to scope ${scope === 0 ? 1 : scope})` : ''}<span /></button>}
+      {group('scopes', 'Panes and windows', () => <>
+        {list.length > 1 && <button onClick={act(() => { const n = addScope(); if (home) sendScope(n, home); moveTrace(list[list.length - 1].name, n); })}><span />Move {list[list.length - 1].name} to a new pane<span /></button>}
+        {count > 1 && <button onClick={act(() => removeScope(scope))}><span />Remove pane {scope + 1}{list.length ? ` (traces move to pane ${scope === 0 ? 1 : scope})` : ''}<span /></button>}
         {home === 0
-          ? <button onClick={act(() => sendScope(scope, 'new'))}><span />Pop scope {scope + 1} out into its own window<span /></button>
-          : <button onClick={act(() => sendScope(scope, 0))}><span />Put scope {scope + 1} back in the main window<span /></button>}
+          ? <button onClick={act(() => sendScope(scope, 'new'))}><span />Pop pane {scope + 1} out into its own window<span /></button>
+          : <button onClick={act(() => sendScope(scope, 0))}><span />Put pane {scope + 1} back in the main window<span /></button>}
         {popouts.value.filter(p => p.kind === 'scopes' && p.id !== home).map((p, k) => (
-          <button key={p.id} onClick={act(() => sendScope(scope, p.id))}><span />Move scope {scope + 1} to scope window {k + 1}<span /></button>
+          <button key={p.id} onClick={act(() => sendScope(scope, p.id))}><span />Move pane {scope + 1} to scope window {k + 1}<span /></button>
         ))}
-        {home === 0 && scopesShown.value > 1 && <button onClick={act(() => popOut('scopes', Array.from({ length: scopesShown.peek() }, (_, k) => k).filter(k => homeOf(k) === 0)))}><span />Pop all scopes out into one window<span /></button>}
+        {home === 0 && scopesShown.value > 1 && <button onClick={act(() => popOut('scopes', Array.from({ length: scopesShown.peek() }, (_, k) => k).filter(k => homeOf(k) === 0)))}><span />Pop all panes out into one window<span /></button>}
         {home === 0 && <button onClick={act(() => popOut('dock'))}><span />Pop the whole dock out (scopes, Bode, FFT...)<span /></button>}
       </>)}
       <hr />

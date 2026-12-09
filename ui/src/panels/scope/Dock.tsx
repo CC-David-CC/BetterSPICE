@@ -117,7 +117,20 @@ function ScopeStack({ home = 0 }: { home?: number }) {
       ? <div class="empty pad">All scopes are in their own windows. <button class="linkbtn" onClick={() => { for (const p of popouts.peek()) if (p.kind === 'scopes') dockBack(p.id); }}>Bring them back</button> or <button class="linkbtn" onClick={() => { activeScope.value = addScope(); }}>add a scope here</button>.</div>
       : <div class="empty pad">No scopes in this window. <button class="linkbtn" onClick={() => { const k = addScope(); sendScope(k, home); activeScope.value = k; }}>Add a scope</button></div>;
   }
-  return <div class="scope-stack">{here.map(i => <ScopePane key={i} i={i} n={n} home={home} />)}{!running.value && <MasterScrub />}</div>;
+  // a trace chip dragged anywhere in the stack shows the strip under the last pane: a drop there gives the trace a new pane
+  // (the transient plot has the same strip)
+  const T = 'application/x-bs-trace';
+  const [dragging, setDragging] = useState(false), [over, setOver] = useState(false);
+  return <div class="scope-stack" onDragStart={e => { if (e.dataTransfer?.types.includes(T)) setDragging(true); }} onDragEnd={() => { setDragging(false); setOver(false); }}>
+    {here.map(i => <ScopePane key={i} i={i} n={n} home={home} />)}
+    {dragging && (
+      <div class={'new-pane-drop sp-new' + (over ? ' over' : '')} aria-label="New pane" style={{ bottom: `${!running.value ? 40 : 6}px` }}
+        onDragOver={e => { if (e.dataTransfer?.types.includes(T)) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
+        onDrop={e => { e.preventDefault(); const label = e.dataTransfer?.getData(T); setDragging(false); setOver(false); if (label) { const k = addScope(); if (home) sendScope(k, home); moveTrace(label, k); } }}>
+        <Icon name="plus" size={14} />{over ? `Drop for pane ${n + 1}` : 'Drop here for a new pane'}
+      </div>
+    )}
+    {!running.value && <MasterScrub />}</div>;
 }
 
 /** One scrub bar for every scope pane while the run is paused: type a time or drag through the history. The
@@ -263,11 +276,11 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
     <div class={'sp' + (active ? ' active' : '') + (dropOver ? ' drop-target' : '')} onMouseDownCapture={() => { if (activeScope.peek() !== i) activeScope.value = i; }}
       onDragOver={e => { if (e.dataTransfer?.types.includes('application/x-bs-trace')) { e.preventDefault(); setDropOver(true); } }} onDragLeave={() => setDropOver(false)} onDrop={onDrop as any}>
       <div class="sp-head">
-        <span class="sp-name" title={active ? 'New probes go to this scope' : 'Click to send new probes to this scope'}>{paneGroup(i) ? <>Scope {i + 1} · <b>{paneGroup(i)}</b></> : <>Scope {i + 1}</>}</span>
+        <span class="sp-name" title={active ? 'New probes go to this pane' : 'Click to send new probes to this pane'}>{paneGroup(i) ? <>Pane {i + 1} · <b>{paneGroup(i)}</b></> : <>Pane {i + 1}</>}</span>
         <div class="sp-legend">
           {data.series.map(t => (
             <TraceChip key={t.name} label={t.shown ?? t.name} color={t.color} off={o.hidden.includes(t.name)} value={readVal(floored(lastFinite(t.values), t.unit), t.unit, 3)}
-              title={`${t.shown ?? t.name}${t.shown && t.shown !== t.name ? ` (automatic name ${t.name})` : ''}: click to hide or show, double-click to name it, right-click for options (remove, move, colour), drag onto another scope to move it`} removeTitle={`Remove ${t.shown ?? t.name} from the scope`}
+              title={`${t.shown ?? t.name}${t.shown && t.shown !== t.name ? ` (automatic name ${t.name})` : ''}: click to hide or show, double-click to name it, right-click for options (remove, move, colour), drag onto another pane to move it, or under the last pane for a new one`} removeTitle={`Remove ${t.shown ?? t.name} from the scope`}
               onRename={e => renameProbeInline(((e.target as Node).ownerDocument ?? document).body, e.clientX, e.clientY, t.name)}
               drag={{ type: 'application/x-bs-trace', data: t.name }}
               onMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: t.name })}
@@ -282,26 +295,26 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
           </span>
         )}
         {units.includes('V') && units.includes('A') && !o.stacked && (
-          <span class="sp-seg" role="group" aria-label={`Currents in scope ${i + 1}`}>
-            <span class="sp-seg-l">Current:</span>
-            <button aria-pressed={!overlay} title="Currents in their own chart below the voltages" onClick={() => setOpts(i, { currents: 'own' })}>Own chart</button>
-            <button aria-pressed={overlay} title="Currents on the voltage chart, with their own scale on the right" onClick={() => setOpts(i, { currents: 'overlay' })}>On V chart</button>
+          <span class="sp-seg" role="group" aria-label={`Currents in pane ${i + 1}`}>
+            <span class="sp-seg-l">Currents:</span>
+            <button aria-pressed={!overlay} title="Currents in a row of their own, below the voltages" onClick={() => setOpts(i, { currents: 'own' })}>Own row</button>
+            <button aria-pressed={overlay} title="Currents in the voltages' row, with their own scale on the right" onClick={() => setOpts(i, { currents: 'overlay' })}>Right axis</button>
           </span>
         )}
         {/* the readout digits, beside the trace values they set (one setting for every scope and the Analysis) */}
         <DigitsControl />
-        <button class="sp-btn" title={`Add or remove traces in scope ${i + 1}: nets and parts`} aria-label={`Add or remove traces in scope ${i + 1}`} aria-haspopup="menu"
+        <button class="sp-btn" title={`Add or remove traces in pane ${i + 1}: nets and parts`} aria-label={`Add or remove traces in pane ${i + 1}`} aria-haspopup="menu"
           onClick={e => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setPicker(picker ? null : { x: r.left, y: r.bottom + 4, doc: (e.currentTarget as Node).ownerDocument ?? document }); }}><Icon name="plus" size={14} /></button>
-        <button class="sp-btn" title={`Add a probe to scope ${i + 1} (probe tool)`} aria-label={`Add a probe to scope ${i + 1}`} onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} /></button>
+        <button class="sp-btn" title={`Add a probe to pane ${i + 1} (probe tool)`} aria-label={`Add a probe to pane ${i + 1}`} onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} /></button>
         {home === 0
-          ? <button class="sp-btn" title={`Pop scope ${i + 1} out into its own window`} aria-label={`Pop out scope ${i + 1}`} onClick={() => sendScope(i, 'new')}><Icon name="popout" size={14} /></button>
-          : <button class="sp-btn" title={`Put scope ${i + 1} back in the main window`} aria-label={`Dock scope ${i + 1}`} onClick={() => sendScope(i, 0)}><Icon name="dockin" size={14} /></button>}
-        {n > 1 && <button class="sp-btn" title={`Remove scope ${i + 1}`} aria-label={`Remove scope ${i + 1}`} onClick={() => removeScope(i)}><Icon name="close" size={14} /></button>}
+          ? <button class="sp-btn" title={`Pop pane ${i + 1} out into its own window`} aria-label={`Pop out pane ${i + 1}`} onClick={() => sendScope(i, 'new')}><Icon name="popout" size={14} /></button>
+          : <button class="sp-btn" title={`Put pane ${i + 1} back in the main window`} aria-label={`Dock pane ${i + 1}`} onClick={() => sendScope(i, 0)}><Icon name="dockin" size={14} /></button>}
+        {n > 1 && <button class="sp-btn" title={`Remove pane ${i + 1}`} aria-label={`Remove pane ${i + 1}`} onClick={() => removeScope(i)}><Icon name="close" size={14} /></button>}
       </div>
       <div class="sp-plot scope-live">
         {/* no probes: say how to add one, with no axes of a plot that has nothing to show */}
         {data.series.length ? <WaveView x={data.x} xOffset={data.tEnd} xUnit="s" live nameOf={n => data.series.find(q => q.name === n)?.shown ?? n} playhead={running.value ? null : scopePlayhead.value} onPlayhead={t => { scopePlayhead.value = t; }} panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} fullRange={fullRange} scrolling={!o.trigger.on} filling={!!fullRange && fullRange[0] > -data.window} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
-          : <div class="sp-empty" role="status"><span>{i === 0 && n === 1 ? 'No probes yet.' : 'Empty scope.'} Select a part and press Add to scope in the Inspector, drag a trace name here, or</span>
+          : <div class="sp-empty" role="status"><span>{i === 0 && n === 1 ? 'No probes yet.' : 'Empty pane.'} Select a part and press Add to scope in the Inspector, drag a trace name here, or</span>
             <button class="btn2 sm" onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} />Probe tool (P)</button>{i === 0 && <ProbeSuggest scope={i} />}</div>}
         {(o.hold || o.trigger.on || o.scale !== 'auto') && (
           <div class="scope-flags">{o.hold && <span>Hold</span>}{o.trigger.on && <span>Trig {o.trigger.edge === 'rise' ? '↑' : '↓'}</span>}{o.scale === 'max' && <span>Max</span>}{o.scale === 'fixed' && <span>Fixed</span>}{o.scale === 'manual' && <span>Manual</span>}</div>
@@ -361,7 +374,6 @@ function PopScopes({ id }: { id: number }) {
         <div class="stabs"><button class="on" role="tab" aria-selected>{mine.length > 1 ? `Scopes ${mine.map(s => s + 1).join(', ')}` : mine.length ? `Scope ${mine[0] + 1}` : 'Scopes'}</button></div>
         <span class="legend" />
         <div class="r">
-          <button class="tb wide-tb" title="Add another scope to this window" aria-label="Add scope" onClick={() => { const k = addScope(); sendScope(k, id); activeScope.value = k; }}><Icon name="plus" size={14} />Scope</button>
           <button class="tb" title="Zoom in" aria-label="Zoom in" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
           <button class="tb" title="Zoom out" aria-label="Zoom out" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
           <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
@@ -402,7 +414,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
       {!popout && <Resizer v="--dock-h" edge="top" min={90} max={() => viewCss().h - 260} label="the scope dock" />}
       <div class="scope-h">
         <ScrollTabs label="Dock tabs">
-          {tabBtn('scope', scopesShown.value > 1 ? `Scopes (${scopesShown.value})` : 'Scope')}{tabBtn('bode', 'Bode')}{tabBtn('fft', 'FFT')}{extraBtn('logic', 'Logic', null)}
+          {tabBtn('scope', 'Scope')}{tabBtn('bode', 'Bode')}{tabBtn('fft', 'FFT')}{extraBtn('logic', 'Logic', null)}
           <span class="sep" />
           {extraBtn('console', 'Console', consoleLog.value.some(c => c.level === 'error') ? <span class="count">{consoleLog.value.filter(c => c.level === 'error').length}</span> : null)}
           {extraBtn('diagnostics', 'Diagnostics', errCount.value ? <span class={'count' + (errOnly.value ? '' : ' warn')}>{errCount.value}</span> : null)}
@@ -413,7 +425,6 @@ export function Dock({ popout }: { popout?: number } = {}) {
         <span class="legend" />
         {isWave && (
           <div class="r">
-            {tab === 'scope' && <button class="tb wide-tb" title="Add another scope below (traces can be dragged between scopes)" aria-label="Add scope" onClick={() => { activeScope.value = addScope(); }}><Icon name="plus" size={14} />Scope</button>}
             <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!hasData} onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
             <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!hasData} onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
             <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} disabled={!hasData} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>

@@ -116,6 +116,7 @@ try {
     const r = window.__bs.A.analysisResult.value;
     const s = r?.waves?.series?.find(x => x.name === 'rpm M1');
     const a = r?.waves?.series?.find(x => x.name === 'angle M1');
+    { const t = document.querySelector('.ms .ms-t'); if (t && t.getAttribute('aria-expanded') === 'false') { t.click(); await new Promise(r => setTimeout(r, 300)); } }  // the Measurements panel starts closed
     const rows = [...document.querySelectorAll('.ms-table tr, .measure tr, [class*="ms-"] tr')].map(e => e.textContent.trim()).filter(Boolean);
     const tl = window.__qaLiveT, k = r?.waves?.t ? r.waves.t.findIndex(x => x >= tl) : -1;
     return { kind: r?.kind, err: window.__bs.A.analysisError.value, unit: s?.unit, last: s ? s.values[s.values.length - 1] : null, max: s ? Math.max(...s.values) : null,

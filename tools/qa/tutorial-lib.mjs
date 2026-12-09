@@ -63,7 +63,17 @@ const DRIVE = {
   'l-timebase': { do: async h => { await h.key('2'); await sleep(300); await h.key('3'); await sleep(300); }, verify: async h => h.ev(() => Math.abs(window.__bsState.S.speed.peek() - 0.1) < 0.01) },
   'l-edit': { do: async h => { await h.click(26, 8); await sleep(300); await h.page.click('.insp-panel input[aria-label="Resistance"]', { clickCount: 3 }); await h.page.keyboard.type('2.2k'); await h.page.keyboard.press('Enter'); }, verify: async h => { const r = (await h.doc()).parts.find(p => p.type === 'res'); return Math.abs(r.p.r - 2200) < 1; } },
   's-probe': { do: async h => { await h.key('p'); await h.click(31, 8); }, verify: async h => (await h.doc()).probes.length > 0 },
-  's-add': { do: async h => { await h.clickEl('button[aria-label="Add scope"]'); }, verify: async h => h.ev(() => document.querySelectorAll('.sp').length >= 2) },
+  's-add': { do: async h => {
+    // a real drag: the chip of the last trace, down onto the strip that shows under the last pane once the drag has started
+    await h.ev(async () => {
+      const chip = [...document.querySelectorAll('section.scope .sp .tr-chip')].at(-1), dt = new DataTransfer();
+      chip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      await new Promise(r => setTimeout(r, 120));
+      const s = document.querySelector('section.scope .sp-new'), r = s.getBoundingClientRect(), at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+      for (const t of ['dragenter', 'dragover', 'drop']) s.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt, ...at }));
+      chip.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+    });
+  }, verify: async h => h.ev(() => document.querySelectorAll('.sp').length >= 2) },
   's-bode': { do: async h => { await h.key('Alt+3'); }, verify: async h => h.ev(() => document.querySelector('.stabs button.on')?.textContent === 'FFT') },
   'a-sim': { do: async h => { await h.key('F5'); }, verify: async h => h.ev(() => window.__bs.analysis().kind === 'tran'), wait: 20000 },
   'a-ac': { do: async h => { await h.key('F7'); for (let i = 0; i < 30 && !(await h.ev(() => !!document.querySelector('.setup'))); i++) await sleep(100); if (await h.ev(() => !!document.querySelector('.setup'))) await h.clickEl('.setup .btn2.pri'); }, verify: async h => h.ev(() => window.__bs.analysis().kind === 'ac'), wait: 25000 },

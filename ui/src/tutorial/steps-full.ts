@@ -6,7 +6,7 @@ import * as S from '@/state/sim';
 import { dialog, openMenu, scopeTab, viewMode } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
 import { analysisKind, analysisResult, runCurrentAnalysis } from '@/panels/analysis/state';
-import { scopesShown, addScope } from '@/panels/scope/scopes';
+import { scopesShown, addScope, moveTrace } from '@/panels/scope/scopes';
 import { openModelDialog, placementOf } from '@/panels/model/ModelDialog';
 import { models, ensureAll } from '@/panels/library/catalog';
 import { proposeModule } from '@/editor/modules';
@@ -285,10 +285,11 @@ const ch6: Step[] = [
   { id: 's-scope', title: 'Read the scope', enter: () => { ensureProbes(); scopeView(); S.play(); },
     body: 'Each trace has a chip above the plot with its live value: click it to hide or show the trace, right-click it for more. The right-click menu on the plot sets the scale, the trigger, cursors and statistics.',
     targets: [{ sel: 'section.scope', pad: 0 }], anchor: { sel: '.sp-legend' }, side: 't' },
-  { id: 's-add', title: 'Add a second scope', enter: () => { ensureProbes(); scopeView(); },
-    body: 'Signals of very different size need their own plot. A second scope sits below the first, and traces can be dragged between the scopes.',
-    targets: [{ sel: 'section.scope', pad: 0, live: true }], anchor: { sel: 'button[aria-label="Add scope"]' }, side: 't',
-    tryIt: { wait: 'Click <b>+ Scope</b>.', done: 'A second plot appeared below the first.', check: () => scopesShown.value >= 2, doIt: () => { addScope(); } } },
+  { id: 's-add', title: 'Give a trace its own pane', enter: () => { ensureProbes(); scopeView(); },
+    body: 'Signals of very different size need their own plot. Drag a trace chip down: a strip shows under the last pane, and a trace dropped on it gets a pane of its own on the same time axis. Drag chips between panes to move them.',
+    targets: [{ sel: 'section.scope', pad: 0, live: true }], anchor: { sel: '.sp-legend' }, side: 't',
+    tryIt: { wait: 'Drag a trace chip onto <b>Drop here for a new pane</b>.', done: 'The trace has a pane of its own below the first.', check: () => scopesShown.value >= 2,
+      doIt: () => { const t = C.doc.value.probes.at(-1); if (t) moveTrace(t.label, addScope()); } } },
   { id: 's-bode', title: 'Other views of the same signals', enter: () => { ensureProbes(); scopeView(); },
     body: 'The <b>Bode</b> tab shows the last AC sweep (gain and phase against frequency). The <b>FFT</b> tab shows the spectrum of one trace as it runs.',
     targets: [{ sel: 'section.scope', pad: 0, live: true }], anchor: { sel: '.stabs' }, side: 't', allow: { keys: true },

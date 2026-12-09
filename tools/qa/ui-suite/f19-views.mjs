@@ -23,7 +23,7 @@ check({ id: 'B3-19', tier: 'prerelease', prio: 'P1', family: 'b3-19', timeout: 2
   await t.ev(() => window.__bs.pause());
   const count = () => t.ev(() => (document.body.innerText.match(/SCOPE \d/g) || []).length);
   const traces0 = await count();
-  await t.run('scope.new'); await sleep(200);
+  await t.ev(() => window.__bs.scopes.addScope()); await sleep(200);  // (a drop on the new-pane strip does this; no command makes an empty pane)
   const traces1 = await count();
   t.sub('B3-19/new-scope', traces1 === traces0 + 1, `scopes ${traces0} -> ${traces1}`);
   for (const id of ['scope.cursors', 'scope.link', 'scope.fit']) { await t.run(id); await sleep(100); }

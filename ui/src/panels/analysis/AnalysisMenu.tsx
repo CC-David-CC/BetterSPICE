@@ -88,7 +88,7 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, fitY, limits, st
         <div class="ctx-trace"><span class="ctx-note">Colour</span><span class="ctx-swatches" role="group" aria-label={`Colour of ${t.label}`}>
           {SWATCHES.map(c => <button key={c} class={'sw' + (t.colour === c ? ' on' : '')} title={c ? 'Colour' : 'Default colour (by order)'} style={{ background: c || 'transparent' }} onClick={() => a.setColour(t.name, c)}>{c ? '' : '×'}</button>)}
         </span></div>
-        {canOverlay && !stacked && <button onClick={act(() => a.setOverlay(!overlay))}>{ck(overlay)}Currents on the voltage chart (right axis)<span /></button>}
+        {canOverlay && !stacked && <button onClick={act(() => a.setOverlay(!overlay))}>{ck(overlay)}Currents on a right axis<span /></button>}
         <hr />
         {panes && a.moveToPane && <>
           {Array.from({ length: panes.n }, (_, k) => k).filter(k => k !== t.pane).map(k => <button key={k} onClick={act(() => a.moveToPane!(t.name, k))}><span />Move to pane {k + 1}<span /></button>)}
@@ -132,15 +132,14 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, fitY, limits, st
       {group('display', 'Display', () => <>
         <button onClick={act(() => a.setStacked(!stacked))}>{ck(stacked)}Stack traces (one pane each)<span /></button>
         <button onClick={act(() => a.setSplit(!split))} disabled={stacked}>{ck(split)}One pane per unit<span /></button>
-        <button onClick={act(() => a.setOverlay(!overlay))} disabled={!canOverlay || stacked} title={canOverlay ? '' : 'Needs voltage and current traces'}>{ck(overlay && canOverlay)}Currents on the voltage chart (right axis)<span /></button>
+        <button onClick={act(() => a.setOverlay(!overlay))} disabled={!canOverlay || stacked} title={canOverlay ? '' : 'Needs voltage and current traces'}>{ck(overlay && canOverlay)}Currents on a right axis<span /></button>
         <button onClick={act(() => a.setStats(!stats))}>{ck(stats)}Show stats (max, min, RMS, freq, duty)<span /></button>
         <button onClick={act(() => a.setCursors(!cursors))}>{ck(cursors)}Cursors<span /></button>
       </>)}
-      {panes && a.addPane && group('panes', `Panes${panes.custom ? ` (${panes.n})` : ''}`, () => <>
-        <button onClick={act(a.addPane!)}><span />Add a pane<span /></button>
+      {panes && a.autoPanes && group('panes', `Panes${panes.custom ? ` (${panes.n})` : ''}`, () => <>
         <button onClick={act(a.autoPanes!)} disabled={!panes.custom}>{ck(!panes.custom)}Automatic panes (by unit)<span /></button>
         {panes.custom && panes.n > 1 && Array.from({ length: panes.n }, (_, k) => <button key={k} onClick={act(() => a.removePane!(k))}><span />Remove pane {k + 1}<span /></button>)}
-        <div class="ctx-note">Drag a trace name onto a pane to move it</div>
+        <div class="ctx-note">Drag a trace name onto a pane to move it, or under the last pane for a new one</div>
       </>)}
       {group('zoom', 'Zoom', () => <>
         <button onClick={act(() => a.zoom(1))} disabled={!hasData}><span />Zoom in<span /></button>

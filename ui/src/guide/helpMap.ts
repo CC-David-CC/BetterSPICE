@@ -98,12 +98,12 @@ export const RULES: Rule[] = [
   { sel: '.scope .stabs button', to: '@docktab', what: 'a dock tab' },
   { sel: '.scope .scope-h .pop-r', to: 'window#Pop-out windows', what: 'Pop out the dock' },
   { sel: '.scope .scope-h .r button[aria-label="Cursors"]', to: 'scope#Cursors', what: 'cursors' },
-  { sel: '.scope .scope-h .r button[aria-label="Link scope time axes"]', to: 'scope#Several scopes', what: 'link time axes' },
-  { sel: '.scope .scope-h .r button[aria-label="Add scope"]', to: 'scope#Several scopes', what: 'add scope' },
+  { sel: '.scope .scope-h .r button[aria-label="Link scope time axes"]', to: 'scope#Several panes', what: 'link time axes' },
+  { sel: '.scope .sp-new', to: 'scope#Several panes', what: 'new pane strip' },
   { sel: '.scope .scope-h .r', to: 'scope#The scope', what: 'scope zoom / fit / clear' },
   { sel: '.scope .scope-h .dock-meta', to: 'scope#Activity', what: 'activity count' },
   { sel: '.scope .sp-btn[aria-label^="Pop out"]', to: 'window#Pop-out windows', what: 'pop out a scope' },
-  { sel: '.scope .sp-btn, .scope .sp-head', to: 'scope#Several scopes', what: 'scope pane header' },
+  { sel: '.scope .sp-btn, .scope .sp-head', to: 'scope#Several panes', what: 'scope pane header' },
   { sel: '.scope .lg, .scope .lg-x, .scope .sp-legend, .scope .trace-chip, .scope .tchip', to: 'scope#Probe tags and meter probes', what: 'trace legend' },
   { sel: '.scope .wave-empty .btn2, .scope .wave-hint .btn2', to: 'scope#Adding probes', what: 'add a probe' },
   { sel: '.scope .empty .linkbtn', to: 'analyses#AC sweep', what: 'set up an AC sweep' },
@@ -134,7 +134,7 @@ export const RULES: Rule[] = [
   { sel: '.an-run, .an-run-txt', to: 'accurate#Progress, cancel and errors', what: 'run status' },
   { sel: '.an-empty', to: 'accurate#Running Simulate', what: 'Analysis view with no result yet' },
   { sel: '.an-error, .an-missing, .an-noprobe', to: 'accurate#Progress, cancel and errors', what: 'Analysis error' },
-  { sel: '.an-pg-x, .an-pg-n, .an-meta, .an-log, .an-livenote, .an-hint', to: 'analysis-view#The bars', what: 'Analysis bars' },
+  { sel: '.wave-pane-head, .an-meta, .an-log, .an-livenote, .an-hint', to: 'analysis-view#The bars', what: 'Analysis bars' },
   { sel: '.op-wrap, .op-tools, .op-note, .op-filter, .op-more', to: 'analyses#Operating point', what: 'operating point table' },
   { sel: '.center-an .wave-plot, .center-an .wave-main, .center-an .wave', to: 'analysis-view#Working with the plot', what: 'Analysis plot' },
   { sel: '.an-bar .stabs button', to: '@setuptab', what: 'analysis tab' },
@@ -209,7 +209,7 @@ export const CMD_EXACT: Record<string, string> = {
   'analysis.tran': 'analyses#Transient', 'view.energy': 'live#Energy view', 'view.energyAverage': 'live#Energy view', 'analysis.ac': 'analyses#AC sweep', 'analysis.dc': 'analyses#DC sweep', 'analysis.op': 'analyses#Operating point', 'analysis.step': 'analyses#Parameter step', 'analysis.fft': 'analyses#FFT', 'analysis.tol': 'howto-sim#Check a circuit across component tolerances',
   'analysis.view': 'analysis-view#The bars', 'analysis.rerun': 'accurate#Running Simulate',
   'tools.wizard': 'wizard', 'tools.calc': 'calculators', 'tools.calcWindow': 'calculators', 'tools.symbolEditor': 'symbols', 'tools.myParts': 'symbols#My parts', 'tools.search': 'library#Searching', 'tools.aiDemo': 'agents#What you see while an agent works', 'tools.clearActivity': 'scope#Activity', 'tools.clearConsole': 'scope#Console',
-  'scope.addSelection': 'scope#Adding probes', 'scope.new': 'scope#Several scopes', 'scope.cursors': 'scope#Cursors', 'scope.link': 'scope#Several scopes', 'scope.fit': 'scope#The scope',
+  'scope.addSelection': 'scope#Adding probes', 'scope.cursors': 'scope#Cursors', 'scope.link': 'scope#Several panes', 'scope.fit': 'scope#The scope',
   'examples.open': 'examples#The example browser', 'help.shortcuts': 'shortcuts', 'help.about': 'menus#About', 'help.manual': 'menus#The user guide', 'help.guide': 'menus#The user guide',
   'help.tutorial': 'menus#Help', 'help.website': 'menus#The BetterSPICE website',
 };
@@ -279,7 +279,7 @@ export const CANVAS_HELP = {
 export const codeId = (code: string) => `code-${code}`;
 
 // ---------------------------------------------------------------- dock tabs, setup tabs, wizard steps, model tabs
-export const DOCKTAB: Record<string, string> = { Scope: 'scope#The scope', Scopes: 'scope#Several scopes', Bode: 'scope#Bode tab', FFT: 'scope#FFT tab', Logic: 'scope#Logic analyzer', Console: 'scope#Console', Diagnostics: 'diagnostics#Where diagnostics appear', Activity: 'scope#Activity', Modules: 'sheets#The module pin window', Guide: 'menus#The user guide' };
+export const DOCKTAB: Record<string, string> = { Scope: 'scope#The scope', Scopes: 'scope#Several panes', Bode: 'scope#Bode tab', FFT: 'scope#FFT tab', Logic: 'scope#Logic analyzer', Console: 'scope#Console', Diagnostics: 'diagnostics#Where diagnostics appear', Activity: 'scope#Activity', Modules: 'sheets#The module pin window', Guide: 'menus#The user guide' };
 export const SETUPTAB: Record<string, string> = { Transient: 'analyses#Transient', 'AC sweep': 'analyses#AC sweep', 'DC sweep': 'analyses#DC sweep', 'Operating point': 'analyses#Operating point', 'Parameter step': 'analyses#Parameter step', FFT: 'analyses#FFT', Tolerance: 'analyses#Tolerance' };
 export const WIZSTEP: string[] = ['wizard#Step 1: Part type', 'wizard#Step 2: Identity', 'wizard#Step 3: Electrical', 'wizard#Step 4: Pins and package', 'wizard#Step 5: Thermal', 'wizard#Step 6: Curves', 'wizard#Step 7: Model and verify', 'wizard#Step 8: Save'];
 export const MODELTAB: Record<string, string> = { Library: 'models#Library tab', 'Model text': 'models#Model text tab: edit a copy of a vendor model', Quick: 'models#Quick model tab', 'Quick model': 'models#Quick model tab', 'All parameters': 'models#All parameters tab', Advanced: 'models#All parameters tab' };

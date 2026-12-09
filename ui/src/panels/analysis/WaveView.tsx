@@ -76,6 +76,13 @@ export interface WaveViewProps {
   /** an x at the right of a pane's top that removes it (the live scope's chart x): the title for pane `i`, or null for none */
   paneClose?: (i: number) => string | null;
   onPaneClose?: (i: number) => void;
+  /** a header row above pane `i` (the transient plot's panes: name, trace chips, buttons, as the live scope's panes), or null
+   *  for a pane that continues the one above it (currents in their own row of the same pane); the drop outline covers the
+   *  header and every row of the pane */
+  paneHead?: (i: number) => preact.ComponentChildren | null;
+  /** a strip over the bottom of the plot that takes a drop for a new pane (the live scope has the same one): shown while
+   *  `armed` (a trace or signal is being dragged) or while a drag is over the plot */
+  newPane?: { armed: boolean; next: number; onDrop: (data: string) => void };
   /** labelled markers on the first pane (the FFT's peaks and harmonics): x, y in that pane's units, a label */
   marks?: { x: number; y: number; label: string; kind?: 'peak' | 'harm' }[];
   /** the Analysis plot: its data never changes in place, so the drawn traces are kept between frames (a pointer move then only
@@ -98,7 +105,7 @@ const NEAR_ROWS = 10;
 /** A trace nearer than this many pixels to the pointer is drawn thick. */
 const NEAR_PX = 28;
 let idSeq = 0;
-const PAD_L = 56, PAD_R = 14, PAD_T = 10, PAD_B = 24, GAP = 18;
+const PAD_L = 56, PAD_R = 14, PAD_T = 10, PAD_B = 24, GAP = 18, HEAD_H = 30, NEW_PANE_H = 34, NEW_PANE_B = 6;
 type Range = [number, number];
 
 // Theme colours are read once per theme (not per frame): cleared when the theme or voltage colours change.
@@ -204,11 +211,20 @@ export function WaveView(props: WaveViewProps) {
   const fx = (v: number) => (xLog ? Math.log10(Math.max(v, 1e-30)) : v);
   const ifx = (v: number) => (xLog ? Math.pow(10, v) : v);
   const plotW = Math.max(10, size.w - PAD_L - padR);
-  const paneH = Math.max(20, (size.h - PAD_T - PAD_B - GAP * (panes.length - 1)) / Math.max(1, panes.length));
+  // pane headers (paneHead): a row above the first pane of each group, the panes share what is left
+  const heads = props.paneHead ? panes.map((_, i) => props.paneHead!(i)) : null;
+  const headAt = (i: number) => (heads && heads[i] != null ? HEAD_H : 0);
+  const headN = heads ? heads.filter(h => h != null).length : 0;
+  const top0 = heads ? 6 : PAD_T;
+  const paneH = Math.max(20, (size.h - top0 - PAD_B - GAP * (panes.length - 1) - HEAD_H * headN) / Math.max(1, panes.length));
+  const tops: number[] = [];
+  { let y = top0; for (let i = 0; i < panes.length; i++) { y += headAt(i); tops.push(y); y += paneH + GAP; } }
+  // a pane and the rows that continue it (no header of their own): the drop outline and its index
+  const groupEnd = (i: number) => { let j = i; while (heads && j + 1 < panes.length && heads[j + 1] == null) j++; return j; };
   const toPx = (v: number) => PAD_L + ((fx(v) - fx(vx[0])) / (fx(vx[1]) - fx(vx[0]) || 1)) * plotW;
   const toX = (px: number) => ifx(fx(vx[0]) + ((px - PAD_L) / plotW) * (fx(vx[1]) - fx(vx[0])));
-  const paneTop = (i: number) => PAD_T + i * (paneH + GAP);
-  const paneAt = (py: number) => Math.max(0, Math.min(panes.length - 1, Math.floor((py - PAD_T) / (paneH + GAP))));
+  const paneTop = (i: number) => tops[i] ?? top0;
+  const paneAt = (py: number) => { let k = 0; for (let i = 0; i < panes.length; i++) if (py >= paneTop(i) - headAt(i) - GAP / 2) k = i; return k; };
 
   useLayoutEffect(() => {
     const el = host.current!;
@@ -797,9 +813,9 @@ export function WaveView(props: WaveViewProps) {
         onDblClick={() => { setXr(null); setYr([]); setYr2([]); }}
         onMouseMove={e => { if (drag.current) return; const [mx, my] = local(e); hover(n && mx >= PAD_L && mx <= PAD_L + plotW && my >= PAD_T && my <= size.h - PAD_B ? [mx, my] : null); }}
         onMouseLeave={() => hover(null)}
-        onDragOver={props.dropType ? (e => { if (!e.dataTransfer?.types.includes(props.dropType!)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDropPane(paneAt(local(e as unknown as MouseEvent)[1])); }) : undefined}
+        onDragOver={props.dropType ? (e => { if (!e.dataTransfer?.types.includes(props.dropType!)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const py = local(e as unknown as MouseEvent)[1]; setDropPane(props.newPane && py > size.h - NEW_PANE_B - NEW_PANE_H ? -1 : paneAt(py)); }) : undefined}
         onDragLeave={props.dropType ? (e => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) setDropPane(null); }) : undefined}
-        onDrop={props.dropType ? (e => { const d = e.dataTransfer?.getData(props.dropType!); if (!d) return; e.preventDefault(); const k = paneAt(local(e as unknown as MouseEvent)[1]); setDropPane(null); props.onDrop?.(k, d); }) : undefined}>
+        onDrop={props.dropType ? (e => { const d = e.dataTransfer?.getData(props.dropType!); if (!d) return; e.preventDefault(); const py = local(e as unknown as MouseEvent)[1]; setDropPane(null); if (props.newPane && py > size.h - NEW_PANE_B - NEW_PANE_H) props.newPane.onDrop(d); else props.onDrop?.(paneAt(py), d); }) : undefined}>
         <canvas ref={cv} style={{ width: `${size.w}px`, height: `${size.h}px` }} aria-label="Waveform plot" role="img" />
         {hov && near && (() => {
           const tx = toX(hov[0]);
@@ -837,8 +853,16 @@ export function WaveView(props: WaveViewProps) {
             </div>
           );
         })()}
-        {props.onPaneClose && panes.map((_, i) => { const t = props.paneClose?.(i); return t ? <button key={'px' + i} class="wave-pane-x" title={t} aria-label={t} style={{ left: `${PAD_L + plotW - 24}px`, top: `${paneTop(i) + 2}px` }} onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); props.onPaneClose!(i); }}><Icon name="close" size={12} /></button> : null; })}
-        {dropPane !== null && <div class="wave-drop" aria-hidden="true" style={{ left: `${PAD_L}px`, top: `${paneTop(dropPane)}px`, width: `${plotW}px`, height: `${paneH}px` }} />}
+        {heads && heads.map((h, i) => h != null && <div key={'ph' + i} class="wave-pane-head sp-head" style={{ top: `${paneTop(i) - HEAD_H}px`, height: `${HEAD_H}px` }}>{h}</div>)}
+        {!heads && props.onPaneClose && panes.map((_, i) => { const t = props.paneClose?.(i); return t ? <button key={'px' + i} class="wave-pane-x" title={t} aria-label={t} style={{ left: `${PAD_L + plotW - 24}px`, top: `${paneTop(i) + 2}px` }} onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); props.onPaneClose!(i); }}><Icon name="close" size={12} /></button> : null; })}
+        {dropPane !== null && dropPane >= 0 && (heads
+          ? (() => { let g = dropPane; while (g > 0 && heads[g] == null) g--; const e = groupEnd(g); return <div class="wave-drop whole" aria-hidden="true" style={{ left: '0px', top: `${paneTop(g) - headAt(g)}px`, width: `${size.w}px`, height: `${paneTop(e) + paneH - paneTop(g) + headAt(g) + 4}px` }} />; })()
+          : <div class="wave-drop" aria-hidden="true" style={{ left: `${PAD_L}px`, top: `${paneTop(dropPane)}px`, width: `${plotW}px`, height: `${paneH}px` }} />)}
+        {props.newPane && (props.newPane.armed || dropPane !== null) && (
+          <div class={'new-pane-drop an-new' + (dropPane === -1 ? ' over' : '')} aria-label="New pane" style={{ bottom: `${NEW_PANE_B}px`, height: `${NEW_PANE_H}px` }}>
+            <Icon name="plus" size={14} />{dropPane === -1 ? `Drop for pane ${props.newPane.next}` : 'Drop here for a new pane'}
+          </div>
+        )}
         {n === 0 && <div class="wave-empty">No data yet. Run an analysis to see waveforms.</div>}
       </div>
       {props.scrub && !xLog && n > 1 && (

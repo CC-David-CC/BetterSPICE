@@ -320,7 +320,6 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const [menu, setMenu] = useState<{ x: number; y: number; doc: Document; only?: string } | null>(null);
   const [picker, setPicker] = useState<{ x: number; y: number; doc: Document } | null>(null);
   /** the pane group in the legend a trace name is dragged over */
-  const [dropGroup, setDropGroup] = useState<number | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const limits = anLimits.value;
   const cursors = anCursors.value, split = anSplit.value, stacked = anStacked.value, overlay = anCurrents.value === 'overlay', stats = anStats.value, scaleMode = anScale.value, fitY = anFitY.value;
@@ -565,30 +564,11 @@ function AnalysisBody({ popout }: { popout?: number }) {
       onMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: x.name })}
       onEnter={() => { chipHover.current = x.name; hoverTrace(x.name); }} onLeave={() => { chipHover.current = null; hoverTrace(null); }} />] as const;
   }) : undefined;
-  // with arranged panes the chips sit in their pane's group (a drop target, with the pane's remove button)
-  const place = view?.place;
   const paneN = view ? (view.place ? view.place.n : Math.max(1, view.panes.length)) : 1;
   const dragging = anDragging.value;
-  // a drop target that makes a chart of its own (the scope has one scope per trace; a new chart is the plot's way to that)
-  const newZone = isTran ? (
-    <span key="new-chart" class={'an-pg an-new' + (dropGroup === -1 ? ' over' : '') + (dragging ? ' armed' : '')} aria-label="New chart"
-      title="Drop a trace or a signal here to plot it in a chart of its own"
-      onDragOver={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) { e.preventDefault(); setDropGroup(-1); } }}
-      onDragLeave={e => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) setDropGroup(null); }}
-      onDrop={e => { const d = e.dataTransfer?.getData(AN_DRAG); setDropGroup(null); anDragging.value = false; if (d) { e.preventDefault(); dropNames(d, paneN); } }}>
-      <Icon name="plus" size={10} />New chart
-    </span>) : null;
-  const legendItems = (!chips && !bigList) ? undefined : [...(custom && place
-    ? Array.from({ length: place.n }, (_, p) => (
-      <span key={'pane' + p} class={'an-pg' + (dropGroup === p ? ' over' : '')} data-pane={p} aria-label={`Pane ${p + 1}`}
-        onDragOver={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) { e.preventDefault(); setDropGroup(p); } }}
-        onDragLeave={e => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) setDropGroup(null); }}
-        onDrop={e => { const d = e.dataTransfer?.getData(AN_DRAG); setDropGroup(null); anDragging.value = false; if (d) { e.preventDefault(); dropNames(d, p); } }}>
-        <span class="an-pg-n">Pane {p + 1}</span>
-        {chips ? chips.filter(([x]) => place.of[x.name] === p).map(([, el]) => el) : <span class="an-pg-n">{chipSeries.filter(x => place.of[x.name] === p).length} traces</span>}
-        {place.n > 1 && <button class="an-pg-x" title={`Remove pane ${p + 1} (its traces join the pane ${p === 0 ? 'below' : 'above'})`} aria-label={`Remove pane ${p + 1}`} onClick={() => paneActions.removePane?.(p)}><Icon name="close" size={10} /></button>}
-      </span>))
-    : (chips ?? []).map(([, el]) => el)), ...(newZone ? [newZone] : [])];
+  // the waveform kinds without panes to move between (DC sweep, parameter step) keep the chips in the legend strip; the
+  // transient plot puts them in the header of their pane (paneHead below)
+  const legendItems = chips ? chips.map(([, el]) => el) : bigList ? [] : undefined;
   // Delete takes the picked traces (or the one under the pointer: a list row, a chip, a line on the plot) off the plot
   const plottedNames = new Set(chipSeries.map(x => x.name));
   const delRef = useRef<(e: KeyboardEvent) => boolean>(() => false);
@@ -647,6 +627,40 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const predChip = r?.predictor
     ? <span class="chip an-pred" data-testid="predictor-note" title={`${predictorNote()}. ${predictorDetail()}`}>Newton predictor on</span>
     : null;
+  // 1.2.0: the transient plot's panes have the live scope's header (name, the pane's trace chips, readout digits, remove):
+  // a chip dragged onto another pane moves there, onto the strip under the last pane it gets a pane of its own
+  const notesEl = <>
+          {r?.predictor && predChip}
+          <NotesChip items={[
+            ...(!all && miss.length ? [{ key: 'miss', text: `Not in this run: ${miss.map(prettyName).join(', ')}` }] : []),
+            ...noteLines(r?.note).map((t, k) => ({ key: 'n' + k, text: t })),
+            ...(r?.predictor ? [{ key: 'pred', text: `${predictorNote()}. ${predictorDetail()}` }] : []),
+            ...(!all && later.length > 0 ? [{ key: 'later', text: `Not saved in this run: ${later.map(prettyName).join(', ')}. Run again to plot ${later.length > 1 ? 'them' : 'it'}.`,
+              body: <>{`Not saved in this run: ${later.map(prettyName).join(', ')}. `}<button class="linkbtn" disabled={analysisBusy.value} onClick={runCurrentAnalysis}>Run again</button> to plot {later.length > 1 ? 'them' : 'it'}.</> }] : []),
+            ...(all && !listMode && (allCount ?? 0) > ALL_CAP ? [{ key: 'cap', text: `Showing ${ALL_CAP} of ${allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it` }] : []),
+          ]} />
+  </>;
+  const tranHeads = isTran && !!view && (!!chips || bigList);
+  // the pane whose header carries a trace's chip: a hidden trace is in no automatic pane, so its chip stays with the
+  // traces of its unit (or in the first pane) where a click shows it again
+  const headPaneOf = (x: Series): number => {
+    const k = paneIdxOf(x.name);
+    if (k !== undefined) return k;
+    const u = view ? view.panes.findIndex(p => [...p.series, ...(p.series2 ?? [])].some(s => s.unit === x.unit)) : -1;
+    return u >= 0 ? u : 0;
+  };
+  const paneHead = tranHeads ? (i: number) => {
+    const k = view!.paneOf ? view!.paneOf[i] : i;
+    if (k === undefined || (i > 0 && (view!.paneOf ? view!.paneOf[i - 1] : i - 1) === k)) return null;
+    const mine = chips ? chips.filter(([x]) => headPaneOf(x) === k).map(([, el]) => el) : null;
+    return <>
+      <span class="sp-name">Pane {k + 1}</span>
+      <div class="sp-legend">{mine ?? <span class="sp-seg-l">{chipSeries.filter(x => headPaneOf(x) === k).length} traces</span>}</div>
+      {k === 0 && notesEl}
+      <DigitsControl />
+      {paneN > 1 && <button class="sp-btn" title={`Remove pane ${k + 1} (its traces join the pane ${k === 0 ? 'below' : 'above'})`} aria-label={`Remove pane ${k + 1}`} onClick={() => paneActions.removePane?.(k)}><Icon name="close" size={14} /></button>}
+    </>;
+  } : undefined;
   return (
     <main class="analysis" aria-label="Analysis" ref={mainRef}>
       <div class="an-bar">
@@ -782,8 +796,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!view} onClick={() => zoomBy(1)}><Icon name="zin" /></button>
         <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!view} onClick={() => zoomBy(-1)}><Icon name="zout" /></button>
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => { anCursors.value = !cursors; }}><Icon name="cursor" /></button>
-        {isTran && <button class="tb wide-tb" title="Add a pane below. Drag a trace name onto a pane to move it (or right-click it, Move to)" aria-label="Add a pane" disabled={!shown} onClick={() => paneActions.addPane?.()}><Icon name="plus" size={14} />Pane</button>}
-        <button class={'tb' + (split ? ' on' : '')} title={custom ? 'A pane that holds volts and amps: one chart per unit' : 'One pane per unit'} aria-label="One pane per unit" aria-pressed={split} onClick={() => { anSplit.value = !split; }}><Icon name="pane" /></button>
+        <button class={'tb' + (split ? ' on' : '')} title={custom ? 'A pane that holds volts and amps: one row per unit' : 'One pane per unit'} aria-label="One pane per unit" aria-pressed={split} onClick={() => { anSplit.value = !split; }}><Icon name="pane" /></button>
         <button class={'tb wide-tb keep-label' + (fitY ? ' on' : '')} title="Zoomed in time: fit the vertical axis to the traces in view, as the live scope does. Off keeps the axis of the whole run. Turning it on also drops a vertical box zoom." aria-label="Fit Y to view" aria-pressed={fitY} disabled={!view} onClick={() => setFitY(!fitY)}>Fit Y</button>
         <button class="tb" title="Fit" aria-label="Fit" onClick={resetZoom}><Icon name="fit" /></button>
         <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={(!view && r?.kind !== 'op') || !!live} onClick={r?.kind === 'op' ? exportOpCsv : exportCsv}><Icon name="download" /></button>
@@ -792,9 +805,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
           onClick={() => setShowAll(!all)}>{all ? 'Probes only' : `All signals${allCount ? ` (${allCount})` : ''}`}</button>
         {overlayable && !stackedEff && (
           <span class="sp-seg" role="radiogroup" aria-label="Currents">
-            <span class="sp-seg-l">Current:</span>
-            <button role="radio" aria-checked={!overlay && split} title="Currents in their own chart below the voltages" onClick={() => { anCurrents.value = 'own'; anSplit.value = true; }}>Own chart</button>
-            <button role="radio" aria-checked={overlay} title="Currents on the voltage chart, with their own scale on the right" onClick={() => { anCurrents.value = 'overlay'; }}>On V chart</button>
+            <span class="sp-seg-l">Currents:</span>
+            <button role="radio" aria-checked={!overlay && split} title="Currents in a row of their own, below the voltages" onClick={() => { anCurrents.value = 'own'; anSplit.value = true; }}>Own row</button>
+            <button role="radio" aria-checked={overlay} title="Currents in the voltages' row, with their own scale on the right" onClick={() => { anCurrents.value = 'overlay'; }}>Right axis</button>
           </span>
         )}
         {extraProbes.value.length > 0 && <button class="btn2 sm" onClick={removeExtraTraces}>Remove {extraProbes.value.length} probed trace{extraProbes.value.length > 1 ? 's' : ''}</button>}
@@ -864,18 +877,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.map(missingText).join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
-        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} viewKey={viewKey} zoomCmd={zoom} fitY={fitY} yResetKey={anFitYNow.value} onRangeChange={setVis} rangeLag={stats || scaleMode === 'fixed' || scaleMode === 'manual' ? 0 : 120} onContextMenu={(e, hot) => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, ...(hot ? { only: hot } : {}) })} legend linked legendItems={listMode && !legendItems ? <></> : legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, data) => dropNames(data, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined}
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} viewKey={viewKey} zoomCmd={zoom} fitY={fitY} yResetKey={anFitYNow.value} onRangeChange={setVis} rangeLag={stats || scaleMode === 'fixed' || scaleMode === 'manual' ? 0 : 120} onContextMenu={(e, hot) => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, ...(hot ? { only: hot } : {}) })} legend={!tranHeads} paneHead={paneHead} newPane={tranHeads ? { armed: dragging, next: paneN + 1, onDrop: d => dropNames(d, paneN) } : undefined} linked legendItems={listMode && !legendItems ? <></> : legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, data) => dropNames(data, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined}
           paneClose={i => { if (!isTran || paneN < 2) return null; const k = view.paneOf ? view.paneOf[i] : i; if (k === undefined || (i > 0 && (view.paneOf ? view.paneOf[i - 1] : i - 1) === k)) return null; return `Remove pane ${k + 1} (its traces join the pane ${k === 0 ? 'below' : 'above'})`; }}
           onPaneClose={isTran ? (i => paneActions.removePane?.(view.paneOf ? view.paneOf[i] ?? i : i)) : undefined} legendExtra={<>
-          {r?.predictor && predChip}
-          <NotesChip items={[
-            ...(!all && miss.length ? [{ key: 'miss', text: `Not in this run: ${miss.map(prettyName).join(', ')}` }] : []),
-            ...noteLines(r?.note).map((t, k) => ({ key: 'n' + k, text: t })),
-            ...(r?.predictor ? [{ key: 'pred', text: `${predictorNote()}. ${predictorDetail()}` }] : []),
-            ...(!all && later.length > 0 ? [{ key: 'later', text: `Not saved in this run: ${later.map(prettyName).join(', ')}. Run again to plot ${later.length > 1 ? 'them' : 'it'}.`,
-              body: <>{`Not saved in this run: ${later.map(prettyName).join(', ')}. `}<button class="linkbtn" disabled={analysisBusy.value} onClick={runCurrentAnalysis}>Run again</button> to plot {later.length > 1 ? 'them' : 'it'}.</> }] : []),
-            ...(all && !listMode && (allCount ?? 0) > ALL_CAP ? [{ key: 'cap', text: `Showing ${ALL_CAP} of ${allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it` }] : []),
-          ]} />
+          {notesEl}
           {/* the readout digits, beside the trace values they set (the toolbar row has no room left at 1600 px) */}
           <DigitsControl />
         </>} scrub={!view.xLog && view.xUnit === 's'} />}
