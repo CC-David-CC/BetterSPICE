@@ -6,8 +6,10 @@
 //! when ngspice offers a device or code model that is on neither the allowed nor the refused list: a new card, option or
 //! model type reaches ngspice only after someone reviewed it and added it here.
 //!
-//! The title line (the first) is free text, but not `*ng_script` (ngspice runs the deck as a script) and not a dot card
-//! the lists below leave out (ngspice still reads an `.include` or `.lib` file named on it).
+//! The title line - the first line that is not blank with whitespace C `isspace` knows, since ngspice skips blank
+//! lines before it - is free text, but not `*ng_script` (ngspice runs the deck as a script) and not a dot card the
+//! lists below leave out (ngspice still reads an `.include` or `.lib` file named on it). A `*ng_script` after a real
+//! title is a comment: the title position is what triggers the script.
 //!
 //! What may pass, after the title line:
 //! - blank lines and comments (`*`, `;`), but not `*#` lines (ngspice runs them as commands);
@@ -20,9 +22,20 @@
 //!   ([`own_state_file`]) and it has only the d_state parameters;
 //! - in `.options` cards, only the names in [`OPTIONS`].
 //!
-//! A card and its `+` continuation lines are judged as one (ngspice joins them, comment lines between them included),
-//! so a model type on a continuation line is seen. `.control` ... `.endc` blocks, a first line `*ng_script` and
-//! `.include` / `.inc` / `.lib <file>` never pass.
+//! A card and its joined lines are judged as one: its `+` continuation lines (comment lines between them included)
+//! and, as ngspice 47 does, a line ending in two backslashes (`\\`) joined with the next non-blank physical line (the
+//! two are removed and one space inserted; repeated while the joined text still ends in `\\`). Only the whitespace C
+//! `isspace` knows counts there (space, tab, newline, vertical tab, form feed, carriage return), as it does for
+//! ngspice: a line whose two backslashes are followed by any other Unicode whitespace character is left out, since
+//! ngspice keeps that character and the backslashes inside the card and reads the next line as a card of its own. The
+//! same set splits the words and parameters of a card ([`c_words`]): another Unicode whitespace character is part of
+//! the word for ngspice, so a `state_file<U+00A0>=` is no `state_file` parameter and such a card is left out. The
+//! title line, comments and `.include` / `.lib` cards are not joined. Every physical line of a joined card gets the
+//! card's verdict, so a refused model type or option carried on a joined line is left out too. A join that would
+//! swallow a comment, a `*#` command line, the `.end` card (in any spelling), an `.include` / `.inc` / `.lib` card, a
+//! line starting with whitespace ngspice does not treat as space, or the end of the deck is refused rather than
+//! guessed. `.control` ... `.endc` blocks, a `*ng_script` title line and `.include` / `.inc` / `.lib <file>` never
+//! pass.
 
 /// Dot cards that may reach ngspice (lower case, the whole first word). `.model` and `.options` are checked further.
 pub const DOT_CARDS: &[&str] = &[
@@ -97,15 +110,43 @@ pub const OPTIONS: &[&str] = &[
     "lvltim", "interp", "noinit", "norefvalue", "warn", "maxwarns", "seed", "seedinfo", "autostop",
 ];
 
+/// The whitespace ngspice itself treats as space in a deck: C `isspace` (space, tab, newline, vertical tab, form feed,
+/// carriage return). Rust's `trim` and `split_whitespace` also take the other Unicode White_Space characters (U+00A0,
+/// U+2028, ...), which ngspice keeps inside a card; its `\\` join test, the text it joins and its blank-line skipping
+/// use this set only.
+fn is_c_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r')
+}
+
+fn trim_start_c_space(s: &str) -> &str {
+    s.trim_start_matches(is_c_space)
+}
+
+fn trim_end_c_space(s: &str) -> &str {
+    s.trim_end_matches(is_c_space)
+}
+
+fn trim_c_space(s: &str) -> &str {
+    trim_end_c_space(trim_start_c_space(s))
+}
+
+/// The words of a card as ngspice splits them: at whitespace C `isspace` knows only. Any other Unicode whitespace
+/// character (U+00A0, U+2028, ...) is part of a word for ngspice, so it is no separator here either:
+/// `state_file<U+00A0>="..."` is an unknown parameter to ngspice, not a `state_file`.
+fn c_words(s: &str) -> impl Iterator<Item = &str> {
+    s.split(is_c_space).filter(|w| !w.is_empty())
+}
+
 /// The deck with every line that is not on the lists turned into a comment (`* left out: <line>`, one line for one,
 /// so ngspice's line numbers still match), how many lines that was, and the reasons in the order first met (each once).
 pub fn filter<S: AsRef<str>>(lines: &[S]) -> (Vec<String>, usize, Vec<String>) {
     let n = lines.len();
     let mut verdict: Vec<Option<String>> = vec![None; n];
     let mut block = false;
-    // the card being read: its lines and its joined text
+    // the card being read: the physical lines it holds and its joined text
     let mut card: Vec<usize> = Vec::new();
     let mut text = String::new();
+    let mut include_card = false;
     let flush = |card: &mut Vec<usize>, text: &mut String, verdict: &mut Vec<Option<String>>| {
         if let Some(why) = card_verdict(text) {
             for &i in card.iter() {
@@ -115,51 +156,72 @@ pub fn filter<S: AsRef<str>>(lines: &[S]) -> (Vec<String>, usize, Vec<String>) {
         card.clear();
         text.clear();
     };
-    for (i, l) in lines.iter().enumerate() {
-        let l = l.as_ref();
-        let t = l.trim_start();
+    let mut i = 0;
+    let mut title_done = false;
+    while i < n {
+        let l = lines[i].as_ref();
+        let t = trim_start_c_space(l);
         let low = t.to_ascii_lowercase();
-        let first = low.split_whitespace().next().unwrap_or("");
+        let first = c_words(&low).next().unwrap_or("");
         if block {
-            block = !first.starts_with(".endc");
+            block = !low.starts_with(".endc");
             verdict[i] = Some("a .control block".into());
+            i += 1;
             continue;
         }
-        if i == 0 {
-            // the title line: free text, but ngspice still reads `.include` and `.lib` files named on it, so a title
-            // that starts like a dot card is judged as one
+        if !title_done {
+            // ngspice skips the blank lines (whitespace C isspace knows) before the title and takes the first other
+            // line as the title. That line is free text, but ngspice still reads `.include` and `.lib` files named on
+            // it, so a title that starts like a dot card is judged as one, and `*ng_script` there makes ngspice run the
+            // deck as a script. A `*ng_script` after a real title is only a comment. ngspice joins neither `\\` nor
+            // `+` on the title line.
+            if t.is_empty() {
+                i += 1;
+                continue;
+            }
             if low.starts_with("*ng_script") {
                 verdict[i] = Some("an ngspice script".into());
             } else if t.starts_with('.') {
-                verdict[i] = card_verdict(t.trim_end());
+                verdict[i] = card_verdict(trim_end_c_space(t));
             }
+            title_done = true;
+            i += 1;
             continue;
         }
         if t.is_empty() || (t.starts_with('*') && !t.starts_with("*#")) || t.starts_with(';') {
+            i += 1;
             continue; // a comment: also between a card and its continuation lines
         }
         if t.starts_with("*#") {
             verdict[i] = Some("a *# command line".into());
+            i += 1;
             continue;
         }
         if let Some(rest) = t.strip_prefix('+') {
             if card.is_empty() {
                 verdict[i] = Some("a continuation line without a card".into());
-            } else {
-                card.push(i);
-                text.push(' ');
-                text.push_str(rest.trim());
+                i += 1;
+                continue;
             }
-            continue;
+            card.push(i);
+            text.push(' ');
+            text.push_str(trim_c_space(rest));
+        } else {
+            flush(&mut card, &mut text, &mut verdict);
+            if low.starts_with(".control") {
+                block = true;
+                verdict[i] = Some("a .control block".into());
+                i += 1;
+                continue;
+            }
+            include_card = is_include_card(first);
+            card.push(i);
+            text.push_str(trim_end_c_space(t));
         }
-        flush(&mut card, &mut text, &mut verdict);
-        if first.starts_with(".control") {
-            block = true;
-            verdict[i] = Some("a .control block".into());
-            continue;
+        i += 1;
+        if !include_card {
+            i = join_backslashes(lines, i, &mut card, &mut text, &mut verdict);
         }
-        card.push(i);
-        text.push_str(t.trim_end());
     }
     flush(&mut card, &mut text, &mut verdict);
     let mut out = Vec::with_capacity(n);
@@ -181,6 +243,118 @@ pub fn filter<S: AsRef<str>>(lines: &[S]) -> (Vec<String>, usize, Vec<String>) {
     (out, count, why)
 }
 
+/// `.include` / `.inc` / `.lib` (the first word of a card, lower case). ngspice's include handler reads the file named
+/// on the raw physical line, so a `\\` at the end of such a card does not join the line after it; [`filter`] keeps the
+/// flag for that. The other direction is [`join_next`]'s: an include card cannot be the line a `\\` line joins either,
+/// since ngspice still reads its file as soon as it reads that line.
+fn is_include_card(first: &str) -> bool {
+    first.starts_with(".inc") || first.starts_with(".lib")
+}
+
+/// The deck's end card: `.end` as the first word, also when a comment is attached to that word (`.end;x`, `.end$x`),
+/// which ngspice joins into the card the way it does a plain `.end`. `.ends` closes a subcircuit, not the deck, so it
+/// is not one.
+fn is_end_card(first: &str) -> bool {
+    first.strip_prefix(".end").is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric()))
+}
+
+/// The non-blank physical line a card ending in `\\` would join next: ngspice skips blank lines between them, a blank
+/// line being one of whitespace C `isspace` knows only. A comment, a `*#` command line, the deck's `.end` card (in any
+/// spelling) and an `.include` / `.inc` / `.lib` card are not joined - the first three land inside the card as text,
+/// and ngspice reads the include file as soon as it reads that line - and neither is nothing at the end of the deck or
+/// a line that starts with whitespace ngspice does not treat as space: that line is no card to join, so the filter
+/// judges it on its own. `Err` says why, for the warning.
+fn join_next<S: AsRef<str>>(lines: &[S], from: usize) -> Result<usize, &'static str> {
+    for (j, l) in lines.iter().enumerate().skip(from) {
+        let t = trim_start_c_space(l.as_ref());
+        if t.is_empty() {
+            continue;
+        }
+        if t.starts_with('*') {
+            return Err(if t.starts_with("*#") {
+                "a line ending in two backslashes before a *# command line (ngspice joins it into the card)"
+            } else {
+                "a line ending in two backslashes before a comment (ngspice joins the comment into the card)"
+            });
+        }
+        if t.starts_with(';') {
+            return Err("a line ending in two backslashes before a comment (ngspice joins the comment into the card)");
+        }
+        let low = t.to_ascii_lowercase();
+        let first = c_words(&low).next().unwrap_or("");
+        if is_end_card(first) {
+            return Err("a line ending in two backslashes before .end (ngspice joins the end card into the card)");
+        }
+        if is_include_card(first) {
+            return Err("a line ending in two backslashes before an .include or .lib file (ngspice reads the file, off the card)");
+        }
+        if t.starts_with(|c: char| c.is_whitespace()) {
+            return Err("a line ending in two backslashes before whitespace ngspice does not treat as space (that line is no card to join)");
+        }
+        return Ok(j);
+    }
+    Err("a line ending in two backslashes at the end of the deck")
+}
+
+/// Two backslashes and then only whitespace C `isspace` does not know (U+00A0, U+2028, ...): ngspice strips only its
+/// own whitespace before its `\\` test, so it does not join there and the two backslashes stay inside the card. The
+/// card's text is then not the one its author wrote, so the filter leaves the card out rather than judge it.
+fn backslashes_then_unicode_space(text: &str) -> bool {
+    let end = trim_end_c_space(text);
+    let trimmed = end.trim_end();
+    trimmed.len() < end.len() && trimmed.ends_with("\\\\")
+}
+
+/// ngspice 47 joins a line that ends in two backslashes with the next non-blank physical line: the two are removed and
+/// one space inserted, and the join repeats while the appended line ends in `\\` too. Add every physical line it would
+/// take to the card and return the next index to read. Where the join would swallow a comment, a `*#` command line,
+/// the `.end` card, an `.include` / `.lib` card, a line that is no card or the end of the deck, or where the text would
+/// end in two backslashes and whitespace ngspice does not treat as space, leave the whole card out rather than guess
+/// what the user meant, and return the index of the first line after the card (the ambiguous line is judged on its
+/// own).
+fn join_backslashes<S: AsRef<str>>(
+    lines: &[S],
+    mut at: usize,
+    card: &mut Vec<usize>,
+    text: &mut String,
+    verdict: &mut [Option<String>],
+) -> usize {
+    loop {
+        let why = if backslashes_then_unicode_space(text) {
+            Some("a line with two backslashes and whitespace ngspice does not treat as space (ngspice keeps the backslashes in the card)")
+        } else if text.ends_with("\\\\") {
+            None
+        } else {
+            return at;
+        };
+        if let Some(why) = why {
+            for &k in card.iter() {
+                verdict[k] = Some(why.to_string());
+            }
+            card.clear();
+            text.clear();
+            return at;
+        }
+        text.truncate(text.len() - 2);
+        match join_next(lines, at) {
+            Ok(j) => {
+                text.push(' ');
+                text.push_str(trim_c_space(lines[j].as_ref()));
+                card.push(j);
+                at = j + 1;
+            }
+            Err(why) => {
+                for &k in card.iter() {
+                    verdict[k] = Some(why.to_string());
+                }
+                card.clear();
+                text.clear();
+                return at;
+            }
+        }
+    }
+}
+
 /// Why a card (its continuation lines joined) may not reach ngspice, or `None` when it may.
 fn card_verdict(text: &str) -> Option<String> {
     let Some(c) = text.chars().next() else { return None };
@@ -195,7 +369,7 @@ fn card_verdict(text: &str) -> Option<String> {
         return Some("a line that is not a card".into());
     }
     let low = text.to_ascii_lowercase();
-    let mut words = low.split_whitespace();
+    let mut words = c_words(&low);
     let first = words.next().unwrap_or("");
     let more = words.next().is_some();
     if first.starts_with(".inc") || (first.starts_with(".lib") && (more || first.len() > 4)) {
@@ -286,8 +460,10 @@ fn state_verdict(low: &str, text: &str, d_state: bool) -> Option<String> {
     let refused = || Some(D_STATE_REFUSED.to_string());
     let mut found = false;
     for (k, _) in low.match_indices("state_file") {
-        let rest = text[k + "state_file".len()..].trim_start();
-        let rest = rest.strip_prefix('=').unwrap_or(rest).trim_start();
+        // the words are split at C `isspace` only: U+00A0 between the name and `=` is part of the
+        // word for ngspice, which then ignores the parameter and falls back to `state.txt` in its working folder.
+        let rest = trim_start_c_space(&text[k + "state_file".len()..]);
+        let rest = trim_start_c_space(rest.strip_prefix('=').unwrap_or(rest));
         let Some(q) = rest.strip_prefix('"') else { return refused() };
         let Some(end) = q.find('"') else { return refused() };
         if !own_state_file(&q[..end]) {
@@ -303,7 +479,7 @@ fn state_verdict(low: &str, text: &str, d_state: bool) -> Option<String> {
     }
     // the words outside quotes after the type (`.model <name> [ako:<base>] d_state`): parameter names and values only
     let outside: String = low.split('"').step_by(2).collect::<Vec<_>>().join(" ");
-    let words: Vec<&str> = outside.split(|c: char| c.is_whitespace() || "=(),".contains(c)).filter(|w| !w.is_empty()).collect();
+    let words: Vec<&str> = outside.split(|c: char| is_c_space(c) || "=(),".contains(c)).filter(|w| !w.is_empty()).collect();
     let Some(ty) = words.iter().skip(2).position(|w| *w == "d_state") else { return refused() };
     for w in &words[ty + 3..] {
         let value = w.starts_with(|c: char| c.is_ascii_digit() || ".+-".contains(c));
@@ -314,20 +490,27 @@ fn state_verdict(low: &str, text: &str, d_state: bool) -> Option<String> {
     None
 }
 
-/// The type verdict of a `.model` card alone.
+/// The type verdict of a `.model` card alone. The words are split at C `isspace` only, as ngspice splits them: any
+/// other whitespace character is part of the word, so the card is not judged as the one its author wrote and is left
+/// out.
 fn model_type_verdict(low: &str) -> Option<String> {
-    let rest = low[".model".len()..].trim_start();
-    let after_name = rest.split_once(char::is_whitespace).map(|(_, r)| r.trim_start()).unwrap_or("");
+    let rest = trim_start_c_space(&low[".model".len()..]);
+    let after_name = rest.split_once(is_c_space).map(|(_, r)| trim_start_c_space(r)).unwrap_or("");
     let ty = word(after_name);
     if ty == "ako" {
-        // `ako:<base> [type] (...)`: a type named after the base model is checked as well
-        let rest = after_name[3..].trim_start();
-        let rest = rest.strip_prefix(':').map(|r| r.trim_start().trim_start_matches(|c: char| !c.is_whitespace() && c != '(')).unwrap_or(rest);
-        let also = word(rest.trim_start());
+        // `ako:<base> [type] (...)`: a type named after the base model is checked as well. Without a type of its own the
+        // card stops the shipped ngspice 47 (an access violation while it loads), so it is refused: a vendor model
+        // copied that way is expanded by bs-models into a model with a type.
+        let rest = trim_start_c_space(&after_name[3..]);
+        let rest = rest
+            .strip_prefix(':')
+            .map(|r| trim_start_c_space(r).trim_start_matches(|c: char| !is_c_space(c) && c != '('))
+            .unwrap_or(rest);
+        let also = word(trim_start_c_space(rest));
         if !also.is_empty() {
             return type_verdict(also);
         }
-        return None;
+        return Some("an ako: model with no type (ngspice stops on it)".into());
     }
     type_verdict(ty)
 }
@@ -351,19 +534,20 @@ fn word(s: &str) -> &str {
     &s[..end]
 }
 
-/// `.options a=1 b c = 2`: every name must be on [`OPTIONS`].
+/// `.options a=1 b c = 2`: every name must be on [`OPTIONS`]. The words are split at C `isspace` only, as ngspice
+/// splits them: a name glued to its `=` by another whitespace character is not the option the filter reads.
 fn options_verdict(rest: &str) -> Option<String> {
     let mut joined = String::with_capacity(rest.len());
     for part in rest.split('=') {
         if !joined.is_empty() {
-            joined.truncate(joined.trim_end().len());
+            joined.truncate(trim_end_c_space(&joined).len());
             joined.push('=');
-            joined.push_str(part.trim_start());
+            joined.push_str(trim_start_c_space(part));
         } else {
             joined.push_str(part);
         }
     }
-    for w in joined.split_whitespace() {
+    for w in c_words(&joined) {
         let name = w.split('=').next().unwrap_or("");
         if !OPTIONS.contains(&name) {
             return Some(format!("the option {name}"));
@@ -517,6 +701,17 @@ mod tests {
         for w in ["the option sourcepath", "the card .alter", "the card .modelx", "the model type nigbt", "a .model card without a type", "the model type filesource (reads a file)", "a line that is not a card"] {
             assert!(why.iter().any(|x| x == w), "{w}: {why:?}");
         }
+    }
+
+    /// `ako:` needs a type of its own: without one the shipped ngspice 47 stops while it loads the deck (an access
+    /// violation), so the card is refused; with a type the type is checked as before.
+    #[test]
+    fn an_ako_model_without_a_type_is_left_out() {
+        assert_eq!(kept(&["* t", ".model a ako:b"]), [true, false]);
+        assert_eq!(kept(&["* t", ".model a AKO:B"]), [true, false]);
+        assert_eq!(kept(&["* t", ".model a ako:"]), [true, false]);
+        assert_eq!(kept(&["* t", ".model a ako:b d(is=1)"]), [true, true]);
+        assert_eq!(filter(&["* t", ".model a ako:b"]).2, ["an ako: model with no type (ngspice stops on it)"]);
     }
 
     /// A quoted `temp`, `temper` or `vt` on an element card stops ngspice (tests/deck_quoted_temp.rs): the card is left
