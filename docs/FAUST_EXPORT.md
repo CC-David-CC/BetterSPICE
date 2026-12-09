@@ -31,6 +31,16 @@ do:
 - **Sample rate and precision**: compile with `-double`. A `sos` program runs at any rate from twice `fmax` upwards, a
   `dk` program holds matrices for the rates in `--sr` (each from 1 kHz to 768 kHz) and runs the nearest one at any
   other rate, and `wdf` runs at any rate.
+- **Compiler version**: the export is tested with Faust 2.95.5, which compiles all 508 programs the examples export
+  under the 120 s limit, the slowest in 34.4 s. A `dk` program with 6 or more port voltages is slow on Faust 2.70.3: its
+  dense `nv x nv` Newton solve took the five programs the review timed out at 120 s there
+  (`class-ab-complementary-emitter-follower-diode-bias`, 507 s and 3.2 GB when let run, `class-ab-push-pull`,
+  `class-ab-vbe-multiplier`, `bulk-capacitor-ripple-current-esr-heating` and `cockcroft-walton-x6`); with 2.95.5 the
+  five compile in 0.5-3.3 s. On 2.70.3 export the `sos` program instead where the export offers one: it compiles in
+  0.1 s, but it is the small-signal model and has no distortion. It is offered for 4 of the 5, not for
+  `bulk-capacitor-ripple-current-esr-heating` (whose AC rebuild is refused), and `wdf` is refused for all five. A `dk`
+  export with 6 or more port voltages prints a `W_FAUST` note naming the count, the tested compiler version and the
+  `sos` alternative where one exists: a warning, never a refusal, because 2.95.5 compiles every one of them.
 
 ## Command
 

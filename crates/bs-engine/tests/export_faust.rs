@@ -199,6 +199,39 @@ fn a_huge_option_name_or_value_gives_a_short_error_that_names_the_problem() {
     short(to_faust(&c, &FaustOpts { inputs: vec!["V1".into()], controls: Some(vec![big]), ..Default::default() }).unwrap_err(), "is not a control");
 }
 
+/// F5: a `dk` program with 6 or more port voltages gets a `W_FAUST` note naming the count and the compiler version the
+/// export is tested with, and the `sos` fallback only where the export offers one. A warning either way, never a
+/// refusal (Faust 2.95.5 compiles all of them): `notes/baseline-F5/why.md`.
+#[test]
+fn a_dk_program_with_many_port_voltages_gets_the_compile_time_note() {
+    // 6 port voltages (the class-AB push-pull output stage): the note names the count and 2.95.5, and offers sos
+    let c = example("transistor-amplifiers/class-ab-push-pull.bsc");
+    let x = to_faust(&c, &FaustOpts { method: Method::Dk, ..Default::default() }).unwrap_or_else(|d| panic!("{d:?}"));
+    assert_eq!(x.method, "dk");
+    assert_eq!(x.dk.as_ref().unwrap().nv, 6);
+    let n = x.notes.iter().find(|n| n.message.contains("port voltages")).unwrap_or_else(|| panic!("no compile-time note: {:?}", x.notes));
+    assert_eq!((n.code.as_str(), n.severity), ("W_FAUST", bs_engine::diag::Severity::Warning), "{n:?}");
+    assert!(n.message.contains("6 port voltages"), "{}", n.message);
+    assert!(n.message.contains("2.95.5"), "{}", n.message);
+    assert!(n.fix.contains("--method sos"), "{}", n.fix);
+
+    // a small dk program (one diode port) gets no such note
+    let c = example("audio/diode-soft-limiter.bsc");
+    let x = to_faust(&c, &FaustOpts { method: Method::Dk, ..Default::default() }).unwrap_or_else(|d| panic!("{d:?}"));
+    assert!(x.dk.as_ref().unwrap().nv < 6, "{}", x.dk.as_ref().unwrap().nv);
+    assert!(!x.notes.iter().any(|n| n.message.contains("port voltages")), "{:?}", x.notes);
+
+    // 8 port voltages and no sos alternative (its AC rebuild is refused): the note says so and names no fallback program
+    let c = example("diode-circuits/bulk-capacitor-ripple-current-esr-heating.bsc");
+    let x = to_faust(&c, &FaustOpts { method: Method::Dk, ..Default::default() }).unwrap_or_else(|d| panic!("{d:?}"));
+    assert_eq!(x.method, "dk");
+    assert_eq!(x.dk.as_ref().unwrap().nv, 8);
+    let n = x.notes.iter().find(|n| n.message.contains("port voltages")).unwrap_or_else(|| panic!("no compile-time note: {:?}", x.notes));
+    assert!(n.message.contains("8 port voltages"), "{}", n.message);
+    assert!(!n.fix.contains("--method sos"), "{}", n.fix);
+    assert!(n.fix.contains("no sos program is offered"), "{}", n.fix);
+}
+
 /// The golden texts in `tests/data/faust`: the example, the method, and the prefix of the file names. They were
 /// written by `bspice export-faust <example> --method <method> --sr <rate> -o ...`; see `tests/data/faust/README.md`.
 const GOLDENS: &[(&str, Method, &str)] = &[

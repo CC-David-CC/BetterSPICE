@@ -48,6 +48,13 @@ pub const MAX_SR: f64 = 768_000.0;
 /// 50 ms at 768 kHz oversampled 16 times: 614,400 samples, 5,529,600 counted), while it still refuses a few hundred
 /// rates at the top rate.
 pub const MAX_EXPORT_SAMPLES: u64 = 10_000_000;
+/// The port-voltage count `nv` from which a `dk` program may be slow to compile with a Faust older than [`TESTED_FAUST`]:
+/// the review's five 120 s timeouts on 2.70.3 are exactly the five `dk` programs with `nv >= 6` among the ones it timed,
+/// and every program with 4 or fewer port voltages compiled in 8 s or less (`notes/baseline-F5/why.md`).
+pub const SLOW_DK_NV: usize = 6;
+/// The Faust compiler version the export was last measured with: all 508 programs the examples export compile under the
+/// 120 s limit, the slowest in 34.4 s; the five 2.70.3 timeouts take 0.5-3.3 s (`notes/baseline-F5/before.tsv`).
+pub const TESTED_FAUST: &str = "2.95.5";
 
 /// What the export writes. Empty lists take the defaults of [`interface`].
 #[derive(Clone, Debug, Default)]
@@ -631,6 +638,13 @@ pub fn to_faust(c: &Circuit, o: &FaustOpts) -> Result<FaustExport, Vec<Diag>> {
     Ok(FaustExport { text, method: "sos", sos: paths.into_iter().flatten().collect(), dk: None, wdf: None, notes })
 }
 
+/// Whether the `sos` method writes a program for the same circuit, inputs and outputs: the compile-time fallback the
+/// `dk` note names. It is the export itself (its text is thrown away), so the answer is exactly what `--method sos`
+/// does: offered when that returns, not offered when its pole-zero check or the export refuses the circuit.
+fn sos_offered(c: &Circuit, o: &FaustOpts) -> bool {
+    to_faust(c, &FaustOpts { method: Method::Sos, ..o.clone() }).is_ok()
+}
+
 /// A part the dk method keeps nonlinear (a port).
 pub fn dk_port(p: &crate::circuit::Part) -> bool {
     matches!(p.kind.as_str(), "diode" | "led" | "njf" | "pjf" | "mult") || (matches!(p.kind.as_str(), "npn" | "pnp") && p.variant.as_deref() != Some("prebias"))
@@ -661,6 +675,25 @@ fn to_faust_dk(c: &Circuit, o: &FaustOpts, inputs: &[String], outputs: &[String]
         m.iters_why = why;
     }
     let mut notes = Vec::new();
+    // F5: a dense nv x nv Newton solve is what made Faust 2.70.3 take the five review programs past its 120 s limit;
+    // 2.95.5 compiles all of them, so this is a warning about old compilers, never a refusal (notes/baseline-F5/why.md).
+    if m.nv >= SLOW_DK_NV && m.iters > 0 {
+        let nv = m.nv;
+        let sets = m.sets.len();
+        let message = format!(
+            "This dk program has {nv} port voltages: its dense {nv}x{nv} Newton solve ({} {}, {} {}) may take over 120 s to compile on Faust 2.70.3. The tested Faust {TESTED_FAUST} compiles these programs in seconds.",
+            m.iters,
+            plural(m.iters, "iteration", "iterations"),
+            sets,
+            plural(sets, "rate set", "rate sets"),
+        );
+        let fix = if sos_offered(c, o) {
+            format!("Compile with Faust {TESTED_FAUST}, or with an older compiler export the sos program instead (--method sos): it compiles in about 0.1 s but keeps the small-signal response only.")
+        } else {
+            format!("Compile with Faust {TESTED_FAUST}: no sos program is offered for this circuit (its small-signal export is refused), so this dk program is the only one.")
+        };
+        notes.push(Diag::warning(codes::W_FAUST, message, fix));
+    }
     if !m.linearized.is_empty() {
         let n = m.linearized.len();
         notes.push(
