@@ -1,0 +1,62 @@
+name: betterspice
+title: BetterSPICE
+base: core24
+version: '1.1.0'
+summary: A SPICE circuit simulator that runs while you draw
+description: |
+  BetterSPICE is a free and open source circuit simulator that runs while you
+  draw. Every wire takes the colour of its voltage, current dots move through
+  the parts, and values can be changed while the circuit runs. Its own engine
+  is written in Rust, ngspice runs vendor models, and F5 runs a full
+  transient, AC or DC analysis on the same schematic.
+
+  The snap also has the bspice command line and MCP server (betterspice.bspice
+  mcp) for AI agents. The large vendor model library is a separate download
+  from https://bspicesim.com/#download.
+
+  Free, also for work. Selling BetterSPICE itself is not allowed (Commons
+  Clause). Homepage https://bspicesim.com, contact info@bspicesim.com.
+license: AGPL-3.0-only AND LicenseRef-Commons-Clause-1.0
+website: https://bspicesim.com
+source-code: https://github.com/arwidcool/BetterSPICE
+issues: https://github.com/arwidcool/BetterSPICE/issues
+contact: info@bspicesim.com
+grade: stable
+confinement: strict
+architectures:
+  - build-on: amd64
+
+# Reference draft: it repackages the release's .deb (the published, checksummed build), so no Rust or npm build runs
+# in the snap build. Not built here (no snapcraft on this PC). See SUBMISSIONS.md for what the build needs.
+apps:
+  betterspice:
+    command: usr/bin/betterspice
+    desktop: usr/share/applications/BetterSPICE.desktop
+    environment:
+      # WebKitGTK's own sandbox cannot start inside the snap sandbox
+      WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1'
+      WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+    plugs: [home, network, desktop, desktop-legacy, wayland, x11, opengl, removable-media, gsettings, unity7]
+  bspice:
+    command: usr/bin/bspice
+    plugs: [home, network, removable-media]
+
+parts:
+  betterspice:
+    plugin: dump
+    source: https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v1.1.0/BetterSPICE-1.1.0-Linux-amd64.deb
+    source-type: deb
+    source-checksum: sha256/0fa2fb3be0b1680001eb538daef4688bb042304914f0731d0f0a1c75794ee1c4
+    stage-packages:
+      - libwebkit2gtk-4.1-0
+      - libgtk-3-0t64
+      - libgomp1
+      - libayatana-appindicator3-1
+      - librsvg2-2
+      - libxdo3
+      - shared-mime-info
+    override-prime: |
+      craftctl default
+      # the snap's icon and desktop entry
+      sed -i -e 's|^Icon=.*|Icon=${SNAP}/usr/share/icons/hicolor/128x128/apps/betterspice.png|' \
+             -e 's|^Exec=.*|Exec=betterspice %F|' usr/share/applications/BetterSPICE.desktop

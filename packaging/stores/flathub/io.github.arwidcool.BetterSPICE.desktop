@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=BetterSPICE
+GenericName=Circuit simulator
+Comment=A SPICE circuit simulator that runs while you draw
+Exec=betterspice %F
+Icon=io.github.arwidcool.BetterSPICE
+Terminal=false
+Categories=Development;Electronics;Engineering;
+Keywords=spice;circuit;simulator;electronics;schematic;ngspice;
+MimeType=application/x-betterspice-circuit;application/x-betterspice-part;application/x-betterspice-symbol;
+StartupWMClass=betterspice

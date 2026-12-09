@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.arwidcool.BetterSPICE</id>
+  <name>BetterSPICE</name>
+  <summary>A SPICE circuit simulator that runs while you draw</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only AND LicenseRef-Commons-Clause-1.0</project_license>
+  <developer id="com.bspicesim">
+    <name>BetterSPICE</name>
+  </developer>
+  <description>
+    <p>BetterSPICE is a free and open source circuit simulator that runs while you draw. Every wire takes the colour of its voltage, current dots move through the parts, and values can be changed while the circuit runs.</p>
+    <p>Its own engine is written in Rust. ngspice runs vendor models, and F5 runs a full transient, AC or DC analysis on the same schematic. It imports KiCad, EasyEDA Pro and LTspice files, and it has a command line (bspice) and an MCP server so an AI agent can build, simulate and measure circuits.</p>
+    <p>Selling BetterSPICE itself is not allowed (Commons Clause). The large vendor model library is a separate download.</p>
+  </description>
+  <launchable type="desktop-id">io.github.arwidcool.BetterSPICE.desktop</launchable>
+  <url type="homepage">https://bspicesim.com</url>
+  <url type="bugtracker">https://github.com/arwidcool/BetterSPICE/issues</url>
+  <url type="vcs-browser">https://github.com/arwidcool/BetterSPICE</url>
+  <url type="help">https://bspicesim.com/manual/</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://bspicesim.com/assets/img/app/flyback.jpg</image>
+      <caption>A flyback converter running in the live view</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://bspicesim.com/assets/img/app/acdc.jpg</image>
+      <caption>An AC to DC supply with voltages shown on the wires</caption>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Development</category>
+    <category>Electronics</category>
+    <category>Engineering</category>
+  </categories>
+  <provides>
+    <binary>bspice</binary>
+    <mediatype>application/x-betterspice-circuit</mediatype>
+    <mediatype>application/x-betterspice-part</mediatype>
+    <mediatype>application/x-betterspice-symbol</mediatype>
+  </provides>
+  <releases>
+    <release version="1.1.0" date="2026-12-06">
+      <url type="details">https://github.com/arwidcool/BetterSPICE/releases/tag/betterspice-v1.1.0</url>
+    </release>
+  </releases>
+</component>

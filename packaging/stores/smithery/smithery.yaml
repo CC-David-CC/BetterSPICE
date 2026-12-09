@@ -1,0 +1,20 @@
+# Smithery config for the LOCAL (stdio) form of the BetterSPICE MCP server: the `bspice` command line must be
+# installed and on PATH (https://bspicesim.com/#download). Smithery builds a container from the repository for this
+# form; the recommended listing is the URL form (https://app.bspicesim.com/mcp), which needs no file in the repo.
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      agentName:
+        type: string
+        description: Name shown in the BetterSPICE window for this agent (BSPICE_AGENT_NAME).
+        default: smithery
+  commandFunction: |-
+    (config) => ({
+      command: 'bspice',
+      args: ['mcp'],
+      env: { BSPICE_AGENT_NAME: config.agentName || 'smithery' }
+    })
+  exampleConfig:
+    agentName: smithery

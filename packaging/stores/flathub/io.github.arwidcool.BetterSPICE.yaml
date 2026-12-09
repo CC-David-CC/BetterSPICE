@@ -1,0 +1,46 @@
+# REFERENCE DRAFT, NOT READY TO SUBMIT. See SUBMISSIONS.md (Flathub): Flathub does not accept AI-generated manifests,
+# and this one cannot build offline until cargo-sources.json and node-sources.json are generated.
+app-id: io.github.arwidcool.BetterSPICE
+runtime: org.gnome.Platform
+runtime-version: '48'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node22
+command: betterspice
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=network        # update check and the model catalog; remove if the app can run without
+  - --filesystem=xdg-documents
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node22/bin
+  env:
+    CARGO_HOME: /run/build/betterspice/cargo
+modules:
+  - name: betterspice
+    buildsystem: simple
+    build-commands:
+      # WASM engine, UI, Tauri app and the bspice command line, as in the Arch PKGBUILD of the release
+      - cargo --offline build -p bs-wasm --target wasm32-unknown-unknown --release --locked --features engine
+      - npm --prefix ui ci --offline
+      - cd src-tauri && ../ui/node_modules/.bin/tauri build --bundles deb --no-sign
+      - cargo --offline build --release --locked -p bs-cli
+      - install -Dm755 target/release/betterspice /app/bin/betterspice
+      - install -Dm755 target/release/bspice /app/bin/bspice
+      - install -Dm644 src-tauri/icons/icon.png /app/share/icons/hicolor/512x512/apps/io.github.arwidcool.BetterSPICE.png
+      - install -Dm644 io.github.arwidcool.BetterSPICE.desktop /app/share/applications/io.github.arwidcool.BetterSPICE.desktop
+      - install -Dm644 io.github.arwidcool.BetterSPICE.metainfo.xml /app/share/metainfo/io.github.arwidcool.BetterSPICE.metainfo.xml
+      - install -Dm644 LICENSE /app/share/licenses/io.github.arwidcool.BetterSPICE/LICENSE
+    sources:
+      - type: archive
+        url: https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v1.1.0/BetterSPICE-1.1.0-src.tar.gz
+        sha256: 7fb2edb42e3bc8c989f9e31b701d299b2b5e12e5a278afff8425f6ae2428a2b7
+      - cargo-sources.json    # generate with flatpak-cargo-generator.py from Cargo.lock
+      - node-sources.json      # generate with flatpak-node-generator from ui/package-lock.json
+      - type: file
+        path: io.github.arwidcool.BetterSPICE.desktop
+      - type: file
+        path: io.github.arwidcool.BetterSPICE.metainfo.xml
