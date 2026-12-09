@@ -1275,10 +1275,10 @@ fn failure(cx: &Ctx) -> String {
         rep.no_failure_data.len(),
         rep.parts_total,
         if rep.no_failure_data.len() == 1 { "has" } else { "have" },
-        if rep.no_failure_data.is_empty() { "none".to_string() } else { rep.no_failure_data.join(", ") },
+        if rep.no_failure_data.is_empty() { "none".to_string() } else { esc(&rep.no_failure_data.join(", ")) },
         p.no_rate.len(),
         if p.no_rate.len() == 1 { "has" } else { "have" },
-        if p.no_rate.is_empty() { "none".to_string() } else { p.no_rate.join(", ") },
+        if p.no_rate.is_empty() { "none".to_string() } else { esc(&p.no_rate.join(", ")) },
         p.not_counted.level_4,
         p.not_counted.unsupported
     ));
@@ -1607,6 +1607,20 @@ mod tests {
       "probes":[{"label":"V out","kind":"v","at":[10,0]}],
       "measurements":[{"name":"Out","kind":"final","signal":"V out","min":4.9,"max":5.1}]}"#;
 
+    /// The MISSION rig with hostile part ids: V1's id carries a script tag and V1 has no failure data, so it lands in
+    /// the no-failure-data list; R2's id carries a quote and an ampersand and R2 has a failure mode but no `fit`, so it
+    /// lands in the no-rate list. R1 still counts, so a real figure sits next to the two lists.
+    const HOSTILE: &str = r#"{"bsc":1,"name":"Hostile","sim":{"failure":{"missionHours":100000}},"parts":[
+        {"id":"<script>alert(1)</script>","type":"vdc","pins":[[0,0],[0,10]],"p":{"v":10}},
+        {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000},"fit":1000,
+         "fm":[{"mode":"open","share":1.0,"source":"test"}]},
+        {"id":"R\"&<b>","type":"res","pins":[[10,0],[10,10]],"p":{"r":1000},
+         "fm":[{"mode":"open","share":1.0,"source":"test"}]},
+        {"id":"G","type":"gnd","pins":[[0,10]]}],
+      "wires":[[10,10,0,10]],"labels":[{"name":"OUT","at":[10,0]}],
+      "probes":[{"label":"V out","kind":"v","at":[10,0]}],
+      "measurements":[{"name":"Out","kind":"final","signal":"V out","min":4.9,"max":5.1}]}"#;
+
     /// E4: the failure section shows the system figure, the FIT sum, the per-part table and the counted rule; the
     /// probabilities are the engine's closed forms.
     #[test]
@@ -1634,5 +1648,21 @@ mod tests {
         let page = build(&zero, "mission.bsc", &opts(serde_json::json!({"sections": ["failure"]}))).unwrap();
         let s = section(&page, "failure");
         assert!(s.contains("must be a number of hours over 0"), "{s}");
+    }
+
+    /// A part id is user-supplied text, and the parts-left-out line joins two lists of
+    /// ids. Both must be escaped like the per-part table already is, or a hostile id puts markup into the report and
+    /// breaks `report::tests::a_report_is_one_inert_file`'s no-script invariant.
+    #[test]
+    fn a_hostile_part_id_is_escaped_in_the_failure_section() {
+        let page = build(HOSTILE, "hostile.bsc", &opts(serde_json::json!({"sections": ["failure"]}))).unwrap();
+        let s = section(&page, "failure");
+        assert!(s.contains("Parts left out"), "the left-out line is rendered: {s}");
+        assert!(!s.contains("<script"), "a raw script tag reached the failure section: {s}");
+        assert!(s.contains("&lt;script&gt;alert(1)&lt;/script&gt;"), "the no-data id is escaped: {s}");
+        assert!(s.contains("R&quot;&amp;&lt;b&gt;"), "the no-rate id is escaped: {s}");
+        assert!(!s.contains("R\"&<b>"), "the raw no-rate id is gone: {s}");
+        // the whole page keeps the report's inert-file invariant with the hostile ids in the circuit
+        assert!(!page.contains("<script") && !page.contains("src=\"http") && !page.contains("href=\"http"), "the whole page stays inert");
     }
 }
