@@ -277,7 +277,7 @@ fn chunk(id: u64, offset: u64, len: u64, last: Option<bool>) -> Result<Vec<u8>, 
 /// Bytes per independently compressed block of a piece.
 const ZBLOCK: usize = 4 << 20;
 
-/// A piece compressed for the trip to the page, its blocks on all cores but one (raw deflate, level 1):
+/// A piece compressed for the trip to the page, its blocks on all cores but one (raw deflate, fast level first):
 ///   "BSZ1" | u32 block count | u32 microseconds spent compressing | per block: u32 length, u32 compressed length
 ///   (0: stored as it is) | the blocks
 /// A block that would shrink by less than an eighth is stored as it is (inflating it would cost the page more than
@@ -314,11 +314,28 @@ pub fn deflate_piece(raw: &[u8]) -> Vec<u8> {
     out
 }
 
-/// One block as raw deflate at level 1, or None when that saves less than an eighth.
+/// One block as raw deflate: the fast level if that saves at least an eighth, else the best level.
+///
+/// The fast level is the backend's fastest scheme, not its ordinary one: with the zlib-ng-derived backend
+/// (zlib-rs) level 1 is `deflate_quick`, which writes static Huffman codes of up to 9 bits per byte. A
+/// transient's time axis (doubles that only grow) then comes out at 100.9 % of its bytes, so the block would
+/// be stored and the piece would gain the container's header for nothing. A block the fast scheme cannot
+/// shrink by an eighth is the one worth the strong pass; data that it handles well keeps the fast one.
+///
+/// The retry stays at the best level. Levels 6 to 8 reach only 85.4 % of the time axis, short of the quarter
+/// saving the axis piece is held to (72.9 % at best), and on data no level can shrink (noise) the default
+/// retry costs as much as the best one, about twice the fast pass, so there is no cheaper retry to take.
 fn deflate_block(b: &[u8]) -> Option<Vec<u8>> {
-    use flate2::{Compress, Compression, FlushCompress, Status};
-    let mut c = Compress::new(Compression::fast(), false);
+    use flate2::Compression;
+    deflate_at(b, Compression::fast()).or_else(|| deflate_at(b, Compression::best()))
+}
+
+/// One block as raw deflate at `level`, or None when that saves less than an eighth (the output must finish
+/// and fit the `b.len() - b.len() / 8` bytes the block is allowed).
+fn deflate_at(b: &[u8], level: flate2::Compression) -> Option<Vec<u8>> {
+    use flate2::{Compress, FlushCompress, Status};
     let room = b.len() - b.len() / 8;
+    let mut c = Compress::new(level, false);
     let mut out = Vec::with_capacity(room);
     match c.compress_vec(b, &mut out, FlushCompress::Finish) {
         Ok(Status::StreamEnd) if out.len() < room => Some(out),
@@ -1350,6 +1367,24 @@ R1 vcc vee 10k
         }
         let z = deflate_piece(&le_bytes(&t));
         assert!(z.len() < t.len() * 8, "a time axis shrinks ({} of {} bytes)", z.len(), t.len() * 8);
+    }
+
+    /// The 9.6 MB time axis of a long transient used to come out 36 bytes larger: each 4 MiB block was stored,
+    /// and the container costs 12 bytes and 8 per block (36 for the three blocks). The fast level of the linked
+    /// deflate backend (zlib-ng's `deflate_quick`: static Huffman, up to 9 bits per byte) expands this ramp to
+    /// 100.9 %, so such a block is retried at the best level: 7,002,191 bytes, 72.94 %, all three deflated.
+    #[test]
+    fn a_long_time_axis_piece_shrinks_by_a_quarter() {
+        let t: Vec<f64> = (0..1_200_000).map(|i| i as f64 * 1e-8).collect();
+        let raw = le_bytes(&t).to_vec();
+        let z = deflate_piece(&raw);
+        assert_eq!(inflate_piece(&z), raw, "the compressed piece gives the axis back");
+        let count = u32::from_le_bytes(z[4..8].try_into().unwrap()) as usize;
+        assert_eq!(count, 3, "9.6 MB in 4 MiB blocks");
+        let stored = (0..count).filter(|&k| u32::from_le_bytes(z[16 + 8 * k..20 + 8 * k].try_into().unwrap()) == 0).count();
+        println!("PACKED axis: {} of {} bytes ({:.2} %), {} deflated, {} stored", z.len(), raw.len(), z.len() as f64 / raw.len() as f64 * 100.0, count - stored, stored);
+        assert_eq!(stored, 0, "every axis block is deflated, not stored");
+        assert!(z.len() < raw.len() * 3 / 4, "the axis piece shrinks by a quarter: {} of {} bytes ({:.2} %)", z.len(), raw.len(), z.len() as f64 / raw.len() as f64 * 100.0);
     }
 
     /// Peak private bytes and peak working set of this process (Windows), for the memory checks below.
