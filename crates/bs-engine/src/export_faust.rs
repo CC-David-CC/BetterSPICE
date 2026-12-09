@@ -50,10 +50,11 @@ pub const MAX_SR: f64 = 768_000.0;
 pub const MAX_EXPORT_SAMPLES: u64 = 10_000_000;
 /// The port-voltage count `nv` from which a `dk` program may be slow to compile with a Faust older than [`TESTED_FAUST`]:
 /// the review's five 120 s timeouts on 2.70.3 are exactly the five `dk` programs with `nv >= 6` among the ones it timed,
-/// and every program with 4 or fewer port voltages compiled in 8 s or less (`notes/baseline-F5/why.md`).
+/// and every program with 4 or fewer port voltages compiled in 8 s or less (`docs/FAUST_EXPORT.md`).
 pub const SLOW_DK_NV: usize = 6;
 /// The Faust compiler version the export was last measured with: all 508 programs the examples export compile under the
-/// 120 s limit, the slowest in 34.4 s; the five 2.70.3 timeouts take 0.5-3.3 s (`notes/baseline-F5/before.tsv`).
+/// 120 s limit, the slowest in 34.4 s; the five 2.70.3 timeouts take 0.5-3.3 s on 2.95.5 (the range over three
+/// measured runs).
 pub const TESTED_FAUST: &str = "2.95.5";
 
 /// What the export writes. Empty lists take the defaults of [`interface`].
@@ -676,7 +677,7 @@ fn to_faust_dk(c: &Circuit, o: &FaustOpts, inputs: &[String], outputs: &[String]
     }
     let mut notes = Vec::new();
     // F5: a dense nv x nv Newton solve is what made Faust 2.70.3 take the five review programs past its 120 s limit;
-    // 2.95.5 compiles all of them, so this is a warning about old compilers, never a refusal (notes/baseline-F5/why.md).
+    // 2.95.5 compiles all of them, so this is a warning about old compilers, never a refusal (docs/FAUST_EXPORT.md).
     if m.nv >= SLOW_DK_NV && m.iters > 0 {
         let nv = m.nv;
         let sets = m.sets.len();

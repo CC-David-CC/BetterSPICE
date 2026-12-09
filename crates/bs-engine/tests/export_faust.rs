@@ -201,7 +201,7 @@ fn a_huge_option_name_or_value_gives_a_short_error_that_names_the_problem() {
 
 /// F5: a `dk` program with 6 or more port voltages gets a `W_FAUST` note naming the count and the compiler version the
 /// export is tested with, and the `sos` fallback only where the export offers one. A warning either way, never a
-/// refusal (Faust 2.95.5 compiles all of them): `notes/baseline-F5/why.md`.
+/// refusal (Faust 2.95.5 compiles all of them): `docs/FAUST_EXPORT.md`.
 #[test]
 fn a_dk_program_with_many_port_voltages_gets_the_compile_time_note() {
     // 6 port voltages (the class-AB push-pull output stage): the note names the count and 2.95.5, and offers sos
