@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "id": "fmea-worked-example",
+      "tier": "quick",
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-engine", "--test", "it", "--", "fmea_worked_example::the_worked_example_matches_the_hand_calculation"],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "parse": "cargo",
+      "est_s": 180,
+      "doc": "The failure-estimate worked example (examples/power-management/high-side-shunt-failure-estimate.bsc) through the engine: the sim.failure block (87600 h, 55 C, rate factor 2, the two shunts as one parallel group) gives the hand-calculated figure -- the Arrhenius factor, the counted shares from the example's own rows, the parallel pair, the series comparison, the input bracket and the Birnbaum importances -- pinned at 1e-12, together with the rows that decide the counted shares (the IC never moves the load current, the load short's cascade opens both shunts)."
+    },
+    {
+      "id": "fmea-worked-example-ngspice",
+      "tier": "prerelease",
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-engine", "--test", "it", "--", "--nocapture", "fmea_worked_example::the_fault_transforms_match_ngspice"],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "needs": ["ngspice"],
+      "parse": "cargo",
+      "est_s": 180,
+      "doc": "The worked example's fault rows against ngspice. Every single fault of the power path (F1, RS1, RS2, J1, J2 and RL: open, short, the resistor drift, and the load short's last cascade circuit) is applied to the example, the faulted circuit is exported (bspice export-spice's deck; the current-sense IC is an approximate-class part, a comment card there) and ngspice runs its .op: the node voltages, the shunt-pair voltage and I(V12) are compared with the engine's operating point of the same circuit, so each transform's effect is proven against an independent simulator. The test needs the ngspice library; without it it prints a SKIPPED line, and that is a failure under BS_REQUIRE_ALL=1."
+    }
+  ]
+}

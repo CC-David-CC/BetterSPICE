@@ -1024,14 +1024,16 @@ cascade was not checked, with the refusal's message.
 
 The worked example `examples/basics/redundant-supply-reliability.bsc` (12 V, R1 = 100 in series, R2 = R3 = 1 k in parallel) shows it: 100 FIT per part, 100000 h, 55 C, rate factor 2, structure `{"groups": [{"parts": ["R2", "R3"]}]}`. Each part is at 166.2257736112 FIT, p = 1.649 %, the pair's group is 0.027176 %, and the system (R1 in series with the pair) is **1.6752465927 %**; every part in series would give 4.8644750044 %. The bracket is 0.8345 % to 3.3733 %, and R1 is the top contributor (Birnbaum 0.9997).
 
+**A worked example: the load gets no power.** `examples/power-management/high-side-shunt-failure-estimate.bsc` is a 12 V high-side shunt monitor: a 2 A fuse (F1), two 10 mΩ shunts in parallel (RS1 and RS2: 5 mΩ together, and the current split between them), one contact of a mated connector (J1 into J2), a 12 Ω load (RL) and a bidirectional current-sense amplifier (U1, gain 50, REF 1.65 V) that reads the pair at 1.85 V for 1 A. The measurements are the load current (0.9..1.1 A; "the load gets no power" is its leaving that window) and each leg's own current (0.35..0.65 A). The block is 87600 h (10 years) at 55 C, a factor-of-two input bracket and the structure `{"groups": [{"parts": ["RS1", "RS2"]}]}`. F1, J1, J2, RS1 and RS2 open take the load down (severity 2; the shunts are the declared pair, so their group's figure is only 3.5e-8, both legs must go), a leg's 1.5x value drift is severity 1 through its own current, the load's short is severity 3 (its cascade opens both shunts at 17303 % of the 1 W rating), and the IC's six rows (its five modes, the input open split over its two pins) are all severity 0: it only senses the current, so its failure does not stop the load. The figure is **0.1091541900 %** (16.722312825282494 FIT from 7 parts, 8 counted rows), 0.1463802198 % if every part were in series, with the input bracket 0.0545911287 % to 0.2181961625 %. J1 and J2 are the top contributors (Birnbaum 0.9992721613815732); each shunt's is 0.0001861648444053929, because a leg's own failure is not what the figure waits for. `bspice report examples/power-management/high-side-shunt-failure-estimate.bsc --sections failure` prints the section; the example's description carries the same numbers.
+
 At most 6 runs go at the same time and the plan is ordered by likely faults. The same circuit and seed give the same
 rows; the run time in the result is measured and differs from run to run. `--estimate` gives the run count and a time
 estimate before any fault runs, with the cascade counted as an upper bound, `--max-faults N` runs only the first N,
 `--max-depth N` limits the cascade steps, and more than 2000 analyses need `--force` (the cascade's steps count into
 that upper bound). `--timeout` and `--max-memory` stop a long transient. The result also says which parts have no failure
-data, which carry no rating, and which fault rows do not fit their part; the shipped examples carry no rating at all
-(0 of 14,707 parts), so their "no overstress" result means only that no rating was set, not that no part can be
-stressed.
+data, which carry no rating, and which fault rows do not fit their part; the shipped examples carry almost no rating
+(one failure-estimate example rates its shunts and its load; the rest of the catalog, 14,707 parts when it was counted,
+carries none), so a "no overstress" result means only that no rating was set, not that no part can be stressed.
 
 ### Temperature sweep and corners
 

@@ -5,6 +5,7 @@ One file per work package. `run_tier.py` reads every `*.json` here next to `../t
 | File | Entries |
 |---|---|
 | `compat.json` | `compat-corpus`, `compat-parse-ui`: the import and parse checks over the compatibility corpus. |
+| `e6b.json` | `fmea-worked-example` (quick tier): the failure-estimate worked example's mission figure against its hand calculation at 1e-12 (`crates/bs-engine/tests/it/fmea_worked_example.rs`), the rows whose severity decides the counted shares included. `fmea-worked-example-ngspice` (prerelease): the same example's power-path fault rows, each faulted circuit exported and its deck's `.op` compared with the engine's operating point; the test needs the ngspice library and skips with a SKIPPED line without it (a failure under `BS_REQUIRE_ALL=1`). |
 | `ia5.json` | `supply-deny` and `supply-audit` (audit item 2.6): `cargo deny check` with `deny.toml`, and `cargo audit` on `Cargo.lock`. Both are in the prerelease tier, so the weekly tier runs them too. A crate with a known advisory, a licence outside the shipped list or a source other than crates.io fails them. Exceptions are dated in `deny.toml` and `.cargo/audit.toml`. |
 | `ff4.json` | `faust-tests` (quick, item F4): the Faust export tests with the official Faust compiler and `faustprobe` (`tools/faust/README.md`); without the tools they fail under `BS_REQUIRE_ALL=1`. `faust-verify` (prerelease): `bspice verify-faust` on the audio examples. |
 | `ib3.json` | The entries that run the tests marked ignored. |

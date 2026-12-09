@@ -68,6 +68,7 @@ mod f9_uc384x;
 mod failure;
 mod fmea_interval;
 mod fmea_temperature;
+mod fmea_worked_example;
 mod four;
 mod fx1_final;
 mod fx2_inamp_newton;

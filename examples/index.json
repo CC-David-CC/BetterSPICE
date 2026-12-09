@@ -5666,6 +5666,20 @@
     "file": "power-management/bridge-rectifier-smoothing-capacitor.bsc"
   },
   {
+    "category": "Power management",
+    "family": "power",
+    "slug": "high-side-shunt-failure-estimate",
+    "name": "High-side shunt monitor: the failure estimate of the load losing power",
+    "description": "A 12 V battery feeds a 12 ohm load through a 2 A fuse, two 10 mohm shunts in parallel (5 mohm) and a single-contact connector. A bidirectional current-sense amplifier (gain 50, REF 1.65 V) reads the shunt pair: at 1 A its output is 1.85 V. The sim.failure block estimates the chance that the load current leaves 0.9..1.1 A over 10 years at 55 C. The two shunts are declared one parallel group: each leg's current is measured, so one leg failing is caught while the load stays powered, and only both legs failing take the load down. The IC only senses, so its failure rows leave the load current unchanged.",
+    "tags": [
+      "csa",
+      "shunt",
+      "failure",
+      "reliability"
+    ],
+    "file": "power-management/high-side-shunt-failure-estimate.bsc"
+  },
+  {
     "category": "Protection",
     "family": "protection",
     "slug": "tvs-surge-clamp",

@@ -1,0 +1,70 @@
+{
+  "bsc": 1,
+  "name": "High-side shunt monitor: the failure estimate of the load losing power",
+  "category": "Power management",
+  "description": "A 12 V battery feeds a 12 ohm load through a 2 A fuse, two 10 mohm shunts in parallel (5 mohm) and a single-contact connector. A bidirectional current-sense amplifier (gain 50, REF 1.65 V) reads the shunt pair: at 1 A its output is 1.85 V. The sim.failure block estimates the chance that the load current leaves 0.9..1.1 A over 10 years at 55 C. The two shunts are declared one parallel group: each leg's current is measured, so one leg failing is caught while the load stays powered, and only both legs failing take the load down. The IC only senses, so its failure rows leave the load current unchanged.",
+  "sim": {
+    "failure": {
+      "missionHours": 87600,
+      "analysis": "op",
+      "maxDepth": 3,
+      "temperature": 55,
+      "rateSpread": 2,
+      "structure": {"groups": [{"parts": ["RS1", "RS2"]}]}
+    }
+  },
+  "parts": [
+    {"id": "V12", "type": "vdc", "pins": [[2, 8], [2, 12]], "p": {"v": 12}},
+    {"id": "GND1", "type": "gnd", "pins": [[2, 12]]},
+    {"id": "F1", "type": "fuse", "variant": "fast", "pins": [[6, 8], [10, 8]], "p": {"irated": 2, "r": 0.04, "r_hot": 1, "i2t": 0.7, "vrated": 32}},
+    {"id": "RS1", "type": "res", "pins": [[14, 4], [19, 4]], "p": {"r": 0.01}, "prated": 1.0},
+    {"id": "RS2", "type": "res", "pins": [[14, 12], [19, 12]], "p": {"r": 0.01}, "prated": 1.0},
+    {"id": "J1", "type": "conn", "pins": [[30, 8]], "p": {"n": 1, "mate": "J"}},
+    {"id": "J2", "type": "conn", "pins": [[34, 8]], "p": {"n": 1, "mate": "J"}},
+    {"id": "RL", "type": "res", "pins": [[36, 8], [36, 12]], "p": {"r": 12}, "prated": 25, "fit": 2, "fm": [{"mode": "short", "share": 1.0, "source": "Example: the load is a 12 ohm power resistor; its short is the supply-side fault the cascade follows (the shunts burn open). Its value drift is the load changing, not a supply failure, so the example gives it no drift row. A part with its own \"fm\" list needs its own \"fit\" note: the kind's rate is not filled in."}]},
+    {"id": "U1", "type": "csa", "variant": "bidir", "pins": [[21, 14], [23, 14], [21, 20], [17, 17], [27, 17], [23, 20]], "p": {"gain": 50, "vos": 0.001, "ib": 0.000075}, "fit": 10, "fm": [
+      {"mode": "stuck_hi", "share": 0.25, "pin": "OUT", "source": "Example: the output is stuck at the positive rail."},
+      {"mode": "stuck_lo", "share": 0.25, "pin": "OUT", "source": "Example: the output is stuck at ground."},
+      {"mode": "pin_open", "share": 0.2, "pins": ["IN+", "IN-"], "split": "even", "source": "Example: one sense input open, split evenly over the two inputs."},
+      {"mode": "pin_short", "share": 0.1, "pins": ["VS", "GND"], "source": "Example: the supply pins shorted."},
+      {"mode": "drift", "share": 0.2, "param": "vos", "factor": 2.0, "source": "Example: input offset drift, vos x2 (our own factor)."}
+    ]},
+    {"id": "V33", "type": "vdc", "pins": [[8, 17], [8, 21]], "p": {"v": 3.3}},
+    {"id": "GND3", "type": "gnd", "pins": [[8, 21]]},
+    {"id": "GND4", "type": "gnd", "pins": [[27, 17]]},
+    {"id": "VR", "type": "vdc", "pins": [[24, 22], [24, 26]], "p": {"v": 1.65}},
+    {"id": "GND5", "type": "gnd", "pins": [[24, 26]]},
+    {"id": "TP1", "type": "tp", "variant": "pad", "pins": [[18, 22]]},
+    {"id": "GND2", "type": "gnd", "pins": [[36, 12]]}
+  ],
+  "wires": [
+    [2, 8, 6, 8],
+    [10, 8, 12, 8], [12, 8, 14, 8],
+    [12, 8, 12, 14], [12, 14, 21, 14],
+    [14, 8, 14, 4], [14, 8, 14, 12],
+    [19, 4, 22, 4], [22, 4, 22, 8],
+    [19, 12, 22, 12], [22, 12, 22, 8],
+    [22, 8, 26, 8], [26, 8, 30, 8],
+    [26, 8, 26, 14], [26, 14, 23, 14],
+    [34, 8, 36, 8],
+    [8, 17, 17, 17],
+    [23, 20, 24, 20], [24, 20, 24, 22],
+    [21, 20, 21, 21], [21, 21, 21, 22], [18, 22, 21, 22]
+  ],
+  "probes": [
+    {"label": "V out", "kind": "v", "at": [21, 21]},
+    {"label": "I load", "kind": "i", "part": "RL"},
+    {"label": "I leg 1", "kind": "i", "part": "RS1"},
+    {"label": "I leg 2", "kind": "i", "part": "RS2"}
+  ],
+  "measurements": [
+    {"name": "I load", "kind": "value", "signal": "I(RL)", "min": 0.9, "max": 1.1},
+    {"name": "I leg 1", "kind": "value", "signal": "I(RS1)", "min": 0.35, "max": 0.65},
+    {"name": "I leg 2", "kind": "value", "signal": "I(RS2)", "min": 0.35, "max": 0.65}
+  ],
+  "graphics": [
+    {"kind": "text", "at": [2, 2], "text": "WHAT IT DOES: a 12 V battery feeds a 12 ohm load through a 2 A fuse (F1), two\n10 mohm shunts in parallel (RS1, RS2, 5 mohm together) and one contact of a\nsingle-pole connector (J1 into its mate J2). The load draws 1 A, so the shunt\npair drops 5 mV.\n\nHOW IT IS MEASURED: the bidirectional current-sense amplifier U1 (gain 50)\nreads the pair and adds its 1.65 V reference: OUT = 1.65 V + 50 x (5 mV - 1 mV)\n= 1.85 V at 1 A. Each shunt leg carries half the load current, and the\nmeasurements watch the load current (0.9..1.1 A) and each leg (0.35..0.65 A).\n\nWHY IT IS REDUNDANT: the two shunts are one parallel group in the reliability\nstructure. One leg opening is caught by that leg's own current and the load\nkeeps running on the other leg; the load loses power only when both legs open,\nwhen the fuse opens or a connector contact opens. The IC only senses, so its\nopen, stuck and drift rows do not change the load current at all.\n\nTHE ESTIMATE: sim.failure runs the failure analysis at 55 C over 87600 h (10\nyears) with a factor-of-two input bracket on every rate. Open the report's\nFailure estimate section for the figure, the per-part rates and the top\ncontributors.", "explain": true},
+    {"kind": "text", "at": [12, 1], "text": "Two 10 mohm shunts in\nparallel: one leg is spare.", "explain": true},
+    {"kind": "text", "at": [30, 3], "text": "J1 and J2 are one\nmated connector pair.", "explain": true}
+  ]
+}
