@@ -1,0 +1,7 @@
+* More than one device in one subcircuit: a generic IC box
+.subckt OPAMP INP INN OUT VCC VEE
+Q1 OUT INP VCC QN
+Q2 OUT INN VEE QP
+.model QN NPN(Bf=100)
+.model QP PNP(Bf=100)
+.ends

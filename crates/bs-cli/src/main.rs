@@ -121,6 +121,9 @@ USAGE
                                              Open it in EasyEDA Pro (File > Open) and continue to the PCB
   bspice parts list [dir] | show <file.bspart|name> | validate <file.bspart|dir>... | new --template <kind> [-o file]
                                              | quick <kind> key=value ... | quick defaults <type> [variant]
+  bspice models <subcommand>                 vendor SPICE model pipeline (bspice models help): import a maker's model
+                                             file as a part (bspice models import <file|zip>...), validate, check,
+                                             convert, info, measure, equiv, smoke, parse
   bspice mcp                                 MCP server on stdio (for AI agents)
   bspice app <command> [options]             drive the running BetterSPICE window from the shell, one command per
                                              MCP tool (bspice app help lists them, JSON out, exit 3 / 4 when the
@@ -208,7 +211,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "bom" => &["format", "out", "o"],
         "export-easyeda" => &["out", "o"],
         "import" => &["schematic", "s", "out", "o", "report", "r", "no-supplies", "flat", "quiet", "q"],
-        "models" => &["kind", "k", "limit", "n", "jobs", "j", "force", "retry-broken", "mpn", "only", "catalog", "timeout", "models-only", "changed", "stamp-fp", "progress", "out", "o", "show", "ids", "md", "retry-encrypted", "pspice-only", "pspice-jobs", "pspice-chunk", "pspice-quick", "pspice-upgrade", "family", "cache", "lines", "merge"],
+        "models" => &["kind", "k", "limit", "n", "jobs", "j", "force", "retry-broken", "mpn", "only", "catalog", "timeout", "models-only", "changed", "stamp-fp", "progress", "out", "o", "show", "ids", "md", "retry-encrypted", "pspice-only", "pspice-jobs", "pspice-chunk", "pspice-quick", "pspice-upgrade", "family", "cache", "lines", "merge", "model", "name", "place", "at", "id", "save", "replace", "quiet", "q"],
         "serve" => &["port", "p"],
         _ => return None,
     })
@@ -247,7 +250,7 @@ fn valueless_option(cmd: &str, a: &Args) -> Option<String> {
 fn is_flag(cmd: &str, name: &str) -> bool {
     match name {
         "json" | "op" => cmd == "derate",
-        _ => matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "list" | "pspice-quick" | "pspice-upgrade" | "diff" | "md" | "run-missing" | "predictor" | "hier"),
+        _ => matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "list" | "pspice-quick" | "pspice-upgrade" | "diff" | "md" | "run-missing" | "predictor" | "hier" | "save" | "replace"),
     }
 }
 

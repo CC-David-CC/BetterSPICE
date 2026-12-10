@@ -1,0 +1,8 @@
+{"bsc": 1, "name": "common emitter",
+ "parts": [
+   {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 6]], "p": {"v": 5}},
+   {"id": "R1", "type": "res", "pins": [[0, 0], [10, 0]], "p": {"r": 1000}},
+   {"id": "GND", "type": "gnd", "pins": [[0, 6]]}
+ ],
+ "wires": [[0, 0, 10, 0]],
+ "labels": []}

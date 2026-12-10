@@ -24,6 +24,7 @@ pub mod ltspice_std;
 pub mod matcher;
 pub mod modelsym;
 pub mod netlist;
+pub mod pile;
 pub mod pinouts;
 pub mod oracle;
 pub mod sexpr;
@@ -98,6 +99,40 @@ pub struct ImportResult {
 
 fn ext_of(name: &str) -> String {
     name.rsplit('.').next().unwrap_or("").to_ascii_lowercase()
+}
+/// An LTspice symbol file: the `.asy` extension, or `Version 4` plus a `SymbolType` line (never a `.asc`, the schematic
+/// format, whose text can hold the same words).
+fn is_asy(name: &str, bytes: &[u8]) -> bool {
+    let ext = ext_of(name);
+    if ext == "asy" {
+        return true;
+    }
+    if ext == "asc" {
+        return false;
+    }
+    let head: Vec<u8> = bytes.iter().copied().skip_while(|b| b.is_ascii_whitespace() || [0xEF, 0xBB, 0xBF].contains(b)).take(16).collect();
+    if !head.starts_with(b"Version 4") {
+        return false;
+    }
+    let text = String::from_utf8_lossy(&bytes[..bytes.len().min(8192)]);
+    text.lines().any(|l| l.trim_start().to_ascii_lowercase().starts_with("symboltype"))
+}
+
+/// A SPICE model file passed to the schematic importer: name the door that reads it (`bspice models import`), one
+/// sentence, instead of "not a schematic this importer reads". The pile has already decided the file is a model (by its
+/// content, or by its extension for an encrypted file whose text cannot be read), so no card scan is repeated here.
+fn model_file_hint(name: &str, bytes: &[u8]) -> Option<Diag> {
+    let ext = ext_of(name);
+    if !pile::MODEL_EXTS.contains(&ext.as_str()) {
+        return None;
+    }
+    let sorted = pile::sort(vec![(name.to_string(), bytes.to_vec())]);
+    sorted.models.first()?;
+    Some(Diag::error(
+        diag::codes::E_IMPORT_FORMAT,
+        format!("{name} is a SPICE model file, not a schematic. Import it with bspice models import <file>."),
+        format!("Run `bspice models import {name}` to build the part, or import a schematic with `bspice import`."),
+    ))
 }
 
 /// Every project root among the KiCad files of an archive, best first: the schematics named like a .kicad_pro (in
@@ -175,6 +210,13 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
         let text = String::from_utf8_lossy(bytes).into_owned();
         return kicad::read(name, &text, files);
     }
+    if is_asy(name, bytes) {
+        return Err(vec![Diag::error(
+            diag::codes::E_IMPORT_FORMAT,
+            format!("{name} is an LTspice symbol, not a schematic. It has no circuit to import. Import it with the model file: bspice models import <model.lib> <symbol.asy>, or import the maker's zip."),
+            "Run `bspice models import <model.lib> <symbol.asy>` to build the part, or import the maker's zip.",
+        )]);
+    }
     if ext == "asc" || head.starts_with(b"Version 4") || bytes.starts_with(&[0xFF, 0xFE, b'V', 0]) {
         return ltspice::read(name, bytes, files);
     }
@@ -242,11 +284,24 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
             }
             return Ok(ir);
         }
+        // a zip of a model and its symbol is not a schematic project: name the door that reads it
+        let sorted = pile::sort(mem.files.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+        if sorted.schematic.is_none() && !sorted.models.is_empty() {
+            let and_symbol = if sorted.symbols.is_empty() { "a SPICE model" } else { "a SPICE model and its symbol" };
+            return Err(vec![Diag::error(
+                diag::codes::E_IMPORT_FORMAT,
+                format!("{name} holds {and_symbol}, not a schematic. Import it with bspice models import {name}."),
+                format!("Run `bspice models import {name}` to build the part, or import a schematic project with `bspice import`."),
+            )]);
+        }
         return Err(vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name}: the archive has no .kicad_sch file, no LTspice .asc file and no EasyEDA project.json."), "Zip the KiCad project folder (with every .kicad_sch), the LTspice folder (with every .asc), or export the EasyEDA Pro project as .epro.")]);
     }
     if bytes.starts_with(b"SQLite format 3 ") {
         let p = easyeda::project_from_eprj(bytes).map_err(|e| vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name}: this .eprj could not be read ({e})."), "Close the project in EasyEDA Pro (so the database is written out), or export it as .epro, and import again.")])?;
         return easyeda::to_ir(&p, name, "easyeda-eprj", pick(&p)?);
+    }
+    if let Some(hint) = model_file_hint(name, bytes) {
+        return Err(vec![hint]);
     }
     Err(vec![Diag::error(
         diag::codes::E_IMPORT_FORMAT,

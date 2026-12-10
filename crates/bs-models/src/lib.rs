@@ -24,6 +24,7 @@ pub mod ngcompat;
 pub mod parse;
 pub mod repair;
 pub mod text;
+pub mod usermodel;
 
 pub use parse::{Diag, Library, Severity};
 pub mod validate;

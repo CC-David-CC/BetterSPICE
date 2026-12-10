@@ -1,0 +1,15 @@
+{
+  "template": 1,
+  "name": "generic-subckt",
+  "kind": "generic.subckt",
+  "label": "Any subcircuit · Vendor model",
+  "device": "subckt",
+  "devices": [
+    "subckt"
+  ],
+  "groups": [],
+  "pins": [],
+  "fields": [],
+  "curves": [],
+  "note": "Hand-written (not generated). A model file whose subcircuit is more than one device: the part is drawn as a box with the subcircuit's own pin names and Simulate runs the vendor text (model.spice). model.spice.pins is the package pin of each node in node order; model.spice.text carries the model. There are no datasheet fields: the live view has no equivalent, only Simulate runs it."
+}

@@ -1,0 +1,2 @@
+* A plain P-channel JFET card
+.model J2 PJF(Vto=2 Beta=1m)

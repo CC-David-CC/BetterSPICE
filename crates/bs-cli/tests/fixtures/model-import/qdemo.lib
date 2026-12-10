@@ -1,0 +1,7 @@
+* SPICE model NPN bipolar transistor ***QDEMO***
+* (c) Acme Semiconductors
+* www.acme.example
+.subckt QDEMO  C  B  E  params: Vceo=45 Vcbo=50 Vebo=5 Ic=800m hfe=630 Ices=2n Vbe=1200m ft=100Meg Ccbo=3.5p Cebo=9p Rc=1 Rb=.1 Re=.1 Eg=1.11 Xti=3
+Q  C B E  Transistor
+.model Transistor NPN(Is={Ices/2} Bf={hfe} Bvcbo={Vcbo} Bvbe={-Vebo} Vceo={Vceo} Vje={Vbe} Tf={1/(2*pi*ft)} Eg={Eg} Xti={Xti} Icrating={Ic} Cjc={Ccbo*2} Cje={Cebo*2} Rc={Rc} Rb={Rb} Re={Re} mfg=Acme type=npn foo=1 bar=2)
+.ends

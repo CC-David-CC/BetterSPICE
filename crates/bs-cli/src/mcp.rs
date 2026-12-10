@@ -172,6 +172,25 @@ pub fn tools() -> Vec<Value> {
             &[],
         ),
         tool(
+            "import_model",
+            "Import a maker's SPICE model file (with or without its LTspice .asy symbol) as a ready part. Sorts a pile of files, classifies the model (BJT, MOSFET, JFET, diode, zener; other subcircuits become a generic IC box), reads the card values after parameter substitution, converts the .asy when one is given, and returns the .bspart-shaped part with the model text and the symbol inside it. Writes only where told: `out` (a .bspart or a folder), `save` (the user parts library) or `place` (a .bsc).",
+            json!({
+                "paths": {"type": "array", "items": {"type": "string"}, "description": "model files, .asy files, zips or folders on this machine"},
+                "name": {"type": "string", "description": "an uploaded file: its plain name (with base64)"},
+                "base64": {"type": "string", "description": "an uploaded file's bytes (a .zip with the model and its symbol)"},
+                "content": {"type": "string", "description": "an uploaded model file's text"},
+                "model": {"type": "string", "description": "the .subckt or .model name when the file holds several"},
+                "mpn": {"type": "string", "description": "the part number to record (else the definition name)"},
+                "out": {"type": "string", "description": "write the .bspart here (a file or a folder); nothing is written without it"},
+                "save": {"type": "boolean", "description": "write the part to the user parts library"},
+                "place": {"type": "string", "description": "place the part into this .bsc file"},
+                "at": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+                "id": {"type": "string"},
+                "replace": {"type": "boolean"}
+            }),
+            &[],
+        ),
+        tool(
             "run_analysis",
             "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} / loopgain {at, fStart, fStop, ptsPerDec} / tf {out, source} / sens {out, param} / four {out, freq, harmonics, grid, periods, settle} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane, the loop-gain Bode plot with its margins, the transfer function's gain and resistances, the sensitivity table, the Fourier harmonics and THD). Returns measurements like simulate (noise: totals and the largest shares, pz: the roots, loopgain: crossover and margins, tf: gain and impedances, sens: the output and the rows that move it most, four: the harmonic table and THD). Headless: same as simulate.",
             json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain", "tf", "sens", "four"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string", "description": "ac: also plot this net. noise, pz, tf, sens and four: the output net, e.g. OUT or V(OUT,REF)"}, "param": {"type": "array", "items": {"type": "string"}, "description": "sens: keep only the rows naming this part or parameter (R1, R1.r or r)"}, "at": {"type": "string", "description": "loopgain: the break point (VINJ, U1.in-, a net joining two pins, wire:x,y)"}, "freq": {"description": "four: the fundamental frequency in Hz, a number or text with an SI suffix ('1k'); default the first source's frequency"}, "harmonics": {"type": "integer", "description": "four: highest harmonic, 1 to 50, default 9"}, "grid": {"type": "integer", "description": "four: uniform-grid points per period, default 200"}, "periods": {"type": "integer", "description": "four: whole periods of the last part of the run, default 1"}, "settle": {"description": "four: seconds after which the window must start, default 0"}, "all": {"type": "boolean", "description": "true: return every signal of the run, probed or not"}}),
@@ -276,19 +295,21 @@ const MAX_UPLOAD_NAME: usize = 128;
 const UPLOAD_DIR_PREFIX: &str = "bspice-upload-";
 
 /// The tools that take an upload in place of the open document / `path`.
-pub const UPLOAD_TOOLS: &[&str] = &["simulate", "run_analysis", "fmea", "verify_circuit", "get_report", "export_spice", "import_file"];
+pub const UPLOAD_TOOLS: &[&str] = &["simulate", "run_analysis", "fmea", "verify_circuit", "get_report", "export_spice", "import_file", "import_model"];
 
-/// What an upload may hold: a `.bsc` circuit document (UTF-8 JSON text) or importer bytes.
+/// What an upload may hold: a `.bsc` circuit document (UTF-8 JSON text), importer bytes, or a maker's model file.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum UploadKind {
     Circuit,
     Import,
+    Model,
 }
 
 fn upload_kind(tool: &str) -> Option<UploadKind> {
     match tool {
         "simulate" | "run_analysis" | "fmea" | "verify_circuit" | "get_report" | "export_spice" => Some(UploadKind::Circuit),
         "import_file" => Some(UploadKind::Import),
+        "import_model" => Some(UploadKind::Model),
         _ => None,
     }
 }
@@ -471,6 +492,11 @@ fn check_upload_name(name: &str, tool: &str, kind: UploadKind) -> Result<(), hub
             format!("{tool} does not read a \"{shown}\" file (format {}): it imports KiCad, EasyEDA Pro, LTspice and Multisim schematics and SPICE netlists, not this format.", shown_ext(&ext).unwrap_or_else(|| "no file extension".into())),
             "Upload .kicad_sch, .kicad_pro, .zip, .asc, .epro, .cir or another format docs/AGENT_API.md names, or pass `path` to the file.",
         )),
+        // a maker's model file, its symbol, or the zip they came in
+        UploadKind::Model if !matches!(ext.as_str(), "lib" | "mod" | "sub" | "subckt" | "cir" | "sp" | "spi" | "spice" | "txt" | "ckt" | "inc" | "model" | "asy" | "zip") => Err(upload_file_err(
+            format!("import_model does not read a \"{shown}\" file (format {}): it imports SPICE model files (.lib, .mod, .sub, .cir, .inc), their LTspice .asy symbol, or the zip they came in.", shown_ext(&ext).unwrap_or_else(|| "no file extension".into())),
+            "Upload the maker's model file, its .asy, or the zip; a model plus its symbol goes in one zip or through `paths`.",
+        )),
         _ => Ok(()),
     }
 }
@@ -541,6 +567,7 @@ fn read_upload(a: &Value, tool: &str, kind: UploadKind) -> Result<Option<Upload>
         match kind {
             UploadKind::Circuit => UploadContent::Text(decode_circuit(&name, text.as_bytes())?),
             UploadKind::Import => UploadContent::Text(text.to_string()),
+            UploadKind::Model => UploadContent::Text(text.to_string()),
         }
     } else {
         let raw = a.get("base64").and_then(|v| v.as_str()).ok_or_else(|| {
@@ -572,6 +599,7 @@ fn read_upload(a: &Value, tool: &str, kind: UploadKind) -> Result<Option<Upload>
         match kind {
             UploadKind::Circuit => UploadContent::Text(decode_circuit(&name, &bytes)?),
             UploadKind::Import => UploadContent::Bytes(bytes),
+            UploadKind::Model => UploadContent::Bytes(bytes),
         }
     };
 
@@ -1553,6 +1581,55 @@ impl Headless {
                 }
                 Ok(json!({"opened": open, "report": r.report, "diags": r.diags, "counts": counts, "mode": "headless"}))
             }
+            // a maker's model file as one ready part: reads paths on this machine or the one uploaded file,
+            // writes only where `out` / `save` / `place` say (docs/MODELS.md)
+            "import_model" => {
+                let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+                if let Some(list) = a.get("paths").and_then(|v| v.as_array()) {
+                    let paths: Vec<String> = list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
+                    if paths.is_empty() {
+                        return Err(tool_err("import_model: `paths` is empty. Name the maker's model file, its .asy, a zip or a folder."));
+                    }
+                    entries = crate::model_import::entries_from_paths(&paths).map_err(diags_err)?;
+                } else if let Some(up) = upload.as_ref() {
+                    entries.push((up.name.clone(), up.bytes().to_vec()));
+                } else {
+                    return Err(tool_err("import_model needs `paths` (the maker's model file, .asy, zip or folder) or an upload (`name` plus `base64` or `content`)."));
+                }
+                let at = match a.get("at") {
+                    None | Some(Value::Null) => None,
+                    Some(v) => {
+                        let arr = v.as_array().filter(|x| x.len() == 2).ok_or_else(|| tool_err("import_model: `at` must be [x, y] in grid units."))?;
+                        let (x, y) = (arr[0].as_i64(), arr[1].as_i64());
+                        match (x, y) {
+                            (Some(x), Some(y)) => Some([x, y]),
+                            _ => return Err(tool_err("import_model: `at` must be [x, y] in whole grid units.")),
+                        }
+                    }
+                };
+                let req = crate::model_import::Request {
+                    entries,
+                    model: s("model"),
+                    mpn: s("mpn"),
+                    out: s("out").map(PathBuf::from),
+                    place: s("place").map(PathBuf::from),
+                    at,
+                    id: s("id"),
+                    save: a.get("save").and_then(|v| v.as_bool()).unwrap_or(false),
+                    replace: a.get("replace").and_then(|v| v.as_bool()).unwrap_or(false),
+                };
+                match crate::model_import::import(&req) {
+                    Ok(o) => {
+                        let mut v = o.to_json();
+                        v["mode"] = json!("headless");
+                        Ok(v)
+                    }
+                    Err(diags) => {
+                        let first = diags.iter().find(|d| d.is_error()).map(|d| d.message.clone()).unwrap_or_else(|| "The model could not be imported (see diags).".to_string());
+                        Err(hub::RpcError { code: -32010, message: first, data: Some(json!({ "diags": diags })) })
+                    }
+                }
+            }
             "export_spice" => {
                 let hier = match a.get("hier") {
                     None | Some(Value::Null) => false,
@@ -1636,7 +1713,7 @@ fn save_user_file(file: &str, text: &str) -> Result<String, hub::RpcError> {
 }
 
 /// Same file-name rule as the editor (ui/src/editor/userlib.ts `slug`).
-fn slug(s: &str) -> String {
+pub(crate) fn slug(s: &str) -> String {
     let mut out = String::new();
     let mut dash = false;
     for c in s.trim().to_lowercase().chars() {
@@ -3528,6 +3605,10 @@ impl Session {
         }
         // get_bom reads a file on disk too: the window has no such method, and a loaded document has no sheets left.
         if name == "get_bom" {
+            return self.headless.call(name, args).map(|v| (v, "headless"));
+        }
+        // import_model reads model files on this machine (or an upload) and writes only where told: no window method
+        if name == "import_model" {
             return self.headless.call(name, args).map(|v| (v, "headless"));
         }
         if LOCAL_WITH_DOC.contains(&name) {

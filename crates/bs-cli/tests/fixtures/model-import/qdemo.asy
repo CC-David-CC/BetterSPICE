@@ -1,0 +1,19 @@
+Version 4
+SymbolType BLOCK
+LINE Normal -32 -48 32 -48
+LINE Normal 0 -48 0 48
+LINE Normal -32 48 32 48
+LINE Normal 32 -48 32 48
+LINE Normal -32 -48 -32 48
+SYMATTR Prefix X
+SYMATTR Value QDEMO
+SYMATTR ModelFile .\qdemo.lib
+PIN 32 -48 LEFT 8
+PINATTR PinName C
+PINATTR SpiceOrder 1
+PIN -32 0 RIGHT 8
+PINATTR PinName B
+PINATTR SpiceOrder 2
+PIN 32 48 LEFT 8
+PINATTR PinName E
+PINATTR SpiceOrder 3

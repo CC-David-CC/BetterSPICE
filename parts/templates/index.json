@@ -561,6 +561,14 @@
     "file": "generic.json"
   },
   {
+    "name": "generic-subckt",
+    "kind": "generic.subckt",
+    "label": "Any subcircuit · Vendor model",
+    "device": "subckt",
+    "fields": 0,
+    "file": "generic-subckt.json"
+  },
+  {
     "name": "hall",
     "kind": "sensors.hall",
     "label": "Sensors · Hall sensor",

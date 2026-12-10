@@ -1,0 +1,2 @@
+* A card that names a parameter no one defines
+.model QX NPN(Bf={missing} Is=1n)

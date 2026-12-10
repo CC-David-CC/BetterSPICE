@@ -18,6 +18,8 @@ project references are carried over.
 
 KiCad 5 `.sch` files are not read. Open them in KiCad 6 or newer and save once.
 
+**A maker's model file is not a schematic.** An `.asy` symbol, a `.lib` / `.mod` / `.sub` / `.cir` model file and a zip of a model and its symbol are refused by `bspice import` with the one command that reads them: `{file} is an LTspice symbol, not a schematic ... Import it with the model file: bspice models import <model.lib> <symbol.asy>`, `{file} is a SPICE model file, not a schematic. Import it with bspice models import <file>`, or `{zip} holds a SPICE model and its symbol, not a schematic. Import it with bspice models import {zip}`. A zip that also holds a schematic, or a model that a netlist defines on its own card, imports as before. docs/MODELS.md, "Import a model file (one step)".
+
 ## SPICE netlists
 
 A netlist has no drawing, so `spice.rs` maps every element to a part and `layout.rs` draws the schematic.

@@ -16,6 +16,7 @@ pub mod ngloop;
 pub mod ngnoise;
 pub mod ngspice;
 pub mod models_cmd;
+pub mod model_import;
 pub mod model_symbol;
 pub mod parts_cmd;
 pub mod placement;

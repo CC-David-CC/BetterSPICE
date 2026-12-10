@@ -1,0 +1,2 @@
+* A plain N-channel JFET card
+.model J1 NJF(Vto=-2 Beta=1m)

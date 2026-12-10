@@ -657,8 +657,9 @@ def dumps(obj):
 # device (relay / fuse / xtal) instead of the old stand-ins (vswitch, legacy fuse, no device).
 REPLACED = {"relay": "relay", "fuse": "fuse", "crystal": "xtal"}
 EXT = os.path.join(OUT, "ext")
-# templates written by hand in parts/templates (kept as they are, listed in index.json and the schema)
-HAND = ["generic"]
+# templates written by hand in parts/templates (kept as they are, listed in index.json and the schema):
+# generic.json ("Any device", model.live.device names the type) and generic-subckt.json (a vendor subcircuit box)
+HAND = ["generic", "generic-subckt"]
 
 
 def main():
@@ -884,8 +885,10 @@ def build_schema():
                     "device": {"type": "string"}, "variant": {"type": ["string", "null"]},
                     "p": {"type": "object"},
                     "pins": {"type": "object", "additionalProperties": {"type": "string"}}}},
-                "spice": {"type": "object", "required": ["file"], "properties": {
-                    "file": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                "spice": {"type": "object", "properties": {
+                    "file": {"type": "string", "description": "path relative to the .bspart file; may be empty when text is set (bspart 1.2)"},
+                    "text": {"type": "string", "description": "the model text inside the part, so it runs on another computer (bspart 1.2); sha256 is its hash"},
+                    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
                     "name": {"type": "string"}, "type": {"enum": ["subckt", "model"]},
                     "dialect": {"enum": ["spice3", "pspice", "ltspice", "hspice"]},
                     "pins": {"type": "array", "items": {"type": "string"}},

@@ -1,0 +1,2 @@
+* A BZX family zener card
+.model BZX84C5V1 D(Is=1n N=1.5 BV=5.1 IBV=5m Rs=10 Cjo=100p)

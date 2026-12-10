@@ -46,6 +46,11 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
         Id(Vgs), Id(Vds), Ciss / Crss / Coss and the body diode), 1- and 2-input logic gates (engine not / and / or /
         nand / nor / xor, truth table checked), and a generic loading model for the rest (supply current, inputs)
   bspice models parse <file>              models, subcircuits and diags of a library file (JSON)
+  bspice models import <file|folder|zip>... [--model NAME] [--name MPN] [--out FILE|DIR]
+                       [--place CIRCUIT.bsc] [--at X,Y] [--id REF] [--save] [--replace] [--quiet]
+        a maker's model file (and its .asy symbol) as one ready .bspart: sort the pile, classify
+        the model, read the card values after parameter substitution, convert the symbol, print
+        the part as JSON. Writes only where --out / --save / --place say (docs/MODELS.md)
   bspice models convert <file> <name>     ngspice-native deck of one model + rules + diags
   bspice models ngrun <deck.cir> [ltpsa]  run a deck (title line first) in ngspice, native mode unless
                                           `ltpsa`. Prints the vectors or ngspice's error (bisecting crashes)

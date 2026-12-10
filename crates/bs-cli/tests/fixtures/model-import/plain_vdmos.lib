@@ -1,0 +1,2 @@
+* A VDMOS card (the power-MOSFET family)
+.model VDMOS1 VDMOS(nchan Vto=3 Kp=2)

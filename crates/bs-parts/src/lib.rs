@@ -197,6 +197,8 @@ pub struct LiveModel {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct SpiceModel {
+    /// Path relative to the `.bspart` file; empty when the model travels in `text` (bspart 1.2).
+    #[serde(default)]
     pub file: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sha256: Option<String>,
@@ -210,6 +212,10 @@ pub struct SpiceModel {
     pub pins: Vec<String>,
     #[serde(default)]
     pub encrypted: bool,
+    /// bspart 1.2: the model text inside the part, so a part copied to another computer still runs in Simulate. When
+    /// present, `sha256` is the hash of this text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -448,8 +454,22 @@ pub fn validate(part: &Part) -> Vec<Issue> {
     }
     for f in tpl.fields.iter().filter(|f| f.required) {
         if part.get(&f.key).is_none() {
-            out.push(Issue::err(format!("{}.{}", f.section(), f.key), format!(
-                "missing. Required by {} for simulation ({}, {})", tpl.kind, f.label, f.symbol)));
+            let path = format!("{}.{}", f.section(), f.key);
+            // a part that carries its vendor model runs in Simulate and shows the model's own numbers in the live view
+            // when it has them; a missing datasheet value is then a warning, not a refusal (bspart 1.2)
+            let has_model = part
+                .model
+                .as_ref()
+                .and_then(|m| m.spice.as_ref())
+                .is_some_and(|s| !s.file.trim().is_empty() || s.text.as_deref().is_some_and(|t| !t.trim().is_empty()));
+            if has_model {
+                out.push(Issue::warn(&path, format!(
+                    "missing. The vendor model runs in Simulate; the live view uses the engine's default {}. Add the datasheet value to show the maker's figure",
+                    f.symbol.replace('_', ""))));
+            } else {
+                out.push(Issue::err(&path, format!(
+                    "missing. Required by {} for simulation ({}, {})", tpl.kind, f.label, f.symbol)));
+            }
         }
     }
 
@@ -543,8 +563,13 @@ pub fn validate(part: &Part) -> Vec<Issue> {
             }
         }
         if let Some(sp) = &m.spice {
-            if sp.file.trim().is_empty() {
-                out.push(Issue::err("model.spice.file", "empty. Give the model file path relative to the .bspart file"));
+            if sp.file.trim().is_empty() && sp.text.as_deref().map(|t| t.trim().is_empty()).unwrap_or(true) {
+                out.push(Issue::err("model.spice.file", "empty. Give the model file path relative to the .bspart file, or model.spice.text with the model text"));
+            }
+            if let Some(t) = &sp.text {
+                if t.len() > 256 * 1024 {
+                    out.push(Issue::err("model.spice.text", format!("is {} kB, over the 256 kB an embedded model may take", t.len() / 1000)));
+                }
             }
             if let Some(h) = &sp.sha256 {
                 if !is_sha256(h) {
@@ -740,6 +765,31 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
     };
     let mut variant: Option<String> = None;
     let device: String;
+    // a part that carries its vendor model (model.spice) but misses a template-required datasheet value: the card runs
+    // in Simulate, the live view has the mapped card parameters where the engine represents them, and no datasheet
+    // derivation runs (bspart 1.2's model-only part)
+    let model_only = part
+        .model
+        .as_ref()
+        .and_then(|m| m.spice.as_ref())
+        .is_some_and(|s| !s.file.trim().is_empty() || s.text.as_deref().is_some_and(|t| !t.trim().is_empty()))
+        && tpl.fields.iter().any(|f| f.required && part.get(&f.key).is_none());
+    let mut names_fixed: Option<Vec<String>> = None;
+    if model_only {
+        let live = part.model.as_ref().and_then(|m| m.live.as_ref());
+        device = live
+            .and_then(|l| l.device.clone())
+            .filter(|d| tpl.allowed_devices().iter().any(|a| a == d))
+            .or_else(|| tpl.device.clone())
+            .or_else(|| tpl.devices.first().cloned())
+            .ok_or_else(|| MapError::Missing { path: "model.live.device".into(), why: "a model-only part names the device it simulates as".into() })?;
+        if let Some(l) = live {
+            for (k, v) in l.p.iter() {
+                p.insert(k.clone(), v.clone());
+            }
+            variant = l.variant.clone();
+        }
+    } else {
     match part.kind.as_str() {
         "passive.resistor" => { device = "res".into(); set(&mut p, "r", Some(need("resistance", "the resistor value is the only simulation parameter")?)); }
         "passive.capacitor" => {
@@ -1024,6 +1074,18 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
         }
         // extended templates (parts/templates/ext/, also relay / fuse / crystal): every field names the device
         // parameter it fills, so the mapping is generic; a required field without a value is reported as missing
+        // generic.subckt (parts/templates/generic-subckt.json): a subcircuit of more than one device, drawn as a box
+        // with the file's own pin names; model.spice below sets p.model / p.modelText / p.pinmap
+        "generic.subckt" => {
+            device = "subckt".into();
+            names_fixed = Some(
+                part.package
+                    .pins
+                    .iter()
+                    .map(|pp| if pp.name.trim().is_empty() { pp.number.clone() } else { pp.name.clone() })
+                    .collect(),
+            );
+        }
         // generic.device (parts/templates/generic.json): any device type, named by model.live.device; its parameters
         // are model.live.p (applied below)
         "generic.device" => {
@@ -1050,6 +1112,7 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             }
         }
     }
+    }
     // live overrides
     if let Some(live) = part.model.as_ref().and_then(|m| m.live.as_ref()) {
         for (k, v) in live.p.iter() {
@@ -1059,7 +1122,10 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             variant = live.variant.clone();
         }
     }
-    let mut names: Vec<String> = pin_names(&device, variant.as_deref()).into_iter().map(String::from).collect();
+    let mut names: Vec<String> = match &names_fixed {
+        Some(v) => v.clone(),
+        None => pin_names(&device, variant.as_deref()).into_iter().map(String::from).collect(),
+    };
     if names.is_empty() {
         let v = variant.clone().or_else(|| tpl.variants.first().cloned()).unwrap_or_default();
         names = tpl.pins_by_variant.get(&v).unwrap_or(&tpl.pins).iter().map(|n| n.replace('−', "-").to_lowercase()).collect();
@@ -1078,6 +1144,35 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             if let Some(pp) = found {
                 pin_map.insert(name.clone(), pp.number.clone());
             }
+        }
+    }
+    // a subcircuit part's pins are its own nodes in node order: the package pins map to them one for one
+    if device == "subckt" && pin_map.is_empty() {
+        for (name, pin) in names.iter().zip(part.package.pins.iter()) {
+            pin_map.insert(name.clone(), pin.number.clone());
+        }
+    }
+    // the vendor model a part carries (an imported model): p.model / p.modelText, and the pin map of a subcircuit
+    if let Some(sp) = part.model.as_ref().and_then(|m| m.spice.as_ref()) {
+        let model_name = sp.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| part.identity.mpn.clone());
+        if !model_name.trim().is_empty() {
+            p.insert("model".into(), Value::from(model_name));
+        }
+        if let Some(t) = sp.text.as_deref().filter(|t| !t.trim().is_empty()) {
+            p.insert("modelText".into(), Value::from(t.to_string()));
+        }
+        if sp.kind.as_deref() == Some("subckt") {
+            // our pin k -> the subcircuit node it connects to: model.live.pins names the package pin of each device pin,
+            // model.spice.pins the package pin of each node in node order
+            let mut map: Vec<Value> = Vec::new();
+            for name in names.iter() {
+                let node = pin_map.get(name).and_then(|num| sp.pins.iter().position(|n| n == num));
+                match node {
+                    Some(i) => map.push(Value::from(i as u64)),
+                    None => map.push(Value::from(map.len() as u64)),
+                }
+            }
+            p.insert("pinmap".into(), Value::Array(map));
         }
     }
     // custom symbol: every device pin must reach a symbol pin through its package pin number

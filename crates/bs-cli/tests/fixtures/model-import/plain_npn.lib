@@ -1,0 +1,2 @@
+* A plain NPN .model card, no symbol file
+.model Q2N2222 NPN(Is=1e-14 Bf=200 Vaf=100)

@@ -1,0 +1,9 @@
+* Two subcircuits in one file: the import needs --model
+.subckt ALPHA C B E
+Q1 C B E QA
+.model QA NPN(Bf=100)
+.ends
+.subckt BETA C B E
+Q1 C B E QB
+.model QB NPN(Bf=200)
+.ends

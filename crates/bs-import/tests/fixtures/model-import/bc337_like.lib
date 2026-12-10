@@ -1,0 +1,9 @@
+* SPICE model NPN bipolar transistor ***QDEMO***
+* Use the symbol file ***bc337_like.asy***
+* (c) Acme Semiconductors
+* for simulation purposes only
+*
+.subckt QDEMO  C  B  E  params: Vceo=45 hfe=630 Ices=2n Vbe=1200m ft=100Meg Ccbo=3.5p Cebo=9p Rc=1 Rb=.1 Re=.1 Eg=1.11 Xti=3
+Q  C B E  Card
+.model Card NPN(Is={Ices/2} Bf={hfe} Vje={Vbe} Tf={1/(2*pi*ft)} Eg={Eg} Xti={Xti} Cjc={Ccbo*2} Cje={Cebo*2} Rc={Rc} Rb={Rb} Re={Re} foo=1 mfg=Acme type=npn)
+.ends

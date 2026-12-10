@@ -2003,7 +2003,7 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Circuit, Vec<
     }
     let d = parse(name, &text, files, true);
     if d.elems.is_empty() {
-        return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} has no SPICE elements (R, C, L, V, I, D, Q, M, X ...)."), "Pick a SPICE netlist (.cir, .net, .sp) with the circuit in it. A file of models or a library alone has no circuit to import.")]);
+        return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} has no SPICE elements (R, C, L, V, I, D, Q, M, X ...)."), "Pick a SPICE netlist (.cir, .net, .sp) with the circuit in it. For a file of models alone run `bspice models import <file>`.")]);
     }
     Ok(to_circuit(&d, name, "spice"))
 }

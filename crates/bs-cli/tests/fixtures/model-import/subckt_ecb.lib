@@ -1,0 +1,5 @@
+* The pins are named in another order than the engine's C B E
+.subckt ECB E C B
+Q1 C B E QMOD
+.model QMOD NPN(Bf=100)
+.ends

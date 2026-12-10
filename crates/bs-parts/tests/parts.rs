@@ -48,8 +48,9 @@ fn all_templates_parse_and_have_hints() {
     let t = templates();
     assert!(t.len() >= 120, "expected at least 120 templates (top level + ext), got {}", t.len());
     for tpl in t {
-        // generic.device keeps its parameters in model.live.p (the device type is the user's choice)
-        assert!(!tpl.fields.is_empty() || tpl.kind == "generic.device", "{} has no fields", tpl.name);
+        // generic.device keeps its parameters in model.live.p (the device type is the user's choice);
+        // generic.subckt is a vendor subcircuit box with no datasheet fields (Simulate runs its text)
+        assert!(!tpl.fields.is_empty() || matches!(tpl.kind.as_str(), "generic.device" | "generic.subckt"), "{} has no fields", tpl.name);
         for f in &tpl.fields {
             assert!(f.datasheet_hint.len() > 10, "{}.{} hint too short", tpl.name, f.key);
             assert!(f.range[0] <= f.range[1], "{}.{} range inverted", tpl.name, f.key);

@@ -23,8 +23,9 @@ use std::path::{Path, PathBuf};
 
 /// Does this part ask for a vendor model?
 pub fn has_vendor_model(p: &bs_engine::Part) -> bool {
-    // a subcircuit that carries its own definition (p.modelText: an imported netlist's X / B parts) needs no file
-    p.p.get("model").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false) && (p.p.contains_key("lib") || p.p.contains_key("modelId") || (p.kind == "subckt" && edited_text(p).is_some()))
+    // a part that carries its own definition (p.modelText: an imported model or netlist) needs no file - for every
+    // kind, not only `subckt`: that is what makes a discrete part imported from a maker's file run in Simulate
+    p.p.get("model").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false) && (p.p.contains_key("lib") || p.p.contains_key("modelId") || edited_text(p).is_some())
         || p.p.get("modelId").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false)
 }
 
@@ -385,11 +386,64 @@ fn tap_exported(rest: &Circuit, base: &mut String, taps: &[(&PinTap, usize)], di
 }
 
 /// [`prepare_inner`] with zero-volt sources in series with the pins `taps` ([`pin_taps`]).
+/// The converter rules as one sentence fragment, with `pi` named when the text uses it.
+fn rules_text(rules: &std::collections::BTreeMap<String, usize>, text: &str) -> String {
+    let mut v: Vec<String> = rules.keys().cloned().collect();
+    if v.len() > 6 {
+        let extra = v.len() - 6;
+        v.truncate(6);
+        v.push(format!("+{extra} more"));
+    }
+    let uses_pi = text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).any(|w| w == "pi");
+    if uses_pi {
+        v.push("pi -> 3.141592653589793".to_string());
+    }
+    if v.is_empty() {
+        v.push("the vendor syntax rewritten".to_string());
+    }
+    v.join(", ")
+}
+
+/// The first thing ngspice said about the failed raw run, exact and short: `Undefined parameter [pi]` when that is
+/// the failure, else ngspice's own first line (never the truncated log).
+fn first_failure(e: &bs_ngspice::NgError) -> String {
+    let all = format!("{} {}", e.message, e.log.join(" "));
+    let low = all.to_ascii_lowercase();
+    if let Some(i) = low.find("undefined parameter") {
+        let tail = &all[i..];
+        let end = tail.find(']').map(|b| b + 1).unwrap_or_else(|| tail.len().min(80));
+        return tail[..end].trim().to_string();
+    }
+    for line in std::iter::once(e.message.clone()).chain(e.log.iter().cloned()) {
+        let l = line.trim();
+        if !l.is_empty() {
+            return crate::parse::shorten(l, 140);
+        }
+    }
+    "a failure ngspice did not name".to_string()
+}
+
+/// One part's conversion: (part id, model, dialect, rules) for the W_CONVERT note of the fallback run.
+type ConvRules = Vec<(String, String, String, std::collections::BTreeMap<String, usize>)>;
+
+/// The accurate deck with every vendor model in place (docs/ARCHITECTURE.md, Simulate). `converted`: emit the
+/// converter's ngspice-native text of every vendor definition instead of the raw vendor text.
 fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool, taps: &[PinTap]) -> Result<(String, Vec<Diag>), Vec<Diag>> {
+    prepare_tapped_rules(c, base_dir, ac_source, converted, taps).map(|(d, g, _)| (d, g))
+}
+
+/// [`prepare_tapped`] with each vendor part's converter rules, for the W_CONVERT note of the fallback run.
+fn prepare_tapped_rules(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool, taps: &[PinTap]) -> Result<(String, Vec<Diag>, ConvRules), Vec<Diag>> {
+    prepare_tapped_inner(c, base_dir, ac_source, converted, taps)
+}
+
+/// The body of [`prepare_tapped`].
+fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool, taps: &[PinTap]) -> Result<(String, Vec<Diag>, ConvRules), Vec<Diag>> {
     let mut diags = vec![];
     let mut errors = vec![];
     let mut cat: Option<Option<Catalog>> = None;
     let mut vendor: Vec<(usize, PathBuf, String)> = vec![];
+    let mut conv_rules: ConvRules = vec![];
     // the app's preparation bar: vendor models found of all of them (the catalog and big libraries can take a while)
     let n_vendor = c.parts.iter().filter(|p| has_vendor_model(p)).count() as u32;
     bs_ngspice::prep::step_if_active(2, "finding the vendor models");
@@ -513,15 +567,25 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
         // stops with "could not find a valid modelname" (3,709 catalog .model entries start with a digit)
         let (deck, inst_model) = if converted {
             let conv = crate::convert::convert(lib, &deck, lib.files[fid].features.dialect());
+            conv_rules.push((p.id.clone(), model.clone(), lib.files[fid].features.dialect().to_string(), conv.rules.clone()));
             let n = conv.native_name(model).to_string();
             (conv.deck, n)
         } else {
             let conv = crate::convert::convert(lib, &deck, lib.files[fid].features.dialect());
             match conv.required() {
                 Some(rule) if conv.unsupported().is_none() => {
+                    let _ = rule;
+                    let text = conv.deck.lines.join("\n");
+                    conv_rules.push((p.id.clone(), model.clone(), lib.files[fid].features.dialect().to_string(), conv.rules.clone()));
                     diags.push(Diag::warning(
                         "W_CONVERT",
-                        format!("{}: {} ran with the BetterSPICE conversion ({rule}). ngspice cannot run the card as written.", p.id, model),
+                        format!(
+                            "{}: Simulate converted {} from {} syntax to ngspice: {}. The vendor text in the part is unchanged.",
+                            p.id,
+                            model,
+                            lib.files[fid].features.dialect(),
+                            rules_text(&conv.rules, &text)
+                        ),
                         "Nothing to do. docs/MODELS.md (converter rules) lists what is rewritten.",
                     ).with_parts([p.id.clone()]));
                     let n = conv.native_name(model).to_string();
@@ -649,7 +713,7 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
     out.push_str("* vendor-model instances\n");
     out.push_str(&inst);
     out.push_str(&defs);
-    Ok((out, diags))
+    Ok((out, diags, conv_rules))
 }
 
 /// `id`, or `id_2`, `id_3`, ... when `<prefix><id>` is the name of a card already in the deck. Notes the name as taken.
@@ -1385,7 +1449,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
         Err(e) if is_final(&e) => return Err(final_diag(&e)),
         Err(e) => {
             // the raw vendor text failed: run the converter's ngspice-native text (what validation calls `converted`)
-            let (mut conv, d2) = prepare_tapped(&c, base_dir, ac.as_deref(), true, &taps)?;
+            let (mut conv, d2, conversions) = prepare_tapped_rules(&c, base_dir, ac.as_deref(), true, &taps)?;
             conv.push_str(&cards(&list));
             conv.push_str(&card);
             conv.push_str("\n.end\n");
@@ -1397,9 +1461,36 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                     let kept: Vec<Diag> = diags.iter().filter(|d| d.code == "W_SAVE_PROBES").cloned().collect();
                     diags = d2;
                     diags.extend(kept);
+                    let mut names: Vec<String> = conversions.iter().map(|(_, m, _, _)| m.clone()).collect();
+                    names.dedup();
+                    let models_txt = if names.is_empty() {
+                        "the vendor model".to_string()
+                    } else if names.len() > 3 {
+                        format!("{} models", names.len())
+                    } else {
+                        names.join(", ")
+                    };
+                    let mut dialects: Vec<String> = conversions.iter().map(|(_, _, d, _)| d.clone()).collect();
+                    dialects.dedup();
+                    let dialect_txt = if dialects.is_empty() { "vendor".to_string() } else { dialects.join(" / ") };
+                    let mut rules: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+                    for (_, _, _, r) in &conversions {
+                        for (k, v) in r {
+                            *rules.entry(k.clone()).or_insert(0) += v;
+                        }
+                    }
+                    let parts_txt = match conversions.len() {
+                        0 => "the vendor model".to_string(),
+                        1 => conversions[0].0.clone(),
+                        n => format!("{n} parts"),
+                    };
                     diags.push(Diag::warning(
-                        bs_engine::codes::E_MODEL,
-                        format!("The vendor model text does not run in ngspice as written ({}). Simulate ran the BetterSPICE conversion of it to ngspice syntax.", crate::parse::shorten(&fail(&e).message, 200)),
+                        "W_CONVERT",
+                        format!(
+                            "{parts_txt}: Simulate converted {models_txt} from {dialect_txt} syntax to ngspice: {}. The vendor text in the part is unchanged. The raw text stopped at {}.",
+                            rules_text(&rules, &conv),
+                            first_failure(&e)
+                        ),
                         "Nothing to do. docs/MODELS.md (converter rules) lists what is rewritten.",
                     ));
                     // the raw text failed on its operating point: when the converted text's comes from ngspice's

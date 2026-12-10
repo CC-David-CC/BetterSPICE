@@ -30,7 +30,7 @@ fn two_point_table_is_exact() {
     let lib = ".subckt TBL2 a o params: k=2\nG1 0 o TABLE {V(a)*k} (0,0) (10,10)\n.ends\n";
     let (v, diags) = v_out(lib, "TBL2", 0.01);
     assert!((v - 0.02).abs() < 1e-6, "two-point table: {v} (ngspice's own TABLE gives 0.2601)");
-    assert!(!diags.contains("conversion"), "the raw run should read the table exactly: {diags}");
+    assert!(!diags.contains("conversion") && !diags.contains("Simulate converted"), "the raw run should read the table exactly: {diags}");
     // clamped at the ends like PSpice
     let (v, _) = v_out(lib, "TBL2", 7.0);
     assert!((v - 10.0).abs() < 1e-6, "clamp: {v}");

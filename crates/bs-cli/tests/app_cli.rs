@@ -266,6 +266,8 @@ fn headless_cases() -> Vec<(&'static str, Vec<&'static str>, i32, &'static str)>
         ("list_examples", vec!["list-examples", "--limit", "1"], 0, "rc_example.bsc"),
         ("open_example", vec!["open-example", "rc_example"], 0, "RC step"),
         ("import_file", vec!["import-file", "{dir}/min.kicad_sch", "--flat"], 0, "\"format\":\"kicad\""),
+        // a maker's model file as one part: no write option, so nothing is written
+        ("import_model", vec!["import-model", "--paths", "{repo}/crates/bs-cli/tests/fixtures/model-import/plain_npn.lib"], 0, "\"kind\":\"transistor.npn\""),
         ("run_analysis", vec!["--file", "{rc}", "run-analysis", "tran", "--stop", "1m", "--max-step", "10u"], 0, "\"analysis\":\"tran\""),
         ("get_report", vec!["--file", "{rc}", "get-report", "--out", "{dir}/report.html", "--max-chars", "200"], 0, "report.html"),
         ("export_spice", vec!["export-spice", "--path", "{rc}"], 0, "\"netlist\""),
@@ -321,6 +323,8 @@ fn app_cases() -> Vec<(&'static str, Vec<&'static str>, &'static str, Value)> {
         ("list_examples", vec!["list-examples", "rc", "--category", "Filters", "--offset", "0", "--limit", "2"], "list_examples", json!({"query": "rc", "category": "Filters", "offset": 0, "limit": 2})),
         ("open_example", vec!["open-example", "rc_lowpass.bsc"], "open_example", json!({"path": "rc_lowpass.bsc"})),
         ("import_file", vec!["import-file", "C:/x/board.kicad_sch", "--flat", "--no-add-supplies"], "import_file", json!({"path": "C:/x/board.kicad_sch", "flat": true, "addSupplies": false})),
+        // import_model reads model files on this machine and never forwards to the window
+        ("import_model", vec!["import-model", "--paths", "C:/x/model.lib"], "", json!(null)),
         ("run_analysis", vec!["run-analysis", "ac", "--source", "V1", "--f-start", "10", "--f-stop", "1meg"], "run_analysis", json!({"analysis": "ac", "source": "V1", "fStart": 10, "fStop": "1meg"})),
         // computed by bspice on the window's engine-input document
         ("get_report", vec!["get-report", "--out", "{dir}/app-report.html", "--max-chars", "100"], "get_engine_input", json!({})),

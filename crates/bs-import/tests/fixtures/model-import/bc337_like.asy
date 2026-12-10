@@ -1,0 +1,24 @@
+Version 4
+SymbolType BLOCK
+LINE Normal -32 -16 32 -16
+LINE Normal 0 -32 0 -16
+LINE Normal -32 0 -16 -16
+LINE Normal 32 16 16 0
+LINE Normal 16 0 32 -16
+LINE Normal -32 16 -16 0
+LINE Normal -32 0 -16 0
+LINE Normal 16 0 32 16
+WINDOW 0 32 -16 Left 2
+WINDOW 3 32 16 Left 2
+SYMATTR Value QDEMO
+SYMATTR Prefix X
+SYMATTR ModelFile .\bc337_like.lib
+PIN 32 -48 LEFT 8
+PINATTR PinName C
+PINATTR SpiceOrder 1
+PIN -32 0 RIGHT 8
+PINATTR PinName B
+PINATTR SpiceOrder 2
+PIN 32 48 LEFT 8
+PINATTR PinName E
+PINATTR SpiceOrder 3

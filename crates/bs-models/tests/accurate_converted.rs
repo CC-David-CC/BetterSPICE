@@ -18,7 +18,7 @@ fn converted_models_run_in_simulate() {
     let v = w.get("V(A)").unwrap_or_else(|| panic!("no V(A): {r}")).values[0];
     // 1 V across 990 Ω + 10 Ω
     assert!((v - 0.01).abs() < 1e-4, "{v}");
-    assert!(r["diags"].to_string().contains("conversion"), "the raw text should have failed and the conversion run: {}", r["diags"]);
+    assert!(r["diags"].to_string().contains("Simulate converted"), "the raw text should have failed and the conversion run: {}", r["diags"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

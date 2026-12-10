@@ -1,0 +1,2 @@
+* A level-1 N-channel MOSFET card
+.model NMOS1 NMOS(Level=1 Vto=2 Kp=1m)

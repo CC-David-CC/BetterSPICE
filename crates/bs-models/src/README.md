@@ -35,6 +35,7 @@ The modules of the `bs-models` library. `lib.rs` lists them. The flow for one ca
 | `resolve.rs` | Finds models and subcircuits that a definition uses but does not define, in a fixed search order. |
 | `smoke.rs` | `bspice models smoke`: places a catalog model like the library does and runs a small working circuit. |
 | `text.rs` | Byte decoding (UTF-16, UTF-8, Latin-1) and SPICE number parsing. |
+| `usermodel.rs` | The record of a model file the user brought: the definitions and the one chosen, the part kind, the pins and roles, the card values after the subcircuit parameters are substituted, the embedded text and the converter rules. `read` is what `bspice models import` uses. |
 | `validate.rs` | Validates one catalog model: raw run, converted run, status and measurements. |
 
 ## Folders

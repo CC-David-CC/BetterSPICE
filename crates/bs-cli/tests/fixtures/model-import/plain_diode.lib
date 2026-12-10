@@ -1,0 +1,2 @@
+* A 1N4148 card: BV=100 and IBV=100u are breakdown data, not a zener (the catalog's own card shape)
+.model D1N4148 D(Is=2.52n Rs=.568 N=1.752 BV=100 IBV=100u Cjo=2p)

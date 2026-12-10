@@ -1,4 +1,4 @@
-# The `.bspart` part standard, version 1.1
+# The `.bspart` part standard, version 1.2
 
 A `.bspart` file describes one real component: who makes it, its package and pins, its datasheet numbers (with min / typ / max and test conditions), its thermal limits, a fast behavioural model for the live view and, optionally, a vendor SPICE model for **Simulate**. Every number can point back to the page of the datasheet it came from.
 
@@ -12,14 +12,15 @@ Humans and AI agents write these files the same way: with any editor, then `bspi
 
 ## 1. Versioning
 
-`"bspart": "1.1"`. The major number changes only when an existing field changes meaning or a reader would misread an old file. Readers reject an unknown major version with `bspart: version "2.0" is not supported. This reader handles 1.x`. Minor versions only add optional fields; readers accept any `1.x` and keep unknown keys (they are preserved on save and reported as warnings, never errors).
+`"bspart": "1.2"`. The major number changes only when an existing field changes meaning or a reader would misread an old file. Readers reject an unknown major version with `bspart: version "2.0" is not supported. This reader handles 1.x`. Minor versions only add optional fields; readers accept any `1.x` and keep unknown keys (they are preserved on save and reported as warnings, never errors).
 
 | version | what it added |
 |---|---|
 | 1.0 | the first release: identity, package, quantities, thermal, curves, model, provenance, symbol |
 | 1.1 | optional curve keys `x_scale`, `y_scale`, `digitized`, `note` (section 8). The Part Wizard writes 1.1 only when a curve uses one of them, so a part without them stays `1.0` |
+| 1.2 | `model.spice.text`, the model text inside the part (`model.spice.file` may then be empty), and the model-only part: a part whose required live-view value is missing validates with a warning when it carries `model.spice`, because Simulate runs the vendor text (sections 9 and 13). `bspice models import` writes 1.2 |
 
-Every `1.0` file loads unchanged by a `1.1` reader and gives the same part. A `1.0` file that already carries one of the new curve keys is read, and the validator says in a warning that they are new in 1.1.
+Every `1.0` and `1.1` file loads unchanged by a `1.2` reader and gives the same part. A `1.0` file that already carries one of the 1.1 curve keys is read, and the validator says in a warning that they are new in 1.1. A `1.1` reader keeps `model.spice.text` as an unknown key but cannot run it: a part whose model is text-only gives the 1.2 reader a working Simulate run and the 1.1 reader no vendor model.
 
 ## 2. Top-level layout
 
@@ -218,15 +219,18 @@ Every other curve is stored with the part and shown in its data, and the live mo
     "type": "subckt",
     "dialect": "pspice",
     "pins": ["1", "2", "3", "5"],
-    "encrypted": false
+    "encrypted": false,
+    "text": "* AP2112K-3.3 from AP2112.lib: …\n.subckt AP2112K-3.3 …\n.ends\n"
   }
 }
 ```
 
 - `live` is optional. When absent, `to_bsc_part()` derives the device and its parameters from the quantities (rules in §10). When present, `live.p` **overrides** derived values key by key (use it to tune a model to match a curve; the Part Wizard's *Model parameters* table writes it). `live.device` must be the template's device (or one of its allowed devices; `generic.device` requires it). `live.variant` overrides the variant. `live.pins` maps each device pin name (DEVICES.md order) to a package pin number.
-- `spice` is optional and used only by **Simulate** (through ngspice). `file` is relative to the `.bspart` file. `name` is the `.SUBCKT` name (Part Wizard drafts before 2026-10-29 wrote it as `subckt`; the wizard reads both and writes `name`). `pins` lists, in `.subckt` node order, the package pin number each subckt node connects to. `dialect` is `spice3`, `pspice`, `ltspice` or `hspice` (see [MODELS.md](MODELS.md)). `encrypted: true` means the file cannot be converted; Simulate falls back to the live model and reports the file as encrypted.
+- `spice.text` is optional (1.2): the model text itself, so a part copied to another computer still runs in Simulate. When it is set, `sha256` is the hash of this text and `file` may be empty; `file` alone (a path relative to the `.bspart`) works as before. `bspice models import` always embeds the text and leaves `file` empty: the part is one file.
+- `spice` is optional and used only by **Simulate** (through ngspice). `name` is the `.SUBCKT` name (Part Wizard drafts before 2026-10-29 wrote it as `subckt`; the wizard reads both and writes `name`). `pins` lists, in `.subckt` node order, the package pin number each subckt node connects to. `dialect` is `spice3`, `pspice`, `ltspice` or `hspice` (see [MODELS.md](MODELS.md)). `encrypted: true` means the file cannot be converted; Simulate falls back to the live model and reports the file as encrypted.
+- A **model-only part** (1.2) is one whose live-view device does not represent the card or whose required value is missing: it validates, with a warning for each missing required value, and Simulate runs `model.spice`. `to_bsc_part()` then builds `p` from `model.live.p` (or the template's device and defaults) plus `model` / `modelText` / `pinmap` and skips the datasheet derivation (§10).
 - Kinds with no live device (a template with no `device`, or one whose fields name no `param`) make `to_bsc_part()` return an error that names the missing device; they still validate and can be simulated through `model.spice`. Extended templates map generically: device = template `device`, `p[field.param]` = the field's nominal value (a field in `%` is divided by 100: devices take fractions), a missing required field is reported by key.
-- The editor's loader (`ui/src/editor/bspart.ts`, used by My parts, `place_part` and the Part Wizard's last check) applies the same rules as `to_bsc_part()`, so a part simulates alike in the app and from the command line.
+- The editor's loader (`ui/src/editor/bspart.ts`, used by My parts, `place_part` and the Part Wizard's last check) applies the same rules as `to_bsc_part()`, so a part simulates alike in the app and from the command line. It does not read `model.spice` yet: a model-only part has no live values, so the app draws it but runs it only once the loader carries `text` into `p.modelText`.
 
 ## 10. Mapping to a `.bsc` part (`to_bsc_part`)
 
@@ -260,6 +264,12 @@ Rules used when `model.live.p` does not set a key (typ value used; if only min/m
 | gate driver | `gatedrv`: `src_a`, `snk_a`, `tpd`, `vdd_uvlo`, `deadtime` |
 | led driver / charger | `ledctl`: `vcs`, `fsw`; `chgctl`: `vfloat`, `ichg`, `iterm`, `precharge` |
 | adc / dac / pll | `adc`: `bits`, `fs`, `vref`, `arch` (sar / sigma_delta from `arch_sd`); `dac`: `bits`, `vref`, `tsettle`; `vco`: `f0`, `kvco`, `vhi` |
+| generic.subckt | device `subckt`, no parameters: a box (`p.pinout`, `p.title`) with the subcircuit's own pin names; `p.model` / `p.modelText` / `p.pinmap` come from `model.spice` below |
+
+Two more rules run after the `model.live.p` overrides:
+
+- **`model.spice` present:** `p.model` = `spice.name` (else the MPN), `p.modelText` = `spice.text` when non-empty (never a path). For `type: "subckt"`, `p.pinmap` = the node index each device pin connects to, computed from `model.live.pins` (device pin → package number) and `model.spice.pins` (node order → package number); a device pin missing from either map keeps its own index. A plain `.model` card (`type: "model"`) sets no pin map: the device element's node order is the part's pin order.
+- **The model-only part:** a part with `model.spice` and a missing required template value skips the table above; `p` is `model.live.p` (when present) plus the spice fields, and the device is `model.live.device` or the template's. Its missing required values are warnings (§13), not errors.
 
 ## 11. Provenance
 
@@ -275,6 +285,8 @@ Rules used when `model.live.p` does not set a key (typ value used; if only min/m
 ```
 
 `sha256` (64 lowercase hex characters) pins the exact datasheet the numbers were read from, so a later datasheet revision is detectable. Per-value page references live in each quantity's `source`.
+
+An imported part (bspart 1.2) writes `provenance.tool` = `bspice models import <version>`, `provenance.created` (UTC) and `provenance.notes` with the source file's name, byte count and SHA-256, the maker, whether the maker's `.asy` was embedded, and the converter rules Simulate applies to the vendor text. The embedded `model.spice.text` starts with one comment line naming the model and its source file; it holds no absolute path, so the part is self-contained.
 
 ## 11a. Symbol
 
@@ -345,6 +357,8 @@ Every message names the JSON path, the value and what is allowed. Examples (exac
 - `curves.psrr.x_scale: "ln" is not a scale. Use "lin" or "log"`
 - `curves.psrr.points[0]: x 0 Hz is not above zero, and the x axis is logarithmic`
 - warning `curves.psrr: uses x_scale, y_scale, digitized or note, which are new in bspart 1.1, and the file says 1.0 (kept)`
+- `model.spice.file: empty. Give the model file path relative to the .bspart file, or model.spice.text with the model text` (only when both are empty)
+- warning `electrical.hfe: missing. The vendor model runs in Simulate; the live view uses the engine's default hFE. Add the datasheet value to show the maker's figure` (a part with `model.spice`, bspart 1.2; a part without one keeps the error)
 - `package.pins[3].number: "4" is used twice`
 - `model.live.pins.out: package pin "6" does not exist. Package pins are 1, 2, 3, 4, 5`
 - `provenance.datasheet.sha256: "abc" is not 64 lowercase hex characters`
