@@ -398,6 +398,39 @@ fn ambiguous_pile_needs_model() {
 }
 
 #[test]
+fn a_many_model_file_gets_short_refusals() {
+    // a vendor library file can hold thousands of definitions (the shipped standard.bjt has 4,276). Without --model the
+    // record refuses the ambiguous file; with a wrong --model the pile refuses before the record is read and lists the
+    // definitions itself. Both messages must stay short, count the rest, and point the fix at the listing command.
+    let root = scratch("many");
+    let mut text = String::new();
+    for i in 0..100 {
+        text.push_str(&format!(".model M{i} NPN(Bf=100)\n"));
+    }
+    let p = root.join("work/many.lib");
+    std::fs::write(&p, &text).unwrap();
+    let o = import(&root, &[&s(&p), "--quiet"]);
+    assert!(!o.status.success(), "a 100-model file imported without --model: {}", shown(&o));
+    let v = json_out(&o);
+    assert_eq!(v["diags"][0]["code"], "E_IMPORT_MODEL_AMBIGUOUS");
+    let message = v["diags"][0]["message"].as_str().unwrap();
+    assert!(message.len() < 400, "{} bytes: {message}", message.len());
+    assert!(message.contains("holds 100 models"), "{message}");
+    assert!(message.contains("and 88 more"), "{message}");
+    assert!(!message.contains("M99"), "the tail is not named: {message}");
+    assert!(v["diags"][0]["fix"].as_str().unwrap().contains("bspice models parse <file>"), "{v}");
+    let o = import(&root, &[&s(&p), "--model", "NOPE", "--quiet"]);
+    assert!(!o.status.success(), "a wrong --model imported: {}", shown(&o));
+    let v = json_out(&o);
+    assert_eq!(v["diags"][0]["code"], "E_IMPORT_MODEL_NOT_FOUND");
+    let message = v["diags"][0]["message"].as_str().unwrap();
+    assert!(message.len() < 400, "{} bytes: {message}", message.len());
+    assert!(message.contains("and 88 more"), "{message}");
+    assert!(message.contains("NOPE"), "{message}");
+    assert!(v["diags"][0]["fix"].as_str().unwrap().contains("bspice models parse <file>"), "{v}");
+}
+
+#[test]
 fn a_vendor_zip_imports_as_one_part() {
     let root = scratch("zip");
     let zip = zip_store(&[

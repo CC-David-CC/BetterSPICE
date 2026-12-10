@@ -144,7 +144,7 @@ fn dj_import(d: &bs_import::Diag) -> DiagJson {
 fn fix_for(code: &str) -> &'static str {
     match code {
         usermodel::E_MODEL_AMBIGUOUS => "Run `bspice models parse <file>` to list the definitions, then pass one with --model <name>.",
-        usermodel::E_MODEL_NOT_FOUND => "Pass --model with one of the names.",
+        usermodel::E_MODEL_NOT_FOUND => "Run `bspice models parse <file>` to list the definitions, then pass one with --model <name>.",
         usermodel::E_MODEL_ENCRYPTED => "Ask the maker for an unencrypted model of the same part.",
         usermodel::E_MODEL_CARD => "Import the whole library folder or zip, or pass --model with a definition that has its card.",
         usermodel::E_MODEL_EXPR => "Fix the model value, or import the file that defines the parameter.",
@@ -851,11 +851,13 @@ pub fn import(req: &Request) -> Result<Outcome, Vec<DiagJson>> {
     };
     if let Some(want) = req.model.as_deref().map(str::trim).filter(|w| !w.is_empty()) {
         if !file.defs.iter().any(|(_, n)| n.eq_ignore_ascii_case(want)) {
+            // this refusal returns before the record is read, so the file's own capped list is never reached: name the
+            // pile's definitions with the same 12-name cap and the same listing hint, or a library file makes it huge
             let names: Vec<String> = sorted.models.iter().flat_map(|f| f.defs.iter().map(|(k, n)| format!("{n} ({k})"))).collect();
             return Err(vec![error(
                 usermodel::E_MODEL_NOT_FOUND,
-                format!("{}: no .model or .subckt named {want}. It has: {}.", base_name(&file.name), names.join(", ")),
-                "Pass --model with one of these names.",
+                format!("{}: no .model or .subckt named {want}. It has: {}.", base_name(&file.name), usermodel::name_list(&names)),
+                fix_for(usermodel::E_MODEL_NOT_FOUND),
             )]);
         }
     }

@@ -196,7 +196,9 @@ fn top_defs(lib: &Library, file: usize) -> Vec<DefRef> {
 /// models (the shipped `standard.bjt` has 4,276): naming them all made a 37 kB error message.
 const NAMES_SHOWN: usize = 12;
 
-fn name_list(names: &[String]) -> String {
+/// The list a refusal shows: the first [`NAMES_SHOWN`] names, then "and N more" instead of every name. Shared with the
+/// pile-level `--model` refusal, which returns before this file's record is read.
+pub fn name_list(names: &[String]) -> String {
     let mut s = names.iter().take(NAMES_SHOWN).cloned().collect::<Vec<_>>().join(", ");
     if names.len() > NAMES_SHOWN {
         s.push_str(&format!(" and {} more", names.len() - NAMES_SHOWN));
