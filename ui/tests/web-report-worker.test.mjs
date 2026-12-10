@@ -82,8 +82,18 @@ test('the owner API needs the token: none 401, a wrong one 401, a server without
 
 test('the owner lists, reads, fetches the files and deletes; the bytes are counted back off', async () => {
   const db = d1(), env = envOf(db);
-  const { id } = await (await send(env, { ...base, circuit: { name: 'rc.bsc', text: CIRCUIT }, screenshot: { type: 'image/png', data: PNG } })).json();
-  const { id: id2 } = await (await send(env, { ...base, description: 'Second one' })).json();
+  // `created` is unix milliseconds and the list orders by it, so two reports made in the same millisecond have no "oldest"
+  // and fall back to the random id. Keep the clock moving for the two sends this test compares in insertion order.
+  const realNow = Date.now;
+  let clock = realNow();
+  Date.now = () => clock++;
+  let id, id2;
+  try {
+    ({ id } = await (await send(env, { ...base, circuit: { name: 'rc.bsc', text: CIRCUIT }, screenshot: { type: 'image/png', data: PNG } })).json());
+    ({ id: id2 } = await (await send(env, { ...base, description: 'Second one' })).json());
+  } finally {
+    Date.now = realNow;
+  }
   assert.ok(db.db.prepare("SELECT n FROM meta WHERE k = 'bytes'").get().n > CIRCUIT.length);
   const list = await (await call(env, '/api/owner/reports', { headers: owner })).json();
   assert.deepEqual(list.reports.map(x => x.id), [id, id2], 'oldest first');
