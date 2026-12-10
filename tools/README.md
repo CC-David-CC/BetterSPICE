@@ -16,6 +16,7 @@ This folder holds the scripts around the code: test runners, QA scripts that dri
 
 | Folder | What it holds |
 |---|---|
+| `bench/` | Timing benchmarks on the larger example and verification circuits: one analysis of the same circuit through the built-in engine and through ngspice, with a quiet-machine guard, a time-against-netlist-nodes plot and JSON output. |
 | `codedocs/` | The check that every source folder has a README.md naming each of its files. |
 | `e2e/` | Browser end-to-end suite that builds the UI and drives it in headless Chrome. |
 | `faust/` | Check of the Faust programs `bspice export-faust` writes, rendered with faustprobe. |
