@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "description": "Mails the BetterSPICE release-notification list once per published release.",
-  "scripts": { "test": "node test.mjs" },
-  "dependencies": { "nodemailer": "6.10.1" }
+  "scripts": {
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "nodemailer": "10.6.6"
+  }
 }

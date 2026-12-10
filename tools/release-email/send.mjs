@@ -28,6 +28,16 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const mask = a => a.replace(/^(.).*(@.*)$/, '$1***$2');       // never log whole addresses
 function fail(msg, code = 1) { console.error('release-email: ' + msg); process.exit(code); }
 
+// The body carries text taken from the release, and nodemailer reads a file or fetches a URL for any
+// content field it is given. Both are closed on the transport: nodemailer copies these two options
+// from the transport over the message data, so a message can not switch them back off.
+export function smtpTransportOptions(env = E) {
+  return {
+    host: env.SMTP_HOST || 'mailserver.purelymail.com', port: Number(env.SMTP_PORT || 465), secure: Number(env.SMTP_PORT || 465) === 465,
+    auth: { user: env.SMTP_USER, pass: env.SMTP_PASS }, disableFileAccess: true, disableUrlAccess: true,
+  };
+}
+
 export function render(template, v) {
   const items = v.items.map(t => `        <li style="margin:0 0 6px 0;">${esc(t)}</li>`).join('\n');
   const map = { VERSION: esc(v.version), PREHEADER: esc(PREHEADER), INTRO: esc(INTRO), ITEMS: items, ASSET_BASE, RELEASE_URL: esc(v.releaseUrl), UNSUB_URL: esc(v.unsubUrl) };
@@ -124,7 +134,7 @@ async function main() {
 
   for (const k of ['SMTP_USER', 'SMTP_PASS']) if (!E[k]) fail(k + ' is not set');
   const { default: nodemailer } = await import('nodemailer');
-  const tx = nodemailer.createTransport({ host: E.SMTP_HOST || 'mailserver.purelymail.com', port: Number(E.SMTP_PORT || 465), secure: Number(E.SMTP_PORT || 465) === 465, auth: { user: E.SMTP_USER, pass: E.SMTP_PASS } });
+  const tx = nodemailer.createTransport(smtpTransportOptions());
   await tx.verify();
   let ok = 0, bad = 0;
   for (const [i, s] of subs.entries()) {

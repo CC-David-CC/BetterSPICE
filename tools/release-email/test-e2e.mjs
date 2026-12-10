@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { smtpTransportOptions } from './send.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const rels = JSON.parse(fs.readFileSync(path.join(here, 'fixtures-releases.json'), 'utf8'));
 const TOKEN = 'test-admin-token';
@@ -105,6 +106,14 @@ try {
     mails.length = 0;
     r = await run(smtpEnv);
     assert.match(r.out, /already mailed/); assert.equal(mails.length, 0); ok('second run: no duplicate');
+
+    const opts = smtpTransportOptions({ SMTP_HOST: '127.0.0.1', SMTP_PORT: String(smtpPort), SMTP_USER: 'u', SMTP_PASS: 'p' });
+    assert.equal(opts.disableFileAccess, true); assert.equal(opts.disableUrlAccess, true);
+    const tx = (await import('nodemailer')).default.createTransport(opts), policyMail = { from: 'Arwid at BetterSPICE <arwid@example.test>', to: 'me@example.test', subject: 'access policy' };
+    await assert.rejects(tx.sendMail({ ...policyMail, html: { path: path.join(here, 'template.html') } }), /File access rejected/);
+    await assert.rejects(tx.sendMail({ ...policyMail, text: { href: 'https://example.test/notes.txt' } }), /Url access rejected/);
+    assert.equal(mails.length, 0, 'a message with file or URL content must not reach SMTP');
+    ok('the transport refuses file and URL content (disableFileAccess/disableUrlAccess)');
   } else console.log('skip SMTP cases (nodemailer not installed)');
   console.log(`${n} e2e cases passed`);
 } catch (e) { console.error('FAILED', e); process.exitCode = 1; } finally { api.close(); smtp.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(process.exitCode || 0); }
