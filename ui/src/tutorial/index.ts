@@ -27,6 +27,8 @@ export function installTutorial() {
     quick: () => startQuick(), at: async (kind: 'quick' | 'full', ch: number, i: number) => { if (kind === 'quick') { await startQuick(); if (i) await goto({ kind: 'quick', ch: 0, i }); } else await startFull(ch, i); }, chapters: () => openChapters(), exit: () => exit(), reset: () => resetSaved(), welcome: () => maybeWelcome(),
   };
   if (automated && q.get('tour') !== 'first') return;
+  // the app framed in a site page (?embed, see state/startGate.ts): the page's circuit shows, no Welcome over it
+  if (q.has('embed') && q.get('tour') !== 'first') return;
   // after the window has settled (library, canvas); a second look in case the first open was busy
   setTimeout(() => { maybeWelcome(); }, 900);
 }
