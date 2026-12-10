@@ -8,6 +8,7 @@ This folder is the live-versus-Simulate suite. `suite.mjs` runs items on worker 
 |---|---|
 | `boards.mjs` | Generates heavy boards of 100 or more parts (net labels, one pin per grid point) for the native-equals-WASM check on big circuits. |
 | `build.mjs` | Builds the WASM package and the native live driver from the commit under test into the suite's temp folder, with a keyed cache. |
+| `design-selftest.mjs` | Planted-error proofs of the per-case check design for the five LV-JS2 cases in `tests/accuracy.mjs` (`JS2_CASE`): a 0.077 A bridge commutation error must still fail, a buck NaN edge is skipped while a measurable late edge fails, a 1.5 % oscillator period error fails the start-phase rule, and the interleaved converter's excluded waveform is one loud skip without `BS_REQUIRE_ALL` and a failure with it. Run alone, not part of the suite's items. |
 | `lib.mjs` | Shared parts: loading the engines, the identity schedule, sampler runs, the signal classifier, tolerances and the timing calibration. |
 | `proctree.mjs` | Stops a process and every process it started, by PID only, so a timed-out item leaves no child behind. |
 | `suite.mjs` | The suite entry: picks items by tier, runs them on workers, prints the JSON lines, runs serial items last and alone. |
