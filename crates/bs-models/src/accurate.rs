@@ -109,7 +109,9 @@ fn edited_file(p: &bs_engine::Part, text: &str, model: &str) -> Result<(PathBuf,
 /// The vendor definition of a part's model with everything it needs, as the text "Edit a copy" starts from (nothing is
 /// converted: this is the vendor's own text). `Ok((model name, text))`.
 pub fn model_text_json(json: &str, part_id: &str, base_dir: &Path) -> Result<(String, String), Vec<Diag>> {
-    let c = bs_engine::load(json)?;
+    // parsed, not checked: reading a model's text is not a run, so a circuit that cannot run yet (no ground, a part
+    // not wired) still gives the copy to edit
+    let c = bs_engine::parse(json)?;
     let Some(p) = c.parts.iter().find(|p| p.id == part_id) else {
         return Err(vec![err(format!("There is no part {part_id}."), "Select a part with a vendor model.", part_id)]);
     };
@@ -2322,6 +2324,13 @@ R1 a b 4k
         let (deck, diags) = prepare_accurate(&bs_engine::load(&mk("")).unwrap(), &dir).unwrap();
         assert!(deck.contains("R1 a b 4k") && !diags.iter().any(|d| d.message.contains("edited copy")), "{deck}");
         assert_eq!(std::fs::read_to_string(dir.join("v.lib")).unwrap(), vendor, "the vendor file is untouched");
+        // reading the model text is not a run: a circuit that cannot run yet (no ground, a part not wired) still gives
+        // its copy to edit
+        let unrunnable = r#"{"bsc":1,"name":"t","sim":{},"parts":[{"id":"U1","type":"subckt","pins":[[0,0],[0,8]],"p":{"model":"LOAD","lib":"v.lib","pinmap":[0,1]}}],"wires":[],"labels":[],"probes":[]}"#;
+        assert!(bs_engine::load(unrunnable).is_err(), "the circuit itself does not load (no ground)");
+        let (name, text) = model_text_json(unrunnable, "U1", &dir).unwrap_or_else(|d| panic!("model text of a circuit with no ground: {d:?}"));
+        assert_eq!(name, "LOAD");
+        assert!(text.contains("R1 a b 4k"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
