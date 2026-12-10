@@ -30,7 +30,7 @@ Before the merge request, the zip must be public at `download_url`. The URL in t
       "web": "https://bspicesim.com"
     }
   },
-  "license": "MIT",
+  "license": "open-source",
   "resources": {
     "homepage": "https://bspicesim.com",
     "download": "https://bspicesim.com/#download"
@@ -65,7 +65,7 @@ Description:
 >
 > Platforms: Windows, macOS and Linux. Tested on Windows with KiCad 10.0; macOS and Linux paths follow the standard install locations and are not tested yet.
 >
-> License: MIT. Contact: info@bspicesim.com. Source: https://github.com/arwidcool/BetterSPICE (folder `integrations/kicad-plugin`).
+> License: AGPL-3.0 with the Commons Clause, the same as BetterSPICE (KiCad's list has no AGPL entry, so the field says `open-source`; the full text is in the package's LICENSE). Contact: info@bspicesim.com. Source: https://github.com/arwidcool/BetterSPICE (folder `integrations/kicad-plugin`).
 >
 > Checklist: metadata.json validates against the PCM schema; the zip has `metadata.json`, `resources/icon.png` and `plugins/` at the top level; the icon is 64 by 64.
 

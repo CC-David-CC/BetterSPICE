@@ -78,4 +78,4 @@ The desktop app opens `.bsc` files given on its command line but not `.kicad_sch
 
 ## License
 
-MIT, see `LICENSE`. Contact: info@bspicesim.com.
+AGPL-3.0 with the Commons Clause, the same license as BetterSPICE; see `LICENSE`. Contact: info@bspicesim.com.
