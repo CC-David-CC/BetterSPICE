@@ -4,14 +4,17 @@
 //! `bspice serve` relay with a browser tab) is reachable on 127.0.0.1:47800, calls are forwarded so the
 //! user sees every change live; otherwise the server edits `.bsc` files and runs the engine headlessly.
 //!
-//! MCP elicitation (M2): a client that declared `capabilities.elicitation` may be asked one form-mode question while
-//! a tool call is blocked (the circuit a run tool needs, an overwrite confirmation, permission for an app-window edit).
-//! The stdio loop runs a stdin reader thread so the client's answer reaches the waiting tool; see the "MCP
-//! elicitation (M2)" section and docs/AGENT_API.md ("Elicitation").
+//! MCP elicitation (M2, M2b): a client that declared the capability may be asked one form-mode question while a tool
+//! call needs input (the circuit a run tool needs, an overwrite confirmation, permission for an app-window edit). The
+//! delivery depends on the request's protocol era: in the old era it is a server -> client `elicitation/create`
+//! request answered by id (the stdio loop runs a stdin reader thread so the answer reaches the waiting tool); in the
+//! `2026-07-28` era nothing is sent or waited for - the `tools/call` reply is an `InputRequiredResult` with
+//! `inputRequests` and the client retries with `params.inputResponses`. See the "MCP elicitation (M2, M2b)" section and
+//! docs/AGENT_API.md ("Elicitation").
 use crate::diag::DiagJson;
 use crate::hub::{self, DEFAULT_PORT};
 use base64::Engine as _;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, ErrorKind, Write};
 use std::net::TcpStream;
@@ -24,6 +27,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tungstenite::{stream::MaybeTlsStream, Message, WebSocket};
 
 const PROTOCOL: &str = "2025-06-18";
+
+/// The revisions the old-era path serves and may echo in `initialize` (MCP revisions up to [`PROTOCOL`]). Any other
+/// version asked for - `2026-07-28` included, which the old handshake mode does not serve - is negotiated down to
+/// [`PROTOCOL`] with the old-era capabilities, so a handshake never claims an era the server does not deliver there.
+const OLD_REVISIONS: [&str; 3] = ["2024-11-05", "2025-03-26", "2025-06-18"];
 
 fn tool(name: &str, desc: &str, props: Value, required: &[&str]) -> Value {
     json!({ "name": name, "description": desc, "inputSchema": { "type": "object", "properties": props, "required": required } })
@@ -906,6 +914,16 @@ impl Last {
 /// task-augmented call tells it from a task-creation error by this code (a refused question is the sentence the model
 /// must see, not a JSON-RPC error).
 const E_TOOL: i64 = -32010;
+
+/// M2b: the internal sentinel of a modern-era question that has no answer yet. `Session::elicit` cannot return an
+/// `InputRequiredResult` itself (it runs deep inside `call_tool`, under the drawing gate), so it returns this private
+/// code carrying the `inputRequests` map; `handle_in` turns it into the result and it never reaches the wire as an
+/// error. `-32014` is unused by the MCP codes this server sends.
+const E_INPUT_REQUIRED: i64 = -32014;
+
+/// M2b: `MissingRequiredClientCapability` (MCP 2026-07-28): a modern request that needs a question but does not carry
+/// the client capability for it on that same request. Old-era requests keep today's `isError` refusal instead.
+const E_MISSING_CAPABILITY: i64 = -32021;
 
 fn tool_err(msg: impl Into<String>) -> hub::RpcError {
     hub::RpcError::new(E_TOOL, msg)
@@ -2881,6 +2899,15 @@ pub struct Session {
     /// Files this session may overwrite without asking again: a path the user accepted, or one the session wrote
     /// itself (class B: a second report to the same `out` is not asked about again).
     writes_allowed: Vec<String>,
+    /// M2b: the era of the `tools/call` in flight, and the answers its request carried. Set for that one request
+    /// (`begin_call`) and cleared when it returns (`end_call`): the modern era delivers a question as an
+    /// `InputRequiredResult` answered by the retry's `params.inputResponses`, and no old-era request may inherit the
+    /// flag or another request's answers.
+    modern_request: bool,
+    /// M2b: THIS request's `_meta[".../clientCapabilities"]`, parsed. The modern era reads only this declaration
+    /// (never an earlier `initialize` or request), as the revision requires.
+    request_caps: ElicitCaps,
+    input_responses: Option<Map<String, Value>>,
 }
 
 #[cfg(test)]
@@ -2904,7 +2931,27 @@ impl Session {
             elicits: None,
             edit_allowed: false,
             writes_allowed: Vec::new(),
+            modern_request: false,
+            request_caps: ElicitCaps::default(),
+            input_responses: None,
         }
+    }
+
+    /// M2b: open the one-request scope a `tools/call` asks its questions in. `modern`: this request claims
+    /// 2026-07-28; `caps`: its own `_meta.clientCapabilities`; `responses`: its `params.inputResponses` (already
+    /// validated at the JSON-RPC boundary, modern era only).
+    fn begin_call(&mut self, modern: bool, caps: ElicitCaps, responses: Option<Map<String, Value>>) {
+        self.modern_request = modern;
+        self.request_caps = caps;
+        self.input_responses = responses;
+    }
+
+    /// M2b: clear the scope, so a later request cannot inherit the era or the answers (a modern question is answered
+    /// by the retry that carries the answers, never by a memo on the session).
+    fn end_call(&mut self) {
+        self.modern_request = false;
+        self.request_caps = ElicitCaps::default();
+        self.input_responses = None;
     }
 
     /// One writer for the loop's replies and the task workers' notifications and blocked answers (`run_stdio`).
@@ -3102,12 +3149,24 @@ impl Session {
         wait_text(self.elicits.as_ref().map(|e| e.timeout).unwrap_or(ELICIT_TIMEOUT_DEFAULT))
     }
 
-    /// Ask one form-mode question and wait for the answer. None: this session has no MCP client peer or the client
-    /// did not declare form elicitation (never ask: the caller keeps today's path). A timeout is an answer
-    /// (`ElicitAnswer::Timeout`); Err is a protocol failure that did nothing.
-    fn elicit(&self, message: &str, schema: Value) -> Result<Option<ElicitAnswer>, hub::RpcError> {
+    /// Ask one form-mode question and get its answer. None: this session has no MCP client peer or (old era) the
+    /// client did not declare form elicitation, so the caller keeps today's path and nothing is written or asked.
+    ///
+    /// Old era: a server -> client `elicitation/create` request answered by its id (a timeout is an answer too).
+    /// Modern era (`2026-07-28`): no request and no wait; the question is the internal [`E_INPUT_REQUIRED`] sentinel
+    /// carrying the `InputRequiredResult` members, and the answer is the retry's `inputResponses[key]` - the same
+    /// `{action, content}` object the old era answers with, mapped by the same code. The key is a server-assigned
+    /// identifier for what is asked (`path`, `overwrite`, `edit`), never the JSON-RPC id (the retry has a new one).
+    /// Err is a protocol failure that did nothing (modern: `-32021` when this request did not declare the capability).
+    fn elicit(&self, key: &str, message: &str, schema: Value) -> Result<Option<ElicitAnswer>, hub::RpcError> {
         let Some(el) = &self.elicits else { return Ok(None) };
-        if !self.caps.form {
+        // The declaration each era reads: the modern one is THIS request's (never an earlier initialize or request),
+        // the old one is the session's from `initialize`.
+        if self.modern_request {
+            if !self.request_caps.form {
+                return Err(missing_elicitation_capability());
+            }
+        } else if !self.caps.form {
             return Ok(None);
         }
         if let Some(why) = check_form_schema(&schema) {
@@ -3115,6 +3174,12 @@ impl Session {
                 hub::E_PARAMS,
                 format!("Internal error: the elicitation schema is not a flat form object ({why}). Nothing was asked."),
             ));
+        }
+        if self.modern_request {
+            return match self.input_responses.as_ref().and_then(|m| m.get(key)) {
+                Some(answer) => elicit_answer(answer, None, self.who).map(Some),
+                None => Err(input_required(key, message, schema)),
+            };
         }
         let id = el.next.fetch_add(1, Ordering::SeqCst);
         let (tx, rx) = mpsc::channel();
@@ -3145,30 +3210,7 @@ impl Session {
                 eprintln!("{}: elicitation {id} cancelled", self.who);
                 Ok(Some(ElicitAnswer::Cancel))
             }
-            Ok(v) => {
-                if v.get("error").is_some() {
-                    eprintln!("{}: elicitation {id} failed (the client answered a JSON-RPC error)", self.who);
-                    return Err(tool_err("The MCP client could not show the question, so nothing was done. Pass the value explicitly and call the tool again."));
-                }
-                match v.pointer("/result/action").and_then(Value::as_str).unwrap_or("") {
-                    "accept" => {
-                        eprintln!("{}: elicitation {id} accepted", self.who);
-                        Ok(Some(ElicitAnswer::Accept(v.pointer("/result/content").cloned().unwrap_or(Value::Null))))
-                    }
-                    "decline" => {
-                        eprintln!("{}: elicitation {id} declined", self.who);
-                        Ok(Some(ElicitAnswer::Decline))
-                    }
-                    "cancel" => {
-                        eprintln!("{}: elicitation {id} cancelled", self.who);
-                        Ok(Some(ElicitAnswer::Cancel))
-                    }
-                    _ => {
-                        eprintln!("{}: elicitation {id} got no usable action", self.who);
-                        Err(tool_err(UNUSABLE_ANSWER))
-                    }
-                }
-            }
+            Ok(v) => Ok(Some(elicit_answer(&v, Some(id), self.who)?)),
             Err(RecvTimeoutError::Timeout) => {
                 drop(el.take(id));
                 // The page asks a timed-out request to be announced as cancelled; the id is gone, so a late answer is
@@ -3188,7 +3230,7 @@ impl Session {
     /// error); Some(path): open it, then run the tool.
     fn ask_circuit(&mut self, name: &str) -> Result<Option<String>, hub::RpcError> {
         let message = format!("No circuit is open. Which .bsc file should `{name}` use?");
-        match self.elicit(&message, path_schema())? {
+        match self.elicit("path", &message, path_schema())? {
             None => Ok(None),
             Some(answer) => circuit_answer(answer, name, &self.elicit_wait()),
         }
@@ -3197,7 +3239,7 @@ impl Session {
     /// Class A': ask for the `path` argument a tool needs; Some(path): call the tool once with it filled.
     fn ask_path_argument(&mut self, tool: &str, what: &str) -> Result<Option<String>, hub::RpcError> {
         let message = format!("`{tool}` needs {what}. Which path should it use?");
-        match self.elicit(&message, path_schema())? {
+        match self.elicit("path", &message, path_schema())? {
             None => Ok(None),
             Some(answer) => path_argument_answer(answer, tool, what, &self.elicit_wait()),
         }
@@ -3207,7 +3249,7 @@ impl Session {
     /// be asked (then today's forward happens); Err: declined, cancelled or timed out, nothing is forwarded.
     fn ask_edit_permission(&mut self, tool: &str) -> Result<(), hub::RpcError> {
         let message = format!("The agent wants to change the circuit open in your window (`{tool}`). Allow it?");
-        let answer = self.elicit(&message, confirm_schema("Allow the change", "Change the circuit in your window."))?;
+        let answer = self.elicit("edit", &message, confirm_schema("Allow the change", "Change the circuit in your window."))?;
         let Some(answer) = answer else { return Ok(()) };
         match confirm_answer(answer, ConfirmKind::Edit, &self.elicit_wait())? {
             true => {
@@ -3224,7 +3266,7 @@ impl Session {
             return Ok(());
         }
         let message = format!("The {what} {} exists and will be replaced. Nothing is written unless you accept.", file.display());
-        let answer = self.elicit(&message, confirm_schema("Overwrite", "Replace the existing file."))?;
+        let answer = self.elicit("overwrite", &message, confirm_schema("Overwrite", "Replace the existing file."))?;
         let Some(answer) = answer else { return Ok(()) };
         match confirm_answer(answer, ConfirmKind::Overwrite, &self.elicit_wait())? {
             true => {
@@ -3752,11 +3794,13 @@ fn write_line(out: &SharedOut, v: &Value) -> bool {
     w.write_all(line.as_bytes()).and_then(|_| w.flush()).is_ok()
 }
 
-// ---------------------------------------------------------------- MCP elicitation (M2)
+// ---------------------------------------------------------------- MCP elicitation (M2, M2b)
 
-// Elicitation is a **client** capability (the server advertises nothing): a client that declared
-// `capabilities.elicitation` in `initialize` (2025-06-18 era) or `_meta["io.modelcontextprotocol/clientCapabilities"]`
-// on a request (2026-07-28 era) may be asked one form-mode question while a tool call is blocked:
+// Elicitation is a **client** capability (the server advertises nothing). How a question is delivered depends on the
+// protocol era of the request that needs it:
+//
+// Old era (no `_meta` protocolVersion: 2025-06-18 and older, after `initialize`). The client declared
+// `capabilities.elicitation` in `initialize`; it may be asked one form-mode question while a tool call is blocked:
 //
 //   -> {"jsonrpc":"2.0","id":11,"method":"elicitation/create","params":{"message":"...","requestedSchema":{...}}}
 //   <- {"jsonrpc":"2.0","id":11,"result":{"action":"accept","content":{"path":"C:\\work\\divider.bsc"}}}
@@ -3764,28 +3808,44 @@ fn write_line(out: &SharedOut, v: &Value) -> bool {
 //
 // The loop is single-threaded and runs every tool inline, so `run_stdio` starts a stdin reader thread; an answer to an
 // outstanding request is routed by id to the waiting tool through `Elicit::pending`, and every other line reaches the
-// loop in the same order as before. The questions are at the call sites (`Session::preflight_input`,
-// `Session::confirm_overwrites`); the wire contract and its end-to-end tests are
-// `crates/bs-cli/tests/mcp_elicit.rs` (read-only for this change). Where the MCP page leaves a choice open, the choice
-// is here and in docs/AGENT_API.md ("Elicitation (the server asks the user)"):
+// loop in the same order as before. This delivery is byte for byte what M2 shipped.
 //
-// - form mode only: `params` is exactly `message` + `requestedSchema`; no `url`, no `mode`, no secrets. The two
-//   schemas ask for a circuit file path and a yes/no confirmation, nothing else;
-// - the request carries no `_meta`: the 2026-07-28 page was read for this change and names no request
-//   `_meta` on `elicitation/create`:
+// 2026-07-28 era (the request's `_meta["io.modelcontextprotocol/protocolVersion"]`, no `initialize`). The capability is
+// THAT request's `_meta[".../clientCapabilities"].elicitation` only, never an earlier declaration (the revision says
+// the capabilities are per request). The server sends no request and waits for nothing: the `tools/call` reply is the
+// revision's InputRequiredResult, and the client retries the same call (a NEW JSON-RPC id) with `params.inputResponses`:
+//
+//   <- {"jsonrpc":"2.0","id":7,"result":{"resultType":"input_required","inputRequests":{"path":{
+//        "method":"elicitation/create","params":{"mode":"form","message":"...","requestedSchema":{...}}}}}}
+//   -> {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"simulate", ...,
+//        "inputResponses":{"path":{"action":"accept","content":{"path":"C:\\work\\divider.bsc"}}}}}
+//
+// Nothing is keyed on the JSON-RPC id (the retry has a different one): the server is stateless between requests, the
+// retry carries every answer it holds, and a call can need two answers (`path`, then `overwrite`). The keys are
+// server-assigned identifiers for what is asked, never ids or counters. A request that needs a question but did not
+// declare the capability is MissingRequiredClientCapability (-32021, data.requiredCapabilities.elicitation). Old-era
+// requests keep the old delivery byte for byte.
+//
+// The questions are at the call sites (`Session::preflight_input`, `Session::confirm_overwrites`); the choice where the
+// MCP page leaves one open is here and in docs/AGENT_API.md ("Elicitation (the server asks the user)"):
+//
+// - form mode only: the old request's `params` is exactly `message` + `requestedSchema`; the modern `inputRequests`
+//   entry carries `mode: "form"` with the same message and schema. No `url`, no secrets. The two schemas ask for a
+//   circuit file path and a yes/no confirmation, nothing else;
+// - the old request carries no `_meta` (the page names no request `_meta`, and the era that requires `mode` sends no
+//   request at all, so the question is moot there):
 //   https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation
-//   It specifies `mode` + `message` (common), `requestedSchema` (form mode) and `url` (url mode), and its only `_meta`
-//   is the client's own `clientCapabilities` declaration. No field is guessed and no `_meta` is added; form-mode
-//   questions are what the tested contract covers;
 // - a schema is flat primitives, each with a title and a description, at most three fields (`check_form_schema`); a bad
 //   one is a programming error (-32602), never a question;
 // - one outstanding question at a time: the loop is blocked in the tool and v1 never elicits from a task worker;
-// - decline, cancel and timeout are distinct answers and all three leave everything unchanged; a late answer after the
-//   timeout is dropped (its id is no longer pending) and the timeout announces `notifications/cancelled`;
-// - `BSPICE_ELICIT_TIMEOUT_MS` (a positive whole number of milliseconds, clamped 50 ms .. 1 h) overrides the 300 000 ms
-//   default (a human is deciding);
-// - no capability, no writer (`bspice app`, unit tests), or a `tools/call` before `initialize` means never ask: the
-//   caller keeps today's behaviour (a confirmation happens, a missing input refuses with today's error plus a note).
+// - decline, cancel and timeout are distinct answers and all three leave everything unchanged; in the old era a late
+//   answer after the timeout is dropped (its id is no longer pending) and the timeout announces
+//   `notifications/cancelled`; the modern era never waits, so it has no timeout;
+// - `BSPICE_ELICIT_TIMEOUT_MS` (a positive whole number of milliseconds, clamped 50 ms .. 1 h) overrides the old era's
+//   300 000 ms default (a human is deciding);
+// - no capability, no writer (`bspice app`, unit tests), or a `tools/call` before `initialize` means never ask in the
+//   old era: the caller keeps today's behaviour (a confirmation happens, a missing input refuses with today's error
+//   plus a note). In the modern era a needed question without the request's capability is the -32021 error instead.
 
 /// What the client answered a question with. `Timeout` is an answer too and every caller turns it into its own
 /// refusal ("nothing ran", "nothing was written", "nothing was changed").
@@ -4013,6 +4073,9 @@ fn check_form_schema(schema: &Value) -> Option<String> {
 /// The text of an answer that cannot be used. Nothing is done with it: no silent default, no retry.
 const UNUSABLE_ANSWER: &str = "The answer could not be used, so nothing was done. Call the tool again with the value given explicitly.";
 
+/// The text of an answer that is a JSON-RPC error: the client could not show the question. Nothing was done.
+const CLIENT_COULD_NOT_SHOW: &str = "The MCP client could not show the question, so nothing was done. Pass the value explicitly and call the tool again.";
+
 /// The sentence a client without the capability gets with today's missing-input error. It names what to declare and
 /// the way out, and it keeps today's text in front of it (a grep for the old error still finds it).
 const NO_ELICITATION_NOTE: &str =
@@ -4089,6 +4152,104 @@ fn confirm_answer(answer: ElicitAnswer, kind: ConfirmKind, wait: &str) -> Result
         ElicitAnswer::Decline => Ok(false),
         ElicitAnswer::Cancel => Err(tool_err(format!("The user cancelled the question, so {nothing}. Call the tool again when the user is ready."))),
         ElicitAnswer::Timeout => Err(tool_err(format!("The user did not answer within {wait}, so {nothing}. Call the tool again when the user is ready."))),
+    }
+}
+
+/// What one answer object means, in both eras: the old era's JSON-RPC response (`result` holds the answer) and the
+/// modern era's `inputResponses[key]` value (the answer object itself). One implementation, so a retried answer is
+/// validated exactly like an old-era one. The stderr lines keep the old era's wording (`id` is its request id; the
+/// modern era has no id to name). A JSON-RPC error value is the client-error refusal; an unknown or missing action is
+/// the unusable-answer refusal. `accept` carries `content` as it is; what the content must hold is the caller's rule
+/// (`accepted_path`, `confirm == true`).
+fn elicit_answer(v: &Value, id: Option<u64>, who: &str) -> Result<ElicitAnswer, hub::RpcError> {
+    let what = match id {
+        Some(id) => format!("elicitation {id}"),
+        None => "input response".to_string(),
+    };
+    if v.get("error").is_some() {
+        eprintln!("{who}: {what} failed (the client answered a JSON-RPC error)");
+        return Err(tool_err(CLIENT_COULD_NOT_SHOW));
+    }
+    // A client may send the whole JSON-RPC response object as the answer (the page's answer is {action, content});
+    // the result it carries is the answer. Extra members are ignored, never a reason to refuse.
+    let answer = v.get("result").filter(|r| r.is_object()).unwrap_or(v);
+    match answer.get("action").and_then(Value::as_str).unwrap_or("") {
+        "accept" => {
+            eprintln!("{who}: {what} accepted");
+            Ok(ElicitAnswer::Accept(answer.get("content").cloned().unwrap_or(Value::Null)))
+        }
+        "decline" => {
+            eprintln!("{who}: {what} declined");
+            Ok(ElicitAnswer::Decline)
+        }
+        "cancel" => {
+            eprintln!("{who}: {what} cancelled");
+            Ok(ElicitAnswer::Cancel)
+        }
+        _ => {
+            eprintln!("{who}: {what} got no usable action");
+            Err(tool_err(UNUSABLE_ANSWER))
+        }
+    }
+}
+
+/// The modern era's question with no answer yet: the internal sentinel carrying one `inputRequests` entry. The entry
+/// is the `elicitation/create` request with `mode: "form"` (the revision's request shape), keyed by the caller's
+/// stable key. It never reaches the wire as an error: `handle_in` answers an [`E_INPUT_REQUIRED`] with the
+/// `InputRequiredResult` the revision describes.
+fn input_required(key: &str, message: &str, schema: Value) -> hub::RpcError {
+    hub::RpcError {
+        code: E_INPUT_REQUIRED,
+        message: format!("The {MODERN} request needs an answer before it can run: `{key}`. Nothing was done."),
+        data: Some(json!({"inputRequests": {key: {
+            "method": "elicitation/create",
+            "params": {"mode": "form", "message": message, "requestedSchema": schema}
+        }}})),
+    }
+}
+
+/// The `InputRequiredResult` of one unanswered modern `tools/call` (MCP 2026-07-28): `resultType: "input_required"`
+/// and the `inputRequests` map. `_meta.serverInfo` is added by [`modern_result`] like every modern result's.
+fn input_required_result(data: Option<Value>) -> Value {
+    let requests = data.as_ref().and_then(|d| d.get("inputRequests")).cloned().unwrap_or_else(|| json!({}));
+    json!({"resultType": "input_required", "inputRequests": requests})
+}
+
+/// The answers a `tools/call` request carries (`params.inputResponses`), validated at the JSON-RPC boundary. The
+/// member belongs to the 2026-07-28 retry: an old-era request ignores it entirely. `None` when it is absent; a value
+/// that is not an object, or an answer that is not an object, is `-32602` (what an `action` means is checked later,
+/// by the same code that checks an old-era answer, so a malformed action is the tool refusal, not a params error).
+fn call_input_responses(modern: bool, params: &Value) -> Result<Option<Map<String, Value>>, hub::RpcError> {
+    if !modern {
+        return Ok(None);
+    }
+    let Some(v) = params.get("inputResponses") else { return Ok(None) };
+    let Some(m) = v.as_object() else {
+        return Err(hub::RpcError::new(
+            hub::E_PARAMS,
+            "Invalid params: inputResponses must be an object keyed by the inputRequests key.",
+        ));
+    };
+    for (key, answer) in m {
+        if !answer.is_object() {
+            return Err(hub::RpcError::new(
+                hub::E_PARAMS,
+                format!("Invalid params: inputResponses[\"{key}\"] must be an object (the elicitation answer `{{action, content}}`)."),
+            ));
+        }
+    }
+    Ok(Some(m.clone()))
+}
+
+/// A modern request that needs a question but does not declare the capability on that request:
+/// MissingRequiredClientCapability (-32021) with `data.requiredCapabilities.elicitation`, as the revision says.
+fn missing_elicitation_capability() -> hub::RpcError {
+    hub::RpcError {
+        code: E_MISSING_CAPABILITY,
+        message: format!(
+            "Server requires the elicitation capability for this request: a {MODERN} request carries its client capabilities in `_meta[\"{META_CAPS}\"]`, and this one does not declare form-mode `elicitation`. Pass the value explicitly, or declare the capability and call again."
+        ),
+        data: Some(json!({"requiredCapabilities": {"elicitation": {}}})),
     }
 }
 
@@ -4865,12 +5026,18 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
         return if msg.get("result").is_some() || msg.get("error").is_some() { None } else { id.map(|id| hub::rpc_response(&id, Err(hub::RpcError::new(-32600, "Invalid Request: the message has no `method`.")))) };
     };
     let params = msg.get("params").cloned().unwrap_or(Value::Null);
+    // M2b: no request inherits the previous request's era, capability or answers. Cleared here as well as after the
+    // call, so a tool that panicked (caught by `handle_guarded`) can never leave the modern scope open.
+    srv.end_call();
     // MCP revision 2026-07-28 ("modern"): no initialize, every request names its version and the client's capabilities
     // in _meta, and every result says resultType. A request without that _meta is served as before (2025-06-18 and
     // older, after initialize). Both eras work in one process (dual-era server, basic/versioning).
     let meta = params.get("_meta");
     let requested = meta.and_then(|m| m.get(META_VERSION)).and_then(|v| v.as_str());
     let modern = requested.is_some() || method == "server/discover";
+    // M2b: the modern era's question capability is THIS request's declaration, never an earlier `initialize` or
+    // request (the revision requires it). Parsed here for the questions a `tools/call` may need.
+    let request_caps = ElicitCaps { form: elicitation_form(meta.and_then(|m| m.get(META_CAPS)).unwrap_or(&Value::Null)) };
     if let Some(v) = requested {
         if v != MODERN {
             let e = hub::RpcError { code: E_UNSUPPORTED_VERSION, message: "Unsupported protocol version".into(), data: Some(json!({"supported": [MODERN], "requested": v})) };
@@ -4906,7 +5073,14 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
             }
             // M2: the old era declares the client capabilities once, in initialize (absent means none).
             srv.set_client_caps(params.get("capabilities").unwrap_or(&Value::Null));
-            let pv = params.get("protocolVersion").and_then(|v| v.as_str()).unwrap_or(PROTOCOL).to_string();
+            // M2b: never echo a version this mode does not serve. The old path serves the revisions up to `PROTOCOL`;
+            // any other version (2026-07-28 included, which this mode does not serve) is negotiated down to
+            // `PROTOCOL` with the old-era capabilities, so a client is never told an era the server does not deliver.
+            let asked = params.get("protocolVersion").and_then(|v| v.as_str()).unwrap_or(PROTOCOL);
+            let pv = if OLD_REVISIONS.contains(&asked) { asked.to_string() } else { PROTOCOL.to_string() };
+            if pv != asked {
+                eprintln!("bspice mcp: initialize asked for protocolVersion {asked}; answered {pv} (the revision this mode serves).");
+            }
             Ok(json!({
                 "protocolVersion": pv,
                 "capabilities": server_capabilities(false),
@@ -4918,27 +5092,17 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({"tools": tools()})),
         "tools/call" => {
-            let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-            if !tools().iter().any(|t| t["name"] == name.as_str()) {
-                Err(hub::RpcError::new(hub::E_PARAMS, format!("Unknown tool `{name}`. Call tools/list for the available tools.")))
-            } else if let Some(task) = params.get("task").filter(|v| !v.is_null()) {
-                // M1: the request asks for a task (spec 2025-11-25). An unsupported tool, a bad task, the app being
-                // reachable and the concurrency cap all answer a JSON-RPC error here, and no task is created.
-                let token = params.get("_meta").and_then(|m| m.get("progressToken")).cloned();
-                match create_task(srv, &name, &args, task, token) {
-                    // M2: a refused input/overwrite question is a tool-level step, so the task-augmented call answers
-                    // it with the same `isError` CallToolResult a plain call returns (never a JSON-RPC error).
-                    Err(e) if e.code == E_TOOL => Ok(tool_error_result(&name, e)),
-                    r => r,
-                }
-            } else {
-                match srv.call_tool(&name, &args) {
-                    Ok((v, mode)) => Ok(tool_ok_result(&name, &v, mode, srv.app_problem.as_deref(), has_upload(&args) && mode == "headless" && srv.app_connected())),
-                    // Tool errors are results with isError so the model sees the message.
-                    Err(e) => Ok(tool_error_result(&name, e)),
-                }
-            }
+            // M2b: the retry's answers travel in `params.inputResponses` (modern era). Validate the member before
+            // anything runs, then scope the era, this request's capabilities and the answers to this one call; a
+            // later request must not inherit any of them.
+            let responses = match call_input_responses(modern, &params) {
+                Ok(r) => r,
+                Err(e) => return id.map(|id| hub::rpc_response(&id, Err(e))),
+            };
+            srv.begin_call(modern, request_caps, responses);
+            let r = tools_call(srv, &params);
+            srv.end_call();
+            r
         }
         // M1 tasks: get polls, result blocks until the work is done, cancel asks it to stop. tasks/list is deliberately
         // unsupported (-32601): see tasks_capability.
@@ -4966,6 +5130,42 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
     let id = id?; // notifications get no reply
     let result = if modern { result.map(|v| modern_result(method, v)) } else { result };
     Some(hub::rpc_response(&id, result.map_err(|e| clip_error(&e))))
+}
+
+/// One `tools/call`: the tool-name check, the task-augmented form and the plain form. The request's era scope
+/// (`Session::begin_call`) is already open, so a question asked below is delivered by this request's era. In the
+/// modern era a question with no answer yet is the internal [`E_INPUT_REQUIRED`] sentinel: the reply is the
+/// `InputRequiredResult`, not a tool result and not an error. `-32021` (a question this request did not declare the
+/// capability for) stays a JSON-RPC error; every other failure is the plain `isError` CallToolResult, as before.
+fn tools_call(srv: &mut Session, params: &Value) -> Result<Value, hub::RpcError> {
+    let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    if !tools().iter().any(|t| t["name"] == name.as_str()) {
+        return Err(hub::RpcError::new(hub::E_PARAMS, format!("Unknown tool `{name}`. Call tools/list for the available tools.")));
+    }
+    if let Some(task) = params.get("task").filter(|v| !v.is_null()) {
+        // M1: the request asks for a task (spec 2025-11-25). An unsupported tool, a bad task, the app being reachable
+        // and the concurrency cap all answer a JSON-RPC error here, and no task is created.
+        let token = params.get("_meta").and_then(|m| m.get("progressToken")).cloned();
+        return match create_task(srv, &name, &args, task, token) {
+            // M2b: a modern question is asked before the task exists, so the asking round answers the
+            // InputRequiredResult and creates no task; the retry (same `task` plus the answers) creates it.
+            Err(e) if e.code == E_INPUT_REQUIRED => Ok(input_required_result(e.data)),
+            // M2: a refused input/overwrite question is a tool-level step, so the task-augmented call answers it with
+            // the same `isError` CallToolResult a plain call returns (never a JSON-RPC error).
+            Err(e) if e.code == E_TOOL => Ok(tool_error_result(&name, e)),
+            r => r,
+        };
+    }
+    match srv.call_tool(&name, &args) {
+        Ok((v, mode)) => Ok(tool_ok_result(&name, &v, mode, srv.app_problem.as_deref(), has_upload(&args) && mode == "headless" && srv.app_connected())),
+        Err(e) if e.code == E_INPUT_REQUIRED => Ok(input_required_result(e.data)),
+        // M2b: a modern request that needed a question it did not declare the capability for is MissingRequiredClient
+        // Capability, a JSON-RPC error (the old era keeps its isError refusal plus the note).
+        Err(e) if e.code == E_MISSING_CAPABILITY => Err(e),
+        // Tool errors are results with isError so the model sees the message.
+        Err(e) => Ok(tool_error_result(&name, e)),
+    }
 }
 
 /// The MCP revision with per-request metadata (server/discover, the Skills extension in Claude Code).
@@ -5003,7 +5203,8 @@ fn instructions() -> String {
 /// A modern result: resultType, the caching hints the cacheable operations must carry, and the server's name.
 fn modern_result(method: &str, mut v: Value) -> Value {
     if let Some(o) = v.as_object_mut() {
-        o.insert("resultType".into(), json!("complete"));
+        // M2b: an `InputRequiredResult` carries its own discriminator; only a result without one is a finished call.
+        o.entry("resultType").or_insert_with(|| json!("complete"));
         if matches!(method, "server/discover" | "tools/list" | "prompts/list" | "resources/list" | "resources/templates/list" | "resources/read" | "skills/list" | "skills/get") {
             o.insert("ttlMs".into(), json!(crate::mcp_skills::TTL_MS));
             o.insert("cacheScope".into(), json!("public"));
@@ -5534,7 +5735,7 @@ mod platform_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// P4 limit (notes\REPORT-P4.md 6.5): `get_derating` refuses a circuit that needs the accurate/vendor deck, naming the
+    /// Limit: `get_derating` refuses a circuit that needs the accurate/vendor deck, naming the
     /// part, instead of answering the built-in stand-in's 0 W / 0 % PASS. The CLI and the report's Derating section make
     /// the same refusal; a circuit the engine simulates still answers.
     #[test]
@@ -6496,12 +6697,12 @@ mod platform_tests {
     fn a_session_without_a_client_or_a_declaration_never_asks() {
         let mut s = Session::new("unit".into(), 1);
         s.set_client_caps(&json!({"elicitation": {}}));
-        assert!(matches!(s.elicit("q", path_schema()), Ok(None)), "a session with no pending map never asks");
+        assert!(matches!(s.elicit("path", "q", path_schema()), Ok(None)), "a session with no pending map never asks");
         let (out, buf) = capture_out();
         s.set_writer(out.clone());
         s.set_elicits(Arc::new(Elicit::new(out, Duration::from_millis(50))));
         s.set_client_caps(&json!({}));
-        assert!(matches!(s.elicit("q", path_schema()), Ok(None)), "no declaration: never ask");
+        assert!(matches!(s.elicit("path", "q", path_schema()), Ok(None)), "no declaration: never ask");
         assert!(captured(&buf).is_empty(), "nothing was written: {}", captured(&buf));
     }
 
@@ -6514,7 +6715,7 @@ mod platform_tests {
         s.set_writer(out.clone());
         s.set_elicits(Arc::new(Elicit::new(out, Duration::from_millis(60))));
         s.set_client_caps(&json!({"elicitation": {}}));
-        let answer = s.elicit("No circuit is open.", path_schema()).unwrap_or_else(|e| panic!("{}", e.message));
+        let answer = s.elicit("path", "No circuit is open.", path_schema()).unwrap_or_else(|e| panic!("{}", e.message));
         assert_eq!(answer, Some(ElicitAnswer::Timeout));
         let text = captured(&buf);
         let lines: Vec<&str> = text.lines().collect();
@@ -6523,8 +6724,105 @@ mod platform_tests {
         assert_eq!(request["method"], "elicitation/create");
         assert_eq!(request["params"].as_object().map(|o| o.len()), Some(2), "params are message + requestedSchema only: {request}");
         assert_eq!(request["params"]["requestedSchema"], path_schema());
+        // M2b: the old era's question has no `mode` and no result-era members; the request is not keyed by anything
+        assert!(request["params"].get("mode").is_none(), "the old era carries no mode: {request}");
+        assert!(request.get("resultType").is_none() && request["params"].get("inputRequests").is_none(), "no 2026-07-28 members: {request}");
         let cancel: Value = serde_json::from_str(lines[1]).unwrap_or_else(|e| panic!("{e}: {}", lines[1]));
         assert_eq!(cancel["method"], "notifications/cancelled");
+    }
+
+    /// M2b: in the 2026-07-28 era `elicit` writes nothing: it uses this request's `inputResponses` (the old era's
+    /// answer object) and otherwise returns the internal sentinel carrying the `InputRequiredResult` members. A
+    /// request that did not declare form elicitation is -32021 with the required capability; an `initialize`
+    /// declaration does not count.
+    #[test]
+    fn a_modern_session_answers_from_input_responses_and_never_writes() {
+        fn answers(v: Value) -> Map<String, Value> {
+            v.as_object().cloned().unwrap_or_default()
+        }
+        let mut s = Session::new("unit".into(), 1);
+        let (out, buf) = capture_out();
+        s.set_writer(out.clone());
+        s.set_elicits(Arc::new(Elicit::new(out, Duration::from_millis(50))));
+        // an initialize declaration is not the modern era's capability
+        s.set_client_caps(&json!({"elicitation": {}}));
+        s.begin_call(true, ElicitCaps { form: true }, None);
+        let e = s.elicit("path", "Which file?", path_schema()).expect_err("no answer: the sentinel");
+        assert_eq!(e.code, E_INPUT_REQUIRED);
+        let requests = &e.data.as_ref().expect("the sentinel carries inputRequests")["inputRequests"];
+        assert_eq!(requests["path"]["method"], "elicitation/create");
+        assert_eq!(requests["path"]["params"]["mode"], "form");
+        assert_eq!(requests["path"]["params"]["message"], "Which file?");
+        assert_eq!(requests["path"]["params"]["requestedSchema"], path_schema());
+        assert!(captured(&buf).is_empty(), "the modern era writes no request: {}", captured(&buf));
+        s.begin_call(true, ElicitCaps { form: true }, Some(answers(json!({"path": {"action": "accept", "content": {"path": "div.bsc"}}}))));
+        assert_eq!(s.elicit("path", "Which file?", path_schema()).unwrap(), Some(ElicitAnswer::Accept(json!({"path": "div.bsc"}))));
+        // a lack of form-mode elicitation on THIS request is -32021 even though initialize declared it
+        s.begin_call(true, ElicitCaps { form: false }, None);
+        let e = s.elicit("path", "Which file?", path_schema()).expect_err("no capability");
+        assert_eq!(e.code, E_MISSING_CAPABILITY);
+        assert_eq!(e.data.as_ref().unwrap()["requiredCapabilities"]["elicitation"], json!({}));
+        assert!(e.message.contains("elicitation capability"), "{}", e.message);
+        s.end_call();
+        assert!(captured(&buf).is_empty(), "nothing was written by any of it: {}", captured(&buf));
+    }
+
+    /// M2b: `modern_result` must not overwrite an `InputRequiredResult`'s discriminator (R10); a finished call still
+    /// says `complete`.
+    #[test]
+    fn an_input_required_result_keeps_its_result_type() {
+        let data = json!({"inputRequests": {"path": {"method": "elicitation/create", "params": {"mode": "form"}}}});
+        let r = modern_result("tools/call", input_required_result(Some(data.clone())));
+        assert_eq!(r["resultType"], "input_required", "modern_result must not overwrite the discriminator: {r}");
+        assert_eq!(r["inputRequests"], data["inputRequests"]);
+        assert_eq!(r["_meta"][META_SERVER]["name"], "bspice");
+        let plain = modern_result("tools/call", json!({"content": []}));
+        assert_eq!(plain["resultType"], "complete", "a finished call still says complete: {plain}");
+    }
+
+    /// M2b: the era, this request's capability and the answers last exactly one request; a later old-era call cannot
+    /// inherit the modern flag (and so can never be answered with an InputRequiredResult).
+    #[test]
+    fn the_request_scope_is_cleared_after_a_call() {
+        let mut srv = Server::new("t".into(), 1);
+        let reply = handle(&mut srv, &modern(1, "tools/call", json!({"name": "get_circuit", "arguments": {}}))).unwrap();
+        assert_eq!(reply["result"]["resultType"], "complete", "{reply}");
+        assert!(!srv.modern_request, "the era lasts one request");
+        assert!(srv.input_responses.is_none() && srv.request_caps == ElicitCaps::default(), "the answers and the capability last one request");
+        let old = handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "simulate", "arguments": {"analysis": "op"}}})).unwrap();
+        assert!(old["result"]["isError"].as_bool().unwrap_or(false), "the old era's missing-input tool error: {old}");
+        assert!(old["result"].get("inputRequests").is_none() && old["result"].get("resultType").is_none(), "no modern members on an old-era result: {old}");
+    }
+
+    /// M2b: `inputResponses` is validated at the boundary only in the modern era; the old era ignores the member
+    /// entirely, as it always did.
+    #[test]
+    fn a_bad_input_responses_value_is_a_params_error() {
+        let e = call_input_responses(true, &json!({"inputResponses": [1]})).expect_err("not an object");
+        assert_eq!(e.code, hub::E_PARAMS);
+        assert!(e.message.contains("inputResponses"), "{}", e.message);
+        let e = call_input_responses(true, &json!({"inputResponses": {"path": "accept"}})).expect_err("the answer is not an object");
+        assert_eq!(e.code, hub::E_PARAMS);
+        assert!(e.message.contains("path"), "{}", e.message);
+        assert!(call_input_responses(true, &json!({})).unwrap().is_none(), "absent: no answers");
+        assert!(call_input_responses(false, &json!({"inputResponses": [1]})).unwrap().is_none(), "the old era ignores the member entirely");
+        assert_eq!(call_input_responses(true, &json!({"inputResponses": {"path": {"action": "accept"}}})).unwrap().map(|m| m.len()), Some(1));
+    }
+
+    /// M2b: `initialize` never echoes a version the handshake mode does not serve; it negotiates down to `PROTOCOL`.
+    #[test]
+    fn the_initialize_gate_never_echoes_a_version_above_protocol() {
+        let mut srv = Server::new("t".into(), 1);
+        let mut pv = |pv: &str| {
+            handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": pv, "capabilities": {}, "clientInfo": {"name": "x"}}}))
+                .unwrap()["result"]["protocolVersion"]
+                .clone()
+        };
+        assert_eq!(pv(MODERN), json!(PROTOCOL), "2026-07-28 is not echoed by the handshake mode");
+        assert_eq!(pv("2099-01-01"), json!(PROTOCOL), "an unknown future version is negotiated down");
+        assert_eq!(pv("2025-06-18"), json!("2025-06-18"), "the served revision still echoes");
+        assert_eq!(pv("2025-03-26"), json!("2025-03-26"));
+        assert_eq!(pv("2024-11-05"), json!("2024-11-05"));
     }
 
     /// The reader routes only the answer to an outstanding id (and a client cancel of one); an unknown response or a
@@ -6864,7 +7162,7 @@ mod platform_tests {
         // the reader saw EOF; the loop still has a queued tools/call that may run a tool which now asks
         elicits.fail_all();
         let started = Instant::now();
-        let e = s.elicit("No circuit is open.", path_schema()).err().expect("a question after EOF must refuse, not wait");
+        let e = s.elicit("path", "No circuit is open.", path_schema()).err().expect("a question after EOF must refuse, not wait");
         assert!(started.elapsed() < Duration::from_secs(1), "a question after EOF waited {:?} instead of refusing at once", started.elapsed());
         assert!(e.message.contains("closed its input") && e.message.contains("could not be asked"), "{}", e.message);
         assert!(captured(&buf).is_empty(), "nothing is written after the client closed its input: {}", captured(&buf));

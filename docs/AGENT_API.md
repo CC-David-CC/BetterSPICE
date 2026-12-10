@@ -63,10 +63,14 @@ comparing agents with and without it.
   `2026-07-28` is served statelessly by that revision: `server/discover` (supported versions, capabilities with
   `extensions: {"io.modelcontextprotocol/skills": {}}`, instructions), `skills/list`, `skills/get {uri}`,
   `resources/read {uri}`, and every result carries `resultType` (plus `ttlMs` and `cacheScope` where the revision asks
-  for them). Another version answers `-32022` with the supported list; a modern request without
-  `io.modelcontextprotocol/clientCapabilities` answers `-32602`. Without that `_meta` the server works as before
-  (`initialize`, revisions up to 2025-06-18), and `resources/list` shows the skill files as plain resources to clients
-  that do not know the extension.
+  for them). In that era a question a tool needs (the circuit, an overwrite, an edit permission) is an
+  `InputRequiredResult` on the `tools/call` reply - `resultType: "input_required"`, the question in `inputRequests` -
+  and the answer rides back in `params.inputResponses` on the retried request (a new JSON-RPC id); no server -> client
+  request is sent and the server does not wait (see [Elicitation](#elicitation-the-server-asks-the-user)). Another
+  version answers `-32022` with the supported list; a modern request without `io.modelcontextprotocol/clientCapabilities`
+  answers `-32602`. Without that `_meta` the server works as before (`initialize`, revisions up to 2025-06-18, whose
+  handshake echoes the requested served revision and negotiates anything else down to `2025-06-18`), and
+  `resources/list` shows the skill files as plain resources to clients that do not know the extension.
 - **Scripts and tests** start the server with `BSPICE_PORT=1` (or `BSPICE_HEADLESS=1`) so nothing reaches the user's
   window: the skill says the same to the agent.
 - Tests: `cargo test -p bs-cli --lib mcp` (protocol and manifest) and `python -I tools/qa/v3-mcp-skill-client.py --bspice
@@ -1495,8 +1499,14 @@ MCP elicitation ([spec 2026-07-28](https://modelcontextprotocol.io/specification
 answer. `bspice mcp` asks only for input a tool cannot proceed without, never for a secret, and only when the client
 declared that it can.
 
+**Two deliveries, chosen by the request's era.** The old eras keep the delivery they always had: one server → client
+`elicitation/create` request, answered by its JSON-RPC id, with a timeout. A request that names `2026-07-28` in `_meta`
+gets that revision's delivery: the `tools/call` **reply** is an `InputRequiredResult` and the client **retries** with
+the answers, so the server sends no request and never waits. The 2026-07-28 members quoted from the specification are
+marked *(spec)*, the ones this server chooses are marked *(choice)*.
+
 **Capability (client side; the server advertises nothing).** A client declares form-mode elicitation once in
-`initialize` (2025-06-18 era) or on every request (2026-07-28 era); the two forms carry the same object:
+`initialize` (old eras) or on every request (2026-07-28); the two forms carry the same object:
 
 ```json
 {"capabilities": {"elicitation": {}}}
@@ -1504,11 +1514,12 @@ declared that it can.
 ```
 
 A bare `{}` is the legacy form declaration. If the client splits the modes (`{"elicitation": {"form": {}, "url": {}}}`),
-`form` must be present. A client that declared nothing — or only `url` — is never asked and keeps today's behaviour. The
+`form` must be present. A 2026-07-28 request reads only its own declaration, never an earlier `initialize` or request
+*(spec: capabilities are for that request)*. A client that declared nothing — or only `url` — is never asked. The
 server's own `initialize` / `server/discover` capabilities do not grow an `elicitation` member: asking is the client's
 choice, and `capabilities.tasks.requests` stays exactly `tools.call`.
 
-**The question (server → client, form mode only).**
+**Old eras: the question (server → client, form mode only).**
 
 ```json
 {"jsonrpc":"2.0","id":11,"method":"elicitation/create","params":{
@@ -1518,14 +1529,13 @@ choice, and `capabilities.tasks.requests` stays exactly `tools.call`.
     "required":["path"]}}}
 ```
 
-`params` is exactly `message` + `requestedSchema`. The
-[2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation) describes the
-request as `mode` + `message` (common), `requestedSchema` (form mode) and `url` (url mode), and names no request `_meta`
-(its only `_meta` is the client's own `clientCapabilities` declaration); this server sends no `_meta` on the question.
-The schema is always a flat object of primitive fields, each with a `title` and a `description`, at most three fields;
-this server asks for one `path` string or one `confirm` boolean. No `url` mode, no sensitive data.
+`params` is exactly `message` + `requestedSchema`, no `url`, no `mode` and no request `_meta`: the tested old-era
+contract, byte for byte, and the [2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation)
+names no request `_meta` (its only `_meta` is the client's own `clientCapabilities` declaration). The schema is always a
+flat object of primitive fields, each with a `title` and a `description`, at most three fields; this server asks for one
+`path` string or one `confirm` boolean.
 
-**The answer (client → server).** A JSON-RPC response to that id:
+The old era's answer is a JSON-RPC response to that id:
 
 ```json
 {"jsonrpc":"2.0","id":11,"result":{"action":"accept","content":{"path":"C:\\circuits\\divider.bsc"}}}
@@ -1538,6 +1548,67 @@ The `tools/call` reply comes after the answer. An `accept` is validated, never t
 "The MCP client could not show the question, so nothing was done."; an `accept` whose `confirm` is not exactly `true`
 counts as a decline.
 
+**2026-07-28: the question is the result.** *(spec)* A server delivers a question "by sending an InputRequiredResult
+containing an elicitation/create request" (`InputRequiredResult.inputRequests`), the answer comes back "inside
+`inputResponses` on the retried request", and every request carries `mode`. The reply to a `simulate` with no open
+circuit is, for example:
+
+```json
+{"jsonrpc":"2.0","id":7,"result":{
+  "resultType":"input_required",
+  "inputRequests":{"path":{
+    "method":"elicitation/create",
+    "params":{"mode":"form",
+      "message":"No circuit is open. Which .bsc file should `simulate` use?",
+      "requestedSchema":{"type":"object","properties":{
+        "path":{"type":"string","title":"Circuit file","description":"Absolute path, or a path relative to the working folder."}},
+        "required":["path"]}}}}},
+  "_meta":{"io.modelcontextprotocol/serverInfo":{"name":"bspice","title":"BetterSPICE","version":"1.1.0"}}}}
+```
+
+- `resultType: "input_required"` *(choice)* is the discriminator (the revision's schema has `complete` and
+  `input_required`). An `InputRequiredResult` carries no `content` and no `isError`, so a client must not read it as a
+  `CallToolResult`.
+- `inputRequests` *(spec)* is a map keyed by server-assigned string identifiers, unique within the request. The keys
+  here are `path` (the circuit, or a missing `path` argument), `overwrite` (a file the call would replace) and `edit`
+  (permission for an edit of the window's circuit) *(choice)*. They are stable across rounds and requests, never the
+  JSON-RPC id: the retry has a new id and nothing is keyed on it.
+- Each value *(spec)* is the `elicitation/create` request with `mode: "form"`, `message` and `requestedSchema` — exactly
+  the old era's message and schema. No `url` mode.
+- `_meta.serverInfo` *(choice)* is every modern result's server block. No `requestState` is sent: the server keeps no
+  state between requests, which the revision allows (at least one of `inputRequests` and `requestState`).
+
+The retry is the same call with a **new** JSON-RPC id and the answers in `params.inputResponses` *(spec)*, keyed like
+`inputRequests`; each value is the answer object `{action, content}` *(spec)*:
+
+```json
+{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{
+  "name":"simulate","arguments":{"analysis":"op"},
+  "inputResponses":{"path":{"action":"accept","content":{"path":"C:\\circuits\\divider.bsc"}}},
+  "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",
+           "io.modelcontextprotocol/clientCapabilities":{"elicitation":{}}}}}
+```
+
+A call can need two answers (the circuit, then the overwrite): each `InputRequiredResult` carries only the question
+that stopped that attempt, the retry carries every answer the client holds, and a retry that answers only a later
+question is asked for the earlier one again — an answer can never act on a question the attempt did not ask. The
+answers are validated exactly as the old era's: an accepted `path` is trimmed and checked, `confirm` must be exactly
+`true`, and decline, cancel, an unusable answer or a client error give the same refusals. This path has no timeout and
+no wait.
+
+**No capability on a 2026-07-28 request.** *(spec)* A server MUST NOT send an `inputRequests` the client has not
+declared support for; the revision's error for a needed capability is `-32021` MISSING_REQUIRED_CLIENT_CAPABILITY with
+`data.requiredCapabilities`. When a modern request needs a question and its own
+`_meta.clientCapabilities.elicitation` does not declare form mode, this server answers exactly that:
+
+```json
+{"jsonrpc":"2.0","id":7,"error":{"code":-32021,"message":"Server requires the elicitation capability for this request: ...","data":{"requiredCapabilities":{"elicitation":{}}}}}
+```
+
+There is no `InputRequiredResult`, no server request and no tool run. Only the request's own declaration counts: a
+capability declared in `initialize` is not used in this era. The old eras keep their old behaviour (a missing input
+refuses with today's error plus the "does not declare elicitation" note, and a confirmation happens silently).
+
 **When a tool asks (and when it does not).**
 
 | Question | Tools | Accept |
@@ -1549,22 +1620,30 @@ counts as a decline.
 
 `measure`, `get_waveform` and `get_measurements` are never asked: their missing input is a simulation, not a path.
 Expensive runs (`fmea` with thousands of faults, a large `tolerance`) are not asked about today. A task-augmented
-`tools/call` asks the input and overwrite questions before the task is created (a worker never asks), and the task then
-runs on the accepted circuit. A declined, cancelled or timed-out question on a task-augmented call refuses that
-`tools/call` itself with the same `isError` result a plain call gets (no task is created), and a client without the
-capability gets the missing-input note in the task's stored result.
+`tools/call` asks the input and overwrite questions before the task is created (a worker never asks). In the old eras
+the task then runs on the accepted circuit; in the 2026-07-28 era the asking round answers the `InputRequiredResult`
+and creates no task, and the retry (same `task`, plus the answers) creates it. A declined, cancelled or timed-out
+question on a task-augmented call refuses that `tools/call` itself with the same `isError` result a plain call gets (no
+task is created). A client without the capability gets the missing-input note in the task's stored result in the old
+eras, and the `-32021` error (no task) in the 2026-07-28 era.
 
-**Decline, cancel, timeout.** Three distinct `isError` tool results, and nothing is changed in all three: "The user
-declined to give a circuit file, so nothing ran.", "The user cancelled the question, so nothing ran." / "… nothing was
-written." / "… nothing was changed.", and "The user did not answer within 300 s, so nothing ran." Each names the way
-out (pass the argument explicitly, or call again). There is never a silent default and never a retry with a made-up
-value. A client without the capability keeps today's behaviour: confirmations happen silently, and a missing input
-refuses with today's error plus "This MCP client does not declare elicitation (`capabilities.elicitation`), so the
-server cannot ask for a circuit file. Open one with `open_circuit` first."
+**Decline, cancel, timeout.** In the old eras three distinct `isError` tool results, and nothing is changed in all
+three: "The user declined to give a circuit file, so nothing ran.", "The user cancelled the question, so nothing ran." /
+"… nothing was written." / "… nothing was changed.", and "The user did not answer within 300 s, so nothing ran." Each
+names the way out (pass the argument explicitly, or call again). There is never a silent default and never a retry with
+a made-up value. In the 2026-07-28 era a declined or cancelled answer gives the same two sentences; there is no timeout
+sentence because the server never waits.
 
-**Timeout.** The server waits 300 000 ms (5 min) by default; a human is deciding. `BSPICE_ELICIT_TIMEOUT_MS` sets a
-positive whole number of milliseconds (clamped 50 ms .. 1 h; a bad value is reported on stderr and the default is used).
-After a timeout the request is announced as `notifications/cancelled` and a late answer is dropped.
+**Timeout.** Old eras only. The server waits 300 000 ms (5 min) by default; a human is deciding.
+`BSPICE_ELICIT_TIMEOUT_MS` sets a positive whole number of milliseconds (clamped 50 ms .. 1 h; a bad value is reported
+on stderr and the default is used). After a timeout the request is announced as `notifications/cancelled` and a late
+answer is dropped. The 2026-07-28 path never waits, so none of this applies there.
+
+**initialize version negotiation.** `bspice mcp` never echoes a version it does not serve in `initialize`. It serves
+the revisions up to `2025-06-18` (`2024-11-05`, `2025-03-26`, `2025-06-18`) and echoes those; any other version,
+`2026-07-28` included, is answered with `2025-06-18` and the old-era capabilities, so the client can accept the
+downgrade or use the per-request era instead. A version in a request's `_meta` other than `2026-07-28` is still
+`-32022` with the supported list.
 
 **App, headless, no client.** `bspice mcp` asks on stdio when the client declared elicitation: headless, and in app mode
 before forwarding. The question is always the MCP client's; the BetterSPICE window is not an MCP client and is never
@@ -1573,13 +1652,15 @@ their own path.
 
 **Security and UX.** No secrets are ever asked for (no password / token / key / credential / card field, no url mode);
 the message is one or two plain sentences (what, why, what happens on decline) and never carries untrusted circuit
-text; every accept is validated; the only values asked for are a file path and a yes/no. Questions are logged on stderr
-by id and action only, never the content (a path can be personal).
+text; every accept is validated; the only values asked for are a file path and a yes/no. The `inputRequests` keys are
+protocol identifiers and are not shown to the user. Questions are logged on stderr by id and action only, never the
+content (a path can be personal).
 
-**Code and tests.** `crates/bs-cli/src/mcp.rs` ("MCP elicitation (M2)": the stdin reader thread and pending-request
-map, the capability parsing, `Session::elicit`, the schema guard, the timeout, and the call sites). Tests:
-`crates/bs-cli/tests/mcp_elicit.rs` (the wire contract, through a real `bspice mcp` child, including the fake-window app
-case).
+**Code and tests.** `crates/bs-cli/src/mcp.rs` ("MCP elicitation (M2, M2b)"): the stdin reader thread and
+pending-request map (old eras), the capability parsing, `Session::elicit` with its two deliveries, the schema guard,
+the timeout (old eras), the `-32021` refusal, and the call sites. Tests: `crates/bs-cli/tests/mcp_elicit.rs` (the old
+wire contract and the 2026-07-28 contract T1-T10, through a real `bspice mcp` child, including the fake-window app
+case) and the unit tests in `mcp.rs::platform_tests`.
 
 ## Events
 
@@ -1598,7 +1679,7 @@ Notifications `{"jsonrpc":"2.0","method":"<event>","params":{…}}` after `subsc
 
 ## Errors
 
-JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32700` not JSON, `-32600` invalid request (no string `method`, or a batch: send one request per message), `-32601` unknown method, `-32602` bad params, `-32001` either not authenticated (the message gives the token path; no `data`) or an edit refused because the user pressed **Take over** (the message starts `user took over:`, `data` is `{"reason": "took_over", "retry_s": <seconds>}`: wait that long and retry, or ask the user; read-only calls such as `get_circuit` still answer), `-32002` no window connected (also sent at once to every waiting request when the window reloads or closes, or the relay's browser tab disconnects), `-32003` the window did not answer within 30 s (600 s for `simulate` / `run_analysis`), `-32010` the tool ran and failed (`data.diags` holds the Diags), `-32011` an edit refused because the app runs but its window cannot be reached (`bspice app` exit 4), `-32012` a tool that acts on the user's view called with no window to act on (headless; `bspice app` exit 3), `-32013` a drawing refused by the drawing check (see [Drawing for the user](#drawing-for-the-user); `bspice app` exit 1). MCP returns tool failures as results with `isError: true` and the same text. A tool that refuses because an elicitation was declined, cancelled or timed out is such an `isError` result, not a JSON-RPC error (see [Elicitation (the server asks the user)](#elicitation-the-server-asks-the-user)).
+JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32700` not JSON, `-32600` invalid request (no string `method`, or a batch: send one request per message), `-32601` unknown method, `-32602` bad params, `-32001` either not authenticated (the message gives the token path; no `data`) or an edit refused because the user pressed **Take over** (the message starts `user took over:`, `data` is `{"reason": "took_over", "retry_s": <seconds>}`: wait that long and retry, or ask the user; read-only calls such as `get_circuit` still answer), `-32002` no window connected (also sent at once to every waiting request when the window reloads or closes, or the relay's browser tab disconnects), `-32003` the window did not answer within 30 s (600 s for `simulate` / `run_analysis`), `-32010` the tool ran and failed (`data.diags` holds the Diags), `-32011` an edit refused because the app runs but its window cannot be reached (`bspice app` exit 4), `-32012` a tool that acts on the user's view called with no window to act on (headless; `bspice app` exit 3), `-32013` a drawing refused by the drawing check (see [Drawing for the user](#drawing-for-the-user); `bspice app` exit 1), `-32021` a 2026-07-28 request needs a client capability its own `_meta` did not declare (`data.requiredCapabilities`, see [Elicitation (the server asks the user)](#elicitation-the-server-asks-the-user)), `-32022` an unsupported protocol version in a request's `_meta` (`data.supported`). MCP returns tool failures as results with `isError: true` and the same text. A tool that refuses because an elicitation was declined, cancelled or timed out is such an `isError` result, not a JSON-RPC error; a 2026-07-28 question the request cannot ask is the `-32021` error instead.
 
 ## Tool results are data
 

@@ -1330,3 +1330,586 @@ fn an_out_that_is_the_circuit_file_asks_nothing_and_is_refused() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "the circuit file is untouched");
     m.finish();
 }
+
+// ------------------------------------------------ the 2026-07-28 InputRequiredResult (M2b, cases T1-T10)
+//
+// In the `2026-07-28` era the server sends no server -> client request for a question: the `tools/call` reply is an
+// `InputRequiredResult`,
+//
+//   {"resultType":"input_required","inputRequests":{"<key>":{"method":"elicitation/create","params":{
+//     "mode":"form","message":...,"requestedSchema":...}}}}
+//
+// and the client retries the same call (a NEW JSON-RPC id - nothing may be keyed on the id) with
+// `params.inputResponses`, keyed like `inputRequests`. Each value is the old era's answer object `{action, content}`
+// and is validated by the same code, so decline/cancel/unusable give the same sentences. The keys are server-assigned
+// identifiers (`path` for the circuit, `overwrite` for the file question, `edit` for the window edit), never an id and
+// never a counter. The server is stateless between requests: the retry carries every answer it holds, and a call can
+// ask up to two questions (the circuit, then the overwrite). The capability is THIS request's
+// `_meta["io.modelcontextprotocol/clientCapabilities"].elicitation` only (never `initialize`); a question needed
+// without it is `-32021` MISSING_REQUIRED_CLIENT_CAPABILITY with `data.requiredCapabilities.elicitation`.
+
+/// The revision these cases drive, and the one the server serves as its "modern" era.
+const MODERN_ERA: &str = "2026-07-28";
+
+/// The `_meta` a `2026-07-28` client puts on every request: the revision, this request's capabilities and its name.
+fn modern_era_meta(capabilities: Value) -> Value {
+    json!({
+        "io.modelcontextprotocol/protocolVersion": MODERN_ERA,
+        "io.modelcontextprotocol/clientCapabilities": capabilities,
+        "io.modelcontextprotocol/clientInfo": {"name": "mcp-elicit-modern-test", "version": "0"}
+    })
+}
+
+/// A `bspice mcp` child spoken to as a `2026-07-28` client: no `initialize`, the era `_meta` on every request. Every
+/// server -> client request it sends is recorded (a modern server must send none) and every notification too.
+struct ModernMcp {
+    child: Child,
+    stdin: Option<ChildStdin>,
+    lines: Receiver<String>,
+    id: i64,
+    /// The capability object `send_modern` puts in `_meta.clientCapabilities`.
+    caps: Value,
+    /// Every server -> client request the child sent (there must be none), whole.
+    asks: Vec<Value>,
+    /// Every other notification the child sent, whole (task status, progress).
+    notes: Vec<Value>,
+    /// `params` of every `notifications/tasks/status`, in order.
+    statuses: Vec<Value>,
+    /// The sandbox: `work/divider.bsc` is the circuit a case accepts.
+    dir: PathBuf,
+    reaped: bool,
+}
+
+impl ModernMcp {
+    fn start(name: &str) -> ModernMcp {
+        ModernMcp::start_with(name, elicitation())
+    }
+
+    fn start_with(name: &str, capabilities: Value) -> ModernMcp {
+        let dir = sandbox(name);
+        let cfg = dir.join("config");
+        let mut child = Command::new(bin())
+            .arg("mcp")
+            .env("BSPICE_PORT", "1")
+            .env("BSPICE_HEADLESS", "1")
+            .env("BSPICE_PSPICE", "off")
+            .env("BSPICE_AGENT_TOKEN", dir.join("agent-token"))
+            .env("BSPICE_EXAMPLES", dir.join("examples"))
+            .env("APPDATA", &cfg)
+            .env("XDG_CONFIG_HOME", &cfg)
+            // The modern era never waits for an answer; a regression that sends a bare request must not hang the case.
+            .env("BSPICE_ELICIT_TIMEOUT_MS", "5000")
+            .current_dir(dir.join("work"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let stdin = child.stdin.take().unwrap();
+        let stdout = child.stdout.take().unwrap();
+        let (tx, lines) = channel();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines() {
+                match line {
+                    Ok(l) => {
+                        if tx.send(l).is_err() {
+                            break;
+                        }
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+        ModernMcp { child, stdin: Some(stdin), lines, id: 0, caps: capabilities, asks: vec![], notes: vec![], statuses: vec![], dir, reaped: false }
+    }
+
+    /// The absolute path of the circuit the case accepts.
+    fn circuit(&self) -> String {
+        self.dir.join("work").join("divider.bsc").to_string_lossy().to_string()
+    }
+
+    fn write(&mut self, v: Value) {
+        let stdin = self.stdin.as_mut().expect("the child's stdin is open");
+        writeln!(stdin, "{v}").unwrap();
+        stdin.flush().unwrap();
+    }
+
+    /// Send a request as it is (an old-era `initialize`, which carries no `_meta`); returns its id.
+    fn send(&mut self, method: &str, params: Value) -> i64 {
+        self.id += 1;
+        let id = self.id;
+        self.write(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
+        id
+    }
+
+    /// Send a `2026-07-28` request with the case's capabilities on it; returns its id.
+    fn send_modern(&mut self, method: &str, params: Value) -> i64 {
+        let caps = self.caps.clone();
+        self.send_modern_with(caps, method, params)
+    }
+
+    /// Send a `2026-07-28` request declaring `caps` on this request only.
+    fn send_modern_with(&mut self, caps: Value, method: &str, mut params: Value) -> i64 {
+        params["_meta"] = modern_era_meta(caps);
+        self.send(method, params)
+    }
+
+    /// Keep a line for the case's assertions: a server request, a task status or another notification.
+    fn record(&mut self, v: &Value) {
+        if v.get("method").is_none() {
+            return;
+        }
+        if v.get("id").is_some() {
+            self.asks.push(v.clone());
+        } else if v.get("method").and_then(Value::as_str) == Some("notifications/tasks/status") {
+            self.statuses.push(v["params"].clone());
+        } else {
+            self.notes.push(v.clone());
+        }
+    }
+
+    /// The next line, within `limit`; a server request is recorded before it is returned.
+    fn next(&mut self, limit: Duration, what: &str) -> Value {
+        let line = self.lines.recv_timeout(limit).unwrap_or_else(|_| panic!("bspice mcp sent nothing within {limit:?} while waiting for {what}"));
+        let v: Value = serde_json::from_str(&line).unwrap_or_else(|e| panic!("bspice mcp wrote a line that is not JSON ({e}): {line}"));
+        self.record(&v);
+        v
+    }
+
+    /// The reply to request `id`; notifications and any server request are recorded and skipped.
+    fn wait_reply(&mut self, id: i64, limit: Duration) -> Value {
+        let deadline = Instant::now() + limit;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            assert!(!left.is_zero(), "bspice mcp did not answer request id {id} within {limit:?}: the call hangs");
+            let v = self.next(left, &format!("the reply to id {id}"));
+            if v.get("method").is_some() {
+                continue;
+            }
+            match v.get("id").and_then(Value::as_i64) {
+                Some(got) if got == id => return v,
+                other => panic!("bspice mcp answered id {other:?} while the case waited for id {id}: {v}"),
+            }
+        }
+    }
+
+    fn rpc_modern(&mut self, method: &str, params: Value) -> Value {
+        let id = self.send_modern(method, params);
+        self.wait_reply(id, LIMIT)
+    }
+
+    /// A `tools/call` whose reply must be a `CallToolResult` (tool errors are checked by the case).
+    fn call_modern(&mut self, tool: &str, args: Value) -> Value {
+        let reply = self.rpc_modern("tools/call", json!({"name": tool, "arguments": args}));
+        assert!(reply.get("error").is_none(), "`{tool}` failed with a JSON-RPC error: {reply}");
+        reply.get("result").cloned().unwrap_or_else(|| panic!("`{tool}` has no result: {reply}"))
+    }
+
+    /// Watch for `wait` without answering: every line is recorded (the "never asked" cases assert `asks` is empty).
+    fn drain(&mut self, wait: Duration) {
+        let deadline = Instant::now() + wait;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return;
+            }
+            match self.lines.recv_timeout(left) {
+                Ok(line) => {
+                    let v: Value = serde_json::from_str(&line).unwrap_or_else(|e| panic!("bspice mcp wrote a line that is not JSON ({e}): {line}"));
+                    self.record(&v);
+                }
+                Err(_) => return,
+            }
+        }
+    }
+
+    fn finish(mut self) {
+        drop(self.stdin.take());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            match self.child.try_wait().unwrap() {
+                Some(st) => {
+                    self.reaped = true;
+                    assert!(st.success(), "bspice mcp exited with {st} after its stdin closed");
+                    return;
+                }
+                None if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
+                None => panic!("bspice mcp did not exit within 10 s of its stdin closing"),
+            }
+        }
+    }
+}
+
+impl Drop for ModernMcp {
+    fn drop(&mut self) {
+        drop(self.stdin.take());
+        if !self.reaped {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// The `inputRequests` keys of an `InputRequiredResult`, sorted.
+fn input_request_keys(reply: &Value) -> Vec<String> {
+    let mut keys: Vec<String> = reply["result"]["inputRequests"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+    keys.sort_unstable();
+    keys
+}
+
+/// T1. A modern `tools/call` that needs input answers an `InputRequiredResult` (not a `CallToolResult`): the question
+/// is inside `inputRequests`, keyed `path`, with `mode: "form"`; no server -> client request is sent and the tool does
+/// not run.
+#[test]
+fn t1_a_modern_call_gets_an_input_required_result_and_no_server_request() {
+    let mut m = ModernMcp::start("t1");
+    let call = m.send_modern("tools/call", json!({"name": "simulate", "arguments": {"analysis": "op"}}));
+    let reply = m.wait_reply(call, LIMIT);
+    assert!(reply.get("error").is_none(), "an unanswered modern call is a result, not a JSON-RPC error: {reply}");
+    let r = &reply["result"];
+    assert_eq!(r["resultType"], "input_required", "the InputRequiredResult is the discriminator: {r}");
+    assert!(r.get("content").is_none() && r.get("isError").is_none(), "an InputRequiredResult is not a CallToolResult: {r}");
+    assert_eq!(input_request_keys(&reply), vec!["path".to_string()], "one question, keyed `path` (a server-assigned identifier): {r}");
+    let entry = &r["inputRequests"]["path"];
+    assert_eq!(entry["method"], "elicitation/create", "the question stays elicitation/create inside inputRequests: {entry}");
+    let p = &entry["params"];
+    assert_eq!(p["mode"], "form", "every 2026-07-28 request carries its mode: {p}");
+    assert_eq!(p["message"], json!(message_for("simulate")), "the message is today's: {p}");
+    assert_eq!(p["requestedSchema"], requested_schema(), "the schema is today's: {p}");
+    let mut pkeys: Vec<String> = p.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+    pkeys.sort_unstable();
+    assert_eq!(pkeys, vec!["message".to_string(), "mode".to_string(), "requestedSchema".to_string()], "params are mode + message + requestedSchema: {p}");
+    assert_eq!(r["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "bspice", "the result names the server: {r}");
+    m.drain(NO_ASK_WAIT);
+    assert!(m.asks.is_empty(), "the modern era sends no server -> client request: {:?}", m.asks);
+    let g = ok_data(&m.call_modern("get_circuit", json!({})));
+    assert!(g["path"].is_null(), "the tool did not run (no circuit was opened): {g}");
+    m.finish();
+}
+
+/// T2. The old era is byte-identical: an `initialize` client gets the plain `elicitation/create` request with `params`
+/// exactly message + requestedSchema (no `mode`, no era members), answers by JSON-RPC id, and the reply carries no
+/// `resultType`. (The 23 old-era cases above stay as they are; this pins the era split from the modern file's side.)
+#[test]
+fn t2_the_old_era_question_and_result_are_unchanged() {
+    let mut m = Mcp::start("t2-old", elicitation());
+    let path = m.circuit();
+    let call = m.send("tools/call", json!({"name": "simulate", "arguments": {"analysis": "op"}}));
+    let ask = m.expect_ask(call, ASK_WAIT);
+    check_ask(&ask, "simulate");
+    let p = &ask["params"];
+    assert!(p.get("mode").is_none(), "the old era's params carry no mode: {p}");
+    assert!(p.get("inputRequests").is_none() && ask.get("resultType").is_none(), "the old era question has no result-era members: {ask}");
+    m.answer("accept", Some(json!({"path": path.clone()})));
+    let reply = m.wait_reply(call, LIMIT);
+    assert!(reply.get("error").is_none(), "the answered call gets its result: {reply}");
+    let r = &reply["result"];
+    assert!(r.get("resultType").is_none(), "old-era results carry no resultType: {r}");
+    assert!(r.get("inputRequests").is_none(), "old-era results carry no inputRequests: {r}");
+    let data = ok_data(r);
+    assert_eq!(data["analysis"], "op", "the accepted file ran the analysis: {data}");
+    m.finish();
+}
+
+/// T3. The retry (a new JSON-RPC id) carrying `inputResponses.path` is used, not asked again: the normal
+/// `CallToolResult` comes back and the accepted file is opened as the session document.
+#[test]
+fn t3_a_modern_retry_with_input_responses_runs_the_tool() {
+    let mut m = ModernMcp::start("t3");
+    let path = m.circuit();
+    let first = m.send_modern("tools/call", json!({"name": "simulate", "arguments": {"analysis": "op"}}));
+    let asked = m.wait_reply(first, LIMIT);
+    assert_eq!(asked["result"]["resultType"], "input_required", "round 1 asks for the circuit: {asked}");
+    let retry = m.send_modern(
+        "tools/call",
+        json!({"name": "simulate", "arguments": {"analysis": "op"},
+               "inputResponses": {"path": {"action": "accept", "content": {"path": path.clone()}}}}),
+    );
+    assert_ne!(retry, first, "the retry is a new JSON-RPC id");
+    let reply = m.wait_reply(retry, LIMIT);
+    assert!(reply.get("error").is_none(), "the answered retry gets its tool result: {reply}");
+    let r = &reply["result"];
+    assert_eq!(r["resultType"], "complete", "the retry's result is a CallToolResult: {r}");
+    assert!(r.get("inputRequests").is_none(), "an answered call is not asked again: {r}");
+    let data = ok_data(r);
+    let vout = data["nodeVoltages"]["V(OUT)"].as_f64().unwrap_or_else(|| panic!("the divider's operating point has V(OUT): {data}"));
+    assert!((vout - 5.0).abs() < 1e-6, "the divider's V(OUT) is 5 V, got {vout}: {data}");
+    assert_eq!(data["mode"], "headless", "the accepted file ran headless: {data}");
+    m.drain(NO_ASK_WAIT);
+    assert!(m.asks.is_empty(), "the modern era sent no server -> client request: {:?}", m.asks);
+    let g = ok_data(&m.call_modern("get_circuit", json!({})));
+    assert_eq!(g["path"], json!(path.clone()), "the accepted path is the open document, as open_circuit opens it: {g}");
+    m.finish();
+}
+
+/// T4. The retry's answer is validated exactly as the old era's answer: decline and cancel give the two distinct
+/// sentences, an accept without usable content, an unknown action and a JSON-RPC error give the two existing
+/// refusals, and nothing is opened or written.
+#[test]
+fn t4_a_modern_retry_answer_is_validated_as_the_old_era_answer() {
+    let mut m = ModernMcp::start("t4");
+    let ask = |m: &mut ModernMcp| {
+        let call = m.send_modern("tools/call", json!({"name": "simulate", "arguments": {"analysis": "op"}}));
+        let reply = m.wait_reply(call, LIMIT);
+        assert_eq!(reply["result"]["resultType"], "input_required", "each attempt asks for the circuit: {reply}");
+    };
+    let retry = |m: &mut ModernMcp, answer: Value| -> Value {
+        let call = m.send_modern(
+            "tools/call",
+            json!({"name": "simulate", "arguments": {"analysis": "op"}, "inputResponses": {"path": answer}}),
+        );
+        let reply = m.wait_reply(call, LIMIT);
+        assert!(reply.get("error").is_none(), "a retry answer is a tool result, not a JSON-RPC error: {reply}");
+        reply["result"].clone()
+    };
+    ask(&mut m);
+    check_refusal(&error_text(&retry(&mut m, json!({"action": "decline"}))), &["declined", "circuit file", "nothing ran"]);
+    ask(&mut m);
+    let cancelled = error_text(&retry(&mut m, json!({"action": "cancel"})));
+    check_refusal(&cancelled, &["cancelled", "nothing ran"]);
+    assert!(!cancelled.to_ascii_lowercase().contains("declined"), "decline and cancel are different sentences: {cancelled}");
+    for (why, answer) in [
+        ("an accept with no content", json!({"action": "accept"})),
+        ("an unknown action", json!({"action": "maybe"})),
+        ("a path of the wrong type", json!({"action": "accept", "content": {"path": 5}})),
+        ("a path that is only space", json!({"action": "accept", "content": {"path": "   "}})),
+    ] {
+        ask(&mut m);
+        check_refusal(&error_text(&retry(&mut m, answer)), &["could not be used", "nothing was done"]);
+    }
+    ask(&mut m);
+    check_refusal(&error_text(&retry(&mut m, json!({"error": {"code": -32603, "message": "no ui"}}))), &["could not show the question"]);
+    let g = ok_data(&m.call_modern("get_circuit", json!({})));
+    assert!(g["path"].is_null(), "no refused answer opened a file: {g}");
+    m.finish();
+}
+
+/// T5. A modern call that needs two answers rounds through both keys: the report asks `path` first, then `overwrite`;
+/// a retry that answers only `overwrite` before `path` is ignored (the path question is asked again, nothing is
+/// written), and the last retry carries both answers. The round-2 state is the old era's: the circuit is open, the
+/// report is not written.
+#[test]
+fn t5_a_modern_two_question_call_rounds_through_both_keys() {
+    let mut m = ModernMcp::start("t5");
+    let path = m.circuit();
+    let report = m.dir.join("work").join("divider.report.html");
+    let shown = report.to_string_lossy().to_string();
+    std::fs::write(&report, "OLD REPORT\n").unwrap();
+    let ask = |m: &mut ModernMcp, responses: Value| -> Value {
+        let mut params = json!({"name": "get_report", "arguments": {"sections": ["summary"]}});
+        if !responses.is_null() {
+            params["inputResponses"] = responses;
+        }
+        let call = m.send_modern("tools/call", params);
+        m.wait_reply(call, LIMIT)
+    };
+
+    let round1 = ask(&mut m, Value::Null);
+    assert_eq!(round1["result"]["resultType"], "input_required", "round 1 asks for the circuit: {round1}");
+    assert_eq!(input_request_keys(&round1), vec!["path".to_string()]);
+    // a premature retry answering the later key: nothing acts on it and the needed question is asked again
+    let premature = ask(&mut m, json!({"overwrite": {"action": "accept", "content": {"confirm": true}}}));
+    assert_eq!(premature["result"]["resultType"], "input_required", "the unasked key did not answer the path question: {premature}");
+    assert_eq!(input_request_keys(&premature), vec!["path".to_string()]);
+    assert_eq!(std::fs::read_to_string(&report).unwrap(), "OLD REPORT\n", "the premature answer wrote nothing");
+    // the path answer opens the circuit and the call reaches the overwrite question
+    let round2 = ask(&mut m, json!({"path": {"action": "accept", "content": {"path": path.clone()}}}));
+    assert_eq!(round2["result"]["resultType"], "input_required", "round 2 asks for the overwrite: {round2}");
+    assert_eq!(input_request_keys(&round2), vec!["overwrite".to_string()], "the keys are stable across rounds: {round2}");
+    let entry = &round2["result"]["inputRequests"]["overwrite"];
+    assert_eq!(entry["method"], "elicitation/create");
+    assert_eq!(entry["params"]["mode"], "form", "the overwrite question carries mode too: {entry}");
+    assert_eq!(entry["params"]["requestedSchema"], confirm_schema());
+    assert_eq!(entry["params"]["message"], json!(overwrite_message_for(&shown)));
+    let g = ok_data(&m.call_modern("get_circuit", json!({})));
+    assert_eq!(g["path"], json!(path.clone()), "the accepted path opened the document before the second question: {g}");
+    assert_eq!(std::fs::read_to_string(&report).unwrap(), "OLD REPORT\n", "the round-2 question wrote nothing");
+    // the last retry carries both answers
+    let round3 = ask(&mut m, json!({
+        "path": {"action": "accept", "content": {"path": path.clone()}},
+        "overwrite": {"action": "accept", "content": {"confirm": true}}
+    }));
+    assert!(round3.get("error").is_none(), "the fully answered call gets its result: {round3}");
+    let data = ok_data(&round3["result"]);
+    assert_eq!(data["out"].as_str().map(|s| s.replace('\\', "/")), Some(shown.replace('\\', "/")), "the report was written where the question said: {data}");
+    assert_ne!(std::fs::read_to_string(&report).unwrap(), "OLD REPORT\n", "the accepted overwrite wrote the report");
+    m.finish();
+}
+
+/// T6. A modern task-augmented call asks before the task exists: round 1 is an `InputRequiredResult` and no task is
+/// created; the retry (same `task` plus `inputResponses`) creates the task and its result is the tool's; a declined
+/// answer is the plain call's `isError` result and creates no task.
+#[test]
+fn t6_a_modern_task_call_asks_before_the_task_exists() {
+    let mut m = ModernMcp::start("t6");
+    let path = m.circuit();
+    let ask_call = |m: &mut ModernMcp, responses: Value| -> Value {
+        let mut params = json!({"name": "simulate", "arguments": {"analysis": "op"}, "task": {"ttl": 60000}});
+        if !responses.is_null() {
+            params["inputResponses"] = responses;
+        }
+        let call = m.send_modern("tools/call", params);
+        m.wait_reply(call, LIMIT)
+    };
+
+    let round1 = ask_call(&mut m, Value::Null);
+    assert_eq!(round1["result"]["resultType"], "input_required", "the task call asks first: {round1}");
+    assert!(round1["result"].get("task").is_none(), "the asking round creates no task: {round1}");
+    m.drain(Duration::from_millis(500));
+    assert!(m.statuses.is_empty(), "no task was announced by the asking round: {:?}", m.statuses);
+
+    // a declined answer on a task call is the plain call's isError result and creates no task (nothing is open yet,
+    // so the circuit question is still the one asked)
+    let declined = ask_call(&mut m, json!({"path": {"action": "decline"}}));
+    assert!(declined.get("error").is_none(), "a declined task question is a tool result: {declined}");
+    assert!(declined["result"].get("task").is_none(), "a refused question creates no task: {declined}");
+    check_refusal(&error_text(&declined["result"]), &["declined", "nothing ran"]);
+    m.drain(Duration::from_millis(300));
+    assert!(m.statuses.is_empty(), "a refused question announced no task: {:?}", m.statuses);
+
+    let retry = ask_call(&mut m, json!({"path": {"action": "accept", "content": {"path": path.clone()}}}));
+    assert!(retry.get("error").is_none(), "the answered task call is accepted: {retry}");
+    let task = retry["result"]["task"].clone();
+    let id = task["taskId"].as_str().unwrap_or_else(|| panic!("the answered retry creates the task: {retry}")).to_string();
+    let deadline = Instant::now() + LIMIT;
+    loop {
+        let got = m.rpc_modern("tasks/get", json!({"taskId": id}));
+        assert!(got.get("error").is_none(), "tasks/get answers: {got}");
+        let status = got["result"]["task"]["status"].as_str().unwrap_or("").to_string();
+        if status == "completed" {
+            break;
+        }
+        assert_eq!(status, "working", "a task goes working -> completed: {got}");
+        assert!(Instant::now() < deadline, "the task did not complete within {LIMIT:?}: {got}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let res = m.rpc_modern("tasks/result", json!({"taskId": id}));
+    assert!(res.get("error").is_none(), "tasks/result answers: {res}");
+    let data = ok_data(&res["result"]);
+    let vout = data["nodeVoltages"]["V(OUT)"].as_f64().unwrap_or_else(|| panic!("the task ran the accepted circuit: {data}"));
+    assert!((vout - 5.0).abs() < 1e-6, "the task's V(OUT) is 5 V: {data}");
+    m.drain(Duration::from_millis(300));
+    assert!(!m.statuses.is_empty(), "the accepted task was announced: {:?}", m.statuses);
+    assert!(m.statuses.iter().all(|s| s["taskId"] == json!(id)), "only the accepted task was announced: {:?}", m.statuses);
+    m.finish();
+}
+
+/// T7. A modern client whose THIS request declares no form-mode elicitation is never asked: `-32021`
+/// MISSING_REQUIRED_CLIENT_CAPABILITY with `data.requiredCapabilities.elicitation`, no `InputRequiredResult` and no
+/// request. An `initialize` declaration (the old era) does not count, and a url-only declaration does not count.
+#[test]
+fn t7_a_modern_client_without_the_per_request_capability_gets_32021() {
+    let mut m = ModernMcp::start_with("t7", json!({}));
+    // the old handshake declares the capability: the modern request must not use it
+    let init_id = m.send("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {"elicitation": {}}, "clientInfo": {"name": "t7", "version": "0"}}));
+    let init = m.wait_reply(init_id, LIMIT);
+    assert_eq!(init["result"]["protocolVersion"], "2025-06-18", "the old handshake works: {init}");
+
+    let call = m.send_modern_with(json!({}), "tools/call", json!({"name": "simulate", "arguments": {"analysis": "op"}}));
+    let reply = m.wait_reply(call, LIMIT);
+    let e = reply.get("error").unwrap_or_else(|| panic!("-32021, not a result: {reply}"));
+    assert_eq!(e["code"], -32021, "MISSING_REQUIRED_CLIENT_CAPABILITY: {reply}");
+    assert_eq!(e["data"]["requiredCapabilities"]["elicitation"], json!({}), "data names the capability the request needs: {reply}");
+    assert!(
+        e["message"].as_str().unwrap_or("").contains("elicitation capability"),
+        "the message says the server requires the elicitation capability: {reply}"
+    );
+    assert!(reply["error"].get("inputRequests").is_none() && reply["error"].get("resultType").is_none(), "not an InputRequiredResult: {reply}");
+
+    let call = m.send_modern_with(json!({"elicitation": {"url": {}}}), "tools/call", json!({"name": "simulate", "arguments": {"analysis": "op"}}));
+    let reply = m.wait_reply(call, LIMIT);
+    assert_eq!(reply["error"]["code"], -32021, "a url-only declaration is not form mode: {reply}");
+    m.drain(NO_ASK_WAIT);
+    assert!(m.asks.is_empty(), "a client without the capability is never asked: {:?}", m.asks);
+    m.finish();
+}
+
+/// T8. `initialize` never echoes a version the server does not serve: `2026-07-28` is negotiated down to
+/// `2025-06-18` with the old-era capabilities (the design's recommended answer, not -32022), while the revisions the
+/// old path serves still echo.
+#[test]
+fn t8_initialize_never_echoes_a_version_above_the_protocol() {
+    let mut m = ModernMcp::start("t8");
+    let ask = |m: &mut ModernMcp, pv: &str| -> Value {
+        let id = m.send("initialize", json!({"protocolVersion": pv, "capabilities": {"elicitation": {}}, "clientInfo": {"name": "t8", "version": "0"}}));
+        m.wait_reply(id, LIMIT)
+    };
+    let future = ask(&mut m, MODERN_ERA);
+    assert!(future.get("error").is_none(), "a handshake is negotiated, not refused: {future}");
+    assert_eq!(future["result"]["protocolVersion"], "2025-06-18", "the server never claims a version it does not serve: {future}");
+    assert_eq!(future["result"]["capabilities"]["tools"], json!({"listChanged": false}), "the negotiated-down era's capabilities: {future}");
+    assert!(future["result"].get("resultType").is_none(), "the old era's handshake result carries no resultType: {future}");
+    assert_eq!(ask(&mut m, "2025-06-18")["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(ask(&mut m, "2025-03-26")["result"]["protocolVersion"], "2025-03-26");
+    assert_eq!(ask(&mut m, "2024-11-05")["result"]["protocolVersion"], "2024-11-05");
+    assert_eq!(ask(&mut m, "2099-01-01")["result"]["protocolVersion"], "2025-06-18", "a future version is negotiated down too");
+    m.finish();
+}
+
+/// T9. Answers the server did not ask for can never act: `inputResponses` on a call that needs no input is ignored, a
+/// non-object `inputResponses` (or a non-object answer) is `-32602`, a key the server never asked is ignored (the
+/// needed question is asked again), and an old-era call carrying `inputResponses` still gets the plain request.
+#[test]
+fn t9_stray_answers_are_ignored_or_refused() {
+    let mut m = ModernMcp::start("t9");
+    // (first, before anything touches the document) an answer keyed for a question the server does not ask: ignored,
+    // and the question the attempt actually needs is asked again
+    let call = m.send_modern(
+        "tools/call",
+        json!({"name": "simulate", "arguments": {"analysis": "op"},
+               "inputResponses": {"other": {"action": "accept", "content": {"path": "nope.bsc"}}}}),
+    );
+    let reply = m.wait_reply(call, LIMIT);
+    assert_eq!(reply["result"]["resultType"], "input_required", "the unasked key did not answer the question: {reply}");
+    assert_eq!(input_request_keys(&reply), vec!["path".to_string()], "the needed `path` question is asked again: {reply}");
+    let g = ok_data(&m.call_modern("get_circuit", json!({})));
+    assert!(g["path"].is_null(), "nothing was opened by the stray answer: {g}");
+    // a stray `inputResponses` on a call that needs no input is ignored
+    let gc = m.rpc_modern(
+        "tools/call",
+        json!({"name": "get_circuit", "arguments": {},
+               "inputResponses": {"path": {"action": "accept", "content": {"path": "nope.bsc"}}}}),
+    );
+    assert!(gc.get("error").is_none(), "the call runs: {gc}");
+    assert_ne!(gc["result"]["isError"], true, "the stray answer is ignored, not an error: {gc}");
+    let bad = m.rpc_modern("tools/call", json!({"name": "get_circuit", "arguments": {}, "inputResponses": [1]}));
+    assert_eq!(bad["error"]["code"], -32602, "a non-object inputResponses is invalid params: {bad}");
+    let bad = m.rpc_modern("tools/call", json!({"name": "get_circuit", "arguments": {}, "inputResponses": {"path": "accept"}}));
+    assert_eq!(bad["error"]["code"], -32602, "an answer that is not an object is invalid params: {bad}");
+    m.finish();
+
+    // the old era ignores the member: the plain request still arrives and is answered by its id
+    let mut old = Mcp::start("t9-old", elicitation());
+    let path = old.circuit();
+    let call = old.send(
+        "tools/call",
+        json!({"name": "simulate", "arguments": {"analysis": "op"},
+               "inputResponses": {"path": {"action": "accept", "content": {"path": path.clone()}}}}),
+    );
+    let ask = old.expect_ask(call, ASK_WAIT);
+    check_ask(&ask, "simulate");
+    assert!(ask["params"].get("mode").is_none(), "the old era question is unchanged: {ask}");
+    old.answer("accept", Some(json!({"path": path})));
+    let reply = old.wait_reply(call, LIMIT);
+    assert!(reply.get("error").is_none(), "the old era still answers by id: {reply}");
+    assert!(reply["result"].get("resultType").is_none(), "the old era result is unchanged: {reply}");
+    assert_eq!(ok_data(&reply["result"])["analysis"], "op", "the old era ran the accepted file");
+    old.finish();
+}
+
+/// T10. A modern task-augmented call from a client without the per-request capability is `-32021` like a plain one
+/// (the reviewer's 02:19 change 2 supersedes the design's "note in the task's stored result" for this era; the old era
+/// keeps that note, case 21 `a_task_without_elicitation_carries_the_note`), and no task is created.
+#[test]
+fn t10_a_modern_task_call_without_the_capability_is_32021_and_creates_no_task() {
+    let mut m = ModernMcp::start_with("t10", json!({}));
+    let call = m.send_modern("tools/call", json!({"name": "simulate", "arguments": {"analysis": "op"}, "task": {"ttl": 60000}}));
+    let reply = m.wait_reply(call, LIMIT);
+    assert_eq!(reply["error"]["code"], -32021, "no capability, no task: -32021: {reply}");
+    assert_eq!(reply["error"]["data"]["requiredCapabilities"]["elicitation"], json!({}));
+    m.drain(Duration::from_millis(400));
+    assert!(m.statuses.is_empty(), "no task was created or announced: {:?}", m.statuses);
+    assert!(m.asks.is_empty(), "no question and no bare request was sent: {:?}", m.asks);
+    m.finish();
+}
