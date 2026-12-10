@@ -8,7 +8,7 @@
       "lane": "cargo",
       "parse": "cargo",
       "est_s": 120,
-      "doc": "The THD closed forms and engine fixtures (crates/bs-engine/tests/it/four_thd.rs): the polynomial x+ax^2+bx^3 to 1e-9, the hard-clipped sine's Fourier series at r=0.5/0.9, the linear RC below -120 dB, the 1/5/50-period lock, the linear op-amp follower below -100 dB, the behavioural polynomial to 1e-4, the overdrive example at ngspice's 26.92 %, and percent as the default unit. The dB-unit and THD+N-bandwidth tests in the same module are the two remaining measurements' failing-first contract."
+      "doc": "The THD closed forms and engine fixtures (crates/bs-engine/tests/it/four_thd.rs): the polynomial x+ax^2+bx^3 to 1e-9, the hard-clipped sine's Fourier series at r=0.5/0.9, the linear RC below -120 dB, the 1/5/50-period lock, the linear op-amp follower below -100 dB, the behavioural polynomial to 1e-4, the overdrive example at ngspice's 26.92 %, percent as the default unit, the dB unit with its limit, and the THD+N band that leaves a 30 kHz tone out."
     },
     {
       "id": "four-thd-report",
@@ -18,18 +18,48 @@
       "lane": "cargo",
       "parse": "cargo",
       "est_s": 180,
-      "doc": "The report side (crates/bs-verify/tests/report_thd.rs): the report's THD row equals the measurement on the same run, the amplitude Step is monotonic and matches the polynomial's closed form per value, and a frequency step sizing each run and deriving f0 - the failing-first test for that sizing."
+      "doc": "The report side (crates/bs-verify/tests/report_thd.rs): the report's THD row equals the measurement on the same run, the amplitude Step is monotonic and matches the polynomial's closed form per value, and a frequency Step sizes every run and derives its own f0."
+    },
+    {
+      "id": "four-thd-backend",
+      "tier": "weekly",
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-engine", "--lib", "--", "measure::tests"],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "parse": "cargo",
+      "est_s": 240,
+      "doc": "The THD/THD+N measurement contract (crates/bs-engine/src/measure.rs tests): the closed forms on the core's grid, percent as the default unit and dB as the opt-in one with dB limits and the -200 dB floor, the THD+N band (bw, high_pass, and a bad band as a note instead of a silent full band), harmonics 1 to 50 (49 needing the finer step bound, 51 refused), the periods/settle/fund validation, the 20-sample step guard and its message, the grade and harmonic-table detail, and the 5,000,000-point auto-sizing cap with the step that fits."
+    },
+    {
+      "id": "four-thd-core",
+      "tier": "weekly",
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-engine", "--lib", "--", "four::tests"],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "parse": "cargo",
+      "est_s": 240,
+      "doc": "The .four core shared with the THD measurements (crates/bs-engine/src/four.rs tests): the plan's stop and maximum step, the grid range and the grid times periods cap, the 5,000,000-point run cap refused before the transient with the step that fits, and the signal names V(OUT), V(OUT,REF), I(R1) and a bare net."
+    },
+    {
+      "id": "four-thd-report-line",
+      "tier": "weekly",
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-verify", "--lib", "--", "thd"],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "parse": "cargo",
+      "est_s": 240,
+      "doc": "The report's THD rendering (crates/bs-verify/src/report_sec.rs and report_run.rs tests): the Spectrum section labels its FFT tiles THD (windowed FFT) and THD+N (windowed FFT) and prints the named measurement's own number as Coherent THD (measurement), string-equal to the measurement row; the summary's Distortion tile and the row's grade with the harmonics 1..N and dBc table; a frequency Step keeps the THD flat and sizes each run; a saved transient is sized from the thd definition."
     },
     {
       "id": "four-thd-ngspice",
       "tier": "prerelease",
-      "cmd": ["{bspice}", "verify", "verification/circuits/four_clipped.bsc"],
-      "timeout_s": 300,
-      "lane": "verify",
-      "needs": ["bspice", "ngspice"],
-      "parse": "verify",
-      "est_s": 20,
-      "doc": "The ngspice `.four` comparison next to the verify circuits - a diode-clipped 1 kHz sine's harmonic magnitudes, phases and THD against ngspice's own fourier analysis of the same transient (verification/circuits/four_clipped.bsc + .verify.json)."
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-verify", "--test", "suite", "--", "--nocapture", "four_analysis_against_ngspice"],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "needs": ["ngspice"],
+      "parse": "cargo",
+      "est_s": 120,
+      "doc": "The live .four comparison against ngspice (crates/bs-verify/tests/suite.rs, verification/circuits/four_clipped.bsc + .verify.json): a diode-clipped 1 kHz sine's H1..H9 magnitudes and phases and its THD against ngspice's own fourier routine on the same transient, the nine harmonics and the THD row compared at the suite's tolerances. The test needs the ngspice library; without it it prints a SKIPPED line, and under BS_REQUIRE_ALL=1 (set by every tier run) that skip is a failure, so a missing library can never pass as a green run."
     }
   ]
 }

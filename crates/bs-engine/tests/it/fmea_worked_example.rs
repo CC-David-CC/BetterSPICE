@@ -55,9 +55,18 @@
 //! V(OUT) = 1.65 + 50 * (4.981692403488074e-3 - 0.001) = 1.8490759548793225 V
 //! ```
 //!
-//! The engine's figures match these to the last-bit differences of its correctly rounded `exp`; the checks compare at
-//! 1e-12 relative, and the 60-digit recomputation of the same chain (`agents`-side evidence, not in this file) agrees
-//! with the engine to 1.2e-16 absolute.
+//! The checks compare the engine's figures with these at 1e-12 relative: its `exp` is correctly rounded, so only the
+//! last bits can differ from the decimals above.
+//!
+//! # The CSV (pinned by `the_worked_example_csv_has_the_documented_columns_and_figures`)
+//!
+//! The CSV writer is the one behind the tool's `csv` answer and the command's `--csv`: `part,kind,mode,pins,rateFit,
+//! share,severity,detected,diagnostic,measurement,measurementKind,unit,nominal,value,min,max,pass,delta,deltaPct,
+//! cascade,birnbaum,importanceRank,pFail`. That is 23 columns, counted from 0: `cascade` 19, `birnbaum` 20,
+//! `importanceRank` 21 and `pFail` 22, the last. The example writes 55 lines: its 17 judged fault rows have the three
+//! measurements each and its 4 unsupported rows one line each. `rateFit` is FIT, `share` and `pFail` are fractions
+//! (print 100 x pFail for percent), `deltaPct` is a percent, and the `cascade` cell is the row's `part:mode` chain. At
+//! the 40 C reference the factor is exactly 1 and every rate is the table's reference rate.
 //!
 //! # The ngspice check (`the_fault_transforms_match_ngspice`: it needs ngspice, and without the library it prints a
 //! SKIPPED line - a failure under `BS_REQUIRE_ALL=1`)
@@ -239,6 +248,147 @@ fn the_worked_example_matches_the_hand_calculation() {
     close_rel(op.node_v[c.nets.iter().position(|n| n.name == "N@10,8").expect("node A")], 11.960143460772098, "V(A)");
     close_rel(op.node_v[c.nets.iter().position(|n| n.name == "N@19,4").expect("node B")], 11.95516176836861, "V(B)");
     close_rel(op.node_v[c.nets.iter().position(|n| n.name == "N@18,22").expect("the IC output")], 1.8490759548793225, "V(OUT)");
+}
+
+/// The example's FMEA over its own `sim.failure` block, the run the figure and CSV checks start from.
+fn run_example(c: &Circuit) -> fmea::FmeaReport {
+    let opts = options_from_block(failure_block(c));
+    fmea::run(c, &opts, &measurement_defs(c)).unwrap_or_else(|d| panic!("the worked example's FMEA fails: {d:#?}"))
+}
+
+/// The CSV's documented columns, in order: the last four are the cascade chain, the part's Birnbaum importance, its
+/// rank and the row's own fraction of the mission.
+const CSV_HEADER: &str = "part,kind,mode,pins,rateFit,share,severity,detected,diagnostic,measurement,measurementKind,unit,nominal,value,min,max,pass,delta,deltaPct,cascade,birnbaum,importanceRank,pFail";
+
+/// The fields of one CSV line (RFC 4180: a field holding a comma or a quote is quoted, and a doubled quote is one
+/// quote). A quoted comma is a field content, never a column break.
+fn csv_fields(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut field = String::new();
+    let mut quoted = false;
+    let mut chars = line.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '"' if quoted && chars.peek() == Some(&'"') => {
+                field.push('"');
+                chars.next();
+            }
+            '"' => quoted = !quoted,
+            ',' if !quoted => out.push(std::mem::take(&mut field)),
+            _ => field.push(ch),
+        }
+    }
+    assert!(!quoted, "the CSV line has no closing quote: {line}");
+    out.push(field);
+    out
+}
+
+/// One CSV cell as a number, naming the column and the row in the failure.
+fn csv_number(cell: &str, what: &str) -> f64 {
+    cell.parse::<f64>().unwrap_or_else(|e| panic!("{what}: the cell `{cell}` is not a number: {e}"))
+}
+
+/// The one CSV line of a fault and measurement (`part`, `mode`, the measurement's name).
+fn csv_row<'a>(body: &'a [Vec<String>], part: &str, mode: &str, measurement: &str) -> &'a Vec<String> {
+    body.iter()
+        .find(|f| f[0] == part && f[2] == mode && f[9] == measurement)
+        .unwrap_or_else(|| panic!("no {part} {mode} `{measurement}` line in the CSV"))
+}
+
+#[test]
+fn the_worked_example_csv_has_the_documented_columns_and_figures() {
+    let c = load_example();
+    let report = run_example(&c);
+    let csv = fmea::csv_report(&report);
+    assert!(!csv.contains('\r'), "the CSV is written with LF line ends");
+    let mut lines = csv.lines();
+    assert_eq!(lines.next(), Some(CSV_HEADER), "the documented header, in the documented order");
+    let columns: Vec<&str> = CSV_HEADER.split(',').collect();
+    assert_eq!(columns.len(), 23, "the header has 23 columns");
+    assert_eq!(
+        (columns[19], columns[20], columns[21], columns[22], columns.last().copied()),
+        ("cascade", "birnbaum", "importanceRank", "pFail", Some("pFail")),
+        "counted from 0: cascade is 19, birnbaum 20, importanceRank 21 and pFail 22, the last"
+    );
+    let body: Vec<Vec<String>> = lines.map(csv_fields).collect();
+    assert!(body.iter().all(|f| f.len() == 23), "every line has 23 fields: {:?}", body.iter().find(|f| f.len() != 23));
+    // One line per fault and measurement: the 17 judged rows have the example's three measurements, the 4 unsupported
+    // rows have one line with no measurement.
+    assert_eq!(body.len(), 55, "17 x 3 measured lines and 4 unsupported lines");
+    let mut planned: Vec<(&str, &str, &str)> = body.iter().map(|f| (f[0].as_str(), f[2].as_str(), f[3].as_str())).collect();
+    planned.sort_unstable();
+    planned.dedup();
+    assert_eq!(planned.len(), report.faults_run, "one row per planned fault: {planned:?}");
+
+    // F1 open: the fuse's one counted row, 1 FIT x share 0.5 at 55 C.
+    let f1 = csv_row(&body, "F1", "open", "I load");
+    assert_eq!(f1[3], "", "a fuse row has no pin expansion");
+    assert_eq!(f1[4], "1", "rateFit is the table's 1 FIT");
+    assert_eq!(f1[5], "0.5", "share is a fraction");
+    assert_eq!(f1[6], "2", "the open fuse fails the load current window");
+    assert_eq!(f1[19], "", "nothing burned in this row");
+    close_rel(csv_number(&f1[22], "F1 open pFail"), 7.280423848443629e-05, "F1 open's pFail cell");
+    close_rel(csv_number(&f1[20], "F1 birnbaum"), 0.9989811881646337, "F1's birnbaum cell");
+    assert_eq!(f1[21], "4", "F1 is ranked 4th by Birnbaum importance");
+
+    // The load short is destructive: severity 3 with both shunts in the cascade chain.
+    let rl = csv_row(&body, "RL", "short", "I load");
+    assert_eq!(rl[6], "3");
+    assert_eq!(rl[19], "RS1:open;RS2:open", "the cascade cell is the row's part:mode chain");
+    close_rel(csv_number(&rl[22], "RL short pFail"), 2.9118515273862666e-04, "the load short's row fraction");
+    close_rel(csv_number(&rl[20], "RL birnbaum"), 0.9991994101328251, "RL's birnbaum cell");
+    assert_eq!(rl[21], "3");
+
+    // The pair counts open and short; the 1.5x value drift is severity 1 and writes no pFail.
+    let rs_open = csv_row(&body, "RS1", "open", "I load");
+    assert_eq!(rs_open[6], "2");
+    close_rel(csv_number(&rs_open[22], "RS1 open pFail"), 0.00017180949672401802, "a shunt's open fraction");
+    close_rel(csv_number(&rs_open[20], "RS1 birnbaum"), 0.0001861648444053929, "a shunt's birnbaum cell");
+    assert_eq!(rs_open[21], "6", "a shunt is ranked 6th (RS2 follows it)");
+    let rs_short = csv_row(&body, "RS1", "short", "I load");
+    close_rel(csv_number(&rs_short[22], "RS1 short pFail"), 1.4561271752033811e-05, "a shunt's short fraction");
+    let rs_drift = csv_row(&body, "RS1", "drift", "I load");
+    assert_eq!(rs_drift[6], "1", "a 1.5x leg still passes its own window");
+    assert_eq!(rs_drift[22], "", "a severity-1 row does not count");
+
+    // The IC only senses: severity 0, no pFail, and its rows still carry the part's importance and rank.
+    let u1 = csv_row(&body, "U1", "stuck_hi", "I load");
+    assert_eq!(u1[6], "0");
+    assert_eq!(u1[22], "", "a severity-0 row does not count");
+    close_rel(csv_number(&u1[20], "U1 birnbaum"), 0.9989084580999692, "the IC's birnbaum cell");
+    assert_eq!(u1[21], "5");
+
+    // An unsupported row has one line, no measurement, an empty severity and an empty pFail, and the part's
+    // importance and rank are still filled.
+    let j1 = body.iter().find(|f| f[0] == "J1" && f[2] == "drift").expect("the J1 drift row");
+    assert_eq!(j1[6], "", "unsupported: the severity column is empty");
+    assert_eq!(j1[9], "", "no measurement on an unsupported row");
+    assert_eq!(j1[22], "", "an unsupported row does not count");
+    close_rel(csv_number(&j1[20], "J1 birnbaum"), 0.9992721613815732, "J1's birnbaum cell");
+    assert_eq!(j1[21], "1", "J1 is the top contributor");
+
+    // The pFail cells of the 8 counted rows, three measurements each, are the row's own fraction; the other 13 rows
+    // write no figure.
+    let mut counted: Vec<(&str, &str)> = body.iter().filter(|f| !f[22].is_empty()).map(|f| (f[0].as_str(), f[2].as_str())).collect();
+    counted.dedup();
+    assert_eq!(counted.len(), 8, "8 rows count: 7 severity 2 and the destructive load short");
+    let figures = body.iter().filter(|f| !f[22].is_empty()).count();
+    assert_eq!(figures, 24, "the 8 counted rows x the example's 3 measurements");
+
+    // The documented reference: at 40 C the factor is exactly 1, so every rate is the table's reference rate.
+    let mut reference_opts = options_from_block(failure_block(&c));
+    reference_opts.temperature = Some(40.0);
+    let reference = fmea::run(&c, &reference_opts, &measurement_defs(&c)).expect("the example at the 40 C reference");
+    let p = reference.probability.as_ref().expect("the reference run gives its probability block");
+    assert_eq!(p.reference_c, 40.0, "the table's reference is 40 C");
+    close_rel(p.lambda_fit, 10.06, "the reference rate sum");
+    close_rel(p.p_fail, 0.00065679678577990064, "the reference system figure");
+    close_rel(p.p_fail_series.expect("a structure gives the series comparison"), 0.000880867807971697, "the reference series figure");
+    for part in &p.parts {
+        assert_eq!(part.temperature, 40.0, "{} resolves to the reference", part.part);
+        assert_eq!(part.acceleration_factor, 1.0, "{}: the factor is exactly 1 at 40 C", part.part);
+        assert_eq!(part.lambda_fit, part.lambda_fit_ref, "{}: the reference rate is unchanged at 40 C", part.part);
+    }
 }
 
 /// The faults the exported deck can carry: every single fault of the power path, plus the cascade the load short starts.
