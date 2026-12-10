@@ -1,6 +1,6 @@
 # Submission to KiCad's addon repository (draft, not sent)
 
-Released 10 Dec 2026: https://github.com/arwidcool/BetterSPICE/releases/tag/kicad-plugin-1.0.0 (not marked latest, so the app's update feed stays on the app release). The zip is public at `download_url` (SHA-256 08e687e140cde8d2ee1b29cd605ecb4e7ea5a9db43fd2a1a540899dbd47cd6b2, 12699 bytes). Left: the merge request to KiCad's GitLab, which needs the owner's GitLab account.
+Released 10 Dec 2026: https://github.com/arwidcool/BetterSPICE/releases/tag/kicad-plugin-1.0.0 (not marked latest, so the app's update feed stays on the app release). The zip is public at `download_url` (SHA-256 05d4d6b7a843c1f5c2f894ce1af20da3e75304887a73200e5560486fe48c9f3b, 12654 bytes; the zip's own metadata.json has no download_* field, as the addon repository requires; KiCad's ci/validate-package.py and ci/validate-image.py pass on the entry and the icon). Left: the merge request to KiCad's GitLab, which needs the owner's GitLab account.
 
 ## Where it goes
 

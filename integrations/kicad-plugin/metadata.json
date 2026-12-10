@@ -17,15 +17,23 @@
     "homepage": "https://bspicesim.com",
     "download": "https://bspicesim.com/#download"
   },
-  "tags": ["simulation", "spice", "schematic", "import"],
+  "tags": [
+    "simulation",
+    "spice",
+    "schematic",
+    "import"
+  ],
   "versions": [
     {
       "version": "1.0.0",
       "status": "stable",
       "kicad_version": "9.0",
       "runtime": "ipc",
-      "platforms": ["windows", "macos", "linux"],
-      "download_url": "https://github.com/arwidcool/BetterSPICE/releases/download/kicad-plugin-1.0.0/com.bspicesim.open-in-betterspice-1.0.0.zip"
+      "platforms": [
+        "windows",
+        "macos",
+        "linux"
+      ]
     }
   ]
 }
