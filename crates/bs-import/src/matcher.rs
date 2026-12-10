@@ -313,6 +313,29 @@ fn unit_letter(u: i32) -> String {
     s
 }
 
+/// R25 (Ω) and B (K) of an NTC from its value and text: the vendor code "103F3950" (10 × 10³ Ω, 1 %, B 3950, as in
+/// MF52B 103F3950-100 or CMFB103F3950FANT), else a value such as "10k", and B from "B3950", "B=3950", "B25/50 3950K".
+pub(crate) fn ntc_values(value: &str, all: &str) -> (Option<f64>, Option<f64>) {
+    use std::sync::OnceLock;
+    static CODE: OnceLock<regex::Regex> = OnceLock::new();
+    static B: OnceLock<regex::Regex> = OnceLock::new();
+    let code = CODE.get_or_init(|| regex::Regex::new(r"(?i)(?:^|[^0-9])([0-9]{2})([0-9])[BCDFGJK]([2-6][0-9]{3})(?:[^0-9]|$)").unwrap());
+    let bre = B.get_or_init(|| regex::Regex::new(r"(?i)\bb(?:\s*25\s*/\s*(?:50|85|100))?\s*[=:]?\s*([2-6][0-9]{3})\s*k?\b").unwrap());
+    let ok_b = |b: f64| (2000.0..=6000.0).contains(&b);
+    for t in [value, all] {
+        if let Some(m) = code.captures(t) {
+            let r = m[1].parse::<f64>().unwrap() * 10f64.powi(m[2].parse::<i32>().unwrap());
+            let b = m[3].parse::<f64>().unwrap();
+            if r > 0.0 && ok_b(b) {
+                return (Some(r), Some(b));
+            }
+        }
+    }
+    let r25 = values::parse(value, Kind::Res).filter(|r| *r > 0.0 && *r < 1e8);
+    let beta = [value, all].iter().find_map(|t| bre.captures(t).and_then(|m| m[1].parse::<f64>().ok()).filter(|b| ok_b(*b)));
+    (r25, beta)
+}
+
 fn has_any(hay: &str, needles: &[&str]) -> bool {
     needles.iter().any(|n| hay.contains(n))
 }
@@ -1427,6 +1450,20 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
             return Outcome::Devices(vec![d]);
         }
     }
+    // NTC thermistor (KiCad Device:Thermistor_NTC, vendor parts such as MF52 "103F3950" or "NTC热敏电阻"): the engine's ntc
+    let ntc = has_any(&f.all, &["ntc", "热敏"]) && !has_any(&f.all, &["ptc", "polyfuse", "resettable"]);
+    if ntc && two_pin && (has_any(name, &["thermistor", "ntc"]) || matches!(pre, "R" | "RT" | "TH" | "NTC" | "RTH")) {
+        if let Some(mut d) = roles_dev(c, &idx, TWO, "ntc", None, "NTC thermistor") {
+            let (r25, beta) = ntc_values(&f.value, &f.all);
+            num_param(&mut d.p, "r25", r25);
+            num_param(&mut d.p, "beta", beta);
+            if r25.is_none() || beta.is_none() {
+                d.confidence = 0.7;
+                d.rule.push_str(if r25.is_none() { ", R25 not readable, default 10 kΩ" } else { ", B value not readable, default 3950 K" });
+            }
+            return Outcome::Devices(vec![d]);
+        }
+    }
     if (pre == "C" || lib_is(&["c", "c_small", "c_polarized", "cp", "c_polarized_small", "capacitor"])) && two_pin {
         let pol = is_polarized_cap(f);
         let roles = if pol { [r("a", &["+", "1", "A", "P"], &["1"]), r("b", &["-", "2", "B", "N"], &["2"])] } else { [TWO[0], TWO[1]] };
@@ -2367,4 +2404,22 @@ fn pkg_lookup(f: &Feat, c: &Comp, ty_hint: Option<&str>) -> Option<(Vec<Dev>, bo
     let hit = crate::pinouts::find(&f.s.lib_id, &vals, &fp, units, ty_hint)?;
     let verify = hit.row.verify;
     apply_row(f, c, &hit, ty_hint).map(|d| (d, verify))
+}
+
+#[cfg(test)]
+mod ntc_tests {
+    use super::ntc_values;
+
+    #[test]
+    fn ntc_values_from_vendor_codes_and_plain_values() {
+        // MF52B 103F3950-100: 10 kΩ, 1 %, B 3950 (HPM6280Foc, LCSC C394021)
+        assert_eq!(ntc_values("MF52B 103F3950-100", ""), (Some(10e3), Some(3950.0)));
+        assert_eq!(ntc_values("CMFB103F3950FANT", ""), (Some(10e3), Some(3950.0)));
+        assert_eq!(ntc_values("473J4050", ""), (Some(47e3), Some(4050.0)));
+        assert_eq!(ntc_values("10k", "device:thermistor_ntc 10k b3950"), (Some(10e3), Some(3950.0)));
+        assert_eq!(ntc_values("100k B=4250K", ""), (Some(100e3), Some(4250.0)));
+        assert_eq!(ntc_values("10k", "ntc b25/50 3380k"), (Some(10e3), Some(3380.0)));
+        // no B anywhere: R25 only (the engine's default B applies)
+        assert_eq!(ntc_values("4.7k", "thermistor_ntc"), (Some(4.7e3), None));
+    }
 }
