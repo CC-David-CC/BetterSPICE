@@ -29,7 +29,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   mail:
-    if: github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && !github.event.release.draft)
+    # app releases only (tag betterspice-v...): other releases on the repo, such as kicad-plugin-1.0.0, mail nobody
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && !github.event.release.draft && startsWith(github.event.release.tag_name, 'betterspice-v'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # Read the repo only; the token above is not given more. The secrets are in the env of the one step that sends the mail.

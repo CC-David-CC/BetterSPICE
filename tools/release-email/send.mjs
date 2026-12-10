@@ -48,6 +48,8 @@ function versionFromInputs() {
     if (ev.release) {
       if (ev.release.draft || ev.release.prerelease) { log('draft or pre-release: nothing to send'); process.exit(0); }
       v = ev.release.tag_name || '';
+      // only app releases are mailed: another release on the repo (kicad-plugin-1.0.0) is not a version of the app
+      if (!v.startsWith(TAG_PREFIX)) { log(`${v}: not an app release (${TAG_PREFIX}...), nothing to send`); process.exit(0); }
     }
   }
   v = v.trim().replace(new RegExp('^' + TAG_PREFIX), '').replace(/^v/, '');
