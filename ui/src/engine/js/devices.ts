@@ -192,6 +192,10 @@ export abstract class Dev {
   event(_c: Ctx): boolean { return false; }
   /** Set by accept() when a discrete state changed (Rust accept returning true): the engine restarts the integration. */
   changed = false;
+  /** Set by accept() with changed when the change leaves the analog solution and its slope continuous (engine.rs
+   *  AcceptCtx::smooth: a digital output transition is an Edge ramp, and a pushed or cancelled delay-queue entry only
+   *  changes when the output will move next): the engine keeps its integration order and step history across it. */
+  smooth = false;
   /** accept() at the DC operating point (Rust AcceptCtx dc: true): no clock edges, no heating. */
   dcAccept(c: Ctx) { this.accept(c); }
   /** The next corner of this part's waveform after t (Rust Device::next_breakpoint): a step ends exactly there. */
@@ -3799,7 +3803,9 @@ class Gate extends Dev {
     }
     const eps = 1e-15 + t * 1e-13;
     while (this.q.length && this.q[0][0] <= t + eps) { const [, o, e] = this.q.shift()!; ch = this.apply(t, o, e, false) || ch; }
-    if (ch) this.changed = true;
+    // digital.rs Chip's accept: an output transition is an Edge ramp (go), C1 continuous, and a pushed delay-queue entry
+    // only says when the output will move: engine.rs treats every such change as smooth and keeps the step history
+    if (ch) { this.changed = true; this.smooth = true; }
   }
   save() { return { lv: this.lv, o: this.outNow, e: this.oeNow, q: this.q.map(x => x.slice()) }; }
   restore(s: any) { if (s && typeof s.lv === 'number') { this.lv = s.lv; this.apply(0, s.o, s.e, true); this.q = (s.q ?? []).map((x: number[]) => x.slice()); } }

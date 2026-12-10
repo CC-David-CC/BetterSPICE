@@ -364,8 +364,10 @@ export class JsEngine implements LiveEngine {
     };
     if (!this.dcRetry(diags)) return fail();
     const disc = this.devs.filter(d => DISCRETE.has(d.part.type));
-    // a ctrl script's state holds Rhai i64s (bigints): written as text with a mark
-    const sig = () => JSON.stringify(disc.map(d => d.save()), (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
+    // a ctrl script's state holds Rhai i64s (bigints): written as text with a mark. engine.rs's cycle signature is the
+    // devices' numeric save; a ctrl keeps its state through take_state/give_state, its save is empty, so it is no state of
+    // the DC point here either (and a circuit whose discrete parts are all ctrl has no state set to compare).
+    const sig = () => JSON.stringify(disc.map(d => (d.part.type === 'ctrl' ? null : d.save())), (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
     const seen = [sig()];
     for (let round = 0; round < 20 && disc.length; round++) {
       const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t: this.t, dt: OP_DT, trap: false, dc: true, ms: this._dt };
@@ -384,7 +386,7 @@ export class JsEngine implements LiveEngine {
       // engine.rs op_from: a cycle is a set of states seen before, and parts that keep no state (a gate driver, whose save is
       // empty) give no set to see: the rounds go on while a part changes (a gatedrv's first DC accept takes its inputs and
       // UVLO and reports a change, the next one none; its null save read as the same set at once gave W_DC_CYCLE, WASM none)
-      const stateless = disc.every(d => { const s = d.save(); return s === null || s === undefined || (Array.isArray(s) && s.length === 0); });
+      const stateless = disc.every(d => { const s = d.save(); return d.part.type === 'ctrl' || s === null || s === undefined || (Array.isArray(s) && s.length === 0); });
       if (!stateless && seen.includes(now)) {
         // as engine.rs op_from (HX4-9): the point is the solution of the states before this accept, so the parts go back to
         // them; their pin currents and the transient's start then agree with the node voltages, and JS starts where WASM does
@@ -1136,6 +1138,7 @@ export class JsEngine implements LiveEngine {
     for (let k = 0; k < this.devs.length; k++) {
       const d = this.devs[k];
       if (op && (OP_HOLD.has(d.part.type) || DISCRETE.has(d.part.type))) continue;
+      d.smooth = false;
       if (op && OP_NO_EDGE.has(d.part.type)) {
         // the clock level is taken, no edge acted on: the stored bit and the outputs stay
         const s = d.save(); d.accept(c); d.restore({ ...s, lastClk: (d.save() as { lastClk: boolean }).lastClk });
@@ -1317,8 +1320,8 @@ export class JsEngine implements LiveEngine {
     this.times = [this.t, this.times[0], this.times[1], this.times[2]];
     this.npts++;
     this.steps++;
-    let changed = false;
-    for (const d of this.devs) if (d.changed) { d.changed = false; changed = true; }
+    let hard = false;
+    for (const d of this.devs) if (d.changed) { d.changed = false; if (!d.smooth) hard = true; }
     this.order1 = nextOrder1;
     if (hitBp) {
       // first point after a breakpoint: order 1, delta limited (dctran.c 580)
@@ -1326,9 +1329,10 @@ export class JsEngine implements LiveEngine {
       const nb = this.nextBp(), gap = isFinite(nb) ? nb - this.t : Infinity;
       hn = Math.min(hn, 0.1 * Math.min(this.saveDelta, gap));
     }
-    if (changed) {
+    if (hard) {
       // a part changed a discrete state: restart integration without history across it, from max(h, EVENT_TOL), at most a
-      // tenth of the way to the next breakpoint, at least EVENT_TOL (or the gap)
+      // tenth of the way to the next breakpoint, at least EVENT_TOL (or the gap). A change a part reports as smooth (an
+      // Edge ramp: continuous in value and slope) keeps the order and step history, as engine.rs AcceptCtx::smooth does.
       this.order1 = true;
       this.npts = 0;
       hn = Math.min(hn, Math.max(h, EVENT_TOL));
