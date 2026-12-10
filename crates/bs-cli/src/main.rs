@@ -119,6 +119,14 @@ USAGE
                                              designator, value and part numbers; its pins, the wires and the net
                                              labels where the .bsc has them; each sheet instance becomes a page.
                                              Open it in EasyEDA Pro (File > Open) and continue to the PCB
+  bspice export-kicad <file.bsc> -o x.kicad_sch
+                                             KiCad schematic and its .kicad_pro project: every part as a KiCad
+                                             standard library symbol where one maps (resistor, capacitor, diode,
+                                             transistor ...), else a generated symbol with numbered pins; the
+                                             nets are net labels on every pin and ground symbols. A sheet
+                                             instance's designator becomes S1_R3 (a KiCad reference has no
+                                             '/'); one that does not end in a digit gets 1 (RIN -> RIN1), so
+                                             KiCad's annotator is not needed on the file
   bspice parts list [dir] | show <file.bspart|name> | validate <file.bspart|dir>... | new --template <kind> [-o file]
                                              | quick <kind> key=value ... | quick defaults <type> [variant]
   bspice models <subcommand>                 vendor SPICE model pipeline (bspice models help): import a maker's model
@@ -210,6 +218,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "parts" => &["query", "q", "template", "t", "kind", "o", "out"],
         "bom" => &["format", "out", "o"],
         "export-easyeda" => &["out", "o"],
+        "export-kicad" => &["out", "o"],
         "import" => &["schematic", "s", "out", "o", "report", "r", "no-supplies", "flat", "quiet", "q"],
         "models" => &["kind", "k", "limit", "n", "jobs", "j", "force", "retry-broken", "mpn", "only", "catalog", "timeout", "models-only", "changed", "stamp-fp", "progress", "out", "o", "show", "ids", "md", "retry-encrypted", "pspice-only", "pspice-jobs", "pspice-chunk", "pspice-quick", "pspice-upgrade", "family", "cache", "lines", "merge", "model", "name", "place", "at", "id", "save", "replace", "quiet", "q"],
         "serve" => &["port", "p"],
@@ -380,7 +389,7 @@ fn main() -> ExitCode {
     }
     // a second file (`bspice op a.bsc b.bsc`) was silently ignored
     let max_pos = match cmd.as_str() {
-        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "sens" | "four" | "derate" | "render" | "export-spice" | "export-easyeda" | "export-faust" | "ngspice" | "report" | "verify" | "test" | "bom" => Some(1),
+        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "sens" | "four" | "derate" | "render" | "export-spice" | "export-easyeda" | "export-faust" | "export-kicad" | "ngspice" | "report" | "verify" | "test" | "bom" => Some(1),
         "verify-status" | "verify-vendor" | "verify-approx" | "mcp" | "serve" | "help" | "version" | "--version" => Some(0),
         _ => None, // validate takes several targets; tline-calc takes key=value words; parts / import / models parse their own
     };
@@ -431,6 +440,7 @@ fn main() -> ExitCode {
         "tline-calc" => cmd_tline_calc(&args),
         "parts" => bs_cli::parts_cmd::run(&args.pos, &args.opts),
         "bom" => cmd_bom(&args),
+        "export-kicad" => cmd_export_kicad(&args),
         "import" => import_cmd::run(&args.pos, &args.opts, &args.flags),
         "models" => bs_cli::models_cmd::run(&args.pos, &args.opts, &args.flags),
         "mcp" => bs_cli::mcp::run_stdio(),
@@ -1118,6 +1128,46 @@ fn cmd_export_easyeda(args: &Args) -> ExitCode {
         }
     }
     eprintln!("wrote {out}");
+    ExitCode::SUCCESS
+}
+
+/// `bspice export-kicad <file.bsc> -o x.kicad_sch`: the circuit as a KiCad schematic plus its `.kicad_pro` project
+/// (bs_cli::kicad_export). Two files are written, so `-o` is required and names the schematic; the project goes next
+/// to it with the same base name (the pair KiCad expects). An output that is the circuit itself is refused, and a
+/// sheet file that cannot be read is an error: an incomplete schematic is never written. The JSON on stdout says what
+/// was drawn and which parts were not (with the reason).
+fn cmd_export_kicad(args: &Args) -> ExitCode {
+    let Some(file) = args.pos.first() else { return usage_err("export-kicad needs a .bsc file") };
+    let Some(out) = args.opt(&["o", "out"]) else {
+        return usage_err("export-kicad needs -o <name>.kicad_sch: it writes the schematic and a .kicad_pro next to it");
+    };
+    if !out.to_ascii_lowercase().ends_with(".kicad_sch") {
+        return usage_err(&format!("-o {out} is not a .kicad_sch name: the schematic must end in .kicad_sch (the project is written next to it, with .kicad_pro)"));
+    }
+    if let Some(e) = refuse_overwrite(file, out) {
+        return e;
+    }
+    let pro = format!("{}.kicad_pro", &out[..out.len() - ".kicad_sch".len()]);
+    if let Some(e) = refuse_overwrite(file, &pro) {
+        return e;
+    }
+    // the project name in the file is the output file's base name, as KiCad matches the pair by name
+    let project = Path::new(out).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let x = match bs_cli::kicad_export::from_path(Path::new(file), &project) {
+        Ok(x) => x,
+        Err(d) => {
+            print_diags(Some(file), &d);
+            return ExitCode::from(1);
+        }
+    };
+    for (path, text) in [(out, &x.sch), (pro.as_str(), &x.pro)] {
+        if let Err(e) = bs_cli::fsx::write_text(Path::new(path), text) {
+            print_diags(Some(file), &[DiagJson::error("E_FILE", e, "Check the folder exists and is writable.")]);
+            return ExitCode::from(1);
+        }
+    }
+    eprintln!("wrote {out} and {pro}");
+    println!("{}", serde_json::to_string_pretty(&x.summary(file, out, &pro)).unwrap_or_default());
     ExitCode::SUCCESS
 }
 
@@ -1932,5 +1982,20 @@ mod tests {
         assert_eq!(valueless_option("export-easyeda", &a), None);
         assert_eq!(valueless_option("export-easyeda", &args("export-easyeda", &["f.bsc", "--out"])).as_deref(), Some("--out"));
         assert_eq!(unknown_option("export-easyeda", &args("export-easyeda", &["f.bsc", "--hier"])).as_deref(), Some("--hier"));
+    }
+
+    #[test]
+    fn export_kicad_is_a_command_with_its_options() {
+        let a = args("export-kicad", &["f.bsc", "-o", "x.kicad_sch"]);
+        assert_eq!(a.pos, vec!["f.bsc".to_string()]);
+        assert_eq!(a.opt(&["o", "out"]), Some("x.kicad_sch"));
+        assert_eq!(unknown_option("export-kicad", &a), None);
+        assert_eq!(valueless_option("export-kicad", &a), None);
+        let long = args("export-kicad", &["f.bsc", "--out", "x.kicad_sch"]);
+        assert_eq!(long.opt(&["o", "out"]), Some("x.kicad_sch"));
+        assert_eq!(unknown_option("export-kicad", &args("export-kicad", &["f.bsc", "--hier"])).as_deref(), Some("--hier"));
+        // the command has its own usage block, so `--help` shows it rather than the global text
+        let usage = usage_of("export-kicad").unwrap();
+        assert!(usage.contains("bspice export-kicad <file.bsc> -o x.kicad_sch"), "{usage}");
     }
 }

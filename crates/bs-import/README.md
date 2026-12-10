@@ -4,6 +4,8 @@
 
 The EasyEDA Pro V3 (`.epro2`) reader is also the reference for the writer `bspice export-easyeda` (`crates/bs-cli/src/export_easyeda.rs`): the exported project is read back with `read_ir` and compared with the circuit's netlist on every example (`crates/bs-cli/tests/export_easyeda.rs`), and the full `bspice import` round trip is compared too. That round trip drops a part whose type `data/symbols.json` knows only at the editor's default pin count (the parameter-driven `mcu`, `ctrl`, `fsm`, `dac`, `tff` and similar kinds); the export names those parts, and their type, variant, parameters and connections are intact in the `.epro2`.
 
+`kicad.rs` is also the reference for the KiCad writer on the way out (`bspice export-kicad`, `crates/bs-cli/src/kicad_export.rs`): the writer's file version, symbol placement and pin transform are the ones this reader reads, so an exported schematic read back with KiCad's own `kicad-cli sch export netlist` must give the circuit's netlist. The writer's symbols are embedded copies with the library's pin numbers and positions; the reader's geometry and transform need nothing new for them, and a re-export through `kicad-cli` gives the circuit's netlist with 0 differences. The full `bspice import` round trip also keeps the connectivity and values (0 differences), but it boxes a part drawn with a `Simulation_SPICE` symbol and loses its source type (`Simulation_SPICE:VSIN` on `examples/op-amp-circuits/inverting-amplifier.bsc`), so a re-export draws that part as a generated symbol.
+
 ## Files
 
 | File | What it does |

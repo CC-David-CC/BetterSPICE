@@ -10,6 +10,7 @@ pub mod examples;
 pub mod export_easyeda;
 pub mod fsx;
 pub mod hub;
+pub mod kicad_export;
 pub mod mcp;
 pub mod mcp_skills;
 pub mod ngloop;

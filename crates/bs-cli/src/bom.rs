@@ -318,7 +318,7 @@ pub fn from_path(path: &Path) -> Result<Bom, Vec<DiagJson>> {
 
 /// Resolve the sheet `file`s and flatten the hierarchy; a sheet that cannot be read is an error (the BOM would be
 /// incomplete), never a silent skip.
-fn flatten(mut file: bs_engine::BscFile, base: &Path) -> Result<bs_engine::BscFile, Vec<DiagJson>> {
+pub(crate) fn flatten(mut file: bs_engine::BscFile, base: &Path) -> Result<bs_engine::BscFile, Vec<DiagJson>> {
     let mut d = bs_engine::hier::resolve_sheet_files(&mut file, base, 0);
     if bs_engine::diag::has_errors(&d) {
         return Err(conv(d));
@@ -334,7 +334,7 @@ fn flatten(mut file: bs_engine::BscFile, base: &Path) -> Result<bs_engine::BscFi
     Ok(flat)
 }
 
-fn conv(d: Vec<bs_engine::Diag>) -> Vec<DiagJson> {
+pub(crate) fn conv(d: Vec<bs_engine::Diag>) -> Vec<DiagJson> {
     d.into_iter().map(diag_json).collect()
 }
 
@@ -505,7 +505,7 @@ fn eng(v: f64, unit: &str) -> String {
 }
 
 /// The value a part is ordered by, with its unit (module docs).
-fn value_of(kind: &str, variant: &str, p: &Map<String, Value>) -> String {
+pub(crate) fn value_of(kind: &str, variant: &str, p: &Map<String, Value>) -> String {
     match kind {
         "res" => eng(num(kind, p, "r", 1000.0), "Ω"),
         "pot" => eng(num(kind, p, "r", 10000.0), "Ω"),

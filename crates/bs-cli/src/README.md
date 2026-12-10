@@ -12,9 +12,11 @@
 | `diag.rs` | Diagnostics as JSON in the shape of `bs_engine::Diag`. |
 | `drawing.rs` | The drawing-quality gate for agents: library symbols, wires instead of label ties, no shorts. |
 | `examples.rs` | Finds and lists the example circuits. |
+| `export_easyeda.rs` | `bspice export-easyeda`: writes the circuit as an EasyEDA Pro V3 project (one component per part with its designator, value, part numbers and pins at the circuit's points, the wires and net ports, one page per sheet instance, the `BS.*` attributes a re-import needs); the reader in `bs-import` is its reference. |
 | `fsx.rs` | Text file reading and writing with clear errors, shared by the CLI, MCP and the app. |
 | `hub.rs` | The agent control API core (JSON-RPC 2.0 over a local WebSocket), shared by the app and the relay. |
 | `import_cmd.rs` | `bspice import`: schematics and netlists to `.bsc` with an import report. |
+| `kicad_export.rs` | `bspice export-kicad`: writes the circuit as a KiCad 9/10 schematic and its `.kicad_pro` project (one symbol per part, a stub and net label on every pin, ground symbols, the symbol map, the designator/reference mapping and the row layout), and compares the file with the netlist KiCad's own `kicad-cli` writes for it (`Exported::compare`). |
 | `lib.rs` | Library root: the shared modules. |
 | `main.rs` | The `bspice` program: argument parsing and command dispatch. |
 | `mcp.rs` | `bspice mcp`: the MCP server over stdio, with the tool list, the dispatch, file uploads (`content`/`base64` + `name` decoded into a private temp directory with a 20 MiB cap, the plain-name and extension rules), the task support (`params.task`, `tasks/get`, `tasks/result`, `tasks/cancel`: one worker thread per task, a shared stdout writer, ttl and concurrency limits) and MCP elicitation in both deliveries (the old eras' stdin reader thread and pending-request map, the client capability, `Session::elicit`, and the missing-circuit / overwrite / app-edit questions; in the 2026-07-28 era the `tools/call` reply is the `InputRequiredResult` and the retry's `params.inputResponses` carries the answers, so no request is sent and nothing waits). |

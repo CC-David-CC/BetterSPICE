@@ -1,6 +1,6 @@
 # Command line tests (`crates/bs-cli/tests/`)
 
-Tests that need ngspice start with `bs_ngspice::require_ngspice!()`: without the library they print SKIPPED, and under `BS_REQUIRE_ALL=1` they fail.
+Tests that need ngspice start with `bs_ngspice::require_ngspice!()`: without the library they print SKIPPED, and under `BS_REQUIRE_ALL=1` they fail. Tests that need `kicad-cli` (the KiCad export's round trip) skip the same way when the tool is missing; they find it through `BSPICE_KICAD_CLI`, then `PATH`, then the newest `C:\Program Files\KiCad\*`. The gated corpus round trip (`BSPICE_KICAD_ALL=1`) fails instead of skipping when the tool is missing, because that run explicitly asks for the corpus proof.
 
 Tests of the `bspice` program and the `bs_cli` library. Tests that compare with ngspice skip themselves when the ngspice library is missing. Run all with `cargo test -p bs-cli`. Add `-- --nocapture` to see the comparison tables.
 
@@ -12,6 +12,7 @@ Tests of the `bspice` program and the `bs_cli` library. Tests that compare with 
 | `cli.rs` | The binary end to end: validate, tran, render, MCP handshake and the control API hub. |
 | `design_checks.rs` | `bspice test` (gate V35): a failing design check exits 1 with one JUnit failure naming value and limit, passing checks exit 0, an unsimulatable circuit is an error testcase. |
 | `deck_allowlist_examples.rs` | Every example's ngspice deck (as `bspice export-spice` writes it, the deck Simulate and Verify run) passes the deck allowlist whole: no line is left out. Four worker threads. `BS_ALLOWLIST_REPORT=<file>` writes every left-out line. |
+| `export_kicad.rs` | `bspice export-kicad`: the exported schematic read back with KiCad's own command line (`kicad-cli sch export netlist`, `kicad-cli sch erc`) on the five reviewed examples (0 netlist differences by `.bsc` designator through the reference mapping, no annotation warning on stdout or stderr, one `lib_symbol_issues` warning per generated symbol and no other ERC warning), every pin's stub checked with the importer's reader and transform, the command end to end, and with `BSPICE_KICAD_ALL=1` every example's netlist against the circuit's. |
 | `fmea_timeout.rs` | An `fmea` call's `timeout` stops only that call's analyses: the call still answers its exact timeout error while a concurrent M1 task and a second `fmea` task finish normally, through a real `bspice mcp` child. |
 | `fuse_parts_datasheet.rs` | Library fuse and resettable fuse parts reach their datasheet opening-time points within the stated tolerance. |
 | `geometry_nets_headless.rs` | Headless move, rotate, mirror and add keep every net, as the editor does: a turned series part is not shorted, a rubber-band wire never runs along another net, a flip never lands a pin on another net, four turns are the identity, a part added onto a wire goes in series. Nets read by the engine's netlister. |

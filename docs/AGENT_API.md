@@ -302,6 +302,7 @@ uploads" unit tests in `crates/bs-cli/src/mcp.rs`.
 | `export-spice <file> [--hier] [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). Flat is the default; `--hier` (1.2.0) keeps the sheets as `.subckt` definitions and `X` lines ([Hierarchical SPICE export](#hierarchical-spice-export)). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
 | `bom <file> [--format csv\|json] [-o x]` | the bill of materials: one row per group of identical parts, the sheets flattened, the parts that are not real left out and counted. JSON by default; `--format csv` writes the table (an `--out` path ending in `.csv` picks CSV without `--format`). See [Bill of materials](#bill-of-materials) |
 | `export-easyeda <file> -o x.epro2` | the circuit as an EasyEDA Pro V3 project: every part a component with its designator, value and part numbers, its pins where the circuit has them, the wires and the net labels, one page per sheet instance. See [EasyEDA Pro export](#easyeda-pro-export) |
+| `export-kicad <file> -o x.kicad_sch` | the circuit as a KiCad 9/10 schematic and its `.kicad_pro` project: every part a symbol (KiCad's standard library symbol where the type and pin count map, else a generated one with numbered pins), the nets as labels on every pin with `power:GND` symbols and one `power:PWR_FLAG`; a sheet designator `S1/R3` is written `S1_R3`. See [KiCad export](#kicad-export) |
 | `verify`, `verify-vendor`, `verify-approx`, `verify-status` | engine against ngspice; see docs/VERIFICATION.md |
 | `test <file\|dir> [--junit out.xml] [--analysis op\|tran\|ac\|dc]` | design checks for CI: simulates each circuit and judges the named measurements saved in it against their `min` and `max` (see Measurements). One JUnit testcase per measurement, a failure names the value and the limit, a circuit that does not simulate is one error testcase. Exit 1 on any failure or error. Without `--analysis` the circuit's measurements choose: AC kinds run an AC sweep, a circuit with Simulate settings runs its transient, time measurements run a transient, the rest the operating point. A transient with a saved `thd`/`thdn` measurement and no stop or step is sized from the definitions, and a saved stop too short for the Fourier window is one error naming the stop to use. Circuits with no saved measurements are skipped; none at all is an error |
 | `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme --limit`); `--limit` is the derating limit of its `derate` section |
@@ -515,6 +516,182 @@ The export names every such part in `notes`; they are complete in the `.epro2`. 
 name: `offline-flyback-mcu-12v-24v.bsc` (its isolated ground domain is named SGND, which the importer's ground-name
 list reads as ground) and `star-ground-return-net-tie.bsc` (the import check does not join net ties and renames the
 net `~STAR`); every pin is still on its net in both.
+
+## KiCad export
+
+`bspice export-kicad <file.bsc> -o x.kicad_sch` writes the circuit as a KiCad schematic (`x.kicad_sch`, the format of
+KiCad 9 and 10) and a project (`x.kicad_pro`) next to it. `-o` is required and names the schematic; the project takes
+the same base name with `.kicad_pro`, which is the pair KiCad opens. Both files are written and the command prints the
+JSON below on stdout (`wrote x.kicad_sch and x.kicad_pro` goes to stderr). The command is a static read of the file, no
+simulation; sheets are flattened with the BOM's rules, so a part inside a sheet instance carries the designator
+`S1/R3`. An `-o` that is the circuit file itself is refused (`E_FILE`, exit 1), a sheet file that cannot be read is an
+error and nothing is written, a missing `-o`, a name that does not end in `.kicad_sch` or an unknown option is a usage
+error (exit 2).
+
+### The result
+
+```json
+{"file": "examples/basics/led-current-limit.bsc",
+ "schematic": "out/led-current-limit.kicad_sch",
+ "project": "out/led-current-limit.kicad_pro",
+ "counts": {"parts": 3, "mapped": 3, "generated": 0, "groundSymbols": 3, "powerFlags": 1,
+            "labels": 4, "wires": 7, "nets": 3, "skipped": 1},
+ "skipped": [{"part": "GND1", "type": "gnd",
+              "reason": "a ground symbol: its net is drawn with ground symbols and labels"}]}
+```
+
+`counts.parts` is every symbol drawn for a part, `mapped` the ones using a KiCad standard library symbol and
+`generated` the ones with a generated symbol; `groundSymbols` is every `power:GND` (one per pin on ground, plus the
+one the power flag sits on), `powerFlags` the `power:PWR_FLAG`, `labels` the net labels, `wires` the stub wires,
+`nets` the circuit nets with at least one pin of a drawn part. `skipped` names every part that is not drawn and why.
+
+### The drawing
+
+The schematic is flat. Every part of the netlist becomes one symbol with its designator as the reference and its value
+in the `Value` field (the BOM's value with its unit, e.g. `10 kΩ`; a part with no single value shows its part number,
+model or type, so the field is never empty). Every pin gets a stub wire 2.54 mm long and, at its end, a local label
+with the engine net name; two labels of the same name are one net in KiCad, so the KiCad netlist has the circuit's
+pins on the circuit's nets without wires running between parts. Ground (net 0) is drawn with KiCad's `power:GND`
+symbols instead of labels: a power symbol joins every other ground symbol of the sheet. One `power:PWR_FLAG` on that
+ground net gives ERC the power source it wants (a power input pin without a power output pin is an ERC error), so the
+exported file has no ERC error about the ground net. The file carries a title block (the circuit name and the source
+file's name) and one line of text that explains the labels to the reader. Parts sit in cells on a 2.54 mm grid on the
+smallest landscape paper that holds them: a cell is 60.96 x 45.72 mm, and a row grows taller when a part's symbol
+(with room for its reference and value) is higher than that, so a generated symbol with many pins stays inside its
+own row.
+
+All pins of the generated and standard symbols are electrical type `passive` except the two power symbols
+(`power_in` / `power_out`): a netlist knows which pin is on which net, not whether a pin drives or listens, so ERC's
+"pin not driven" checks would report the circuit, not a drawing mistake. Every geometric check still runs (a label on
+nothing, a dangling wire, a duplicated reference, a power net without a source).
+
+### The symbols
+
+A part type (and pin count) with a mapping is drawn with KiCad's standard library symbol: its library name, its pin
+numbering and its pin positions. The drawing itself is this export's own (a simple body with the library's pins); the
+schematic embeds every symbol it uses, so KiCad draws it without the library on disk. "Update Symbols from Library"
+replaces the bodies with the installed library's.
+
+| Part type | KiCad symbol | Pins (KiCad numbering) |
+|---|---|---|
+| `res` | `Device:R` | 1, 2 |
+| `cap` | `Device:C` | 1, 2 |
+| `ind` | `Device:L` | 1, 2 |
+| `fuse` | `Device:Fuse` | 1, 2 |
+| `battery` | `Device:Battery` | 1 = +, 2 = − |
+| `diode` (`schottky`, `zener` variants) | `Device:D`, `Device:D_Schottky`, `Device:D_Zener` | 1 = K, 2 = A |
+| `led` | `Device:LED` | 1 = K, 2 = A |
+| `pot` | `Device:R_Potentiometer` | 1 = a, 2 = wiper, 3 = b |
+| `xtal` | `Device:Crystal` | 1, 2 |
+| `speaker` | `Device:Speaker` | 1, 2 |
+| `lamp` | `Device:Lamp` | 1 = −, 2 = + |
+| `ntc` | `Device:Thermistor_NTC` | 1, 2 |
+| `xfmr` | `Device:Transformer_1P_1S` | 1 = p1, 2 = p2, 3 = s1, 4 = s2 |
+| `npn`, `pnp` | `Transistor_BJT:Q_NPN_BEC`, `Q_PNP_BEC` | 1 = B, 2 = E, 3 = C |
+| `nmos`, `pmos` (3 pins) | `Transistor_FET:Q_NMOS_GDS`, `Q_PMOS_GDS` | 1 = G, 2 = D, 3 = S |
+| `sw` (`spst`, `toggle`, `slide`), `switch` | `Switch:SW_SPST` | 1, 2 |
+| `sw` (`push_no`, `push_nc`) | `Switch:SW_Push` | 1, 2 |
+| `tp` | `Connector:TestPoint` | 1 |
+| `tline` | `Simulation_SPICE:TLINE` | 1 = A+, 2 = A−, 3 = B+, 4 = B− |
+| `vdc`, `vsin`, `vpulse`, `vpwl`, `idc`, `isin` | `Simulation_SPICE:VDC`, `VSIN`, `VPULSE`, `VPWL`, `IDC`, `ISIN` | 1 = +, 2 = − |
+| `vcvs`, `vccs` | `Simulation_SPICE:ESOURCE`, `GSOURCE` | 1 = out+, 2 = out−, 3 = c+, 4 = c− |
+
+The pin numbers are the library symbols' own, not ours: the circuit's `diode` pins are anode then cathode, so our
+anode is KiCad pin 2 and our cathode pin 1 (a diode footprint's pad 1 is the cathode); a BJT is BEC, so our
+collector is pin 3; a MOSFET is GDS, so our drain is pin 2. A footprint attached later therefore lands on the pads
+KiCad expects. A variant without an entry of its own is drawn as its kind's plain symbol (a Darlington `npn` as a
+BJT, a `cap` variant as a capacitor); a diode's `tvs` and `varactor` variants are not drawn as `Device:D` (their
+symbols differ) and get a generated symbol.
+
+Any other part gets a generated symbol named `BetterSPICE:<type>_<variant>_<n>pin`: a rectangle with one pin per
+part pin, numbered in the part's pin order (1 … n) and named with the part's pin name from
+[DEVICES.md](DEVICES.md). Parts of one type, variant and pin names share one generated symbol; a name another pin set
+already took gets `_2`, `_3`. The library nickname
+`BetterSPICE` exists only inside the file (the symbols are embedded), so KiCad's ERC notes that the library is not
+installed; that warning is expected. The project file turns off `lib_symbol_mismatch`, the check that compares an
+embedded symbol with the installed library's copy, because the bodies are this export's own drawings.
+
+A part whose own parameters carry a footprint that names a KiCad library entry (`Lib:Footprint`) gets it in the
+`Footprint` field; a bare package name (`0603`, `SOIC-8`) goes into a `Package` field instead, where ERC does not
+look for a footprint library.
+
+### Designators
+
+A sheet instance's designator contains `/` (`S1/R3`), which a KiCad reference cannot, so every character other than a
+letter, a digit or `_` becomes `_`. A designator that starts with a digit gets an `X` in front. KiCad calls a
+reference annotated only when it ends in a digit, and its netlist exporter warns that the schematic has annotation
+errors for one that does not, so a name that does not end in a digit gets `1` appended; a name already taken gets
+`_2`, `_3` in circuit order. The reference in the file is that name:
+
+| Circuit designator | KiCad reference | Why |
+|---|---|---|
+| `R1` | `R1` | already ends in a digit |
+| `RIN` | `RIN1` | the annotated form: `Annotate Schematic` is not needed on the exported file |
+| `S1/R3` | `S1_R3` | `/` is not allowed in a reference |
+| `S1_GA` | `S1_GA1` | a generated-symbol part in a sheet, in its annotated form |
+| `1R` | `X1R1` | a reference starts with a letter and ends in a digit |
+| a second `RIN` | `RIN1_2` | a name already taken gets `_2`, `_3` |
+
+The export keeps the mapping from every reference back to its circuit designator (the `references` field of
+`Exported`), and the netlist comparison names the circuit designator in a difference (`RIN1 (RIN) has value ...`), so
+a changed reference cannot hide a difference. `kicad-cli` writes the netlist of an exported file with no annotation
+warning; `kicad-cli 10.0.3` prints that warning on its stdout, and the tests assert that neither stream has it.
+
+### What is not drawn
+
+Left out and named in `skipped`, with the reason:
+
+| Part type | Why |
+|---|---|
+| `gnd` | a ground symbol: the net is drawn with `power:GND` symbols and labels |
+| `label` | a net label placed as a part |
+| `probe` | an ideal meter, not a fitted part |
+| `net_tie` | a drawing aid that joins nets; the nets are drawn by their labels |
+| the `vdc` the netlister adds for a power flag with a voltage | the flag joins a net to a supply, it is not a part |
+
+The nets those parts sat on are still drawn by the labels of the parts that were drawn. A net with no pin of a drawn
+part is not drawn (it holds no connection).
+
+### The project file
+
+`x.kicad_pro` is the small JSON KiCad needs: the file name and project version, empty pinned libraries, the root
+sheet, the `lib_symbol_mismatch` severity above, and `text_variables`. KiCad adds every other setting the first time
+it opens the project. The schematic itself does not depend on the project: `kicad-cli sch export netlist` reads it
+without one.
+
+### Determinism
+
+The file has no timestamp and every UUID comes from the circuit (a part's reference and pin number, a label, the
+sheet), so two exports of the same circuit with the same input path text and output name are byte-identical. The root
+UUID and every instance path also seed on the input path as given and the output base name: exporting the same
+circuit from another path spelling or under another output name gives a different root UUID and different instance
+paths (the parts, values and connectivity are unchanged).
+
+### Reading it back
+
+The proof is KiCad's own command line (KiCad 10): export each example, then
+
+```text
+kicad-cli sch export netlist --format kicadsexpr -o x.net x.kicad_sch
+kicad-cli sch erc --format json -o x-erc.json x.kicad_sch
+```
+
+and compare `x.net` with the circuit's netlist by reference, `Value` and pin: every drawn part must have its
+reference and value, and two pins of a drawn part must be on one net in KiCad exactly when they are on one net in the
+circuit (`bs_cli::kicad_export::Exported::compare`). Each KiCad component is attributed to its circuit designator
+through the export's reference mapping, so a difference names the designator even when the reference carries a
+suffix or a `_`. Net names are not compared: KiCad prefixes a local label with the root sheet's path (`/OUT` for
+`OUT`) and names the ground net `GND`. `cargo test -p bs-cli --test export_kicad` runs this on five examples (analog,
+power, digital, MCU, one with sheets) and, with `BSPICE_KICAD_ALL=1`, on every example; every exported reference ends
+in a digit (see Designators), so KiCad's exporter prints no `schematic has annotation errors` warning and the tests
+assert that.
+
+The export passes ERC with no error. The warnings it can show are named: `isolated_pin_label` (a net with exactly one
+pin; the label is right, the net is one connection), `lib_symbol_issues` (the `BetterSPICE` library is embedded, not
+installed; one per part drawn with a generated symbol), `similar_labels` (two net names differ only in case, as the
+circuit names them) and `footprint_link_issues` (a part's own footprint names a KiCad library this machine has not
+configured). The five reviewed examples produce only `lib_symbol_issues`, one per generated symbol (25 in all), and
+the test asserts that kind and count.
 
 ## Noise and pole-zero
 
