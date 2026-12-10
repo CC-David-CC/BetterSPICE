@@ -445,19 +445,22 @@ is listed, the `tp`, `fiducial`, `mhole` and `conn` board features included.
 |---|---|
 | `type` | the part type, with its variant in parentheses when it has one |
 | `value` | the value with its unit, from the part's own parameter and the engine's defaults: `res`/`pot` `r` in Ω, `cap` `c` in F, `ind` `l` in H, `fuse` its rated or trip current in A (a thermal fuse or thermostat its opening temperature), `battery` and `vref` `v` in V, `reg` `vset` in V, `xtal`/`resonator`/`xo` `freq` in Hz, an LED its colour, a zener or TVS diode its `bv`. Every other type has no single value and shows an empty one (`""`) |
-| `partNumber` | `p.mpn`, `p.partNumber` or `p.part_number`; else the shipped part library's canonical MPN when the part's `p.model` (or `p.title`, or an alias) names a library part; else `p.model` itself (a part placed from a `.bspart` carries its MPN there, a vendor subcircuit its model name) |
+| `partNumber` | `p.mpn`, `p.partNumber` or `p.part_number`; else the shipped part library's canonical MPN when the part's `p.model` (or `p.title`, or an alias) names a library part, directly or with an average-model suffix removed (`LM5116_AVG`, `LM5116_AVG2` and `TPS40195AVG` name `LM5116` and `TPS40195`); else empty. A model name is never the part number |
 | `manufacturer` | `p.manufacturer` / `p.mfr`, else the library entry's `identity.manufacturer`; empty when neither has one |
 | `package` | `p.package` / `p.footprint`, else the library entry's `package.name`; empty when unknown |
 | `tolerance` | `p.tol` in percent (`1 %`); empty when the part does not set one (the engine's per-kind default, a resistor's 1 %, is not an ordering tolerance) |
-| `notes` | the part's `note` / `notes` text, `not fitted (bypass open)` or `not fitted (bypass short: replaced by a wire)` for a bypassed part (docs/ARCHITECTURE.md keeps a bypassed part in the BOM), and `vendor model: <p.lib>` for a part whose model comes from a library file |
+| `notes` | the part's `note` / `notes` text, `not fitted (bypass open)` or `not fitted (bypass short: replaced by a wire)` for a bypassed part (docs/ARCHITECTURE.md keeps a bypassed part in the BOM), `vendor model: <p.lib>` for a part whose model comes from a library file, `no part chosen (model <name>)` (or `(title <name>)` for a part with only a title) for a part whose model or title names no library part, and `no part chosen` for a part with no value and no part number either |
 
 ### The part library
 
 The part number, manufacturer and package of a part without them come from the shipped part library (`parts/**/*.bspart`):
 `BSPICE_PARTS` if set, else `parts/` next to the executable or above the working directory. The part's `p.model` (and
 `p.title`, and any explicit MPN) is matched against each part's `identity.mpn` and `identity.aliases`, case-insensitively.
-The user parts folder is not read, so a BOM does not depend on one machine's user library. A library file that cannot be
-read is skipped, never a BOM error.
+A model or title is also matched with a trailing average-model marker removed: `AVG`, optionally preceded by one `_` and
+optionally followed by a number (`_AVG`, `_AVG2`, `AVG2`), so a vendor average model such as `LM5116_AVG` or
+`TPS40195AVG` names the orderable `LM5116` / `TPS40195` entry. A name whose base has no entry is not matched: the part
+number stays empty and the notes name the model. The user parts folder is not read, so a BOM does not depend on one
+machine's user library. A library file that cannot be read is skipped, never a BOM error.
 
 ### The MCP tool
 

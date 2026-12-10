@@ -34,15 +34,18 @@
 //!   opening temperature), `battery` `v`, `vref` `v`, `reg` `vset`, `xtal`/`resonator`/`xo` `freq`, an LED its colour and
 //!   a zener or TVS diode its `bv`. Every other type has no single value and shows an empty one;
 //! - `partNumber`: `p.mpn` (or `p.partNumber` / `p.part_number`), else the part library's canonical MPN when the part's
-//!   `p.model` (or `p.title`, or an alias) names a part in `parts/library`, else `p.model` itself (a library part
-//!   placed from a `.bspart` carries its MPN there, a vendor subcircuit its model name);
+//!   `p.model` (or `p.title`, or an alias) names a part in `parts/library`, else empty. A model name is not a part
+//!   number: a vendor average-model name resolves to the part it decorates (`LM5116_AVG`, `LM5116_AVG2` and
+//!   `TPS40195AVG` name `LM5116` and `TPS40195`), and a model that names no library part leaves the column empty;
 //! - `manufacturer`: `p.manufacturer` / `p.mfr`, else the `identity.manufacturer` of the part library's entry matched by
 //!   the model (or an alias); empty when neither has one;
 //! - `package`: `p.package` / `p.footprint`, else the `package.name` of that part library entry; empty when unknown;
 //! - `tolerance`: `p.tol` in percent (`1 %`); empty when the part does not set one (the engine's per-kind default is not
 //!   an ordering tolerance);
 //! - `notes`: the part's own `note`/`notes` text, `not fitted (bypass open|short)` for a bypassed part (docs/
-//!   ARCHITECTURE.md keeps a bypassed part in the BOM), and `vendor model: <p.lib>` for a part with a model library file.
+//!   ARCHITECTURE.md keeps a bypassed part in the BOM), `vendor model: <p.lib>` for a part with a model library file,
+//!   `no part chosen (model <name>)` (or `(title <name>)` when the part has only a title) for a part whose model names
+//!   no library part, and `no part chosen` for a part with no value and no part number either.
 //!
 //! The part library is the shipped `parts/` tree (`BSPICE_PARTS`, else next to the executable, else above the working
 //! directory); the user parts folder is not read, so a BOM does not depend on one machine's user library. The circuit's
@@ -226,6 +229,32 @@ impl Library {
     }
 }
 
+/// The names a model or title may be known by in the part library, lower case: the name itself, then the name with an
+/// average-model suffix removed ([`strip_avg_suffix`]). A vendor model's `.subckt` is often named after the part with a
+/// marker of the model flavour (`LM5116_AVG`, `TPS40195AVG`); the part that can be ordered is the bare name.
+fn model_keys(name: &str) -> Vec<String> {
+    let base = name.trim().to_ascii_lowercase();
+    let mut keys = vec![base.clone()];
+    if let Some(stem) = strip_avg_suffix(&base) {
+        keys.push(stem);
+    }
+    keys
+}
+
+/// The orderable name behind a vendor average-model name: `lm5116_avg` and `lm5116_avg2` give `lm5116`,
+/// `tps40195avg` gives `tps40195`. `None` when the name does not end in an average-model marker: `AVG`, optionally
+/// followed by a number and optionally preceded by one `_` (`_AVG`, `_AVG2`, `AVG2`).
+fn strip_avg_suffix(key: &str) -> Option<String> {
+    let digits = key.len() - key.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    let stem = key[..key.len() - digits].strip_suffix("avg")?;
+    let stem = stem.strip_suffix('_').unwrap_or(stem);
+    if stem.is_empty() {
+        None
+    } else {
+        Some(stem.to_string())
+    }
+}
+
 fn collect_bspart(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     let mut v: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
@@ -373,7 +402,8 @@ pub struct PartColumns {
 }
 
 /// The part's type, value, part number, manufacturer and package: the same rules as a BOM row (module docs), shared
-/// with the EasyEDA Pro export so a part carries the same data both ways.
+/// with the EasyEDA Pro export so a part carries the same data both ways. A part's own MPN is used as written; a model
+/// or title only finds a library part, and a model name never becomes the part number.
 pub fn columns_of(p: &bs_engine::PartDef, lib: Option<&Library>) -> PartColumns {
     let kind = p.kind.as_str();
     let variant = p.variant.as_deref().unwrap_or("");
@@ -381,11 +411,11 @@ pub fn columns_of(p: &bs_engine::PartDef, lib: Option<&Library>) -> PartColumns 
     let explicit_mpn = text_of(&p.p, &p.extra, &["mpn", "partNumber", "part_number"]);
     let model = text_of(&p.p, &p.extra, &["model"]);
     let title = text_of(&p.p, &p.extra, &["title"]);
-    let hit = lookup(lib, &[explicit_mpn, model, title]);
+    let hit = lookup(lib, &[explicit_mpn]).or_else(|| lookup_model(lib, &[model, title]));
     PartColumns {
         part_type: if variant.is_empty() { kind.to_string() } else { format!("{kind} ({variant})") },
         value: value_of(kind, variant, &p.p),
-        part_number: explicit_mpn.map(str::to_string).or_else(|| hit.map(|h| h.mpn.clone())).or_else(|| model.map(str::to_string)).unwrap_or_default(),
+        part_number: explicit_mpn.map(str::to_string).or_else(|| hit.map(|h| h.mpn.clone())).unwrap_or_default(),
         manufacturer: text_of(&p.p, &p.extra, &["manufacturer", "mfr"]).map(str::to_string).or_else(|| hit.map(|h| h.manufacturer.clone())).unwrap_or_default(),
         package: text_of(&p.p, &p.extra, &["package", "footprint"]).map(str::to_string).or_else(|| hit.map(|h| h.package.clone())).unwrap_or_default(),
     }
@@ -393,6 +423,21 @@ pub fn columns_of(p: &bs_engine::PartDef, lib: Option<&Library>) -> PartColumns 
 
 fn row_of(p: &bs_engine::PartDef, lib: Option<&Library>) -> BomRow {
     let c = columns_of(p, lib);
+    let mut notes = notes_of(&p.p, &p.extra);
+    // nothing to order by: name the model, or say plainly that no part is chosen
+    if c.part_number.is_empty() {
+        let note = match text_of(&p.p, &p.extra, &["model"]) {
+            Some(model) => Some(format!("no part chosen (model {model})")),
+            None => match text_of(&p.p, &p.extra, &["title"]) {
+                Some(title) => Some(format!("no part chosen (title {title})")),
+                None if c.value.is_empty() => Some("no part chosen".to_string()),
+                None => None,
+            },
+        };
+        if let Some(n) = note.filter(|n| !notes.contains(n)) {
+            notes.push(n);
+        }
+    }
     BomRow {
         designators: vec![p.id.clone()],
         quantity: 1,
@@ -402,13 +447,23 @@ fn row_of(p: &bs_engine::PartDef, lib: Option<&Library>) -> BomRow {
         manufacturer: c.manufacturer,
         package: c.package,
         tolerance: tolerance_of(p.kind.as_str(), &p.p),
-        notes: notes_of(&p.p, &p.extra),
+        notes,
     }
 }
 
 fn lookup<'a>(lib: Option<&'a Library>, keys: &[Option<&str>]) -> Option<&'a LibraryPart> {
     let lib = lib?;
     keys.iter().flatten().find_map(|k| lib.find(k))
+}
+
+/// The library part a model or title names: an exact match first, else the name with an average-model suffix removed
+/// ([`model_keys`]): `LM5116_AVG` and `LM5116_AVG2` name the `LM5116` entry, `TPS40195AVG` the `TPS40195` one.
+fn lookup_model<'a>(lib: Option<&'a Library>, names: &[Option<&str>]) -> Option<&'a LibraryPart> {
+    if let Some(hit) = lookup(lib, names) {
+        return Some(hit);
+    }
+    let lib = lib?;
+    names.iter().flatten().find_map(|n| model_keys(n).iter().skip(1).find_map(|k| lib.find(k)))
 }
 
 /// A non-empty string of `p` or the part's top-level keys, in the order the keys are given.
@@ -695,7 +750,8 @@ mod tests {
     }
 
     /// The shipped part library gives a part its manufacturer, package and canonical MPN: `p.model` (the MPN a placed
-    /// `.bspart` carries, or a vendor model's name) is matched against the MPNs and aliases, case-insensitively.
+    /// `.bspart` carries, or a vendor model's name) is matched against the MPNs and aliases, case-insensitively. A model
+    /// that names no library part is never a part number: it goes in the notes and the row says no part is chosen.
     #[test]
     fn bom_reads_the_part_library_for_part_number_manufacturer_and_package() {
         let text = doc(
@@ -710,9 +766,80 @@ mod tests {
         assert_eq!(rows[0]["manufacturer"], json!("Texas Instruments"));
         assert_eq!(rows[0]["package"], json!("PDIP-8"));
         assert_eq!(rows[1]["partNumber"], json!("UC3843"), "an alias finds the same library part");
-        assert_eq!(rows[2]["partNumber"], json!("no-such-part"), "no library part: what the file says");
+        assert_eq!(rows[2]["partNumber"], json!(""), "a model name is not a part number");
         assert_eq!(rows[2]["manufacturer"], json!(""));
         assert_eq!(rows[2]["package"], json!(""));
+        assert_eq!(rows[2]["notes"], json!(["no part chosen (model no-such-part)"]), "the model is named in the notes");
+    }
+
+    /// A vendor model's `.subckt` name often carries the model flavour: the orderable part is the name without it.
+    /// `LM5116_AVG`, `LM5116_AVG2` and the glued `TPS40195AVG` / `TPS40210Avg` give the bare part; a name with no such
+    /// marker, or one that leaves nothing (`AVG`), is not stripped.
+    #[test]
+    fn bom_resolves_average_model_suffixes_to_the_orderable_part() {
+        assert_eq!(strip_avg_suffix("lm5116_avg").as_deref(), Some("lm5116"));
+        assert_eq!(strip_avg_suffix("lm5116_avg2").as_deref(), Some("lm5116"), "a numbered average model");
+        assert_eq!(strip_avg_suffix("tps40195avg").as_deref(), Some("tps40195"), "the marker glued to the name");
+        assert_eq!(strip_avg_suffix("tps40210avg").as_deref(), Some("tps40210"));
+        assert_eq!(strip_avg_suffix("lm5116"), None);
+        assert_eq!(strip_avg_suffix("avg"), None, "nothing to order");
+        assert_eq!(model_keys("LM5116_AVG"), ["lm5116_avg", "lm5116"], "the name itself, then the part behind it");
+        assert_eq!(model_keys(" SFH615A_4 "), ["sfh615a_4"], "a model suffix that is not an average model stays");
+
+        let lib = Library {
+            parts: vec![
+                LibraryPart { mpn: "LM5116".into(), manufacturer: "Texas Instruments".into(), package: "HTSSOP-20".into(), keys: vec!["lm5116".into()] },
+                LibraryPart { mpn: "UC3843".into(), manufacturer: "Texas Instruments".into(), package: "PDIP-8".into(), keys: vec!["uc3843".into()] },
+            ],
+        };
+        for model in ["LM5116_AVG", "LM5116_AVG2", "lm5116_avg"] {
+            let p = bs_engine::circuit::parse_file(&doc(&format!(
+                r#"{{"id":"U1","type":"subckt","pins":[[0,0],[0,4]],"p":{{"model":"{model}"}}}}"#
+            )))
+            .unwrap()
+            .parts
+            .remove(0);
+            let c = columns_of(&p, Some(&lib));
+            assert_eq!((c.part_number.as_str(), c.manufacturer.as_str(), c.package.as_str()), ("LM5116", "Texas Instruments", "HTSSOP-20"), "{model}");
+        }
+        // an explicit MPN is used as written and is not suffix-stripped; a model that matches nothing never becomes one
+        let p = bs_engine::circuit::parse_file(&doc(
+            r#"{"id":"U1","type":"subckt","pins":[[0,0],[0,4]],"p":{"mpn":"LM5116_AVG","model":"LM5116_AVG"}}"#,
+        ))
+        .unwrap()
+        .parts
+        .remove(0);
+        assert_eq!(columns_of(&p, Some(&lib)).part_number, "LM5116_AVG", "the part's own MPN is kept");
+        let p = bs_engine::circuit::parse_file(&doc(
+            r#"{"id":"U1","type":"subckt","pins":[[0,0],[0,4]],"p":{"model":"SFH615A_4"}}"#,
+        ))
+        .unwrap()
+        .parts
+        .remove(0);
+        let c = columns_of(&p, Some(&lib));
+        assert_eq!((c.part_number.as_str(), c.manufacturer.as_str()), ("", ""), "no orderable part: no part name");
+    }
+
+    /// A part is never left without a word about a missing part: a model that names no library part is named in the
+    /// notes, and a row with no value and no part number says no part is chosen. A passive ordered by its value says
+    /// nothing (its value is the part).
+    #[test]
+    fn bom_says_when_no_part_is_chosen() {
+        let text = doc(
+            r#"{"id":"U1","type":"subckt","pins":[[0,0],[0,4]],"p":{"model":"SFH615A_4","lib":"microcap-12/On_Semi.lib"}},
+               {"id":"M2","type":"nmos","variant":"power","pins":[[0,4],[4,4],[4,0]],"p":{"vto":3,"kp":8}},
+               {"id":"R1","type":"res","pins":[[4,0],[8,0]],"p":{"r":1000}},
+               {"id":"X1","type":"subckt","pins":[[8,0],[8,4]],"p":{"mpn":"LM5116_AVG"}}"#,
+        );
+        let lib = shipped_library();
+        let b = build(&text, Path::new("."), "test.bsc", Some(&lib)).unwrap();
+        let rows = rows(&b);
+        assert_eq!(rows[0]["partNumber"], json!(""), "an unknown vendor model is not a part number");
+        assert_eq!(rows[0]["notes"], json!(["vendor model: microcap-12/On_Semi.lib", "no part chosen (model SFH615A_4)"]));
+        assert_eq!(rows[1]["notes"], json!(["no part chosen"]), "no value and no part");
+        assert_eq!(rows[2]["notes"], json!([]), "the value orders the part");
+        assert_eq!(rows[3]["partNumber"], json!("LM5116_AVG"), "a part's own MPN is used as written, never suffix-stripped");
+        assert_eq!(rows[3]["manufacturer"], json!(""), "and it is not silently matched to a library part");
     }
 
     /// A sheet instance is flattened with its designators: equal parts of two sheets are one row listing `S1/...` and
@@ -767,11 +894,11 @@ mod tests {
             json!([
                 {"designators": ["CIN"], "quantity": 1, "type": "cap", "value": "100 µF", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
                 {"designators": ["L1"], "quantity": 1, "type": "ind", "value": "100 µH", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
-                {"designators": ["M1"], "quantity": 1, "type": "nmos (power)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
+                {"designators": ["M1"], "quantity": 1, "type": "nmos (power)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": ["no part chosen"]},
                 {"designators": ["RG"], "quantity": 1, "type": "res", "value": "10 Ω", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
                 {"designators": ["RGS", "R2", "RT"], "quantity": 3, "type": "res", "value": "10 kΩ", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
                 {"designators": ["RCS"], "quantity": 1, "type": "res", "value": "330 mΩ", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
-                {"designators": ["D1"], "quantity": 1, "type": "diode", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
+                {"designators": ["D1"], "quantity": 1, "type": "diode", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": ["no part chosen"]},
                 {"designators": ["CO"], "quantity": 1, "type": "cap", "value": "220 µF", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
                 {"designators": ["RL"], "quantity": 1, "type": "res", "value": "24 Ω", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
                 {"designators": ["R1"], "quantity": 1, "type": "res", "value": "86.6 kΩ", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
@@ -803,14 +930,14 @@ mod tests {
         assert_eq!(
             b.to_json()["rows"],
             json!([
-                {"designators": ["S1/GA", "S1/FA1", "S1/FA2"], "quantity": 3, "type": "gate (and2)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
-                {"designators": ["S1/GO", "S1/FO1"], "quantity": 2, "type": "gate (or2)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
-                {"designators": ["S1/GX", "S1/FX1", "S1/FX2"], "quantity": 3, "type": "gate (xor2)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
+                {"designators": ["S1/GA", "S1/FA1", "S1/FA2"], "quantity": 3, "type": "gate (and2)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": ["no part chosen"]},
+                {"designators": ["S1/GO", "S1/FO1"], "quantity": 2, "type": "gate (or2)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": ["no part chosen"]},
+                {"designators": ["S1/GX", "S1/FX1", "S1/FX2"], "quantity": 3, "type": "gate (xor2)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": ["no part chosen"]},
                 {"designators": ["S1/RDC", "S2/RDF"], "quantity": 2, "type": "res", "value": "330 Ω", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
                 {"designators": ["S1/DC"], "quantity": 1, "type": "led", "value": "red", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
-                {"designators": ["S2/N0", "S2/N1"], "quantity": 2, "type": "gate (inv)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
-                {"designators": ["S2/M0", "S2/M1", "S2/M2", "S2/M3"], "quantity": 4, "type": "gate (and3)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
-                {"designators": ["S2/OF"], "quantity": 1, "type": "gate (or4)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
+                {"designators": ["S2/N0", "S2/N1"], "quantity": 2, "type": "gate (inv)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": ["no part chosen"]},
+                {"designators": ["S2/M0", "S2/M1", "S2/M2", "S2/M3"], "quantity": 4, "type": "gate (and3)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": ["no part chosen"]},
+                {"designators": ["S2/OF"], "quantity": 1, "type": "gate (or4)", "value": "", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": ["no part chosen"]},
                 {"designators": ["S2/DF"], "quantity": 1, "type": "led", "value": "green", "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []}
             ])
         );
