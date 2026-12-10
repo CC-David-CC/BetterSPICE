@@ -1044,6 +1044,96 @@ const DIRS: [Gp; 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 /// Pins above which a net is routed in a spatial snake rather than nearest pin first (see route_all).
 const BIG_NET: usize = 400;
 
+/// One state of the maze router's Dijkstra is a grid point and the direction the wire leaves it in. The grid is a
+/// rectangle, so the state can be numbered `((x - x0) * h + (y - y0)) * 4 + dir`; dense arrays over that number are
+/// cheaper to read than a hash map on every popped state. The number orders exactly like the `((x, y), dir)` tuple
+/// the hash map version uses in its queue, so the search, the found path and the drawing do not change.
+#[derive(Default)]
+struct Scratch {
+    /// Generation of the current route: a state is unvisited while its stamp is older, so the arrays are not cleared.
+    gen: u32,
+    x0: i32,
+    y0: i32,
+    h: usize,
+    stamp: Vec<u32>,
+    dist: Vec<i32>,
+    prev: Vec<u32>,
+}
+
+/// State count above which the per-route hash maps are kept instead of the dense arrays. The three arrays are
+/// 12 bytes per state, so 4 M states is 48 MB; a folded layout of thousands of parts can be tens of thousands of
+/// points on a side, and its rectangle does not fit (the hash map path runs the same search with the same result).
+const DENSE_MAX_STATES: usize = 4_000_000;
+
+impl Scratch {
+    /// Prepare the arrays for one route over `g`; false when the grid rectangle is too large for them.
+    fn begin(&mut self, g: &Grid) -> bool {
+        let w = (g.x1 as i64 - g.x0 as i64 + 1).max(1) as usize;
+        let h = (g.y1 as i64 - g.y0 as i64 + 1).max(1) as usize;
+        let Some(n) = w.checked_mul(h).and_then(|points| points.checked_mul(4)) else {
+            return false;
+        };
+        if n > DENSE_MAX_STATES {
+            return false;
+        }
+        if self.stamp.len() < n {
+            self.stamp = vec![0; n];
+            self.dist = vec![i32::MAX; n];
+            self.prev = vec![u32::MAX; n];
+        }
+        self.x0 = g.x0;
+        self.y0 = g.y0;
+        self.h = h;
+        self.gen = self.gen.wrapping_add(1);
+        if self.gen == 0 {
+            self.stamp.fill(0);
+            self.gen = 1;
+        }
+        true
+    }
+
+    #[inline]
+    fn key(&self, p: Gp, dir: usize) -> u32 {
+        ((((p.0 - self.x0) as usize) * self.h + (p.1 - self.y0) as usize) * 4 + dir) as u32
+    }
+
+    #[inline]
+    fn point(&self, key: u32) -> (Gp, usize) {
+        let (key, dir) = (key as usize, key as usize % 4);
+        let idx = key / 4;
+        let x = idx / self.h;
+        ((self.x0 + x as i32, self.y0 + (idx - x * self.h) as i32), dir)
+    }
+
+    #[inline]
+    fn dist(&self, key: u32) -> i32 {
+        let i = key as usize;
+        if self.stamp[i] == self.gen {
+            self.dist[i]
+        } else {
+            i32::MAX
+        }
+    }
+
+    #[inline]
+    fn prev(&self, key: u32) -> u32 {
+        let i = key as usize;
+        if self.stamp[i] == self.gen {
+            self.prev[i]
+        } else {
+            u32::MAX
+        }
+    }
+
+    #[inline]
+    fn set(&mut self, key: u32, dist: i32, prev: u32) {
+        let i = key as usize;
+        self.stamp[i] = self.gen;
+        self.dist[i] = dist;
+        self.prev[i] = prev;
+    }
+}
+
 fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String, Vec<(usize, usize)>>, flag_nets: &BTreeSet<String>) -> Routed {
     let net_ids: BTreeMap<&String, usize> = nets.keys().enumerate().map(|(i, k)| (k, i)).collect();
     let gnd = net_ids.get(&"0".to_string()).copied();
@@ -1095,6 +1185,8 @@ fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String
     g.y0 -= 12;
     g.x1 += 12;
     g.y1 += 12;
+    // the Dijkstra state arrays are reused by every route of this attempt; the grid rectangle is fixed from here on
+    let mut scratch = Scratch::default();
     let mut out = Routed { wires: vec![], grounds: vec![], flags: vec![], failed: vec![], label_pairs: BTreeMap::new(), label_spot: HashMap::new() };
     // pins per net
     let mut net_pins: BTreeMap<usize, Vec<(Gp, Gp)>> = BTreeMap::new();
@@ -1111,7 +1203,7 @@ fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String
         pins.sort_by_key(|(q, _)| (q.1, q.0));
         for (q, d) in pins {
             let none = HashSet::new();
-            match route_to(&g, q, d, gid, Goal::Ground, &none) {
+            match route_to(&g, q, d, gid, Goal::Ground, &none, &mut scratch) {
                 Some(path) => {
                     let end = *path.last().unwrap();
                     // the wire may end on a ground wire already drawn: that ground symbol serves this pin too
@@ -1141,7 +1233,7 @@ fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String
         for (q, d) in pins {
             let down = d == (0, 1);
             let none = HashSet::new();
-            if let Some(path) = route_to(&g, q, d, id, Goal::Flag(down), &none) {
+            if let Some(path) = route_to(&g, q, d, id, Goal::Flag(down), &none, &mut scratch) {
                 let end = *path.last().unwrap();
                 let joined = g.get(end).is_some_and(|c| c.wires.iter().any(|w| w.0 == id) || c.node == Some(id));
                 commit(&mut g, &path, id, &mut out.wires);
@@ -1201,7 +1293,7 @@ fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String
                 drawn.push(q);
                 continue;
             }
-            match route_to(&g, q, d, id, Goal::Net, &tree) {
+            match route_to(&g, q, d, id, Goal::Net, &tree, &mut scratch) {
                 Some(path) => {
                     tree.insert(q);
                     if let Some(&e) = path.last() {
@@ -1244,7 +1336,117 @@ enum Goal {
 }
 
 /// Dijkstra from pin `s` leaving along `d` to the net (or to a free spot for a ground symbol, entered from above).
-fn route_to(g: &Grid, s: Gp, d: Gp, net: usize, goal: Goal, tree: &HashSet<Gp>) -> Option<Vec<Gp>> {
+///
+/// Runs over the dense [`Scratch`] state arrays when the grid rectangle fits them, and over per-route hash maps
+/// otherwise (a folded layout of thousands of parts). Both run the same search and pop the same states in the same
+/// order, so the path and the drawing are the same.
+fn route_to(g: &Grid, s: Gp, d: Gp, net: usize, goal: Goal, tree: &HashSet<Gp>, sc: &mut Scratch) -> Option<Vec<Gp>> {
+    if sc.begin(g) {
+        route_to_dense(g, s, d, net, goal, tree, sc)
+    } else {
+        route_to_hash(g, s, d, net, goal, tree)
+    }
+}
+
+/// [`route_to`] over the scratch arrays: the queue holds `(cost, packed state)`, which orders exactly like the
+/// `(cost, point, direction)` the hash map version pushes.
+fn route_to_dense(g: &Grid, s: Gp, d: Gp, net: usize, goal: Goal, tree: &HashSet<Gp>, sc: &mut Scratch) -> Option<Vec<Gp>> {
+    // state: point, direction index; cost: length + bends + crossings
+    let di = |v: Gp| DIRS.iter().position(|&x| x == v).unwrap_or(0);
+    let mut heap: BinaryHeap<Reverse<(i32, u32)>> = BinaryHeap::new();
+    let first = (s.0 + d.0, s.1 + d.1);
+    let horiz = d.1 == 0;
+    let start_ok = g.inside(first) && (g.is_target(first, net, tree) || g.pass(first, net, horiz) || g.stop(first, net) && g.get(first).is_none_or(|c| c.pin.is_none()));
+    if !start_ok {
+        return None;
+    }
+    let k0 = sc.key(first, di(d));
+    sc.set(k0, 1, u32::MAX);
+    heap.push(Reverse((1, k0)));
+    let mut found: Option<u32> = None;
+    let mut pops = 0;
+    while let Some(Reverse((c, key))) = heap.pop() {
+        pops += 1;
+        if pops > 400_000 {
+            break;
+        }
+        let (p, k) = sc.point(key);
+        if sc.dist(key) < c {
+            continue;
+        }
+        // reached?
+        match goal {
+            Goal::Net => {
+                if g.is_target(p, net, tree) && p != s {
+                    // arriving on a pin of the net from its outside, or on a wire / node of the net
+                    found = Some(key);
+                    break;
+                }
+            }
+            Goal::Flag(down) => {
+                let dir = if down { (0, 1) } else { (0, -1) };
+                if p != s && (DIRS[k] == dir && flag_fits(g, p, net, down) || g.get(p).is_some_and(|c| c.wires.iter().any(|w| w.0 == net) && c.wires.iter().all(|w| w.0 == net))) {
+                    found = Some(key);
+                    break;
+                }
+            }
+            Goal::Ground => {
+                if p != s && (DIRS[k] == (0, 1) && ground_fits(g, p, net) || g.is_target(p, net, tree)) {
+                    found = Some(key);
+                    break;
+                }
+            }
+        }
+        for (nk, &v) in DIRS.iter().enumerate() {
+            if v == (-DIRS[k].0, -DIRS[k].1) {
+                continue;
+            }
+            let q = (p.0 + v.0, p.1 + v.1);
+            if !g.inside(q) {
+                continue;
+            }
+            let bend = nk != k;
+            // the current point: passed straight or bent at
+            if bend && !g.stop(p, net) {
+                continue;
+            }
+            let h = v.1 == 0;
+            // the next point: must be passable (or a target / a stop for the goal)
+            let tgt = g.is_target(q, net, tree);
+            if tgt {
+                // arriving: allowed (the target test above ends the search there)
+            } else if !g.pass(q, net, h) && !(matches!(goal, Goal::Ground | Goal::Flag(_)) && g.stop(q, net)) {
+                continue;
+            }
+            let mut nc = c + 1 + if bend { 3 } else { 0 };
+            if g.crosses(q, net) {
+                nc += 6;
+            }
+            let qi = sc.key(q, nk);
+            if sc.dist(qi) > nc {
+                sc.set(qi, nc, key);
+                heap.push(Reverse((nc, qi)));
+            }
+        }
+    }
+    let mut key = found?;
+    let mut path = Vec::new();
+    loop {
+        path.push(sc.point(key).0);
+        let back = sc.prev(key);
+        if back == u32::MAX {
+            break;
+        }
+        key = back;
+    }
+    path.push(s);
+    path.reverse();
+    Some(path)
+}
+
+/// [`route_to`] over a distance and a previous-state hash map, for a grid rectangle too large for [`Scratch`]; the
+/// search is the same one [`route_to_dense`] runs, and the two must stay in step.
+fn route_to_hash(g: &Grid, s: Gp, d: Gp, net: usize, goal: Goal, tree: &HashSet<Gp>) -> Option<Vec<Gp>> {
     // state: point, direction index; cost: length + bends + crossings
     let di = |v: Gp| DIRS.iter().position(|&x| x == v).unwrap_or(0);
     let mut dist: HashMap<(Gp, usize), i32> = HashMap::new();
