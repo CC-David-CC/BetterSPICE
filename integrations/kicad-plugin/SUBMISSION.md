@@ -74,3 +74,8 @@ Description:
 1. A public address for the zip (see above) and a public source link. The repository named above is private today.
 2. The owner's GitLab account, and the owner's go-ahead.
 3. A check of the install path of PCM-installed IPC plugins on a real KiCad 10 with the GUI (see the report).
+
+
+## Status, 10 Dec 2026
+
+Merge request opened: https://gitlab.com/kicad/addons/metadata/-/merge_requests/784 (fork arwidcool/metadata, branch add-betterspice). The fork's CI waits for GitLab's identity check on the account; the maintainers can run it on their side. ci/validate-package.py and ci/validate-image.py passed locally on the same files.
