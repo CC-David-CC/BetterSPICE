@@ -1,10 +1,11 @@
 //! The SPICE netlist layout of the medium netlist-golden decks (12-17 KB, 89-260 parts) stays byte for byte what it
-//! was, and its import stays in the seconds class on a release build.
+//! was, and its import stays in the seconds class on a release build. The biggest deck (`combinational-logic.cir`,
+//! 52 KB, 528 parts) keeps its best routing attempt and stops retrying after the first attempt that does not improve.
 //!
 //! The hashes are FNV-1a over the whole emitted `.bsc` document, recorded from the tree before the router's state
 //! storage changed. They are the drawing contract for these decks the same way `small_netlists_lay_out_as_before` is
 //! for the synthetic chains in `big_netlist_hx3.rs`: a change that reorders equal-cost paths or moves a wire changes
-//! them. Both tests are `#[ignore]`d for their run time and run together in the weekly tier (entry
+//! them. All three tests are `#[ignore]`d for their run time and run together in the weekly tier (entry
 //! `ignored-layout-medium-goldens` in `tools/test/tiers.d/ib3.json`, a release build because the budget is wall
 //! clock). Run them by hand the same way:
 //!
@@ -84,4 +85,33 @@ fn medium_netlists_import_in_seconds() {
         assert!(errors.is_empty(), "{name}: import errors: {errors:?}");
         assert!(best < budget, "{name}: {best:.3} s is over the {budget:.1} s budget");
     }
+}
+
+/// The biggest netlist deck leaves 58 nets unrouted on its first routing attempt and more on every retry, so the
+/// drawing kept is attempt 0 and one retry is enough to know that. The loop must stop after that retry, keep the best
+/// attempt and never keep more failed nets than attempt 0. The six-attempt loop takes over 300 s on this deck in
+/// release, the bound below.
+#[test]
+#[ignore = "imports the biggest netlist deck (about 1.5 min in release)"]
+fn combinational_logic_keeps_the_best_attempt() {
+    let name = "combinational-logic.cir";
+    let path = golden(name);
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+    let c = bs_import::read_circuit(name, text.as_bytes(), &MemFiles::default())
+        .unwrap_or_else(|| panic!("{name}: not read as a netlist"))
+        .unwrap_or_else(|d| panic!("{name}: {d:?}"));
+    let t = Instant::now();
+    let (_, diags, attempts) = bs_import::layout::draw_with_attempts(&c);
+    let dt = t.elapsed().as_secs_f64();
+    println!("{name}: attempt {} of {} emitted, failed nets per attempt {:?}, drawing {dt:.1} s", attempts.emitted, attempts.failed.len(), attempts.failed);
+    assert!(dt < 300.0, "{name}: the drawing took {dt:.1} s, so the retry loop did not stop");
+    assert!(!attempts.failed.is_empty(), "{name}: no routing attempt recorded");
+    assert!(attempts.failed[0] > 0, "{name}: attempt 0 left no net unrouted, so this deck no longer exercises the retry loop");
+    assert_eq!(attempts.failed.len(), 2, "{name}: the loop must stop at the first retry that does not improve, {} attempt(s): {:?}", attempts.failed.len(), attempts.failed);
+    let best = *attempts.failed.iter().min().unwrap();
+    assert_eq!(attempts.emitted, 0, "{name}: the drawing kept is attempt {}, but attempt 0 has the fewest failed nets: {:?}", attempts.emitted, attempts.failed);
+    assert_eq!(attempts.failed[attempts.emitted], best, "{name}: the drawing kept is not the best attempt: {:?}", attempts.failed);
+    assert!(attempts.failed[attempts.emitted] <= attempts.failed[0], "{name}: the drawing kept has more failed nets than attempt 0");
+    let want = format!("{} connection(s) found no free path", attempts.failed[attempts.emitted]);
+    assert!(diags.iter().any(|d| d.message.starts_with(&want)), "{name}: the drawing kept does not report {} failed nets; diagnostics: {:?}", attempts.failed[attempts.emitted], diags.iter().map(|d| d.message.clone()).collect::<Vec<_>>());
 }

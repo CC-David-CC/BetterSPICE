@@ -7,7 +7,8 @@
 //!
 //! Wires come from a maze router on the grid: a wire leaves a pin along the pin's direction, never enters a part body,
 //! never runs along or bends on another net's wire, never touches another net's pin, and crosses other wires only
-//! straight through. A net that finds no path at the chosen spacing makes the whole sheet spread out and route again.
+//! straight through. A net that finds no path at the chosen spacing makes the whole sheet spread out and route again,
+//! while a wider sheet leaves fewer nets unrouted; the attempt with the fewest unrouted nets is kept.
 //! The output is the neutral schematic ([`Ir`]) the KiCad and EasyEDA readers produce, so the rest of the pipeline
 //! (matching by the `BS.*` fields, emission, the import check, the report) is shared.
 
@@ -95,6 +96,18 @@ pub struct Drawn {
     pub net_point: HashMap<String, (i32, i32)>,
     /// Power flags drawn below their pin (turned upside down: `rot` 2 in the document).
     pub flags_down: Vec<(i32, i32)>,
+}
+
+/// How the sheet-spreading retry loop of [`draw`] went: the failed-net count of every routing attempt it made, and the
+/// attempt whose drawing is kept.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Attempts {
+    /// Failed nets per attempt, in attempt order: the nets with a pin that found no free path. A placement overlap also
+    /// ranks an attempt down, but it is not a failed net and is not counted here.
+    pub failed: Vec<usize>,
+    /// The attempt whose drawing is emitted: the earliest attempt with the fewest failed nets (a placement overlap ranks
+    /// with the failed nets). It is attempt 0 on every measured netlist deck that leaves nets unrouted.
+    pub emitted: usize,
 }
 
 /// IR units per grid unit (a multiple of 10 keeps emit's grid choice exact).
@@ -270,7 +283,24 @@ fn new_pl(np: &NPart) -> Option<Pl> {
 
 // ------------------------------------------------------------------------------------------------ the drawing
 
+/// Routing attempts at most. Each retry spreads the sheet wider (1.35x, then 1.25x), which only pays while the wider
+/// sheet leaves fewer nets unrouted; the measured netlist decks leave more on every retry, so one non-improving retry
+/// ends the loop and the attempt with the fewest unrouted nets is kept.
+const MAX_ATTEMPTS: usize = 6;
+
+/// Failed-net counts in a row that may fail to improve on the best attempt before the retry loop stops. One: on the
+/// measured netlist decks a retry never left fewer nets unrouted, and a wider sheet only made the capped routes slower.
+const STOP_AFTER_NON_IMPROVEMENTS: usize = 1;
+
+/// Draw the circuit as a schematic. [`draw_with_attempts`] also reports how the retry loop went.
 pub fn draw(c: &Circuit) -> (Drawn, Vec<Diag>) {
+    let (drawn, diags, _) = draw_with_attempts(c);
+    (drawn, diags)
+}
+
+/// Draw the circuit as a schematic, and report the sheet-spreading retry loop: how many routing attempts were made, the
+/// failed nets of each, and which attempt's drawing is returned (see [`Attempts`]).
+pub fn draw_with_attempts(c: &Circuit) -> (Drawn, Vec<Diag>, Attempts) {
     let mut diags = Vec::new();
     // parts we can draw
     let mut parts: Vec<(usize, Pl)> = Vec::new();
@@ -305,7 +335,9 @@ pub fn draw(c: &Circuit) -> (Drawn, Vec<Diag>) {
     let use_hints = hinted * 2 >= parts.len().max(1) && hinted > 0;
     let mut spread = 1.0f64;
     let mut best: Option<(usize, Routed, Vec<(usize, Pl)>)> = None;
-    for attempt in 0..6 {
+    let mut attempt_state = Attempts::default();
+    let mut non_improvements = 0usize;
+    for attempt in 0..MAX_ATTEMPTS {
         let mut placed = parts.clone();
         // parts still overlapping after the pull-apart count as a failure: the sheet spreads out
         let mut overlap = false;
@@ -316,11 +348,16 @@ pub fn draw(c: &Circuit) -> (Drawn, Vec<Diag>) {
         }
         let r = route_all(&placed, &keys, &nets, &flag_nets);
         let fails = r.failed.len() + if overlap { 1000 } else { 0 };
+        attempt_state.failed.push(r.failed.len());
         let better = best.as_ref().is_none_or(|b| fails < b.0);
         if better {
             best = Some((fails, r, placed));
+            attempt_state.emitted = attempt;
+            non_improvements = 0;
+        } else {
+            non_improvements += 1;
         }
-        if fails == 0 {
+        if fails == 0 || non_improvements >= STOP_AFTER_NON_IMPROVEMENTS {
             break;
         }
         spread *= if attempt == 0 { 1.35 } else { 1.25 };
@@ -482,7 +519,7 @@ pub fn draw(c: &Circuit) -> (Drawn, Vec<Diag>) {
         ));
     }
     let flags_down = routed.flags.iter().filter(|f| f.2).map(|f| f.0).collect();
-    (Drawn { ir, net_point, flags_down }, diags)
+    (Drawn { ir, net_point, flags_down }, diags, attempt_state)
 }
 
 fn display(c: &Circuit, key: &str) -> String {
