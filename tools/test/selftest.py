@@ -37,7 +37,7 @@ E = [
     {'id': 'exit-skip-word', 'tier': 'quick', 'parse': 'exit', 'cmd': [PY, '-c', 'print("3 checks, 0 skipped");print("PASS all")']},
     # item 1.2: the loud-skip helper's line is an early return too (D22), and the runner sets BS_REQUIRE_ALL=1 when the
     # shell has none so every tier runs with a skip as a failure. A real `cargo test -- --nocapture` puts libtest's
-    # "test <name> ... " in front of the first line (captured shape of W325's cargo-real.txt); a column-0 print alone
+    # "test <name> ... " in front of the first line (the shape of a real cargo --nocapture run); a column-0 print alone
     # would not prove the counting works on the real output.
     {'id': 'cargo-loud-skip', 'tier': 'quick', 'parse': 'cargo', 'p0': False,
      'cmd': [PY, '-c', 'print("test ng::tests::cshunt_of_one_run_does_not_reach_the_next ... SKIPPED (set BS_REQUIRE_ALL=1 to make this a failure): ngspice library not found: ngspice.dll is not there (set BSPICE_NGSPICE to the library or its folder, or run scripts/fetch-ngspice.ps1): crates\\\\bs-models\\\\src\\\\ng.rs:213");print("ok");print("test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out")']},
