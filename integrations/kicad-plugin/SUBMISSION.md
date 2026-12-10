@@ -1,6 +1,6 @@
 # Submission to KiCad's addon repository (draft, not sent)
 
-Nothing here has been submitted. The owner approves first.
+Released 10 Dec 2026: https://github.com/arwidcool/BetterSPICE/releases/tag/kicad-plugin-1.0.0 (not marked latest, so the app's update feed stays on the app release). The zip is public at `download_url` (SHA-256 08e687e140cde8d2ee1b29cd605ecb4e7ea5a9db43fd2a1a540899dbd47cd6b2, 12699 bytes). Left: the merge request to KiCad's GitLab, which needs the owner's GitLab account.
 
 ## Where it goes
 
@@ -11,7 +11,7 @@ KiCad's Plugin and Content Manager reads the repository built from https://gitla
 
 `resources/icon.png` is the 64 by 64 icon in this folder (`resources/icon.png`). The `metadata.json` entry is below. The repository's CI fills in `download_sha256`, `download_size` and `install_size` from the zip at `download_url`, so they are left out. The hash of the zip built here is in `metadata.release.json` next to the zip, for checking.
 
-Before the merge request, the zip must be public at `download_url`. The URL in the entry is a placeholder: publish `com.bspicesim.open-in-betterspice-1.0.0.zip` as a release asset at a public address and put that address in. A private repository's release does not work, because KiCad downloads the file without a login.
+Before the merge request, the zip must be public at `download_url`. The URL in the entry is the published release asset.
 
 ## Metadata entry
 

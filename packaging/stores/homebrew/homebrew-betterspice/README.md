@@ -1,6 +1,6 @@
 # Homebrew tap for BetterSPICE
 
-BetterSPICE is a free SPICE circuit simulator that runs while you draw. It is free and open source (GNU AGPL v3.0 with the Commons Clause).
+BetterSPICE is a SPICE circuit simulator that runs while you draw. It is free and open source (GNU AGPL v3.0 with the Commons Clause).
 
     brew tap arwidcool/betterspice
     brew install --cask betterspice

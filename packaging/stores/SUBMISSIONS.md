@@ -1,6 +1,6 @@
 # Submitting BetterSPICE 1.1.0 to the stores and MCP registries
 
-Nothing here has been submitted. Every step needs the owner's approval; the owner makes every account. All hashes are from the GitHub release `betterspice-v1.1.0` (SHA256SUMS.txt); the Windows setup was also downloaded and hashed on this PC and matches.
+Status 10 Dec 2026 (owner: "all ready ones"): winget pull request opened (https://github.com/microsoft/winget-pkgs/pull/502085, the CLA bot asks the owner once); Homebrew tap live (https://github.com/arwidcool/homebrew-betterspice); MCP Registry validated by `mcp-publisher validate` and waiting on the owner's GitHub device sign-in; Smithery needs the owner's sign-in at smithery.ai. Snap, Flathub and homebrew-cask: not submitted (reasons below). Every account stays the owner's. All hashes are from the GitHub release `betterspice-v1.1.0` (SHA256SUMS.txt); the Windows setup was also downloaded and hashed on this PC and matches.
 
 Text rule for every listing: the browser app is never offered without saying that vendor models need the desktop app. Contact info@bspicesim.com, homepage https://bspicesim.com, publisher BetterSPICE, author Arwid.
 
