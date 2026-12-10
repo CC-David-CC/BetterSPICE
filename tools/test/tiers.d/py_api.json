@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "python-api-tests", "tier": "prerelease",
+      "cmd": ["{py}", "tools/test/py_api.py", "--target", "{target}"],
+      "timeout_s": 1800, "lane": "cargo", "needs": ["bspice"],
+      "env": {"BSPICE_CLI": "{bspice}"},
+      "parse": "jsonl", "est_s": 480,
+      "doc": "The betterspice wheel and its Python suite (crates/bs-py/tests): builds the extension module and the wheel with tools/py/wheel.py, installs it in an offline venv under the tier's temp folder (pip --no-index, numpy from the base interpreter) and runs every unittest. The interpreter is BSPICE_PYTHON, else the `bspice_python` line of the git-ignored local-tests.txt, else python on PATH; without a CPython 3.9+ interpreter the step skips loudly and BS_REQUIRE_ALL=1 makes that a failure, as the ngspice skips do."
+    }
+  ]
+}

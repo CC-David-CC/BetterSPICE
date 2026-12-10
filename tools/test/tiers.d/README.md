@@ -14,6 +14,7 @@ One file per work package. `run_tier.py` reads every `*.json` here next to `../t
 | `id10.json` | `live-quality-web`: the browser check of Live quality. |
 | `p17.json` | `p17-hier-engine`, `p17-hier-cli`, `p17-hier-smoke-alu-slice`, `p17-hier-smoke-pipeline-adc` and `p17-hier-mcp-export` (weekly tier, item P17): the engine and CLI tests of the hierarchical SPICE export plus `bspice export-spice --hier` on two examples with sheets and through the `bspice app` (`export_spice`) command. |
 | `p18-version-sweep.json` | `version-sweep-selftest` and `version-sweep-report` (prerelease tier, item P18): the self test of `tools/release/version_sweep.py` and the sweep itself in report mode. |
+| `py_api.json` | `python-api-tests` (prerelease and weekly tiers): builds the `betterspice` wheel, installs it in an offline venv under the tier's temp folder and runs the Python API suite (`crates/bs-py/tests`, 61 tests) with `BSPICE_PYTHON`, `BSPICE_PY_WHEEL` and `BSPICE_CLI`; without a CPython 3.9+ interpreter it skips loudly and `BS_REQUIRE_ALL=1` fails it. |
 | `v100.json` | The real-app scripts of 1.0.0. |
 | `v5.json` | `close-box`, `dpi-scale`, `update-local`, `linux-smoke`. |
 | `q4.json` | `cargo-examples-check` (prerelease tier, item Q4): `cargo check --examples --workspace`, no linking. The cargo test runs name their targets and build no example binaries, so this keeps every example compiling. |

@@ -54,6 +54,11 @@ The scratch folder defaults to the system temp. Set `BSPICE_PY_TMP` to keep it e
 (`cargo test -p bs-py --test wheel_record`) runs `tools/py/wheel.py check` on the wheel and
 needs `BSPICE_PY_WHEEL` and `BSPICE_PYTHON`. Without them it prints `SKIPPED` (`BS_REQUIRE_ALL=1` fails it).
 
+The prerelease and weekly tiers run this suite: the entry `python-api-tests` calls `tools/test/py_api.py`, which builds
+the wheel, installs it in an offline venv under the tier's temp folder and runs every test here, so a broken Python test
+fails a release run. The entry names the interpreter in `BSPICE_PYTHON`; when no CPython 3.9+ is found it skips loudly
+and `BS_REQUIRE_ALL=1` makes that a failure.
+
 ## Reading a failure
 
 The tolerances are fixed in advance: 2e-4 V on the RC closed form, 1e-4 V at 5 ms, 0.2 % on the rise
