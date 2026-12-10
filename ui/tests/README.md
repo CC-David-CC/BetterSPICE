@@ -62,6 +62,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `estimate.test.mjs` | The runtime estimate and the faster-choice offer: steps times the measured step cost, part count when unmeasured. |
 | `examples-text.test.mjs` | Notes on the example sheets have a sensible size in grid units and stay short. |
 | `export-name.test.mjs` | Export dialogs suggest the open file's own name, not the circuit's inner name. |
+| `export-bom.test.mjs` | The bill of materials dialog turns the desktop BOM answer into shown columns, left-out counts and one warning line. |
 | `file-watch-event.test.mjs` | A late change event of a file watched before is ignored, and file name matching ignores case and slash direction. |
 | `fit.test.mjs` | Vertical fit to the visible time window shared by the Analysis plot and the paused scope. |
 | `flatnames.test.mjs` | Names that look like hierarchy paths stay apart in the flat document and agree with the CLI's flattening. |

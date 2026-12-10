@@ -223,6 +223,7 @@
   "TX5|ui/src/shell/coreCommands.ts|menu|Energy figures as a moving average (off: instant values)": 1,
   "TX5|ui/src/shell/coreCommands.ts|menu|Export Faust program (.dsp)…": 1,
   "TX5|ui/src/shell/coreCommands.ts|menu|Export SPICE netlist with sheets as subcircuits…": 1,
+  "TX5|ui/src/shell/coreCommands.ts|menu|Export bill of materials…": 1,
   "TX5|ui/src/shell/coreCommands.ts|menu|Export image (SVG / PNG)…": 1,
   "TX5|ui/src/shell/coreCommands.ts|menu|Fit current dot speed to selection": 1,
   "TX5|ui/src/shell/coreCommands.ts|menu|Generate report with every section": 1,

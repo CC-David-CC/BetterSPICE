@@ -188,6 +188,8 @@ export function registerCoreCommands() {
     { id: 'file.share', label: 'Share link…', menuPath: 'File/Share link', group: 2, run: () => openDialog('share') },
     { id: 'file.exportHtml', label: 'Export interactive HTML…', menuPath: 'File/Export interactive HTML', group: 2, run: () => { void import('@/panels/share/ShareDialog').then(m => m.exportHtmlWithToast()); } },
     { id: 'file.exportPng', label: 'Export image (SVG / PNG)…', hotkey: 'Ctrl+Shift+P', menuPath: 'File/Export image', group: 2, run: () => openDialog('export') },
+    // the bill of materials is built by the desktop app (crates/bs-cli/src/bom.rs, the one BOM); the browser build has no such command, so it has no entry
+    ...(isDesktop() ? [{ id: 'file.exportBom', label: 'Export bill of materials…', menuPath: 'File/Export bill of materials', group: 2, run: () => openDialog('bom') }] : []),
     // Edit
     { id: 'edit.undo', label: 'Undo', hotkey: 'Ctrl+Z', scope: 'editor', menuPath: 'Edit/Undo', group: 0, run: undo, enabled: () => canUndo.value },
     { id: 'edit.redo', label: 'Redo', hotkey: 'Ctrl+Y / Ctrl+Shift+Z', scope: 'editor', menuPath: 'Edit/Redo', group: 0, run: redo, enabled: () => canRedo.value },

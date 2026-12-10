@@ -34,6 +34,7 @@ macro_rules! log {
 mod accurate;
 mod agent_api;
 mod bugreport; // 1.0.0: Help > Report a problem > Send
+mod bom; // File > Export bill of materials: bom_build over bs_cli::bom
 mod browser; // 0.8.2: the app in a web browser (betterspice --browser, View > Open in browser)
 mod commands;
 mod desktop;
@@ -216,7 +217,7 @@ pub fn run() {
             packed::simulate_live,
             packed::csv_begin,
             packed::csv_append,
-            models::simulate_accurate, models::needs_accurate, models::export_accurate_deck, models::model_text, models::model_symbol, models::model_measure,
+            bom::bom_build, models::simulate_accurate, models::needs_accurate, models::export_accurate_deck, models::model_text, models::model_symbol, models::model_measure,
             commands::validate,
             import::import_file, import::pick_import_file,
             report::report,
