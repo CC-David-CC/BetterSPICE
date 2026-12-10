@@ -70,9 +70,7 @@ mod tests {
         // a missing model file names the part and the path
         let e = simulate(&json.replace("v.lib", "nope.lib"), "op", &json!({}), &dir).unwrap_err();
         assert!(e[0]["message"].as_str().unwrap().contains("nope.lib"), "{e}");
-        if bs_ngspice::find_library().is_none() {
-            return;
-        }
+        bs_ngspice::require_ngspice!();
         let v = simulate(json, "op", &json!({}), &dir).unwrap_or_else(|e| panic!("{e}"));
         let i = v["net_names"].as_array().unwrap().iter().position(|n| n == "OUT").expect("OUT net");
         assert!((v["node_v"][i].as_f64().unwrap() - 1.0).abs() < 1e-6, "{v}");
@@ -86,10 +84,8 @@ mod tests {
     /// MCP do. The limit here is the `maxMemory` the CLI takes (the app gives none: 80 % of the free memory).
     #[test]
     fn a_vendor_transient_heading_over_the_memory_limit_stops_with_e_memory() {
+        bs_ngspice::require_ngspice!();
         let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        if bs_ngspice::find_library().is_none() {
-            return;
-        }
         let dir = std::env::temp_dir().join(format!("bs-acc-mem-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("v.lib"), "* vendor

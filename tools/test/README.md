@@ -21,7 +21,7 @@ Build the binaries first and point `CARGO_TARGET_DIR` at a folder on a separate 
 | `harness.sh` | Builds the real-app harness exe at a commit with a private Tauri identifier and debug port, so it never meets the installed app. |
 | `identity.py` | The identity check: the engine of one commit gives bit-identical results to a reference commit, on the FMA and the no-FMA path. |
 | `linux-smoke.py` | Runs the Linux smoke test of the app and the CLI in a throwaway WSL distro that is removed afterwards. |
-| `loud_skips_check.py` | Self check of the loud skips: with ngspice hidden a ngspice test fails under `BS_REQUIRE_ALL=1` and skips with a SKIPPED line without it. With ngspice it passes. Run by the entry `ib4-loud-skips`. |
+| `loud_skips_check.py` | Self check of the loud skips: with ngspice hidden a ngspice test fails under `BS_REQUIRE_ALL=1` with a message that names the library file (`ngspice.dll` or `libngspice.so`) and `BSPICE_NGSPICE`, and skips with a SKIPPED line without it. With ngspice it passes. Run by the entry `ib4-loud-skips`. |
 | `mutation_gate.py` | Release gate of rule RL-3.01: runs `tools/mutation` on the current commit (each planted engine bug of `verification/mutations/set.txt` built and verified, about 70 min) and fails unless all of them are caught. `--check FILE` judges an existing `kill-table.md`. Run by the weekly entry `mutation-gate` (`tiers.d/rl301-mutation.json`), alone. |
 | `netlist_guard.py` | Netlist-diff guard (audit item 2.3): exports the ngspice netlist of every example (4 workers) and compares it with `tools/netlist-golden/*.cir`. A change prints the circuit and a diff. `--update` rewrites the goldens. Run by the entry `netlist-guard`. |
 | `netlist_guard_edits.mjs` | Edit guard (audit item 2.3): rotate, mirror, move and paste on every example, connections compared before and after, against `tools/netlist-golden/edits.txt`. Run by the entry `edit-guard`. |
@@ -33,11 +33,11 @@ Build the binaries first and point `CARGO_TARGET_DIR` at a folder on a separate 
 | `realexe-v100.json` | A second script list for `realexe.py`, run by the tier entry `realexe-v100`. |
 | `realexe.py` | Runs the real-app scripts (`tools/qa/*-exe.mjs`) in parallel apps, each copy of the harness exe patched with its own identifier and port. |
 | `run_tier.py` | The tier runner: preflight, lanes, resources, timeouts, parsers, and the report in JSON, HTML and a log. |
-| `selftest.py` | Self test of the runner with fake entries. |
+| `selftest.py` | Self test of the runner with fake entries, and of the variables the WSL lane forwards. |
 | `tiers.json` | The base tier entries. |
 | `ui-tests.json` | The lists of UI node test files: heavy ones left out of the quick tier, and the sharded file. |
 | `ui_tests.py` | Runs `ui/tests/*.test.mjs` through `node --test` from those lists (quick, heavy, all, shard k/n). Builds the WASM package when it is missing and stops with exit 2 if it cannot (`BS_ALLOW_NO_WASM=1` opts out, never under `BS_REQUIRE_ALL=1`). Under `BS_REQUIRE_ALL=1` a skipped node test fails the run. |
-| `wsl.py` | Runs the Linux cargo tests and UI node tests in a throwaway WSL distro of its own name and removes it again. |
+| `wsl.py` | Runs the Linux cargo tests and UI node tests in a throwaway WSL distro of its own name. `wsl.exe` does not pass this shell's variables into the distro, so the commands carry `BS_REQUIRE_ALL` (and a Linux `BSPICE_NGSPICE`) themselves; under `BS_REQUIRE_ALL=1` a skipped UI node test fails the Linux run too. `env` and `plan` print what the distro would get without starting it. |
 
 ## Folders
 
@@ -55,7 +55,7 @@ Reports go to a folder per run, `<tier>-<timestamp>`, under the runs folder (`BS
 
 Entries live in `tiers.json` and `tiers.d/<wp>.json`, one file per work package. An entry has these fields: `id`, `tier` (the lowest tier it runs in, tiers are cumulative) or `only` (a list of tiers), `cmd` (argv with the placeholders `{repo}` `{py}` `{node}` `{bspice}` `{target}` `{run}` `{tmp}` `{id}` `{harness_exe}`), `cwd`, `timeout_s`, `lane` (entries in one lane run one after the other, lanes run in parallel up to `--jobs`), `needs` (bspice, wasm, harness, ngspice, wsl: checked by the preflight), `uses` (`port1_listener` never overlaps `port1_free`, `alone` runs after everything else, one at a time), `env`, `parse` (jsonl, cargo, node, verify or exit), `p0`, `est_s` and `doc`.
 
-A suite reports one JSON line per check, `{"id":..,"ok":true|false,"skip":bool,"ms":..,"msg":..}`, or just its exit code. Skips are counted as skips and never as passes. A step that exits 0 but ran no check is "skipped". A test that returns early because a folder or tool is missing must print `<reason>: skipped` (or `BS-SKIP: <reason>`), and the runner moves it from pass to skip. Failing checks that stay failing because of a real bug carry the bug id (D01 and so on) in their message.
+A suite reports one JSON line per check, `{"id":..,"ok":true|false,"skip":bool,"ms":..,"msg":..}`, or just its exit code. Skips are counted as skips and never as passes. A step that exits 0 but ran no check is "skipped". A test that returns early because a folder or tool is missing must print `<reason>: skipped` (or `BS-SKIP: <reason>`), or use the loud-skip helper, whose `SKIPPED (set BS_REQUIRE_ALL=1 to make this a failure): <reason>` line the runner also counts; the runner moves it from pass to skip. Failing checks that stay failing because of a real bug carry the bug id (D01 and so on) in their message.
 
 Exit codes: 0 ok, 1 a P0 step failed, 2 preflight failed, 3 a P0 step skipped under `--strict-skips`.
 
@@ -63,7 +63,7 @@ Parsers: `verify` counts SKIP and APPROX rows as skips. `verify-approx` reads it
 
 ## Rules that came from bugs
 
-* `BS_REQUIRE_ALL=1` (item 1.2): every skip is a failure. `run_tier.py` sets it for every entry of every tier (an outer value wins, `BS_REQUIRE_ALL=0` shows a run with skips). Rust tests that need ngspice start with `bs_ngspice::require_ngspice!();`, other skips use `bs_ngspice::skip_test!("reason")`. Without the switch they print `SKIPPED (set BS_REQUIRE_ALL=1 ...)` on stderr.
+* `BS_REQUIRE_ALL=1` (item 1.2): every skip is a failure. `run_tier.py` sets it for every entry of every tier (an outer value wins, `BS_REQUIRE_ALL=0` shows a run with skips), and the WSL lane (`wsl.py`) puts it into the distro command because `wsl.exe` passes no shell variable through. Rust tests that need ngspice start with `bs_ngspice::require_ngspice!();`, other skips use `bs_ngspice::skip_test!("reason")`. Without the switch they print `SKIPPED (set BS_REQUIRE_ALL=1 ...)` on stderr, and the runner counts that line as a skip.
 
 * D22: a test that returns early prints `<reason>: skipped` and the runner moves it from pass to skip. `#[ignore]` counts as a skip. A step that ran no check is "skipped".
 * D23: the preflight compares `bspice` (version and mtime), the WASM package and the harness exe with the sources. It exports the fresh binary to every child as `BSPICE_BIN`, `BSPICE` and `BSPICE_EXE`, so no test falls back to an old `target/release`.

@@ -35,6 +35,18 @@ E = [
     # T1: a `parse: exit` step that returned early with "<reason>: skipped" (update-local, linux-smoke) is a skip, not a pass
     {'id': 'exit-early-skip', 'tier': 'quick', 'parse': 'exit', 'cmd': [PY, '-c', 'print("no next-version harness exe (BS_HARNESS_NEXT): skipped")']},
     {'id': 'exit-skip-word', 'tier': 'quick', 'parse': 'exit', 'cmd': [PY, '-c', 'print("3 checks, 0 skipped");print("PASS all")']},
+    # item 1.2: the loud-skip helper's line is an early return too (D22), and the runner sets BS_REQUIRE_ALL=1 when the
+    # shell has none so every tier runs with a skip as a failure. A real `cargo test -- --nocapture` puts libtest's
+    # "test <name> ... " in front of the first line (captured shape of W325's cargo-real.txt); a column-0 print alone
+    # would not prove the counting works on the real output.
+    {'id': 'cargo-loud-skip', 'tier': 'quick', 'parse': 'cargo', 'p0': False,
+     'cmd': [PY, '-c', 'print("test ng::tests::cshunt_of_one_run_does_not_reach_the_next ... SKIPPED (set BS_REQUIRE_ALL=1 to make this a failure): ngspice library not found: ngspice.dll is not there (set BSPICE_NGSPICE to the library or its folder, or run scripts/fetch-ngspice.ps1): crates\\\\bs-models\\\\src\\\\ng.rs:213");print("ok");print("test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out")']},
+    {'id': 'cargo-loud-skip-multi', 'tier': 'quick', 'parse': 'cargo', 'p0': False,
+     'cmd': [PY, '-c', 'print("test loopgain_ref::tests::vendor_regulator_examples_against_their_notes ... SKIPPED (set BS_REQUIRE_ALL=1 to make this a failure): buck-tps40195-type3-loop-measured.bsc: its vendor model file is not installed here");print("SKIPPED (set BS_REQUIRE_ALL=1 to make this a failure): boost-tps40210-rhp-zero-loop-measured.bsc: its vendor model file is not installed here");print("ok");print("test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out")']},
+    {'id': 'cargo-loud-skip-two-tests', 'tier': 'quick', 'parse': 'cargo', 'p0': False,
+     'cmd': [PY, '-c', 'print("test a ... SKIPPED (set BS_REQUIRE_ALL=1 to make this a failure): one");print("test b ... SKIPPED (set BS_REQUIRE_ALL=1 to make this a failure): two");print("test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out")']},
+    {'id': 'require-all-default', 'tier': 'quick', 'parse': 'jsonl', 'p0': False,
+     'cmd': [PY, '-c', 'import os;print(\'{"id":"require-all","ok":%s}\' % ("true" if os.environ.get("BS_REQUIRE_ALL") == "1" else "false"))']},
 ]
 
 
@@ -43,7 +55,10 @@ def main():
     f = os.path.join(d, 'e.json')
     json.dump({'entries': E}, open(f, 'w'))
     t0 = time.time()
-    r = subprocess.run([PY, os.path.join(HERE, 'run_tier.py'), 'quick', '--entries', f, '--no-preflight', '--jobs', '4', '--out', d], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+    env = dict(os.environ)
+    env.pop('BS_REQUIRE_ALL', None)  # the runner's own default must set it (item 1.2)
+    r = subprocess.run([PY, os.path.join(HERE, 'run_tier.py'), 'quick', '--entries', f, '--no-preflight', '--jobs', '4', '--out', d],
+                       capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120, env=env)
     wall = time.time() - t0
     runs = [x for x in os.listdir(d) if x.startswith('quick-')]
     rep = json.load(open(os.path.join(d, runs[0], 'report.json')))
@@ -67,6 +82,19 @@ def main():
     chk(by['vapprox']['pass'] == 1 and by['vapprox']['skip'] == 3 and by['vapprox']['skips'][0][0] == 'opamp:'[:-1], 'verify-approx skips are counted')
     chk(by['exit-early-skip']['status'] == 'skipped' and by['exit-early-skip']['pass'] == 0 and by['exit-early-skip']['skip'] == 1, 'an exit step that printed "<reason>: skipped" is a skip, not a pass')
     chk(by['exit-skip-word']['status'] == 'pass' and by['exit-skip-word']['pass'] == 1, 'an exit step that only mentions "0 skipped" still passes')
+    chk(by['cargo-loud-skip']['status'] == 'skipped' and by['cargo-loud-skip']['pass'] == 0 and by['cargo-loud-skip']['skip'] == 1, 'the helper line behind libtest\'s "test <name> ... " prefix is a skip, not a pass')
+    chk(by['cargo-loud-skip-multi']['status'] == 'skipped' and by['cargo-loud-skip-multi']['pass'] == 0 and by['cargo-loud-skip-multi']['skip'] == 1, 'several helper lines of one test shift one pass, not one each')
+    chk(by['cargo-loud-skip-two-tests']['status'] == 'skipped' and by['cargo-loud-skip-two-tests']['pass'] == 0 and by['cargo-loud-skip-two-tests']['skip'] == 2, 'two tests that skip are two skips')
+    chk(by['require-all-default']['status'] == 'pass' and by['require-all-default']['pass'] == 1, 'run_tier.py sets BS_REQUIRE_ALL=1 when the shell has none')
+    # the WSL lanes: wsl.exe passes no shell variable into the distro, so the commands must carry the switch themselves
+    linux = dict(env, BS_REQUIRE_ALL='1', BSPICE_NGSPICE='/opt/ngspice/lib')
+    w = subprocess.run([PY, os.path.join(HERE, 'wsl.py'), 'plan'], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60, env=linux)
+    chk(w.returncode == 0 and w.stdout.count('BS_REQUIRE_ALL=1') == 2 and 'BSPICE_NGSPICE=/opt/ngspice/lib' in w.stdout,
+        'the WSL cargo and ui commands carry BS_REQUIRE_ALL and a Linux BSPICE_NGSPICE')
+    win = dict(linux, BSPICE_NGSPICE='D:/BetterSPICE-DeepSeek/repo/vendor/ngspice/bin')
+    w2 = subprocess.run([PY, os.path.join(HERE, 'wsl.py'), 'plan'], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60, env=win)
+    chk(w2.returncode == 0 and 'BS_REQUIRE_ALL=1' in w2.stdout and 'BSPICE_NGSPICE' not in w2.stdout,
+        'a Windows BSPICE_NGSPICE is not forwarded to the Linux lane')
     a, b = by['lane-a'], by['lane-b']
     chk(abs(a['t_start'] - b['t_start']) < 1.5, 'lanes start together')
     chk(r.returncode == 3 or r.returncode == 0, f'exit code {r.returncode}')

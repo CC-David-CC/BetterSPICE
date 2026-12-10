@@ -927,8 +927,7 @@ mod tests {
             }
             let ps = path.to_string_lossy().to_string();
             let needs_ng = crate::accurate::needed(&text);
-            if needs_ng && bs_ngspice::find_library().is_none() {
-                report.push(format!("{name}: skipped (no ngspice)"));
+            if needs_ng && !bs_ngspice::testing::ngspice_present(&format!("{name} ({analysis}): the example needs the ngspice library")) {
                 continue;
             }
             let plain = crate::commands::simulate_blocking(&text, analysis, &p, Some(&ps));
@@ -962,10 +961,7 @@ mod tests {
     #[test]
     fn ngspice_keep_all_keeps_every_vector() {
         let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        if bs_ngspice::find_library().is_none() {
-            println!("BCRUST keepAll: no ngspice, skipped");
-            return;
-        }
+        bs_ngspice::require_ngspice!();
         let dir = std::env::temp_dir().join(format!("bs-bcrust-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("v.lib"), "* vendor
@@ -1152,10 +1148,7 @@ R1 vcc vee 10k
     #[test]
     fn the_ngspice_run_so_far_is_a_prefix_of_the_result() {
         let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        if bs_ngspice::find_library().is_none() {
-            println!("LIVE ngspice: no ngspice, skipped");
-            return;
-        }
+        bs_ngspice::require_ngspice!();
         let dir = std::env::temp_dir().join(format!("bs-live-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("v.lib"), "* vendor\n.subckt BUF in out vcc vee\nE1 out 0 in 0 1\nR1 vcc vee 10k\n.ends\n").unwrap();

@@ -247,8 +247,38 @@ def subst(v, ctx):
 
 
 # ---------------------------------------------------------------- parsers
-# "<reason>: skipped" or "BS-SKIP: <reason>" on a line of its own: a test that returned early (D22)
-SKIP_LINE = re.compile(r'^(?:([^\n]{3,200}?[:;] skipped\.?)|BS-SKIP: ([^\n]*))\s*$', re.M)
+# Early returns in a cargo test log: "<reason>: skipped" (D22), "BS-SKIP: <reason>", and the loud-skip helper's
+# "SKIPPED (set BS_REQUIRE_ALL=1 to make this a failure): <reason>". `cargo test -- --nocapture` prints libtest's
+# "test <name> ... " in front of the first line of a test's output, so the alternatives accept that prefix; a line
+# without one belongs to the test whose prefix was last seen.
+HELPER_MARK = 'SKIPPED (set BS_REQUIRE_ALL=1 to make this a failure): '
+SKIP_LINE = re.compile(
+    r'^(?:test (\S+) \.\.\. )?'
+    r'(?:([^\n]{3,200}?[:;] skipped\.?)'
+    r'|BS-SKIP: ([^\n]*)'
+    r'|' + re.escape(HELPER_MARK) + r'([^\n]*))\s*$'
+)
+LIBTEST_PREFIX = re.compile(r'^test (\S+) \.\.\. ')
+
+
+def cargo_skips(text):
+    """[(test name or '', reason)] for every early-return line of a cargo test log.
+
+    libtest's `test <name> ... ` prefix is kept: one test that prints several helper lines (loopgain_ref, packed.rs)
+    counts once, because the lines after its prefixed line are attributed to the same name.
+    """
+    out, current = [], ''
+    for ln in text.splitlines():
+        m = LIBTEST_PREFIX.match(ln)
+        if m:
+            current = m.group(1)
+        s = SKIP_LINE.match(ln)
+        if s:
+            name = s.group(1) or current
+            reason = (s.group(2) or s.group(3) or s.group(4) or '').strip()
+            if reason:
+                out.append((name, reason))
+    return out
 
 
 def parse_output(kind, text, rc):
@@ -280,12 +310,15 @@ def parse_output(kind, text, rc):
             r['pass'] += int(m.group(2)); r['fail'] += int(m.group(3)); r['skip'] += int(m.group(4))
         for m in re.finditer(r'^test (\S+) \.\.\. FAILED', text, re.M):
             r['fails'].append((m.group(1), 'FAILED'))
-        # tests that return early print "<reason>: skipped" (cargo_tests.py runs with --nocapture); each such test passed
-        # with nothing run, so it moves from pass to skip (D22)
-        sk = [(m.group(1) or m.group(2)).strip() for m in SKIP_LINE.finditer(text)]
-        n = min(len(sk), r['pass'])
+        # tests that return early print "<reason>: skipped", "BS-SKIP: ..." or the helper's SKIPPED line (cargo_tests.py
+        # runs with --nocapture); each such test passed with nothing run, so it moves from pass to skip (D22). At most
+        # one pass per test name: loopgain_ref prints one helper line per missing vendor example.
+        skips = cargo_skips(text)
+        names = list(dict.fromkeys(name for name, _ in skips if name))
+        unnamed = list(dict.fromkeys(reason for name, reason in skips if not name))
+        n = min(len(names) + len(unnamed), r['pass'])
         r['pass'] -= n; r['skip'] += n
-        r['skips'] += [('skip', x) for x in dict.fromkeys(sk)]
+        r['skips'] += [('skip', x) for x in dict.fromkeys(reason for _, reason in skips)]
     elif kind == 'node':
         def num(k):
             m = re.findall(r'^[ℹ#]\s*' + k + r'\s+(\d+)', text, re.M)
@@ -337,9 +370,9 @@ def parse_output(kind, text, rc):
             r['fails'].append(('verify-approx', 'no fixture was measured'))
             r['fail'] = max(r['fail'], 1)
     else:  # exit
-        # a step that returned early prints "<reason>: skipped" (or BS-SKIP: <reason>) and exits 0: a skip, never a pass (D22).
-        # Before, update-local and linux-smoke without their inputs read "1 pass" (T1)
-        sk = [(m.group(1) or m.group(2)).strip() for m in SKIP_LINE.finditer(text)] if rc == 0 else []
+        # a step that returned early prints "<reason>: skipped" (or BS-SKIP: <reason>, or a helper line) and exits 0:
+        # a skip, never a pass (D22). Before, update-local and linux-smoke without their inputs read "1 pass" (T1)
+        sk = [reason for _, reason in cargo_skips(text)] if rc == 0 else []
         if sk:
             r['skip'] = 1; r['skips'] = [('skip', x) for x in dict.fromkeys(sk)]
         elif rc == 0:

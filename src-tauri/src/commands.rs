@@ -609,7 +609,7 @@ mod simulate_tests {
         if simulate_progress(None)["busy"] == json!(false) {
             assert!(!simulate_cancel(None), "nothing to cancel while idle");
         }
-        if bs_ngspice::find_library().is_some() {
+        if bs_ngspice::testing::ngspice_present("the vendor-model part of simulate_command_shapes_and_idle_progress") {
             let r = rt(simulate(Some(vendor.into()), None, "tran".into(), Some(json!({"stop": "1m", "maxStep": "10u"})), Some(file.to_string_lossy().into()))).unwrap_or_else(|e| panic!("{e}"));
             assert_eq!(r["engine"], "ngspice");
             let names: Vec<String> = r["series"].as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap().to_string()).collect();
@@ -622,8 +622,6 @@ mod simulate_tests {
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
             assert_eq!(simulate_progress(None)["busy"], json!(false));
-        } else {
-            eprintln!("ngspice not found: the vendor-model part of this test was skipped");
         }
         let plain = r#"{"bsc":1,"name":"rc","parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"R1","type":"res","pins":[[0,0],[4,4]],"p":{"r":1000}},{"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[[4,4,0,4]],"labels":[]}"#;
         let r = rt(simulate(Some(plain.into()), None, "op".into(), None, None)).unwrap_or_else(|e| panic!("{e}"));

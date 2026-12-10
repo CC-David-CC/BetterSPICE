@@ -6,14 +6,15 @@ skip with a SKIPPED line without it, and pass with ngspice.
 
 It builds the `digital` test binary of bs-models, then runs it from an empty folder with BSPICE_NGSPICE pointing at
 nothing (the library search also starts at the current folder, so the folder is outside the repo):
-  1. BS_REQUIRE_ALL=1  -> exit code not 0 and the message names BS_REQUIRE_ALL and ngspice
+  1. BS_REQUIRE_ALL=1  -> exit code not 0 and the message names BS_REQUIRE_ALL, the library file and BSPICE_NGSPICE
   2. switch unset      -> exit code 0 and a SKIPPED line for every ngspice test
 With --with-ngspice it also runs the binary from the repo with the library visible and expects a pass with no SKIPPED line.
 Exit 0 when every expectation holds.
 """
-import json, os, subprocess, sys, tempfile
+import json, os, platform, subprocess, sys, tempfile
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+LIBRARY = {'windows': 'ngspice.dll', 'darwin': 'libngspice.dylib'}.get(platform.system().lower(), 'libngspice.so')
 
 
 def test_exe(name='digital'):
@@ -53,13 +54,13 @@ def main():
         shutil.copy2(exe, exe_in)
         hide = {'BSPICE_NGSPICE': os.path.join(empty, 'no-such-ngspice')}
         rc, out = run(exe_in, empty, dict(hide, BS_REQUIRE_ALL='1'))
-        ok = rc != 0 and 'BS_REQUIRE_ALL=1' in out and 'ngspice library not found' in out
-        print(f'require-all, ngspice hidden: exit {rc}, message {"present" if ok else "MISSING"}')
+        ok = rc != 0 and 'BS_REQUIRE_ALL=1' in out and 'ngspice library not found' in out and LIBRARY in out and 'BSPICE_NGSPICE' in out
+        print(f'require-all, ngspice hidden: exit {rc}, message names the switch, {LIBRARY} and BSPICE_NGSPICE: {ok}')
         if not ok:
-            bad.append('BS_REQUIRE_ALL=1 did not fail the tests with a clear message')
+            bad.append('BS_REQUIRE_ALL=1 did not fail the tests with a clear message naming the library file and BSPICE_NGSPICE')
         rc, out = run(exe_in, empty, hide)
         n = out.count('SKIPPED')
-        ok = rc == 0 and n > 0
+        ok = rc == 0 and n > 0 and 'SKIPPED (set BS_REQUIRE_ALL=1 to make this a failure):' in out
         print(f'no switch, ngspice hidden: exit {rc}, {n} SKIPPED lines')
         if not ok:
             bad.append('without the switch the tests must skip loudly (exit 0 and SKIPPED lines)')

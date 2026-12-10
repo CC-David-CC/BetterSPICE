@@ -6,11 +6,15 @@
   python tools/test/wsl.py ui [tests...]    sync the working tree, npm ci if needed, node --test over ui/tests (or the
                                             named ones, e.g. tests/axis-digits.test.mjs)
   python tools/test/wsl.py destroy          unregister wp5lin (only that name)
+  python tools/test/wsl.py env              print the variables the Linux runs get from this shell (no wsl started)
+  python tools/test/wsl.py plan [tests...]  print the exact bash commands cargo and ui would run (no wsl started)
 Never touches any other distro: the name is fixed here and every wsl call names it with -d. Set BS_WSL_DISTRO only for another
 throwaway distro made for this suite. BS_WSL_SRC (default /root/bs) is the checkout inside it: another folder lets a
 second run go beside a lane that is running there. The cargo and node output is printed as it comes, run_tier.py counts it.
+wsl.exe passes none of this shell's variables into the distro, so BS_REQUIRE_ALL (the tier runner's "a skip is a
+failure" switch) and a Linux BSPICE_NGSPICE are put into the commands below explicitly.
 """
-import os, shlex, subprocess, sys
+import os, re, shlex, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -26,6 +30,38 @@ PATHADD = '/opt/node22/bin'  # node 22 ships in the base image
 def wsl(args, **kw):
     assert DISTRO not in FORBIDDEN, 'refusing to touch ' + DISTRO
     return subprocess.run(['wsl.exe', '-d', DISTRO, '--cd', '/root', '-e', *args], stdin=subprocess.DEVNULL, **kw)
+
+
+def linux_exports():
+    """Variables the Linux runs inherit from the tier. wsl.exe starts the distro with none of this shell's variables, so
+    without this the cargo lane ran with no BS_REQUIRE_ALL and its ngspice tests printed their skip line and counted as
+    passes (the release switch never reached them). BSPICE_NGSPICE is forwarded only as a Linux path: a Windows path
+    means nothing in the distro."""
+    out = []
+    if 'BS_REQUIRE_ALL' in os.environ:
+        out.append('BS_REQUIRE_ALL=' + shlex.quote(os.environ['BS_REQUIRE_ALL']))
+    ng = os.environ.get('BSPICE_NGSPICE', '')
+    if ng.startswith('/'):
+        out.append('BSPICE_NGSPICE=' + shlex.quote(ng))
+    return out
+
+
+def env_prefix():
+    """`export ... && ` for [`linux_exports`], or nothing."""
+    v = linux_exports()
+    return ('export ' + ' '.join(v) + ' && ') if v else ''
+
+
+def cargo_command():
+    jobs = int(os.environ.get('CARGO_BUILD_JOBS', '3'))
+    return (f'export PATH={PATHADD}:$PATH; cd {SRC} && export CARGO_BUILD_JOBS={jobs} CARGO_TARGET_DIR=/root/target && '
+            f'{env_prefix()}cargo test --profile quick --workspace --exclude betterspice --lib --bins --tests --no-fail-fast -- --nocapture 2>&1')
+
+
+def ui_command(tests):
+    return (f'export PATH={PATHADD}:$PATH BS_MIRROR_RULES={SRC}/.bs-mirror-rules; cd {SRC}/ui && '
+            f'([ -d node_modules ] || cp -a /root/src/ui/node_modules . 2>/dev/null || cp -a /root/bs/ui/node_modules . 2>/dev/null || npm ci --no-audit --no-fund >/tmp/npm.log 2>&1 || {{ tail -20 /tmp/npm.log; exit 3; }}) && '
+            f'{env_prefix()}BSPICE_BIN= node --test --test-concurrency=4 {tests} 2>&1')
 
 
 def registered():
@@ -74,6 +110,14 @@ def sync():
 
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'setup'
+    if cmd == 'env':  # the variables the distro commands get: checked without starting wsl
+        print(' '.join(linux_exports()))
+        return 0
+    if cmd == 'plan':  # the exact commands, for the self test (no wsl started)
+        tests = ' '.join(shlex.quote(t) for t in sys.argv[2:]) or 'tests/*.test.mjs'
+        print('cargo: ' + cargo_command())
+        print('ui: ' + ui_command(tests))
+        return 0
     if cmd == 'setup':
         return setup()
     if cmd == 'destroy':
@@ -85,14 +129,25 @@ def main():
         print('wsl: sync failed')
         return 2
     if cmd == 'cargo':
-        # the machine's limit for every cargo command (CARGO_BUILD_JOBS, 3 on this PC): 4 was fixed here (T1)
-        JOBS = int(os.environ.get('CARGO_BUILD_JOBS', '3'))
-        return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC} && export CARGO_BUILD_JOBS={JOBS} CARGO_TARGET_DIR=/root/target && cargo test --profile quick --workspace --exclude betterspice --lib --bins --tests --no-fail-fast -- --nocapture 2>&1']).returncode
+        return wsl(['bash', '-lc', cargo_command()]).returncode
     if cmd == 'ui':
         tests = ' '.join(shlex.quote(t) for t in sys.argv[2:]) or 'tests/*.test.mjs'
-        return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH BS_MIRROR_RULES={SRC}/.bs-mirror-rules; cd {SRC}/ui && ([ -d node_modules ] || cp -a /root/src/ui/node_modules . 2>/dev/null || cp -a /root/bs/ui/node_modules . 2>/dev/null || npm ci --no-audit --no-fund >/tmp/npm.log 2>&1 || {{ tail -20 /tmp/npm.log; exit 3; }}) && '
-                    f'BSPICE_BIN= node --test --test-concurrency=4 {tests} 2>&1']).returncode
-    print('usage: wsl.py setup | cargo | ui | destroy')
+        p = wsl(['bash', '-lc', ui_command(tests)], capture_output=True, text=True, encoding='utf-8', errors='replace')
+        sys.stdout.write(p.stdout)
+        sys.stdout.flush()
+        if p.stderr:
+            sys.stderr.write(p.stderr)
+            sys.stderr.flush()
+        if p.returncode == 0:
+            # the same rule as tools/test/ui_tests.py: under BS_REQUIRE_ALL a skipped node test is a failure, and the
+            # window's own run_tier.py only sees the node summary (a skip is a skip, never a pass)
+            m = re.findall(r'^[ℹ#]\s*skipped\s+(\d+)\s*$', p.stdout, re.M)
+            skipped = int(m[-1]) if m else 0
+            if skipped and os.environ.get('BS_REQUIRE_ALL', '').strip().lower() not in ('', '0', 'false'):
+                print(f'wsl: FAIL: BS_REQUIRE_ALL=1 and {skipped} node test(s) were skipped; a skip counts as a failure', file=sys.stderr, flush=True)
+                return 1
+        return p.returncode
+    print('usage: wsl.py setup | cargo | ui | destroy | env | plan')
     return 2
 
 

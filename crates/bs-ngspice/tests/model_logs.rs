@@ -13,7 +13,8 @@ fn names(d: &PathBuf) -> Vec<String> {
 
 #[test]
 fn model_check_logs_do_not_land_in_the_working_folder() {
-    let Some(dll) = bs_ngspice::find_library() else { bs_ngspice::skip_test!("ngspice library not found") };
+    bs_ngspice::require_ngspice!();
+    let dll = bs_ngspice::find_library().expect("the test just checked the library is there");
     std::env::set_var("BSPICE_NGSPICE", dll);
     let work = std::env::temp_dir().join(format!("bs-model-logs-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&work);

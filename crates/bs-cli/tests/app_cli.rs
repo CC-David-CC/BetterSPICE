@@ -816,8 +816,8 @@ fn verify_json_takes_its_file() {
     let o = run_bspice(&["verify", f.as_str(), "--json", out.to_str().unwrap()]);
     let text = output_text(&o);
     if text.contains("ngspice.dll was not found") || text.contains("libngspice.so was not found") || text.contains("ngspice not found") {
-        eprintln!("skipped verify_json_takes_its_file: ngspice is not available here");
-        return;
+        let why = text.lines().find(|l| l.contains("not found")).unwrap_or("the run said ngspice is missing").trim();
+        bs_ngspice::skip_test!("ngspice library not found for `bspice verify --json` (set BSPICE_NGSPICE to {} or its folder): {why}", bs_ngspice::library_name());
     }
     assert_ne!(o.status.code(), Some(2), "`--json` swallowed out.json as a file: {text}");
     assert_eq!(o.status.code(), Some(0), "{text}");

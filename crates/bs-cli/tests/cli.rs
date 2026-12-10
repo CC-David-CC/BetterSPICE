@@ -61,7 +61,8 @@ fn parts_whose_ids_clean_up_alike_verify() {
         let out = Command::new(bin()).args(["verify", &f.to_string_lossy()]).env("BSPICE_PORT", free_port()).env("BSPICE_PSPICE", "off").output().unwrap();
         let text = String::from_utf8_lossy(&out.stdout);
         if text.contains("ngspice") && text.contains("not found") {
-            return; // no ngspice here
+            let why = text.lines().find(|l| l.contains("not found")).unwrap_or("the run said ngspice is missing").trim();
+            bs_ngspice::skip_test!("ngspice library not found for `bspice verify` (set BSPICE_NGSPICE to {} or its folder): {why}", bs_ngspice::library_name());
         }
         assert!(!text.contains("already exists"), "{name}: {text}");
         assert!(out.status.success(), "{name}: {text} {}", String::from_utf8_lossy(&out.stderr));
@@ -1074,7 +1075,7 @@ fn a_plain_part_number_finds_its_vendor_models() {
     assert!(err.contains("using M_1N5819") && err.contains("DI_1N5819HW"), "{out}{err}");
     // the bench runs the model in ngspice: a system without the library (the WSL test distro) cannot run it (T1)
     if out.contains("was not found (looked in $BSPICE_NGSPICE") {
-        bs_ngspice::skip_test!("the ngspice library is not on this system, the smoke bench of a plain part number did not run");
+        bs_ngspice::skip_test!("ngspice library not found: the smoke bench of a plain part number did not run (set BSPICE_NGSPICE to {} or its folder)", bs_ngspice::library_name());
     }
     assert!(out.contains("models smoke: 1 models") && code == Some(0), "{code:?} {out}{err}");
     let (_, out, err) = run(&["models", "smoke", "--only", "2N3904", "--catalog", &c, "--jobs", "1", "--timeout", "60"]);

@@ -5,8 +5,8 @@
 //!     T = (Tv Ti - 1) / (Tv + Ti + 2);
 //! (c) the vendor-model regulator examples whose notes state the crossover and the margins measured by a voltage
 //!     injection at VINJ (T = -V(OUT) / V(N)).
-//! `cargo test -p bs-cli --test loopgain_ref -- --nocapture` prints the comparisons. The ngspice parts are skipped when
-//! the ngspice DLL is missing.
+//! `cargo test -p bs-cli --test loopgain_ref -- --nocapture` prints the comparisons. The ngspice parts skip loudly
+//! when the ngspice DLL or a vendor model file is missing (a failure under `BS_REQUIRE_ALL=1`).
 use bs_engine::loopgain::{loopgain, LoopGainResult};
 use bs_engine::num::C64;
 use std::f64::consts::PI;
@@ -311,9 +311,9 @@ fn vendor_regulator_examples_against_their_notes() {
         let r = match bs_cli::mcp::accurate_simulate(&json, "loopgain", &params, &dir) {
             Ok(r) => r,
             // HJ: the TI model files come with the model library, not the repository; without them this part is skipped
-            // like the ngspice one (BSPICE_MODELS=<models folder> points at an installed library)
+            // loudly, like the ngspice one (BSPICE_MODELS=<models folder> points at an installed library)
             Err(e) if e.to_string().contains("not found") && e.to_string().contains("E_MODEL") => {
-                eprintln!("skipping {file}: its vendor model file is not installed here (set BSPICE_MODELS to the model library): {e}");
+                bs_ngspice::testing::skip(&format!("{file}: its vendor model file is not installed here (set BSPICE_MODELS to the model library): {e}"));
                 continue;
             }
             Err(e) => panic!("{file}: {e}"),

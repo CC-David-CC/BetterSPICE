@@ -206,10 +206,11 @@ mod tests {
         assert!(f.message.starts_with("Note: gnd"));
     }
 
-    /// Needs the ngspice dll (`BSPICE_NGSPICE`): `cargo test -p bs-models --lib -- --ignored cshunt`.
+    /// The cshunt setting of one run must not reach the next one: without the library this is a loud skip (and a
+    /// failure under `BS_REQUIRE_ALL=1`), never a silent pass.
     #[test]
-    #[ignore]
     fn cshunt_of_one_run_does_not_reach_the_next() {
+        bs_ngspice::require_ngspice!();
         let deck = |opt: &str| -> Vec<String> { ["* t", "V1 a 0 1", "R1 a b 1k", "R2 b 0 1k", opt, ".op"].iter().map(|s| s.to_string()).collect() };
         run(&deck(".options cshunt=1e-15"), Mode::Ltpsa, Duration::from_secs(20)).unwrap();
         run(&deck("* none"), Mode::Ltpsa, Duration::from_secs(20)).unwrap();

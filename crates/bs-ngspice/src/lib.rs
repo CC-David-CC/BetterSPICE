@@ -933,6 +933,11 @@ const DLL_NAME: &str = "libngspice.dylib";
 #[cfg(all(unix, not(target_os = "macos")))]
 const DLL_NAME: &str = "libngspice.so";
 
+/// The ngspice library's file name on this system: `ngspice.dll`, `libngspice.so` or `libngspice.dylib`.
+pub fn library_name() -> &'static str {
+    DLL_NAME
+}
+
 /// The fix of an ngspice library that is missing or does not load (E_NGSPICE_MISSING), for one system: `os` is
 /// `std::env::consts::OS` ("windows", "macos"; any other is Linux). `code`: NG_DLL_MISSING, NG_DLL_LOAD, NG_SYMBOL or
 /// NG_INIT. One source for the CLI, the MCP server and the app.
