@@ -306,21 +306,24 @@ fn flatten(mut file: bs_engine::BscFile, base: &Path) -> Result<bs_engine::BscFi
 }
 
 fn conv(d: Vec<bs_engine::Diag>) -> Vec<DiagJson> {
-    d.into_iter()
-        .map(|x| DiagJson {
-            severity: match x.severity {
-                bs_engine::Severity::Error => "Error".into(),
-                bs_engine::Severity::Warning => "Warning".into(),
-            },
-            code: x.code.to_string(),
-            message: x.message,
-            fix: x.fix,
-            parts: x.parts,
-            at: x.at,
-            time: x.time,
-            apply: x.apply,
-        })
-        .collect()
+    d.into_iter().map(diag_json).collect()
+}
+
+/// One engine diagnostic in the CLI's JSON shape (shared with the EasyEDA Pro export).
+pub(crate) fn diag_json(x: bs_engine::Diag) -> DiagJson {
+    DiagJson {
+        severity: match x.severity {
+            bs_engine::Severity::Error => "Error".into(),
+            bs_engine::Severity::Warning => "Warning".into(),
+        },
+        code: x.code.to_string(),
+        message: x.message,
+        fix: x.fix,
+        parts: x.parts,
+        at: x.at,
+        time: x.time,
+        apply: x.apply,
+    }
 }
 
 /// The identity of a row: type, every parameter, part number, manufacturer, package, tolerance and bypass state. A
@@ -357,27 +360,48 @@ fn canon_param(kind: &str, key: &str, v: &Value) -> String {
     format!("{v}")
 }
 
-fn row_of(p: &bs_engine::PartDef, lib: Option<&Library>) -> BomRow {
+/// The columns of one part that another writer (the EasyEDA Pro export) needs, without the row bookkeeping.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PartColumns {
+    /// The part type, with its variant in parentheses when it has one.
+    pub part_type: String,
+    /// The value with its unit (module docs), empty for a part with no single value.
+    pub value: String,
+    pub part_number: String,
+    pub manufacturer: String,
+    pub package: String,
+}
+
+/// The part's type, value, part number, manufacturer and package: the same rules as a BOM row (module docs), shared
+/// with the EasyEDA Pro export so a part carries the same data both ways.
+pub fn columns_of(p: &bs_engine::PartDef, lib: Option<&Library>) -> PartColumns {
     let kind = p.kind.as_str();
     let variant = p.variant.as_deref().unwrap_or("");
-    let part_type = if variant.is_empty() { kind.to_string() } else { format!("{kind} ({variant})") };
     // what the part itself says about the part number, the maker and the package (in `p` and in the top-level keys)
     let explicit_mpn = text_of(&p.p, &p.extra, &["mpn", "partNumber", "part_number"]);
     let model = text_of(&p.p, &p.extra, &["model"]);
     let title = text_of(&p.p, &p.extra, &["title"]);
     let hit = lookup(lib, &[explicit_mpn, model, title]);
-    let part_number = explicit_mpn.map(str::to_string).or_else(|| hit.map(|h| h.mpn.clone())).or_else(|| model.map(str::to_string)).unwrap_or_default();
-    let manufacturer = text_of(&p.p, &p.extra, &["manufacturer", "mfr"]).map(str::to_string).or_else(|| hit.map(|h| h.manufacturer.clone())).unwrap_or_default();
-    let package = text_of(&p.p, &p.extra, &["package", "footprint"]).map(str::to_string).or_else(|| hit.map(|h| h.package.clone())).unwrap_or_default();
+    PartColumns {
+        part_type: if variant.is_empty() { kind.to_string() } else { format!("{kind} ({variant})") },
+        value: value_of(kind, variant, &p.p),
+        part_number: explicit_mpn.map(str::to_string).or_else(|| hit.map(|h| h.mpn.clone())).or_else(|| model.map(str::to_string)).unwrap_or_default(),
+        manufacturer: text_of(&p.p, &p.extra, &["manufacturer", "mfr"]).map(str::to_string).or_else(|| hit.map(|h| h.manufacturer.clone())).unwrap_or_default(),
+        package: text_of(&p.p, &p.extra, &["package", "footprint"]).map(str::to_string).or_else(|| hit.map(|h| h.package.clone())).unwrap_or_default(),
+    }
+}
+
+fn row_of(p: &bs_engine::PartDef, lib: Option<&Library>) -> BomRow {
+    let c = columns_of(p, lib);
     BomRow {
         designators: vec![p.id.clone()],
         quantity: 1,
-        part_type,
-        value: value_of(kind, variant, &p.p),
-        part_number,
-        manufacturer,
-        package,
-        tolerance: tolerance_of(kind, &p.p),
+        part_type: c.part_type,
+        value: c.value,
+        part_number: c.part_number,
+        manufacturer: c.manufacturer,
+        package: c.package,
+        tolerance: tolerance_of(p.kind.as_str(), &p.p),
         notes: notes_of(&p.p, &p.extra),
     }
 }

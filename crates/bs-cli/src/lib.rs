@@ -7,6 +7,7 @@ pub mod bom;
 pub mod diag;
 pub mod drawing;
 pub mod examples;
+pub mod export_easyeda;
 pub mod fsx;
 pub mod hub;
 pub mod mcp;

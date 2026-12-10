@@ -114,6 +114,11 @@ USAGE
                                              (S1/R3). Not real, left out and counted: ground symbols, labels,
                                              probes (ideal meters), net ties, the ideal sources used as stimulus
                                              and the ideal controlled sources
+  bspice export-easyeda <file.bsc> -o x.epro2
+                                             EasyEDA Pro V3 project of the circuit: every part a component with its
+                                             designator, value and part numbers; its pins, the wires and the net
+                                             labels where the .bsc has them; each sheet instance becomes a page.
+                                             Open it in EasyEDA Pro (File > Open) and continue to the PCB
   bspice parts list [dir] | show <file.bspart|name> | validate <file.bspart|dir>... | new --template <kind> [-o file]
                                              | quick <kind> key=value ... | quick defaults <type> [variant]
   bspice mcp                                 MCP server on stdio (for AI agents)
@@ -201,6 +206,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "tline-calc" if a.pos.first().is_some_and(|f| f.ends_with(".bsc")) => &["part", "p"],
         "parts" => &["query", "q", "template", "t", "kind", "o", "out"],
         "bom" => &["format", "out", "o"],
+        "export-easyeda" => &["out", "o"],
         "import" => &["schematic", "s", "out", "o", "report", "r", "no-supplies", "flat", "quiet", "q"],
         "models" => &["kind", "k", "limit", "n", "jobs", "j", "force", "retry-broken", "mpn", "only", "catalog", "timeout", "models-only", "changed", "stamp-fp", "progress", "out", "o", "show", "ids", "md", "retry-encrypted", "pspice-only", "pspice-jobs", "pspice-chunk", "pspice-quick", "pspice-upgrade", "family", "cache", "lines", "merge"],
         "serve" => &["port", "p"],
@@ -222,6 +228,10 @@ fn valueless_option(cmd: &str, a: &Args) -> Option<String> {
     // `bspice bom f.bsc --format` (or `--out`) with no value ran JSON to stdout, as if the option had not been written
     if cmd == "bom" {
         let bad = a.flags.iter().find(|n| matches!(n.as_str(), "format" | "out" | "o"))?;
+        return Some(a.typed.iter().find(|(k, _)| k == bad).map_or_else(|| format!("--{bad}"), |(_, t)| t.clone()));
+    }
+    if cmd == "export-easyeda" {
+        let bad = a.flags.iter().find(|n| matches!(n.as_str(), "out" | "o"))?;
         return Some(a.typed.iter().find(|(k, _)| k == bad).map_or_else(|| format!("--{bad}"), |(_, t)| t.clone()));
     }
     if !matches!(cmd, "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "sens" | "four" | "derate") {
@@ -360,13 +370,14 @@ fn main() -> ExitCode {
             // `bspice bom --format` has nothing to do with a time value, so the sim commands' example would mislead
             "--format" if cmd == "bom" => "`--format` needs a value: `csv` or `json` (for example `--format csv`). Without it the BOM is JSON".to_string(),
             "--out" | "-o" if cmd == "bom" => format!("`{o}` needs a value: the file to write (for example `--out bom.csv`). Without it the BOM is printed"),
+            "--out" | "-o" if cmd == "export-easyeda" => format!("`{o}` needs a value: the `.epro2` file to write (for example `-o board.epro2`)"),
             _ => format!("`{o}` needs a value (for example `{o} 10m`). Without it the run would use the default"),
         };
         return usage_err(&msg);
     }
     // a second file (`bspice op a.bsc b.bsc`) was silently ignored
     let max_pos = match cmd.as_str() {
-        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "sens" | "four" | "derate" | "render" | "export-spice" | "export-faust" | "ngspice" | "report" | "verify" | "test" | "bom" => Some(1),
+        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "sens" | "four" | "derate" | "render" | "export-spice" | "export-easyeda" | "export-faust" | "ngspice" | "report" | "verify" | "test" | "bom" => Some(1),
         "verify-status" | "verify-vendor" | "verify-approx" | "mcp" | "serve" | "help" | "version" | "--version" => Some(0),
         _ => None, // validate takes several targets; tline-calc takes key=value words; parts / import / models parse their own
     };
@@ -401,6 +412,7 @@ fn main() -> ExitCode {
         "derate" => cmd_derate(&args),
         "render" => cmd_render(&args),
         "export-spice" => cmd_export_spice(&args),
+        "export-easyeda" => cmd_export_easyeda(&args),
         "export-faust" => cmd_export_faust(&args),
         "ngspice" => cmd_ngspice(&args),
         "verify" => cmd_verify(&args),
@@ -1070,6 +1082,40 @@ fn cmd_bom(args: &Args) -> ExitCode {
             ExitCode::SUCCESS
         }
     }
+}
+
+/// `bspice export-easyeda <file.bsc> -o x.epro2`: the circuit as an EasyEDA Pro V3 project
+/// (bs_cli::export_easyeda). The output file is required: the result is an archive, not text for the terminal. The
+/// JSON result names the pages, components, wires, labels and what was left out; a file that would overwrite the
+/// circuit is refused.
+fn cmd_export_easyeda(args: &Args) -> ExitCode {
+    let Some(file) = args.pos.first() else { return usage_err("export-easyeda needs a .bsc file") };
+    let Some(out) = args.opt(&["out", "o"]) else {
+        return usage_err("export-easyeda needs an output file: write `-o board.epro2`");
+    };
+    let ex = match bs_cli::export_easyeda::from_path(Path::new(file)) {
+        Ok(e) => e,
+        Err(d) => {
+            print_diags(Some(file), &d);
+            return ExitCode::from(1);
+        }
+    };
+    if let Some(e) = refuse_overwrite(file, out) {
+        return e;
+    }
+    if let Err(e) = bs_cli::fsx::write_bytes(Path::new(out), &ex.bytes) {
+        print_diags(Some(file), &[DiagJson::error("E_FILE", e, "Check the folder exists and is writable.")]);
+        return ExitCode::from(1);
+    }
+    match serde_json::to_string_pretty(&ex.to_json(file, out)) {
+        Ok(t) => println!("{t}"),
+        Err(e) => {
+            print_diags(Some(file), &[DiagJson::error("E_INTERNAL", format!("Could not write the result as JSON: {e}."), "Report this with the circuit attached.")]);
+            return ExitCode::from(1);
+        }
+    }
+    eprintln!("wrote {out}");
+    ExitCode::SUCCESS
 }
 
 fn cmd_export_spice(args: &Args) -> ExitCode {
@@ -1868,5 +1914,20 @@ mod tests {
         assert_eq!(bom_format(&args("bom", &["f.bsc", "--format", "CSV"])).as_deref(), Ok("csv"));
         assert_eq!(bom_format(&args("bom", &["f.bsc", "--format", "json", "--out", "list.csv"])).as_deref(), Ok("json"));
         assert_eq!(bom_format(&args("bom", &["f.bsc", "--format", "xml"])), Err("--format takes csv or json, not `xml`".to_string()));
+    }
+
+    /// `bspice export-easyeda <file.bsc> -o x.epro2`: the output option is known, `-o` is the same option, and a
+    /// value option typed without its value is reported instead of running with no output path.
+    #[test]
+    fn export_easyeda_is_a_command_with_its_options() {
+        let u = usage_of("export-easyeda").unwrap();
+        assert!(u.contains("bspice export-easyeda <file.bsc> -o x.epro2"), "{u}");
+        let a = args("export-easyeda", &["f.bsc", "-o", "f.epro2"]);
+        assert_eq!(a.pos, vec!["f.bsc".to_string()]);
+        assert_eq!(a.opt(&["out", "o"]), Some("f.epro2"));
+        assert_eq!(unknown_option("export-easyeda", &a), None);
+        assert_eq!(valueless_option("export-easyeda", &a), None);
+        assert_eq!(valueless_option("export-easyeda", &args("export-easyeda", &["f.bsc", "--out"])).as_deref(), Some("--out"));
+        assert_eq!(unknown_option("export-easyeda", &args("export-easyeda", &["f.bsc", "--hier"])).as_deref(), Some("--hier"));
     }
 }

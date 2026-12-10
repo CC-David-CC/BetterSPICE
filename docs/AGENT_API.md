@@ -294,6 +294,7 @@ uploads" unit tests in `crates/bs-cli/src/mcp.rs`.
 | `render <file> --png out.png [--scale 20]` | schematic picture |
 | `export-spice <file> [--hier] [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). Flat is the default; `--hier` (1.2.0) keeps the sheets as `.subckt` definitions and `X` lines ([Hierarchical SPICE export](#hierarchical-spice-export)). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
 | `bom <file> [--format csv\|json] [-o x]` | the bill of materials: one row per group of identical parts, the sheets flattened, the parts that are not real left out and counted. JSON by default; `--format csv` writes the table (an `--out` path ending in `.csv` picks CSV without `--format`). See [Bill of materials](#bill-of-materials) |
+| `export-easyeda <file> -o x.epro2` | the circuit as an EasyEDA Pro V3 project: every part a component with its designator, value and part numbers, its pins where the circuit has them, the wires and the net labels, one page per sheet instance. See [EasyEDA Pro export](#easyeda-pro-export) |
 | `verify`, `verify-vendor`, `verify-approx`, `verify-status` | engine against ngspice; see docs/VERIFICATION.md |
 | `test <file\|dir> [--junit out.xml] [--analysis op\|tran\|ac\|dc]` | design checks for CI: simulates each circuit and judges the named measurements saved in it against their `min` and `max` (see Measurements). One JUnit testcase per measurement, a failure names the value and the limit, a circuit that does not simulate is one error testcase. Exit 1 on any failure or error. Without `--analysis` the circuit's measurements choose: AC kinds run an AC sweep, a circuit with Simulate settings runs its transient, time measurements run a transient, the rest the operating point. A transient with a saved `thd`/`thdn` measurement and no stop or step is sized from the definitions, and a saved stop too short for the Fourier window is one error naming the stop to use. Circuits with no saved measurements are skipped; none at all is an error |
 | `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme --limit`); `--limit` is the derating limit of its `derate` section |
@@ -455,6 +456,54 @@ read is skipped, never a BOM error.
 `get_bom` takes `{path}` (required) and returns the JSON object above; `mode` is added as on every tool result
 (`"headless"`). It reads the file itself and is never forwarded to the window, like `export_spice`; it takes no upload.
 `bspice app get-bom --path examples/combinational-logic/alu-slice-1bit.bsc` prints the same object without an MCP client.
+
+## EasyEDA Pro export
+
+`bspice export-easyeda <file.bsc> -o x.epro2` writes the circuit as an EasyEDA Pro V3 project: the same parts,
+values, part numbers and connections, so the drawing can go on to a PCB. The output file is required (the result is
+an archive, not text for the terminal); `-o` naming the circuit is refused (`E_FILE`, exit 1), a bad or missing
+option is a usage error (exit 2), a parse error or a sheet file that cannot be read is reported as JSON and exits 1.
+The result is JSON:
+
+```json
+{"file": "examples/op-amp-circuits/inverting-amplifier.bsc", "out": "board.epro2", "format": "easyeda-v3",
+ "pages": 1, "components": 5, "wires": 15, "labels": 3, "texts": 3, "probes": 3, "bytes": 18721,
+ "notes": ["3 probes are measurement markers with no EasyEDA counterpart; they are not written (the nets they measure are).",
+           "4 nets are named in the circuit, 3 labels drawn; the other nets keep an automatic name."]}
+```
+
+- **Parts.** Each part is a component with its designator (the sheet prefix stays: `S1/R3`), its value with unit
+  (`10 kΩ`, `100 nF`; a part with no single value shows its model, title, variant or type) and, where the part, its
+  `src` block or the shipped part library has them, the manufacturer part number, manufacturer, package and LCSC
+  number. Every part gets its own symbol document with one pin per circuit pin, at the exact point the circuit uses.
+  The type, variant and parameters travel in `BS.*` attributes (`BS.Device`, `BS.Variant`, `BS.Pins`,
+  `BS.Params`), the fields `bspice import` reads for a part whose owning tool already decided it, so a re-import
+  gets the same type, values and pin order back.
+- **Nets.** The drawing is the circuit's geometry: one EasyEDA unit is 10 mil and one grid point is 5 units, y down.
+  Every wire is a `WIRE` row with its `LINE`, and its `NET` attribute carries the net name. A net label becomes a
+  net port (symbol type 19) at its point. A ground symbol is a power port named GND; a power flag becomes a power
+  port with its net name. An isolated ground domain (a `gnd` part with a `net` parameter) becomes a power port
+  named after the domain: EasyEDA has no isolated-ground part, so the 1 GΩ / 10 pF barrier is not carried.
+- **Sheets.** A hierarchical circuit is flattened the way the engine and `bspice bom` flatten it (ids and labels
+  carry the instance prefix, one coordinate block per instance) and each block is one page of the schematic. Nets
+  join across pages by name.
+- **Not written:** probes (measurement markers with no EasyEDA counterpart; the nets they measure are there) and
+  non-text graphics. Text annotations are written as `TEXT` rows, so the explanation texts stay beside the drawing.
+
+`project2.json` is an empty object: everything the format needs is in the document log `doc/all.epru`. The writer
+follows the reader (`crates/bs-import/src/easyeda_v3.rs`); no real `.epro2` file was available to compare the
+container with EasyEDA's own.
+
+**Round trip.** On all 1,002 examples the `.epro2` read back by the importer's own reader has the same parts (type,
+variant, parameters, designators) and the same pin-to-pin connections as the circuit; the comparison runs in
+`crates/bs-cli/tests/export_easyeda.rs`. The full `bspice import` also writes a `.bsc` with no part, value or pin
+connection difference, except that the importer drops a part whose type the generated symbol table
+(`crates/bs-import/data/symbols.json`) knows only at the editor's default pin count: 101 parts in 87 examples
+(`mcu` 36, `ctrl` 17, `xfmr_wdg` 12, `tff` 9, `fsm` 8, `jkff` 6, `dlatch` 5, `srlatch` 4, `dac` 3, `pwmctl` 1).
+The export names every such part in `notes`; they are complete in the `.epro2`. Two examples differ only in a net
+name: `offline-flyback-mcu-12v-24v.bsc` (its isolated ground domain is named SGND, which the importer's ground-name
+list reads as ground) and `star-ground-return-net-tie.bsc` (the import check does not join net ties and renames the
+net `~STAR`); every pin is still on its net in both.
 
 ## Noise and pole-zero
 
