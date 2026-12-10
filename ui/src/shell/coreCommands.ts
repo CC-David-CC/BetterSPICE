@@ -250,7 +250,7 @@ export function registerCoreCommands() {
     ...THEMES.map(t => ({ id: `view.theme.${t.id}`, label: `Theme: ${t.label} (${t.note})`, menuPath: `View/Theme/${t.label}`, group: 3, run: () => pickTheme(t.id), checked: () => themeId.value === t.id })),
     { id: 'view.theme', label: 'Next theme (Dark, Graphite, Slate, Gray, Light)', hotkey: 'Ctrl+Shift+L', menuPath: 'View/Theme/Next theme', group: 3, run: nextTheme },
     { id: 'view.openBrowser', label: 'Open in browser', menuPath: 'View/Open in browser', group: 10, enabled: inWindow, disabledHint: 'This tab is BetterSPICE in your browser already.', run: () => { void openInBrowser(); } },
-    { id: 'view.vcolor', label: 'Orange and blue voltage colours (off: green and red)', hotkey: 'Ctrl+Shift+K', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design', enabled: () => liveLook.value === 'classic', disabledHint: 'Voltage colours belong to the Classic live look (View > Live look).' },
+    { id: 'view.vcolor', label: 'Voltage colours', hotkey: 'Ctrl+Shift+K', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design', enabled: () => liveLook.value === 'classic', disabledHint: 'Voltage colours belong to the Classic live look (View > Live look).' },
     { id: 'view.look.classic', label: 'Live look: Classic (voltage colours scaled to the circuit, even dots)', menuPath: 'View/Live look/Classic', group: 3, run: () => pickLiveLook('classic'), checked: () => liveLook.value === 'classic' },
     { id: 'view.look.new', label: 'Live look: New (one voltage scale from 1 mV to 1 kV, dots sized by current)', menuPath: 'View/Live look/New', group: 3, run: () => pickLiveLook('new'), checked: () => liveLook.value === 'new' },
     { id: 'view.vlegend', label: 'Voltage legend', menuPath: 'View/Voltage legend', group: 3, run: () => { voltLegend.value = !voltLegend.value; }, checked: () => voltLegend.value, enabled: () => liveLook.value === 'new', disabledHint: 'The voltage legend belongs to the New live look (View > Live look).' },
@@ -267,9 +267,6 @@ export function registerCoreCommands() {
     { id: 'tool.global', label: 'Global label', hotkey: 'Shift+N', scope: 'editor', menuPath: 'Place/Global label', group: 0, run: () => C.startGlobal('') },
     { id: 'tool.port', label: 'Sheet port', hotkey: 'Alt+P', menuPath: 'Place/Port', group: 0, run: () => { C.startPort(''); if (!C.sheetPath.peek().length) showToast('Sheet ports connect a child sheet to its parent. On the top sheet a net label or global label does that job.', 6000); } },
     { id: 'tool.power', label: 'Power flag', hotkey: 'Shift+G', scope: 'editor', menuPath: 'Place/Power flag', group: 0, run: () => C.startPower('VCC', 'bar') },
-    { id: 'tool.power12', label: 'Power: +12V', scope: 'editor', menuPath: 'Place/Power: +12V', group: 0, run: () => C.startPower('+12V', 'bar', 12) },
-    { id: 'tool.powerm12', label: 'Power: -12V', scope: 'editor', menuPath: 'Place/Power: -12V', group: 0, run: () => C.startPower('-12V', 'bar', -12) },
-    { id: 'tool.powerm5', label: 'Power: -5V', scope: 'editor', menuPath: 'Place/Power: -5V', group: 0, run: () => C.startPower('-5V', 'bar', -5) },
     { id: 'tool.gnd', label: 'Ground', hotkey: 'G', scope: 'editor', menuPath: 'Place/Ground', group: 0, run: place('gnd') },
     { id: 'tool.probe', label: 'Probe', hotkey: 'P', scope: 'editor', menuPath: 'Place/Probe', group: 0, run: () => { C.probeMeter.value = false; tool('probe')(); }, checked: () => activeTool.value === 'probe' && !C.probeMeter.value },
     { id: 'tool.meter', label: 'Meter probe (shows its value on the schematic)', hotkey: 'Shift+P', scope: 'editor', menuPath: 'Place/Meter probe', group: 0, run: () => { C.probeMeter.value = true; tool('probe')(); }, checked: () => activeTool.value === 'probe' && C.probeMeter.value },
@@ -391,7 +388,7 @@ export function registerCoreCommands() {
     { id: 'examples.open', label: 'Browse examples…', hotkey: 'E', menuPath: 'Examples/Browse', group: 0, priority: () => dialog.value === null || dialog.value === 'examples', run: () => { dialog.value === 'examples' ? closeDialog() : openDialog('examples'); } },
     // Help
     { id: 'help.shortcuts', label: 'Keyboard shortcuts', hotkey: '?', menuPath: 'Help/Shortcuts', group: 0, run: () => openDialog('shortcuts') },
-    { id: 'help.website', label: 'BetterSPICE website (bspicesim.com)', menuPath: 'Help/BetterSPICE website', group: 2, run: () => { void openWebsite(); } },
+    { id: 'help.website', label: 'BetterSPICE website', menuPath: 'Help/BetterSPICE website', group: 2, run: () => { void openWebsite(); } },
     // the hosted web app lists what it ships from others (fonts, ngspice-derived code, the open model sources): /notices.html
     ...(IS_WEB_APP ? [{ id: 'help.notices', label: 'Licences and notices', menuPath: 'Help/Licences and notices', group: 2, run: () => { window.open('/notices.html', '_blank', 'noopener'); } }] : []),
     // the hosted web app: let Claude (the apps or Claude Code) work in this tab (ui/src/web/claude, web/claude.js)

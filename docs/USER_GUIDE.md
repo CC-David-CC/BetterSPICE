@@ -144,8 +144,8 @@ included, alone or in a selection, and keeps its turn when copied.
   **G** ground. **N** and renaming a label ask for the name in a small box on the canvas (Enter to place, Esc to
   cancel).
 - **Power flags as voltage sources**: a flag with a voltage is an ideal DC source from its net to the main ground. Place **Rail +5V**, **+3.3V**, **+12V**, **-12V** or **-5V** from the library (Sources, group
-  *Power flags and rails*, found by searching "power", "rail", "5V", "VCC", "supply" or "voltage source") or the **Place** menu
-  (*Power: +12V*, *-12V* and *-5V*, also in Ctrl+K; +5V and +3.3V from the library), or press **Shift+G** for a plain flag, tick **Drives the net with a voltage** in the Inspector and give it a
+  *Power flags and rails*, found by searching "power", "rail", "5V", "VCC", "supply" or "voltage source"), or press **Shift+G**
+  (**Place > Power flag**) for a plain flag, tick **Drives the net with a voltage** in the Inspector and give it a
   voltage (a slider like a DC source's). The name and the value are separate: the flag "VCC" can carry "+3.3V", "VEE" "-3.3V",
   "V12" "+12V". Typing "+5V" or "-3.3V" as the name fills the value too. Every flag of one name shares the one
   source. Two voltages on one name is an error naming both flags, and another source on the net is the usual
@@ -423,7 +423,7 @@ An agent's run on an empty circuit gets the same answer instead of a missing-gro
   values: an output or labelled net, the switching node, an inductor current and the input rail. Hold the pointer over a
   chip to light its net on the schematic, click it to add that probe, or press **Add these N** to add them all in one undo
   step. It shows once per circuit. **Not now**, using a suggestion or adding probes any other way hides it for good, and
-  **View > Suggest probes for circuits without any** turns it off. A scope with probes is unchanged.
+  **View > Suggest probes** turns it off. A scope with probes is unchanged.
 - **Several panes**: there is one way to make a pane. Drag a trace chip, and a strip, **Drop here for a new pane**,
   shows under the last pane while you drag; drop the trace on it and it gets a pane of its own below, on the same
   time axis. The strip is there only during the drag and takes no room from the panes. *Move to a new pane* in a

@@ -25,7 +25,7 @@ const doneFiles = signal<string[]>([]);
 rememberPref('probeSuggestDone', doneFiles, v => Array.isArray(v) && v.every(x => typeof x === 'string'));
 const doneHere = signal<string[]>([]);
 
-register('view.suggestProbes', 'Suggest probes for circuits without any', undefined, () => { suggestProbes.value = !suggestProbes.peek(); }, 'View/Suggest probes',
+register('view.suggestProbes', 'Suggest probes', undefined, () => { suggestProbes.value = !suggestProbes.peek(); }, 'View/Suggest probes',
   { group: 3, checked: () => suggestProbes.value });
 
 const circuitKey = () => C.filePath.value ?? `tab ${C.activeDoc.value}: ${C.doc.value.name || 'untitled'}`;
@@ -118,7 +118,7 @@ export function ProbeSuggest({ scope }: { scope: number }) {
       </span>
       <span class="psg-acts">
         {list.length > 1 && <button type="button" class="btn2 sm pri" onClick={() => addProbes(list, scope)}>Add these {list.length}</button>}
-        <button type="button" class="btn2 sm" title="Hide the suggestion for this circuit. View > Suggest probes for circuits without any turns it off for every circuit." onClick={() => { markDone(); C.highlight([]); }}>Not now</button>
+        <button type="button" class="btn2 sm" title="Hide the suggestion for this circuit. View > Suggest probes turns it off for every circuit." onClick={() => { markDone(); C.highlight([]); }}>Not now</button>
       </span>
     </div>
   );

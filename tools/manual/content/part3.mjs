@@ -124,7 +124,7 @@ ${fig('live-hover-pin', 'The card over a pin: the voltage of the pin, the curren
 <p>The values are the ones the inspector shows, at its update rate (<b>Update</b> in Measurements) while the circuit runs. Paused, they are the paused moment, or the moment under the scope's playhead. The card never takes a click, and it is off while you drag, draw a wire or place a part.</p>
 <h3>Voltage colours</h3>
 ${fig('voltage-colours', 'Orange and blue voltage colours of the Classic look: orange positive, blue negative.')}
-<p>In the Classic look, wire colour goes from the zero colour at 0 V to the full positive or negative colour at the circuit's voltage range, 10 V unless the circuit file sets another. ${k('Ctrl+Shift+K')}, or ${m('View', 'Orange and blue voltage colours (off: green and red)')}, switches between the default green and red scale and the orange and blue scale. In the New look this entry is greyed out, because that look has one scale for every circuit.</p>
+<p>In the Classic look, wire colour goes from the zero colour at 0 V to the full positive or negative colour at the circuit's voltage range, 10 V unless the circuit file sets another. ${k('Ctrl+Shift+K')}, or ${m('View', 'Voltage colours')}, switches between the default green and red scale and the orange and blue scale. In the New look this entry is greyed out, because that look has one scale for every circuit.</p>
 <h3>Halted</h3>
 <p>When the engine can't continue, for example because a node has no DC path to ground, it stops. The Run button turns into a red <b>Halted</b> button, the canvas shows <b>Halted · <i>code</i></b>, and the Diagnostics tab lists the reason with the part, the net and the fix (${ref('diagnostics')}). Fix the circuit and the simulation starts again.</p>
 <h3>Live MNA · JS</h3>
@@ -218,7 +218,7 @@ ${bullets([
   'Hold the pointer over a chip and its net lights up on the schematic. The chip\'s tooltip says why it was picked.',
   'Click a chip to add that probe. <b>Add these N</b> adds all of them in one undo step.',
   'The offer shows once per circuit. <b>Not now</b>, using a suggestion, or adding probes any other way hides it for good.',
-  m('View', 'Suggest probes for circuits without any') + ' turns the offer off for every circuit. Turn it on again the same way.',
+  m('View', 'Suggest probes') + ' turns the offer off for every circuit. Turn it on again the same way.',
   'A scope with probes is unchanged. The offer shows on the top sheet only.',
 ])}
 <h3>Several panes</h3>
