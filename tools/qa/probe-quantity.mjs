@@ -108,9 +108,10 @@ check(r.length === 2 && r[0].kind === 'v' && r[1].kind === 'i' && r[1].part === 
 // a net with three pins: only voltage, with a reason
 await page.evaluate(() => { const C = window.__bsState.C; C.applyOps({ op: 'probe', probe: { label: 'JUNC', kind: 'v', at: [10, 16] } }); C.select(['p:JUNC']); });
 await sleep(500);
-const note = await page.evaluate(() => document.querySelector('.insp .insp-note')?.textContent ?? '');
-console.log('junction note:', note);
-check(/3 part pins/.test(note), 'a wire with three pins on it offers voltage only, with the reason');
+// the probe's Name field has a note of its own, so look for the reason among the Inspector's notes, not by position
+const notes = await page.evaluate(() => [...document.querySelectorAll('.insp .insp-note')].map(e => e.textContent));
+console.log('junction notes:', JSON.stringify(notes));
+check(notes.some(n => /3 part pins/.test(n)), 'a wire with three pins on it offers voltage only, with the reason');
 await seg('Probe measures', 'Both'); await sleep(600);
 check(await page.evaluate(() => window.__bsState.C.doc.peek().probes.filter(p => p.label.startsWith('JUNC')).length) === 1, 'choosing Both there changes nothing and says why');
 await page.screenshot({ path: path.join(shots, 'probe-junction.png') });
