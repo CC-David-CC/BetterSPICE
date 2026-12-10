@@ -20,12 +20,12 @@
   },
   "dependencies": {
     "@preact/signals": "^2.11.3",
-    "@tauri-apps/api": "^2.12.4",
+    "@tauri-apps/api": "^2.13.0",
     "preact": "^11.0.1"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
-    "@tauri-apps/cli": "^2.12.3",
+    "@tauri-apps/cli": "^2.13.0",
     "binaryen": "^132.0.0",
     "puppeteer-core": "^25.14.0",
     "typescript": "^7.0.2",
