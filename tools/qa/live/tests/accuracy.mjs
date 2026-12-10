@@ -2,7 +2,7 @@
 // live), LV-JS1 (the JS fallback runs or refuses every example), LV-ST1 (live start = Simulate's operating point, or 0 V
 // at rest), LV-SET1 (the Setup method / gmin: live uses Trap and the default gmin, and says so).
 // Tolerances: lib.mjs TOL / WINDOW (from the catalogue, .claude/agent-reports/b2-live-vs-sim.md section 6).
-import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL, WINDOW, interp, hasDrive, oscMetrics, driveOf, drivenFigures, scaleOf, loadMcuLang, clockDrives, calibRef, keepCalib, jsEngineHash } from '../lib.mjs';
+import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, tranPickRun, compareSignal, classify, TOL, WINDOW, interp, hasDrive, oscMetrics, driveOf, drivenFigures, scaleOf, loadMcuLang, clockDrives, calibRef, keepCalib, jsEngineHash } from '../lib.mjs';
 import { liveEqualsSimulate } from './identity.mjs';
 
 /** The 15 families of LV-EX1 and their example folders (the sources family picks examples by source part type). */
@@ -163,19 +163,32 @@ export async function engineInput(doc) {
  *    start-phase rule: their cycle statistics from the second cycle on (whole periods: period, duty, amplitude, mean)
  *    against the /8 reference, not their phase at a fixed time, because the start branch of an oscillator that leaves a
  *    DC tie is decided at round-off (opamp: /8 1.7996 ms, /16 1.8000 ms, ngspice 1.8002 ms, live WASM 0.710 ms).
- *  - discrete-switching-regulators/interleaved-two-phase-boost-nmos: the waveform is excluded with a loud named skip
- *    and a narrower replacement assertion (both phases still switch at the drive rate); its level/rms and the
- *    V(GATE) 24.98-step edge stay unverified, named in the skip's message and in the hand-over note.
+ *  - discrete-switching-regulators/interleaved-two-phase-boost-nmos: WASM at max step / 32 (1.25e-8 s) is the
+ *    reference, the converged one: its own movement to /64 is 0.00030 of scale on the period means, 0.0082 on the
+ *    per-period rms, 1.1e-6 on the settled level and 0.43 steps on the edge times (V(SW1): all inside the figure limits
+ *    below), and ngspice with the start state the example uses (uic) agrees on the macro answer (OUT 11.9451 V against
+ *    11.9435 V at 8 ms), its switching-node ring being a behavioral-model difference. The waveform is compared by its
+ *    per-drive-period figures against that reference, not by fixed-time values: the period means at 0.006 of scale (1.3x
+ *    the live step's own floor: both live-step engines are 0.00460 of scale from /32 on V(SW1)'s worst period, so a 0.002
+ *    mean bound would fail both), the per-period rms at 0.05 (2.5x the JS 0.02: the live step is 32x the reference step
+ *    and its own rms moves 0.0250 under a 1e-12 step change), the settled level at 0.002, and the transition time after
+ *    each drive edge at 2 steps (measured 0.59). The pointwise level is compared at the JS limits against the live WASM
+ *    run on the samples away from the reference's transition bands only: a sample is in a band when V(SW1) or V(SW2)
+ *    moves more than 2 V within 0.2 us at the sample or at a point 0.8 us to either side (228 of the 1001 samples here,
+ *    both nodes together; the /16-vs-/8 study counted 125 of 1001 for V(SW1), up to 1.58 V = 0.125 of scale there
+ *    against 0.19 V = 0.015 elsewhere, which is the whole 6.26x). The narrower replacement assertion (both phases still
+ *    switch at the drive rate) stays and must pass.
  */
 const JS2_CASE = {
   'diode-circuits/bridge-lc-choke-input-filter': { refDiv: 16, tol: { swLevel: 0.045 } },
   'oscillators/opamp-relaxation': { freeRunning: true, refDiv: 8 },
   'oscillators/triangle-square-function-generator': { freeRunning: true, refDiv: 8 },
-  'discrete-switching-regulators/interleaved-two-phase-boost-nmos': { excludeWaveform: true },
+  'discrete-switching-regulators/interleaved-two-phase-boost-nmos': {
+    refDiv: 32,
+    figures: { mean: 0.006, rms: 0.05, settled: 0.002 },
+    bands: { sig: ['V(SW1)', 'V(SW2)'], move: 2, width: 0.2e-6, offsets: [0, -0.8e-6, 0.8e-6] },
+  },
 };
-/** BS_REQUIRE_ALL=1 makes a skip a failure (the repository's rule): the excluded waveform's skip is returned as a
- *  failed check there, as a skip otherwise. */
-const requireAll = () => process.env.BS_REQUIRE_ALL === '1';
 
 /** The start-phase rule for a free-running oscillator: the cycle statistics of the JS run from its second cycle on, `got`
  *  against the fine reference's `a` (an oscMetrics result), each as a fraction of its JS limit. Whole periods only
@@ -227,9 +240,10 @@ export function startPhaseCompare(fine, wl, probe, jl, stop) {
  *  must still switch at the drive rate. Over every whole drive period of the window, each phase's mean (the drive
  *  period means, JS against the live WASM reference) is within the switching mean limit (0.02 of scale), and, at the
  *  drive edges the reference and its 1e-12 longer probe reproduce (>= 90 % of the measurable ones), the JS transition
- *  time stays within swEdgeSteps (2) steps. The level, the period rms and the gate edges are not asserted (the named
- *  reason for the skip). Returns { ok, note }. */
-export function switchingRateCompare(wl, jl, tw, stop, dt, drive, sig = ['V(SW1)', 'V(SW2)']) {
+ *  time stays within swEdgeSteps (2) steps. It is the narrower assertion kept beside perPeriodCompare's figures; by
+ *  default the note also names the reference's own period rms (the reason the figures are not compared against the live
+ *  twin), `brief` leaves that clause out where the note has to fit a check message. Returns { ok, note }. */
+export function switchingRateCompare(wl, jl, tw, stop, dt, drive, sig = ['V(SW1)', 'V(SW2)'], brief = false) {
   const L = TOL.js, names = sig.filter(n => wl.s[n] && jl.s[n] && tw.s[n]);
   if (!names.length) return { ok: false, note: `no switching node in the runs (${sig.join(', ')})` };
   const fails = [], notes = [];
@@ -258,9 +272,93 @@ export function switchingRateCompare(wl, jl, tw, stop, dt, drive, sig = ['V(SW1)
     else if (nRep < 0.9 * nRef) fails.push(`${n}: its transitions after the drive edges are not reproducible (${nRep} of ${nRef} in the second WASM run)`);
     if (meanR > 1) fails.push(`${n}: drive period mean ${(meanR * L.swMean).toFixed(4)} of scale > the ${L.swMean} limit`);
     if (edgeR > 1) fails.push(`${n}: edge time ${edgeSteps} steps > ${L.swEdgeSteps}`);
-    if (meanR <= 1 && edgeR <= 1 && nRep >= 0.9 * nRef) notes.push(`${n}: ${fa.mean.length} drive periods, period mean ${(meanR * L.swMean).toFixed(4)} of the ${L.swMean} limit (${meanR.toFixed(2)}x), edge time ${edgeSteps} steps of ${L.swEdgeSteps} at ${nRep} of ${nRef} reproducible drive edges${nNa ? ` (${nNa} unmeasurable JS edge skipped)` : ''}; the reference's own period rms is ${(rmsW * L.swRipple).toFixed(4)} of scale (${rmsW.toFixed(2)}x the ${L.swRipple} limit)`);
+    if (meanR <= 1 && edgeR <= 1 && nRep >= 0.9 * nRef) notes.push(`${n}: ${fa.mean.length} drive periods, period mean ${(meanR * L.swMean).toFixed(4)} of the ${L.swMean} limit (${meanR.toFixed(2)}x), edge time ${edgeSteps} steps of ${L.swEdgeSteps} at ${nRep} of ${nRef} reproducible drive edges${nNa ? ` (${nNa} unmeasurable JS edge skipped)` : ''}${brief ? '' : `; the reference's own period rms is ${(rmsW * L.swRipple).toFixed(4)} of scale (${rmsW.toFixed(2)}x the ${L.swRipple} limit)`}`);
   }
   return { ok: fails.length === 0, note: fails.length ? fails.join('; ') : notes.join('; ') };
+}
+
+/** The per-period comparison of a driven circuit against the converged run at a finer step: the JS run's figures over
+ *  every whole drive period against the fine reference's (`fine`, WASM at max step / refDiv) - the period means, the
+ *  rms about them, the settled level (the last quarter's mean) and, for a switching node voltage, the transition time
+ *  after each drive edge - at the case's figure limits `cse.figures` (mean, rms and settled as fractions of the scale,
+ *  a current at twice the voltage limits as in compareSignal; an edge at TOL.js's swEdgeSteps steps). A reference edge
+ *  the measure cannot time is skipped as drivenFigures gives it (NaN); a JS edge it cannot time is skipped and counted,
+ *  and a signal whose every measured edge is unmeasurable fails. The pointwise level is compared at the JS limits of
+ *  the signal's class against `wl` (the live WASM run, as before) on the grid samples outside the fine reference's
+ *  transition bands (`cse.bands`: a sample is in one when one of the named signals of the fine run moves more than
+ *  `move` within `width` at the sample or at one of `offsets`). The bands keep the level out of the 2-3 ns edges and
+ *  their ring, where a 400 ns live step samples the edge differently (measured on this example: up to 0.13 of scale
+ *  apart inside them, at most 0.0143 of 0.02 outside); the figures are compared everywhere. Returns { ok, note, fails }. */
+export function perPeriodCompare(fine, wl, jl, stop, dt, drive, doc, names, cse, refStep) {
+  const figs = cse.figures, L = TOL.js;
+  const at = k => stop * (WINDOW.from + (1 - WINDOW.from) * k / (WINDOW.points - 1));
+  const band = new Array(WINDOW.points).fill(false);
+  for (const n of cse.bands.sig) {
+    const v = fine.s[n];
+    if (!v) continue;
+    for (let k = 0; k < WINDOW.points; k++) {
+      const t = at(k);
+      for (const o of cse.bands.offsets) if (Math.abs(interp(fine.t, v, t + o - cse.bands.width / 2) - interp(fine.t, v, t + o + cse.bands.width / 2)) > cse.bands.move) { band[k] = true; break; }
+    }
+  }
+  const nBand = band.filter(Boolean).length, nOut = WINDOW.points - nBand;
+  const fails = [], cmp = [];
+  for (const n of names) {
+    if (!fine.s[n] || !jl.s[n]) continue;
+    const ref = fine.s[n], sc = scaleOf(n, ref), { scale } = sc, mid = (sc.mn + sc.mx) / 2, sw = sc.mx - sc.mn;
+    const cls = classify(n, fine.t, ref, stop, dt, doc), isI = n.startsWith('I('), kI = isI ? 2 : 1;
+    const fa = drivenFigures(fine.t, ref, stop, drive, mid, sw);
+    const fb = drivenFigures(jl.t, jl.s[n], stop, drive, mid, sw, fa.side);
+    if (fa.mean.length < 2) { fails.push(`${n}: fewer than 2 whole drive periods (${drive.W.toExponential(2)} s) in the window`); continue; }
+    const worst = key => { let m = 0; for (let i = 0; i < fa[key].length; i++) { const d = Math.abs(fb[key][i] - fa[key][i]); m = Number.isFinite(d) ? Math.max(m, d) : Infinity; } return m / scale; };
+    const r = { name: n, cls, periods: fa.mean.length, mean: worst('mean') / (kI * figs.mean), rms: worst('rms') / (kI * figs.rms), settled: Math.abs(fb.settled - fa.settled) / scale / (kI * figs.settled) };
+    if (r.mean > 1) fails.push(`${n}: period mean ${(r.mean * kI * figs.mean).toPrecision(3)} of scale > the ${kI * figs.mean} limit (${r.mean.toFixed(2)}x)`);
+    if (r.rms > 1) fails.push(`${n}: period rms ${(r.rms * kI * figs.rms).toPrecision(3)} of scale > the ${kI * figs.rms} limit (${r.rms.toFixed(2)}x)`);
+    if (r.settled > 1) fails.push(`${n}: settled level ${(r.settled * kI * figs.settled).toPrecision(3)} of scale > the ${kI * figs.settled} limit (${r.settled.toFixed(2)}x)`);
+    if (cls === 'switching' && !isI) {
+      const lim = L.swEdgeSteps * dt;
+      let nRef = 0, nNa = 0, edgeR = 0;
+      for (let i = 0; i < fa.edge.length; i++) {
+        if (Number.isNaN(fa.edge[i])) continue;
+        nRef++;
+        const rr = Math.abs(fb.edge[i] - fa.edge[i]) / lim;
+        if (Number.isNaN(rr)) { nNa++; continue; }
+        edgeR = Math.max(edgeR, rr);
+      }
+      r.edge = { r: edgeR, steps: edgeR * L.swEdgeSteps, nRef, nNa };
+      if (!nRef) fails.push(`${n}: no measurable drive edge in the reference after ${fa.mean.length} periods`);
+      else if (nNa === nRef) fails.push(`${n}: all ${nRef} of its measured drive edges are unmeasurable in the JS run (nothing to time)`);
+      else if (edgeR > 1) fails.push(`${n}: edge time ${(edgeR * L.swEdgeSteps).toFixed(2)} steps > ${L.swEdgeSteps} at ${nRef - nNa} of ${nRef} measured drive edges`);
+    }
+    // the pointwise level of the JS run against the live WASM run, outside the reference's transition bands
+    let lv = 0, atLv = 0;
+    if (wl.s[n]) {
+      const wsc = scaleOf(n, wl.s[n]), limL = cls === 'smooth' ? (isI ? L.smoothI : L.smoothV) : (isI ? 2 * L.swLevel : L.swLevel);
+      // the tube of compareSignal: 3 steps of the live step, at 11 offsets (a sample near a transition need not land on it)
+      const tube = WINDOW.tubeSteps * dt;
+      for (let k = 0; k < WINDOW.points; k++) {
+        if (band[k]) continue;
+        const t = at(k), a = interp(wl.t, wl.s[n], t);
+        let d = Math.abs(a - interp(jl.t, jl.s[n], t));
+        for (let j = -5; j <= 5 && d > 0; j++) d = Math.min(d, Math.abs(a - interp(jl.t, jl.s[n], t + tube * j / 5)));
+        const rr = d / wsc.scale;
+        if (rr > lv) { lv = rr; atLv = t / stop; }
+      }
+      r.level = { r: lv / limL, value: lv, at: atLv, lim: limL };
+      if (lv > limL) fails.push(`${n}: pointwise level ${lv.toPrecision(3)} > ${limL} at ${atLv.toFixed(3)} of stop outside the transition bands`);
+    }
+    cmp.push(r);
+  }
+  if (!cmp.length) return { ok: false, fails: ['no compared signal in both the fine reference and the JS run'], note: 'nothing compared' };
+  const top = k => cmp.reduce((a, b) => (b[k] > a[k] ? b : a));
+  const [mp, mr, ms] = [top('mean'), top('rms'), top('settled')];
+  const eg = cmp.filter(x => x.edge && x.edge.nRef > x.edge.nNa), nl = cmp.filter(x => x.level);
+  const ep = eg.length ? eg.reduce((a, b) => (b.edge.r > a.edge.r ? b : a)) : null;
+  const lvp = nl.length ? nl.reduce((a, b) => (b.level.r > a.level.r ? b : a)) : null;
+  const body = `${cmp.length} signals over ${mp.periods} whole drive periods against the converged /${cse.refDiv} reference (max step ${refStep.toExponential(2)} s): period means ${(mp.mean * (mp.name.startsWith('I(') ? 2 : 1) * figs.mean).toPrecision(3)} of the ${(mp.name.startsWith('I(') ? 2 : 1) * figs.mean} limit (${mp.mean.toFixed(2)}x, ${mp.name}), period rms ${(mr.rms * (mr.name.startsWith('I(') ? 2 : 1) * figs.rms).toPrecision(3)} of ${(mr.name.startsWith('I(') ? 2 : 1) * figs.rms} (${mr.rms.toFixed(2)}x, ${mr.name}), settled ${(ms.settled * (ms.name.startsWith('I(') ? 2 : 1) * figs.settled).toPrecision(3)} of ${(ms.name.startsWith('I(') ? 2 : 1) * figs.settled} (${ms.settled.toFixed(2)}x, ${ms.name})` +
+    (ep ? `, edge times ${ep.edge.steps.toFixed(2)} steps of ${TOL.js.swEdgeSteps} (${ep.edge.r.toFixed(2)}x, ${ep.name}, at ${ep.edge.nRef - ep.edge.nNa} of ${ep.edge.nRef} measured drive edges` + (ep.edge.nNa ? `, ${ep.edge.nNa} unmeasurable JS edge${ep.edge.nNa > 1 ? 's' : ''} skipped` : '') + ')' : '') +
+    (lvp ? `; pointwise level ${lvp.level.value.toPrecision(3)} of ${lvp.level.lim} (${lvp.level.r.toFixed(2)}x, ${lvp.name}, at ${lvp.level.at.toFixed(3)} of stop) on ${nOut} of the ${WINDOW.points} samples outside the reference's transition bands (${nBand} in them)` : '');
+  return { ok: fails.length === 0 && !!ep, fails: fails.length ? fails : (ep ? [] : ['no signal with a measurable drive edge to time']), note: fails.length ? fails.join('; ') : body };
 }
 
 async function js2(m, it, json0, doc0, T, stop, names) {
@@ -293,22 +391,26 @@ async function js2(m, it, json0, doc0, T, stop, names) {
   // start state: the t = 0 values of each compared signal
   let startDiff = 0; for (const n of Object.keys(jl.s)) if (wl.s[n]) startDiff = Math.max(startDiff, Math.abs(jl.s[n][0] - wl.s[n][0]));
   if (jl.stopped) { const tag = jsBug(doc, jl.stopped, startDiff); return jsCheck(id, false, `${tag || 'D49 (JS fallback)'}: JS stopped (${jl.stopped}) at t = ${jl.t[jl.t.length - 1]}, WASM runs it`, performance.now() - t0); }
-  // The per-case design (JS2_CASE): each rule is for its own example only. The interleaved converter's waveform is
-  // excluded with a loud, named skip and a narrower replacement assertion; a free-running oscillator gets the start-phase
-  // rule against its fine reference; the bridge's converged reference replaces the live twin and its switching-current
-  // level limit is the one named in JS2_CASE.
-  if (cse?.excludeWaveform) {
-    const FG = await viteLoad('/src/engine/funcgen.ts');
-    const drive = driveOf(doc, stop, FG);
-    const e2 = new m.Engine(json); e2.setDt(T.dtExact * (1 + 1e-12)); const tw = runRows(e2, stop, names); e2.free();
-    if (!drive) return check(id, false, 'the waveform is excluded, but its replacement assertion cannot run: no drive period in the window', performance.now() - t0);
-    if (tw.stopped) return check(id, false, `the waveform is excluded, but its replacement assertion cannot run: WASM at a 1e-12 longer max step stopped (${tw.stopped})`, performance.now() - t0);
-    const r = switchingRateCompare(wl, jl, tw, stop, T.dtExact, drive);
-    if (!r.ok) return check(id, false, `the waveform is excluded, but its replacement assertion fails: ${r.note}`, performance.now() - t0);
-    const msg = `SKIP, the waveform is not compared (named reason): WASM at a 1e-12 longer max step is itself beyond the 0.02 period-rms limit, the fine reference moves 6.26x between /8 and /16, and ngspice never starts switching (V(GATE) stays 0 V), so the V(SW1)/V(SW2) level and rms and the V(GATE)/V(GATE2) 24.98/25.03-step JS edges stay unverified; the replacement assertion passes: ${r.note}`;
-    return requireAll() ? check(id, false, `BS_REQUIRE_ALL=1: a skip is a failure. ${msg}`, performance.now() - t0) : check(id, true, msg, performance.now() - t0, true);
-  }
+  // The per-case design (JS2_CASE): each rule is for its own example only. The interleaved converter gets the per-period
+  // figures against its converged /32 reference (perPeriodCompare) beside the narrower replacement assertion; a
+  // free-running oscillator gets the start-phase rule against its fine reference; the bridge's converged reference
+  // replaces the live twin and its switching-current level limit is the one named in JS2_CASE.
   const FG = await viteLoad('/src/engine/funcgen.ts');
+  if (cse?.figures) {
+    const refStep = T.maxStep / cse.refDiv;
+    let fine;
+    try { fine = tranPickRun(m, json, stop, refStep, names); }
+    catch (err) { return check(id, false, `the converged /${cse.refDiv} reference (max step ${refStep.toExponential(2)} s) refuses it: ${String(err.message ?? err).slice(0, 200)}`, performance.now() - t0); }
+    const drive = driveOf(doc, stop, FG);
+    if (!drive) return check(id, false, 'the per-period comparison has no drive period in its window', performance.now() - t0);
+    const e2 = new m.Engine(json); e2.setDt(T.dtExact * (1 + 1e-12)); const tw = runRows(e2, stop, names); e2.free();
+    if (tw.stopped) return check(id, false, `the per-period comparison's second WASM run (a 1e-12 longer max step) stopped (${tw.stopped})`, performance.now() - t0);
+    const r = perPeriodCompare(fine, wl, jl, stop, T.dtExact, drive, doc, names, cse, refStep);
+    if (!r.ok) return check(id, false, `the per-period figures against the converged /${cse.refDiv} reference (max step ${refStep.toExponential(2)} s) are beyond the limits: ${r.note}`, performance.now() - t0);
+    const rep = switchingRateCompare(wl, jl, tw, stop, T.dtExact, drive, ['V(SW1)', 'V(SW2)'], true);
+    if (!rep.ok) return check(id, false, `the drive-rate assertion beside the per-period figures fails: ${rep.note}`, performance.now() - t0);
+    return check(id, true, `${r.note}; the drive-rate assertion passes: ${rep.note}`, performance.now() - t0);
+  }
   if (cse?.freeRunning) {
     const refStep = T.maxStep / cse.refDiv;
     let fine; try { fine = tranRun(m, json, stop, refStep); } catch (err) { return check(id, false, `the free-running oscillator's /${cse.refDiv} reference (max step ${refStep.toExponential(2)} s) refuses it: ${String(err.message ?? err).slice(0, 200)}`, performance.now() - t0); }

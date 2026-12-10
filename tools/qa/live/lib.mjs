@@ -272,6 +272,15 @@ export function tranRun(m, json, stop, maxStep) {
   return { t: w.t, s: Object.fromEntries(w.series.map(x => [x.name, x.values])), raw: w };
 }
 
+/** WASM Simulate as { t, s } keeping only `names` (`m.tranPick`): a long run of every signal is over the size budget
+ *  of one JSON text (E_RESULT_SIZE), and a check compares a handful of signals. A name the run does not have is left
+ *  out of s. */
+export function tranPickRun(m, json, stop, maxStep, names) {
+  const w = m.tranPick(json, stop, maxStep, names), s = {};
+  names.forEach((n, k) => { if (w.series[k]) s[n] = w.series[k]; });
+  return { t: w.t, s };
+}
+
 // ---------------------------------------------------------------- the classifier and the metrics
 
 export const interp = (x, v, t) => {

@@ -11,8 +11,10 @@
 //      passes and says how many were skipped); a measurable JS edge past the 2-step limit still fails.
 //   3. opamp-relaxation and triangle-square: the start-phase rule passes on the real case; the same run with the JS time
 //      axis stretched by 1.5 % (a 1.5 % period error, over the 1 % limit) fails.
-//   4. interleaved-two-phase-boost-nmos: without BS_REQUIRE_ALL the excluded waveform is one loud skip (named reason,
-//      exit 0), with BS_REQUIRE_ALL=1 the same check is a failure; the replacement assertion must pass.
+//   4. interleaved-two-phase-boost-nmos: the real case passes by its per-period figures against the converged /32
+//      reference (the drive-rate replacement assertion passes too); the same run with a 0.06 V level error planted on
+//      the JS V(SW1) rows fails the period-mean and settled figures, while the pointwise level, with the reference's
+//      transition bands out, stays inside its 0.02 limit (so the figure check is what catches it).
 import { closeVite } from './lib.mjs';
 import { drivenCompare, run } from './tests/accuracy.mjs';
 
@@ -84,19 +86,23 @@ for (const f of ['oscillators/opamp-relaxation', 'oscillators/triangle-square-fu
   say(!!planted && !planted.ok && !planted.skip && /period/.test(planted.msg), `${f}: a planted 1.5 % period error fails the start-phase rule`, planted?.msg);
 }
 
-// 4. interleaved-two-phase-boost-nmos: one loud named skip without the switch, a failure under BS_REQUIRE_ALL=1.
+// 4. interleaved-two-phase-boost-nmos: the real case passes by its per-period figures against the /32 reference; a
+// planted 0.06 V level error on the JS V(SW1) rows is beyond the period-mean and settled limits.
 {
   const f = 'discrete-switching-regulators/interleaved-two-phase-boost-nmos';
-  const req = process.env.BS_REQUIRE_ALL;
-  delete process.env.BS_REQUIRE_ALL;
-  const skipped = js2Of(await run(item(f)));
-  say(!!skipped && skipped.ok && skipped.skip && /SKIP/.test(skipped.msg) && /period-rms/.test(skipped.msg) && /ngspice/.test(skipped.msg) && /V\(GATE\)/.test(skipped.msg) && /replacement assertion passes/.test(skipped.msg),
-    'interleaved: without BS_REQUIRE_ALL it is one loud skip naming the reason, and the replacement assertion passes', skipped?.msg);
-  process.env.BS_REQUIRE_ALL = '1';
-  const required = js2Of(await run(item(f)));
-  if (req === undefined) delete process.env.BS_REQUIRE_ALL; else process.env.BS_REQUIRE_ALL = req;
-  say(!!required && !required.ok && !required.skip && /BS_REQUIRE_ALL=1/.test(required.msg),
-    'interleaved: under BS_REQUIRE_ALL=1 the same check is a failure', required?.msg);
+  const base = js2Of(await run(item(f)));
+  say(!!base && base.ok && !base.skip && /period means/.test(base.msg) && /converged \/32 reference/.test(base.msg) && /drive-rate assertion passes/.test(base.msg),
+    'interleaved: the real case passes by its per-period figures against the converged /32 reference', base?.msg);
+  const planted = js2Of(await run(item(f, {
+    jsPlant: rows => {
+      // a level error of 0.06 V on the first switching node: 0.0048 of its 12.57 V scale, which is inside the 0.02
+      // pointwise limit but beyond the 0.006 period-mean and 0.002 settled limits
+      const v = rows.s['V(SW1)'];
+      if (v) for (let k = 0; k < v.length; k++) v[k] += 0.06;
+    },
+  })));
+  say(!!planted && !planted.ok && !planted.skip && /V\(SW1\)/.test(planted.msg) && /period mean/.test(planted.msg) && /settled/.test(planted.msg),
+    'interleaved: a planted 0.06 V switching-node level error fails the per-period figures', planted?.msg);
 }
 
 await closeVite();
