@@ -30,6 +30,7 @@ This folder holds the scripts around the code: test runners, QA scripts that dri
 | `release-email/` | Sends the release email to the people who signed up on the website, run by the release workflow. |
 | `param-kinds/` | Generator of the list of numeric part parameters for the command line. |
 | `picker/` | Builders of the library picker data for inductors, op-amps and regulators. |
+| `py/` | The Python API's wheel assembler without maturin: `wheel.py` builds the wheel, checks its RECORD hashes and prints its info. |
 | `qa/` | QA scripts that drive the UI in headless Chrome or the real desktop app, plus the live, part battery and UI suites. |
 | `report-receiver/` | Receiver that collects bug reports from the report Worker and saves them to folders. |
 | `robustness/` | Comparison of BetterSPICE, ngspice and LTspice on the same circuits. |

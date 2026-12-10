@@ -17,6 +17,7 @@ dist-viewer/
 .DS_Store
 Thumbs.db
 *.log
+.venv/
 *.stackdump
 .claude/worktrees/
 /target-test/

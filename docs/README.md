@@ -33,6 +33,7 @@ the repository. The pages below are the reference it links to.
 | [CATEGORIES.md](CATEGORIES.md) | The shared part taxonomy. |
 | [PART_COVERAGE.md](PART_COVERAGE.md) | The LCSC categories and the BetterSPICE types that cover them. |
 | [AGENT_API.md](AGENT_API.md) | The MCP tools, the control API and the shell commands for AI agents. |
+| [PYTHON_API.md](PYTHON_API.md) | The Python API (`betterspice`): install, the classes and analyses, the native-engine scope, the wheel build and the Linux/macOS CI notes. |
 | [MCU_PERIPHERALS.md](MCU_PERIPHERALS.md) | The `mcu` part and its language. |
 | [TRANSFORMER.md](TRANSFORMER.md) | The transformer with windings and taps. |
 | [COMMON_MODE_CHOKE.md](COMMON_MODE_CHOKE.md) | The common-mode choke characterised from its curves. |

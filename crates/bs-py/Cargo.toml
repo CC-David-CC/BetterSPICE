@@ -1,0 +1,29 @@
+[package]
+name = "bs-py"
+version.workspace = true
+edition.workspace = true
+description = "Python API (pyo3) for the BetterSPICE engine"
+
+[lib]
+name = "betterspice"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+# The wheel build: no libpython on the link line on Unix. Windows links python3.lib either way; the abi3 wheel
+# (abi3-py39) loads on CPython 3.9 to 3.14. `cargo test -p bs-py` builds without it.
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+bs-engine = { path = "../bs-engine" }
+bs-doc = { path = "../bs-doc" }
+pyo3 = { version = "0.30.1", features = ["abi3-py39"] }
+numpy = "0.30.0"
+serde_json.workspace = true
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[build-dependencies]
+static_vcruntime = "3.0"
+
+[lints]
+workspace = true
