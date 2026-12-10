@@ -17,6 +17,8 @@ const automated = typeof navigator !== 'undefined' && (navigator.webdriver || (t
  *  takes that as the running version. */
 const forcedArg = typeof location !== 'undefined' ? /[?&]whatsnew(?:=([^&]*))?/.exec(location.search) : null;
 const forced = !!forcedArg;
+/** `?embed`: the app framed in a site page shows the page's circuit, not the release notes */
+const embedded = typeof location !== 'undefined' && new URLSearchParams(location.search).has('embed');
 
 let shown: Release | null = null;
 
@@ -46,7 +48,7 @@ export function startWhatsNew() {
     queueMicrotask(() => stop());
     let seen: string | null = null;
     try { seen = localStorage.getItem(SEEN_KEY); } catch { /* storage blocked: shown every start, like a first one */ }
-    const notes = automated && !forced ? null : toShowAtStart(forced ? null : seen, v);
+    const notes = (automated || embedded) && !forced ? null : toShowAtStart(forced ? null : seen, v);
     const remember = () => { if (!automated || forced) { try { localStorage.setItem(SEEN_KEY, v); } catch { /* as above */ } } };
     if (!notes) { remember(); return; }
     // after the window has settled, and never over another dialog: it waits for that one to close (up to a minute)

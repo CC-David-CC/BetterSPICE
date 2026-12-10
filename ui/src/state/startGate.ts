@@ -9,6 +9,8 @@ export type WelcomeState = 'pending' | 'open' | 'done';
 export function welcomeComing(tourStored: string | null, search: string, webdriver: boolean): boolean {
   const q = new URLSearchParams(search);
   if ((webdriver || q.has('e2e')) && q.get('tour') !== 'first') return false;
+  // the app framed in a site page (bspicesim.com/spice-simulator, ?embed): the page's circuit shows, no tutorial over it
+  if (q.has('embed')) return false;
   try { if (tourStored && JSON.parse(tourStored)?.seen) return false; } catch { /* unreadable: treated as not seen, like the tour's own load */ }
   return true;
 }

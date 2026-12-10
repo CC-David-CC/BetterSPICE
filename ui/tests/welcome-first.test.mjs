@@ -68,3 +68,9 @@ test('automated runs have no Welcome unless ?tour=first, and a seen Welcome that
   assert.equal(tour.maybeWelcome(), false); // seen already in this install
   assert.equal(gate.welcome.value, 'done');
 });
+
+test('the app framed in a site page (?embed): no Welcome over the page\'s circuit', () => {
+  assert.equal(gate.welcomeComing(null, '?embed', false), false);
+  assert.equal(gate.welcomeComing(null, '?embed=1', false), false);
+  assert.equal(gate.welcomeComing(null, '', false), true, 'a normal first open still gets it');
+});
