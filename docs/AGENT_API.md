@@ -1469,9 +1469,12 @@ choice, and `capabilities.tasks.requests` stays exactly `tools.call`.
     "required":["path"]}}}
 ```
 
-`params` is exactly `message` + `requestedSchema`. The schema is always a flat object of primitive fields, each with a
-`title` and a `description`, at most three fields; this server asks for one `path` string or one `confirm` boolean. No
-`url` mode, no sensitive data.
+`params` is exactly `message` + `requestedSchema`. The
+[2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation) describes the
+request as `mode` + `message` (common), `requestedSchema` (form mode) and `url` (url mode), and names no request `_meta`
+(its only `_meta` is the client's own `clientCapabilities` declaration); this server sends no `_meta` on the question.
+The schema is always a flat object of primitive fields, each with a `title` and a `description`, at most three fields;
+this server asks for one `path` string or one `confirm` boolean. No `url` mode, no sensitive data.
 
 **The answer (client → server).** A JSON-RPC response to that id:
 

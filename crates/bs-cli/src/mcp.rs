@@ -3769,11 +3769,14 @@ fn write_line(out: &SharedOut, v: &Value) -> bool {
 // `crates/bs-cli/tests/mcp_elicit.rs` (read-only for this change). Where the MCP page leaves a choice open, the choice
 // is here and in docs/AGENT_API.md ("Elicitation (the server asks the user)"):
 //
-// - form mode only: `params` is exactly `message` + `requestedSchema`; no `url`, no mode field, no secrets. The two
+// - form mode only: `params` is exactly `message` + `requestedSchema`; no `url`, no `mode`, no secrets. The two
 //   schemas ask for a circuit file path and a yes/no confirmation, nothing else;
-// - the request carries no `_meta`: whether the 2026-07-28 revision requires per-request metadata on a server->client
-//   request (and which) is not verified here (its page was not available to this change), so no field is guessed.
-//   Form-mode questions are what the tested contract covers; checking that revision's elicitation page is a follow-up;
+// - the request carries no `_meta`: the 2026-07-28 page was read for this change and names no request
+//   `_meta` on `elicitation/create`:
+//   https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation
+//   It specifies `mode` + `message` (common), `requestedSchema` (form mode) and `url` (url mode), and its only `_meta`
+//   is the client's own `clientCapabilities` declaration. No field is guessed and no `_meta` is added; form-mode
+//   questions are what the tested contract covers;
 // - a schema is flat primitives, each with a title and a description, at most three fields (`check_form_schema`); a bad
 //   one is a programming error (-32602), never a question;
 // - one outstanding question at a time: the loop is blocked in the tool and v1 never elicits from a task worker;
