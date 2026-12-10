@@ -1,4 +1,5 @@
-//! Item 0.8: result vector names reach ngspice's command line (`unlet <name>` frees each vector once it is copied out).
+//! Item 0.8: result vector names reach ngspice's command line (`unlet <name>` frees a large vector once it is copied
+//! out).
 //! A name is sent only when the command line takes it as one word, unchanged (`bs_ngspice::is_command_word`). Measured
 //! here with `echo` for every printable character, at the start, inside and at the end of a word: each word the check
 //! lets through comes back exactly as sent. Characters that redirect, start a command or substitute (`< > ; & | $` and

@@ -1866,6 +1866,14 @@ fn unlet_vector(s: &Session, raw: &str) {
     let _ = s.ng.raw_command(&format!("unlet {raw}"));
 }
 
+/// A result vector of at least this many points (1 MiB of `f64`) is freed in ngspice as soon as it is copied out; a
+/// smaller one waits for the plot's `destroy all`. A vector copied right after an `unlet` is looked up by walking the
+/// plot's vector list again (measured: 0.1 ms with 1 002 vectors, 2.2 ms with 20 002, against about 1.4 us without an
+/// unlet), so freeing the 20 002 one-point vectors of a 20 000-node operating point one by one took about a minute,
+/// against under a second with the plot freed in one `destroy all`. A transient's vectors are large enough that the
+/// unlet is worth it (each 5-million-point vector of the mains flyback gives its 40 MB back at once).
+const UNLET_MIN_POINTS: usize = 1 << 17;
+
 /// True when ngspice's command line takes `name` (a result vector's name, from the deck's node names) as one word,
 /// unchanged: printable ASCII only, and none of the characters its command line acts on (measured with `echo`, item
 /// 0.8: `,` splits a word, `{`/`}` expand, a leading `~` becomes a home folder, `;` starts a command, `<`/`>`
@@ -2184,13 +2192,18 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
         }
         // real and imaginary parts straight into their vectors (no (re, im) pairs beside them: 16 bytes a point)
         let (values, imag) = s.vector_parts(&format!("{plot}.{raw}"))?;
+        let points = values.len();
         let complex = imag.as_ref().is_some_and(|im| im.iter().any(|x| *x != 0.0)) || w.analysis == "ac";
         let (name, unit) = normalise_vec_name(&raw);
-        let imag = if complex { Some(imag.unwrap_or_else(|| vec![0.0; values.len()])) } else { None };
+        let imag = if complex { Some(imag.unwrap_or_else(|| vec![0.0; points])) } else { None };
         w.series.push(NgSeries { name, raw: raw.clone(), unit, values, imag });
-        // ngspice's own copy of the vector goes now, not with the plot after the last one: holding the plot until every
-        // vector is copied out held a long run twice (the mains flyback example, 5.16 million points: 2 x 3.7 GB)
-        unlet_vector(&s, &raw);
+        // ngspice's own copy of a large vector goes now, not with the plot after the last one: holding the plot until
+        // every vector is copied out held a long run twice (the mains flyback example, 5.16 million points: 2 x 3.7 GB).
+        // A small vector waits for the `destroy all` below, since each unlet makes the next lookup walk the plot again
+        // (see `UNLET_MIN_POINTS`).
+        if points >= UNLET_MIN_POINTS {
+            unlet_vector(&s, &raw);
+        }
     }
     // the vectors are copied out: free ngspice's own plot now instead of at the next deck (a long run's plot is
     // gigabytes, and a headless session would otherwise hold the run twice)

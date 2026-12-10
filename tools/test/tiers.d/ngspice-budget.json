@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "ngspice-chain-20000-budget",
+      "only": ["weekly"],
+      "cmd": ["cargo", "test", "--release", "-p", "bs-cli", "--test", "ngspice_budget", "--", "--ignored", "--nocapture"],
+      "timeout_s": 1800,
+      "lane": "cargo-ignored",
+      "needs": ["ngspice"],
+      "parse": "cargo",
+      "est_s": 300,
+      "doc": "The ngspice wrapper reads a 20 000-node chain's operating point in seconds: `bspice ngspice` on the generated chain deck must print all 20 002 result vectors and finish under 3 s in a release build. Before the fix the same run took about a minute, because every one-point vector was freed with an ngspice command of its own. #[ignore]d for its run time (a 20 000-resistor deck), so cargo-workspace never runs it; this weekly, release-profile entry does."
+    }
+  ]
+}
