@@ -44,8 +44,10 @@ const MIN_RUN: Duration = Duration::from_millis(600);
 /// The `fmea` timeout the cases fire: short enough that the fmea call cannot finish its own workload first, long enough
 /// that its watchdog thread really fires on a loaded machine.
 const TINY_TIMEOUT_SECS: f64 = 0.3;
-/// The transient of the six-fault workload (the one `tests/mcp_tasks.rs` runs in about a second for the whole call).
-const FMEA_STOP: &str = "250m";
+/// The transient of the six-fault workload (the one `tests/mcp_tasks.rs` runs in about a second for the whole call):
+/// 250 ms in the dev profile, where the call is above [`MIN_RUN`] already; 2 s in the quick profile the tiers run, which
+/// is about 5x faster and where 250 ms would end the call under [`MIN_RUN`].
+const FMEA_STOP: &str = if cfg!(debug_assertions) { "250m" } else { "2000m" };
 /// The transient of the nominal run a tiny timeout must expire inside: 4 s of simulated time, over 4 million steps at
 /// the 1 us maximum step, which is several seconds of work - far longer than [`TINY_TIMEOUT_SECS`] even on a much
 /// faster machine than this one. The timed call is cancelled long before it finishes, so this costs the timeout only.
@@ -80,11 +82,14 @@ fn sandbox(name: &str) -> PathBuf {
     d
 }
 
-/// The long transient the concurrent task runs: a 1 kHz square into a 1 k / 100 nF low-pass, 0.8 s of simulated time
-/// with a 1 us maximum step. In the dev profile it is several times [`TINY_TIMEOUT_SECS`] long (and above [`MIN_RUN`],
-/// which the case asserts), so the task is certainly still working when the fmea watchdog fires.
+/// The long transient the concurrent task runs: a 1 kHz square into a 1 k / 100 nF low-pass, 0.8 s of simulated time in
+/// the dev profile (several times [`TINY_TIMEOUT_SECS`] long and above [`MIN_RUN`], which the case asserts) and 6.4 s in
+/// the quick profile the tiers run (about 5x faster, 6.4 s keeps the run above [`MIN_RUN`] there too), with a 1 us
+/// maximum step, so the task is certainly still working when the fmea watchdog fires.
+const LONG_SIM_STOP: &str = if cfg!(debug_assertions) { "800m" } else { "6400m" };
+
 fn long_sim_args() -> Value {
-    json!({"analysis": "tran", "stop": "800m", "maxStep": "1u"})
+    json!({"analysis": "tran", "stop": LONG_SIM_STOP, "maxStep": "1u"})
 }
 
 /// The `fmea` arguments of the fixture with the analysis `stop`, an optional `maxMemory`, and an optional timeout, plus

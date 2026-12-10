@@ -40,6 +40,11 @@
 //! the verify transient - all of which the owner already reaches on the base) and the batch left behind is 3.5-11 s.
 //! A machine much faster than this one makes a case fail loudly with "the task finished before the cancel" (raise the
 //! stop time), never pass silently.
+//!
+//! The quick profile the tiers run is about 5x faster than dev, so every stop and run count below is picked by profile
+//! (`cfg!(debug_assertions)`): the dev profile keeps the values the cases were measured with, the quick profile gets the
+//! longer ones that keep the same seconds on the wall clock. The bounds ([`MIN_RUN`], [`LINE_BOUND`], [`BOUND`], ...) stay
+//! the same in both profiles.
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -67,6 +72,25 @@ const BOUND: Duration = Duration::from_secs(15);
 /// How long after both tasks are created the long one is cancelled: the tool has begun its own runs then (the plain
 /// workload is seconds long, the one run on the worker thread takes 0.19-0.76 s or, for verify, is still stepping).
 const START_WAIT: Duration = Duration::from_millis(300);
+// The workload sizes, by profile. The dev profile keeps the values the cases were measured with; the quick profile the
+// tiers run is about 5x faster, so its values are longer and keep the same wall-clock length. See the module header.
+
+/// The tolerance workload's transient stops. Dev: the long task runs 60 Monte Carlo runs of 50 ms (30 rounds on the
+/// child's two threads, about 5.9 s, the cancel at 300 ms leaves 29) and the other 10 runs of 100 ms (about 2.3 s).
+/// Quick: both 400 ms, so the pool stays seconds long and the other run above [`MIN_RUN`] there.
+const TOL_LONG_STOP: &str = if cfg!(debug_assertions) { "50m" } else { "400m" };
+const TOL_OTHER_STOP: &str = if cfg!(debug_assertions) { "100m" } else { "400m" };
+/// The tolerance control's stop: two Monte Carlo runs of a 500 ms transient are its whole pool in the dev profile (both
+/// in flight when the cancel lands at 2.6 s, after the nominal and before the pool end); 10 s in the quick profile, where
+/// 500 ms would end the pool before the cancel.
+const TOL_CONTROL_STOP: &str = if cfg!(debug_assertions) { "500m" } else { "10000m" };
+/// The saved transient of the `get_report` circuits (seconds), which the report build's tolerance section repeats: 200 ms
+/// in the dev profile (the long task's nominal run ends before the 1.15 s cancel and its 30-run pool keeps going); 1 s in
+/// the quick profile, where a 200 ms run would be under [`MIN_RUN`].
+const REPORT_TRAN_STOP: f64 = if cfg!(debug_assertions) { 0.2 } else { 1.0 };
+/// The saved transient of the other `verify_circuit` task (seconds): 200 ms in the dev profile; 800 ms in the quick
+/// profile the tiers run, so its plain call stays above [`MIN_RUN`] there.
+const VERIFY_OTHER_TRAN_STOP: f64 = if cfg!(debug_assertions) { 0.2 } else { 0.8 };
 /// The threads the child's pools may use: two, so every pool really runs side by side on any machine with two cores and
 /// the batch lengths below are the same everywhere (`BSPICE_THREADS` is read by `bs-engine`'s thread setting).
 const CHILD_THREADS: &str = "2";
@@ -572,16 +596,17 @@ fn one_task(name: &str, doc: Value, tool: &str, args: Value, start_wait: Duratio
 
 /// `tolerance`: the Monte Carlo pool of the engine's tolerance analysis. The nominal run belongs to the task's worker
 /// thread (the owner reaches it on the base too); the pool's runs begin on threads of their own. The long task runs 60
-/// runs of a 50 ms transient: on the child's two threads that is 30 rounds, about 5.9 s, and the cancel at 300 ms leaves
-/// 29 rounds. The other task runs 10 runs of a 100 ms transient (about 2.3 s).
+/// runs of a 50 ms transient in the dev profile: on the child's two threads that is 30 rounds, about 5.9 s, and the
+/// cancel at 300 ms leaves 29 rounds. The other task runs 10 runs of a 100 ms transient (about 2.3 s). The quick profile
+/// the tiers run uses 400 ms for both ([`TOL_LONG_STOP`], [`TOL_OTHER_STOP`]), which keeps the same seconds there.
 #[test]
 fn cancelling_a_tolerance_task_stops_its_runs_and_not_the_other_task() {
     two_tasks(Workload {
             name: "tolerance-two-tasks",
             tool: "tolerance",
-            long: json!({"analysis": "tran", "mode": "mc", "runs": 60, "seed": 7, "stop": "50m", "maxStep": "1u", "measurements": vout()}),
+            long: json!({"analysis": "tran", "mode": "mc", "runs": 60, "seed": 7, "stop": TOL_LONG_STOP, "maxStep": "1u", "measurements": vout()}),
             long_doc: square_rc(),
-            other: json!({"analysis": "tran", "mode": "mc", "runs": 10, "seed": 11, "stop": "100m", "maxStep": "1u", "measurements": vout()}),
+            other: json!({"analysis": "tran", "mode": "mc", "runs": 10, "seed": 11, "stop": TOL_OTHER_STOP, "maxStep": "1u", "measurements": vout()}),
             other_doc: square_rc(),
             line_bound: LINE_BOUND,
             start_wait: START_WAIT,
@@ -601,16 +626,17 @@ fn cancelling_a_tolerance_task_stops_its_runs_and_not_the_other_task() {
     );
 }
 
-/// The control: the only `tolerance` task is cancelled. Two runs of a 500 ms transient are its whole pool, both in
-/// flight when the cancel lands in the pool phase (2.6 s: after the 1.9 s nominal, before the 3.8 s pool end), so the
-/// alone path's process-wide stop reaches every one of them on the base.
+/// The control: the only `tolerance` task is cancelled. Two runs of a 500 ms transient are its whole pool in the dev
+/// profile, both in flight when the cancel lands in the pool phase (2.6 s: after the nominal, before the pool ends), so
+/// the alone path's process-wide stop reaches every one of them on the base. The quick profile the tiers run uses 10 s
+/// ([`TOL_CONTROL_STOP`]), where 500 ms would end the pool before the cancel.
 #[test]
 fn cancelling_the_only_tolerance_task_stops_it() {
     one_task(
         "tolerance-control",
         square_rc(),
         "tolerance",
-        json!({"analysis": "tran", "mode": "mc", "runs": 2, "seed": 7, "stop": "500m", "maxStep": "1u", "measurements": vout()}),
+        json!({"analysis": "tran", "mode": "mc", "runs": 2, "seed": 7, "stop": TOL_CONTROL_STOP, "maxStep": "1u", "measurements": vout()}),
         Duration::from_millis(2600),
         LINE_BOUND,
     );
@@ -653,17 +679,18 @@ fn cancelling_a_temp_sweep_task_stops_its_runs_and_not_the_other_task() {
 
 /// `get_report`: the report build runs the analyses the circuit has a setup for on the task's worker thread, and the
 /// tolerance section it has a setup for (`sim.tol`) on a pool of its own. The long task's circuit has a 200 ms transient
-/// and 30 Monte Carlo runs of it: the nominal run (0.76 s) is done before the cancel (1.15 s) and 14 rounds of two runs
-/// (about 11 s) remain. The other task's circuit has the same transient and six runs (about 3 s).
+/// and 30 Monte Carlo runs of it in the dev profile: the nominal run (0.76 s) is done before the cancel (1.15 s) and 14
+/// rounds of two runs (about 11 s) remain. The other task's circuit has the same transient and six runs (about 3 s). The
+/// quick profile the tiers run uses a 1 s transient for both ([`REPORT_TRAN_STOP`]), which keeps the same seconds there.
 #[test]
 fn cancelling_a_get_report_task_stops_its_runs_and_not_the_other_task() {
     two_tasks(Workload {
             name: "get-report-two-tasks",
             tool: "get_report",
             long: json!({"out": report_out("get-report-two-tasks", "long"), "sections": ["tol"], "maxChars": 300}),
-            long_doc: square_rc_with_tol(0.2, 1e-6, 30, 3),
+            long_doc: square_rc_with_tol(REPORT_TRAN_STOP, 1e-6, 30, 3),
             other: json!({"out": report_out("get-report-two-tasks", "other"), "sections": ["tol"], "maxChars": 300}),
-            other_doc: square_rc_with_tol(0.2, 1e-6, 6, 5),
+            other_doc: square_rc_with_tol(REPORT_TRAN_STOP, 1e-6, 6, 5),
             line_bound: LINE_BOUND,
             start_wait: Duration::from_millis(1150),
             long_baseline: false,
@@ -680,7 +707,9 @@ fn cancelling_a_get_report_task_stops_its_runs_and_not_the_other_task() {
 
 /// `verify_circuit`: the verify build runs each analysis of its spec on the task's worker thread (owned on the base too)
 /// and its ngspice reference on a thread of its own (no owner, no job scope) in this process. The long task verifies a
-/// circuit whose saved transient is 2 s (about 1.5 million steps: some 8 s of engine work and, the case asserts, at least 3 s of ngspice work); the other task verifies one whose saved transient is 200 ms.
+/// circuit whose saved transient is 1.5 s (about 1.5 million steps: some 8 s of engine work and, the case asserts, at
+/// least 2.5 s of ngspice work); the other task verifies one whose saved transient is 200 ms in the dev profile and 800 ms
+/// in the quick profile the tiers run ([`VERIFY_OTHER_TRAN_STOP`], so its plain call stays above [`MIN_RUN`] there).
 #[test]
 fn cancelling_a_verify_task_stops_its_runs_and_not_the_other_task() {
     bs_ngspice::require_ngspice!();
@@ -690,7 +719,7 @@ fn cancelling_a_verify_task_stops_its_runs_and_not_the_other_task() {
             long: json!({}),
             long_doc: square_rc_with_tran(1.5, 1e-6),
             other: json!({}),
-            other_doc: square_rc_with_tran(0.2, 1e-6),
+            other_doc: square_rc_with_tran(VERIFY_OTHER_TRAN_STOP, 1e-6),
             line_bound: LINE_BOUND_VERIFY,
             start_wait: Duration::from_millis(1000),
             long_baseline: true,

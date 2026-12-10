@@ -7,7 +7,7 @@
 //!
 //! # The wire contract (W125-m1-build implements exactly this)
 //!
-//! The spec is the reviewer's digest `notes/baseline-M1/mcp-tasks-spec.md` (MCP 2025-11-25, tasks are experimental).
+//! The spec is the MCP 2025-11-25 specification, "Tasks" (experimental).
 //! Where that page leaves a choice open, the choice is written here and asserted by a test. Nothing else about the
 //! server changes: a client that never sends `task` sees today's behaviour and today's results.
 //!
@@ -156,8 +156,12 @@ const MIN_RUN: Duration = Duration::from_millis(600);
 /// 120 s).
 const LIMIT: Duration = Duration::from_secs(120);
 /// Monte Carlo runs in one long task. With `stop: 25m` and `maxStep: 1u` (25 000 steps a run) this is about 1.5 s of
-/// work in the dev profile, where the child binary is unoptimised; the plain run must stay above [`MIN_RUN`].
-const LONG_RUNS: u64 = 60;
+/// work in the dev profile, where the child binary is unoptimised, and about 0.12 s in the quick profile the tiers run;
+/// the plain run must stay above [`MIN_RUN`], so the dev profile runs 60 and the quick profile 480.
+const LONG_RUNS: u64 = if cfg!(debug_assertions) { 60 } else { 480 };
+/// The `fmea` stop of the fixture (see case 9): 250 ms in the dev profile, about a second for the whole call; 2 s in the
+/// quick profile the tiers run (about 5x faster), so the plain call stays above [`MIN_RUN`] there too.
+const FMEA_STOP: &str = if cfg!(debug_assertions) { "250m" } else { "2000m" };
 /// One case at a time: the timing cases compare a task's answer time with the plain run time, and several children
 /// computing at once on a loaded machine would make those numbers noisy.
 static SERIAL: Mutex<()> = Mutex::new(());
@@ -901,15 +905,16 @@ fn an_fmea_task_is_the_plain_call_and_writes_no_session_result() {
     let _serial = serial();
     let mut m = Mcp::start("fmea");
     // The bs-engine failure fixture (10 V into R1/R2, OUT at the junction): its own file, never changed. It has no
-    // transient source, so `tran` is a 250 ms simulated run per fault; the nominal and six R1/R2 fault runs end in
-    // seconds in the dev profile, which is long enough for the task to answer first and to be cancelled while it
-    // works. The measurement makes every row judge a limit (severity 1/2), not only the structural data.
+    // transient source, so `tran` is a 250 ms simulated run per fault in the dev profile and 2 s in the quick profile
+    // (see `FMEA_STOP`); the nominal and six R1/R2 fault runs end in seconds on either, which is long enough for the
+    // task to answer first and to be cancelled while it works. The measurement makes every row judge a limit
+    // (severity 1/2), not only the structural data.
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../bs-engine/tests/fixtures/failure/divider.bsc");
     assert!(fixture.is_file(), "the fmea fixture is missing at {}: the case cannot run", fixture.display());
     let args = json!({
         "path": fixture.to_string_lossy(),
         "analysis": "tran",
-        "stop": "250m",
+        "stop": FMEA_STOP,
         "maxStep": "1u",
         "measurements": [{"name": "Vout", "kind": "final", "signal": "V(OUT)", "min": 4.9, "max": 5.1}],
     });
