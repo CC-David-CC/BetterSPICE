@@ -40,7 +40,7 @@ The schematic canvas and everything that edits a circuit document. `EditorCanvas
 | `minimap.ts` | Minimap overlay of the whole sheet, shown automatically on big sheets. |
 | `modplace.ts` | Where a module box may stand: counts what it would sit on. |
 | `modules.ts` | Module analysis: pins a selection would give, their guessed direction, ties inside a placed module. |
-| `netname.ts` | One rule for user-facing net names in hover cards, probes, diagnostics and tables. |
+| `netname.ts` | One rule for user-facing net names in hover cards, probes, diagnostics and tables; a voltage probe with its automatic name follows its net's name (followNetProbes). |
 | `noteops.ts` | Pure part of the text note editor: what an in-place edit writes to the file. |
 | `opPlace.ts` | Places the operating point values beside nets and parts without overlap. |
 | `oplabels.ts` | Operating point on the schematic: net voltages and part currents drawn beside them. |

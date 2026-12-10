@@ -9,7 +9,8 @@ import { applyOp, setDeferNormalize, isPlainAddBatch, normalizeWires, type PlanS
 import { bridgeLdoDoc } from '../editor/demo';
 import { showToast } from './ui';
 import { companion } from '../engine/probepair';
-import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
+import { resolvePath, replaceAtPath, pathPrefix, type SheetRef } from '../editor/flatten';
+import { followNetProbes } from '../editor/netname';
 import { carryPartsAt, carryViewSettings, VIEW_KEYS } from '../editor/sliderKeep';
 export type { SheetRef } from '../editor/flatten';
 import { defaultVariant, typeInfo } from '../editor/symbols/catalog';
@@ -206,6 +207,8 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
     return null;
   }
   if (d === prev) return null;
+  // a voltage probe with its automatic name follows its net's name (a label placed, renamed or deleted)
+  if (!onRoot) d = followNetProbes(prev, d, pathPrefix(basePath));
   if (!onRoot && !up && opts.history !== false && !opts.view && labelDirs) d = pinLabelDirs(prev, d, d.labels.some(l => !l.dir) ? labelDirs() : new Map());
   const summary = opts.summary || (summaries.length > 3 ? summaries.slice(0, 3).join('; ') + ` (+${summaries.length - 3})` : summaries.join('; '));
   const now = Date.now();

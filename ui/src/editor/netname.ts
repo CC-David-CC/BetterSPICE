@@ -11,6 +11,44 @@ import { CATALOG } from './symbols/catalog';
 const topoCache = new WeakMap<BscDoc, Topology>();
 const topoOf = (d: BscDoc) => { let t = topoCache.get(d); if (!t) topoCache.set(d, t = buildTopology(d)); return t; };
 
+/**
+ * A voltage probe with its automatic name follows the name of its net: a label placed, renamed or deleted on the net
+ * ("V R1 pin 2" -> "V OUT" -> "V VOUT"). A probe the user named (probe.name) keeps that name; its automatic name
+ * follows underneath. Only names that still read as the automatic name of the net it had ("V <net>", with the
+ * " (GND2)" / " (vs GND)" side and a " 2" number kept) change, so a name given by a calculator or an agent stays.
+ * `prefix` is the sheet's instance path ("S1/"), as for netName.
+ */
+export function followNetProbes(prev: BscDoc, d: BscDoc, prefix = ''): BscDoc {
+  if (!d.probes?.some(p => (p.kind === 'v' || p.kind === 'vd') && p.at)) return d;
+  // only an edit that can change a net's name: labels, flags, ports, parts or wires
+  const keys = ['labels', 'power', 'globals', 'ports', 'parts', 'wires', 'sheets'] as const;
+  if (keys.every(k => (prev as any)[k] === (d as any)[k])) return d;
+  const tp = topoOf(prev), tn = topoOf(d);
+  const taken = new Set(d.probes.map(p => p.label));
+  let changed = false;
+  const probes = d.probes.map(p => {
+    if ((p.kind !== 'v' && p.kind !== 'vd') || !p.at || typeof p.modSheet === 'string') return p;
+    const k = pkey(p.at[0], p.at[1]);
+    const nOld = tp.netOf.get(k), nNew = tn.netOf.get(k);
+    if (nOld === undefined || nNew === undefined) return p;
+    const was = netShortName(tp, nOld, prefix), now = netShortName(tn, nNew, prefix);
+    if (was === now) return p;
+    const head = `V ${was}`;
+    const rest = p.label === head ? '' : p.label.startsWith(head + ' ') ? p.label.slice(head.length) : null;
+    if (rest === null || !/^( \([^()]*\))?( \d+)?$/.test(rest)) return p;
+    const side = rest.replace(/ \d+$/, '');
+    const base = `V ${now}${side}`;
+    taken.delete(p.label);
+    let label = base, i = 2;
+    while (taken.has(label)) label = `${base} ${i++}`;
+    taken.add(label);
+    if (label === p.label) return p;
+    changed = true;
+    return { ...p, label };
+  });
+  return changed ? { ...d, probes } : d;
+}
+
 /** Name of net `n` of a sheet: "VOUT", "GND", "net at C1 pin 2" or "N5" (`prefix` = instance path "S1/" of the sheet). */
 export function netName(topo: Topology, n: number | undefined, prefix = ''): string {
   if (n === undefined || n < 0) return 'unconnected point';

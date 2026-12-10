@@ -106,6 +106,7 @@ This folder holds the end-to-end QA scripts. Most are Node scripts (`.mjs`) that
 | `physical-signals.mjs` | Quantity probes such as "rpm M1": live value, scope trace, Simulate trace and saved file, against the engine's own readout. |
 | `plot-zero-height-exe.mjs` | A plot squeezed to zero height must not stop later window updates. |
 | `power-flag-rename-exe.mjs` | A power flag named after its voltage follows the voltage set in the Inspector, with one undo step per slider drag. |
+| `probe-follows-net.mjs` | A voltage probe with its automatic name follows its net label (placed, renamed, deleted, undone); a name the user or a calculator gave stays. |
 | `probe-quantity.mjs` | One probe as voltage, current or both through the real UI, plus load and save of every example with probes unchanged. |
 | `probe-suggest-longname.mjs` | A very long net label must not run unbroken across the scope's suggested-probes row. |
 | `qa-target.mjs` | One `open` entry for scripts that run against a dev server (`lib.mjs`) or the real exe (`real-exe-lib.mjs`). |
