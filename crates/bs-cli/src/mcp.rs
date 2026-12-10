@@ -4232,10 +4232,12 @@ fn call_input_responses(modern: bool, params: &Value) -> Result<Option<Map<Strin
     };
     for (key, answer) in m {
         if !answer.is_object() {
-            return Err(hub::RpcError::new(
+            // The client's key is echoed back; clip the message so a huge key cannot make a huge
+            // error. `handle_in` clips the error it early-returns from this function as well.
+            return Err(clip_error(&hub::RpcError::new(
                 hub::E_PARAMS,
                 format!("Invalid params: inputResponses[\"{key}\"] must be an object (the elicitation answer `{{action, content}}`)."),
-            ));
+            )));
         }
     }
     Ok(Some(m.clone()))
@@ -5097,7 +5099,8 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
             // later request must not inherit any of them.
             let responses = match call_input_responses(modern, &params) {
                 Ok(r) => r,
-                Err(e) => return id.map(|id| hub::rpc_response(&id, Err(e))),
+                // This answer returns before the request loop's final `clip_error`, so clip it here too.
+                Err(e) => return id.map(|id| hub::rpc_response(&id, Err(clip_error(&e)))),
             };
             srv.begin_call(modern, request_caps, responses);
             let r = tools_call(srv, &params);
@@ -6807,6 +6810,25 @@ mod platform_tests {
         assert!(call_input_responses(true, &json!({})).unwrap().is_none(), "absent: no answers");
         assert!(call_input_responses(false, &json!({"inputResponses": [1]})).unwrap().is_none(), "the old era ignores the member entirely");
         assert_eq!(call_input_responses(true, &json!({"inputResponses": {"path": {"action": "accept"}}})).unwrap().map(|m| m.len()), Some(1));
+    }
+
+    /// The modern retry's `-32602` names the client's `inputResponses` key. A 200,000-byte key came back in
+    /// a 200,098-byte error before; the message and the early reply are clipped to `ERROR_TEXT_MAX`, so
+    /// neither the params check nor `handle_in`'s early return can answer with a huge error.
+    #[test]
+    fn a_huge_input_responses_key_does_not_make_a_huge_error() {
+        let key = "k".repeat(200_000);
+        let mut answers = Map::new();
+        answers.insert(key.clone(), json!("accept"));
+        let e = call_input_responses(true, &json!({"inputResponses": answers.clone()})).expect_err("an answer that is not an object is a params error");
+        assert_eq!(e.code, hub::E_PARAMS);
+        assert!(e.message.len() <= ERROR_TEXT_MAX, "the params check clips the key: {} bytes", e.message.len());
+        // the retry's `-32602` returns before the loop's final `clip_error`, so that early return clips its answer
+        let mut srv = Server::new("t".into(), 1);
+        let reply = handle(&mut srv, &modern(2, "tools/call", json!({"name": "get_circuit", "arguments": {}, "inputResponses": answers}))).unwrap();
+        let message = reply["error"]["message"].as_str().unwrap_or_else(|| panic!("a params error answer: {reply}"));
+        assert!(message.len() <= ERROR_TEXT_MAX, "the wire error is clipped: {} bytes", message.len());
+        assert!(!message.contains(&key), "the huge key is not echoed in full");
     }
 
     /// M2b: `initialize` never echoes a version the handshake mode does not serve; it negotiates down to `PROTOCOL`.

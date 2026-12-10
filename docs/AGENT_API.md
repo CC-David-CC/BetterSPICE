@@ -1566,7 +1566,7 @@ circuit is, for example:
   "_meta":{"io.modelcontextprotocol/serverInfo":{"name":"bspice","title":"BetterSPICE","version":"1.1.0"}}}}
 ```
 
-- `resultType: "input_required"` *(choice)* is the discriminator (the revision's schema has `complete` and
+- `resultType: "input_required"` *(spec)* is the discriminator (the revision's schema has `complete` and
   `input_required`). An `InputRequiredResult` carries no `content` and no `isError`, so a client must not read it as a
   `CallToolResult`.
 - `inputRequests` *(spec)* is a map keyed by server-assigned string identifiers, unique within the request. The keys
@@ -1595,6 +1595,10 @@ question is asked for the earlier one again — an answer can never act on a que
 answers are validated exactly as the old era's: an accepted `path` is trimmed and checked, `confirm` must be exactly
 `true`, and decline, cancel, an unusable answer or a client error give the same refusals. This path has no timeout and
 no wait.
+
+No bare request is sent in this era, so a modern client that cannot handle the `InputRequiredResult` cannot be asked:
+it must implement the retry, or the tool reports `input_required` and never runs. The server holds no resource while
+the client decides.
 
 **No capability on a 2026-07-28 request.** *(spec)* A server MUST NOT send an `inputRequests` the client has not
 declared support for; the revision's error for a needed capability is `-32021` MISSING_REQUIRED_CLIENT_CAPABILITY with

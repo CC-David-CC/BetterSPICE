@@ -23,8 +23,9 @@
 //! The server stores that declaration for the session and asks the client only when it is there. The server's own
 //! `capabilities` object does not grow an `elicitation` member: asking is the client's choice, not the server's
 //! offer. The modern `2026-07-28` era carries the same declaration per request in
-//! `_meta["io.modelcontextprotocol/clientCapabilities"].elicitation`; these cases drive the 2025-06-18 era, but the
-//! server should honour the modern one the same way (not asserted here).
+//! `_meta["io.modelcontextprotocol/clientCapabilities"].elicitation`. The 23 cases here drive the 2025-06-18 era; the
+//! section at the end of this file (T1-T10) drives the modern one, the `InputRequiredResult` reply and the
+//! `inputResponses` retry, so both deliveries are asserted here.
 //!
 //! ## 2. When the server asks
 //!
@@ -1676,7 +1677,8 @@ fn t4_a_modern_retry_answer_is_validated_as_the_old_era_answer() {
         ("a path that is only space", json!({"action": "accept", "content": {"path": "   "}})),
     ] {
         ask(&mut m);
-        check_refusal(&error_text(&retry(&mut m, answer)), &["could not be used", "nothing was done"]);
+        // the case name (`why`) says which answer shape failed; `check_refusal` quotes the text
+        check_refusal(&format!("{why}: {}", error_text(&retry(&mut m, answer))), &["could not be used", "nothing was done"]);
     }
     ask(&mut m);
     check_refusal(&error_text(&retry(&mut m, json!({"error": {"code": -32603, "message": "no ui"}}))), &["could not show the question"]);
