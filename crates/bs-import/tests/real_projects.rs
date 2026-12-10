@@ -69,19 +69,28 @@ fn kicad_projects_import_cleanly() {
     let n = if full() { list.len() } else { list.len().min(6) };
     let mut total = 0u64;
     let mut matched = 0u64;
+    // every board's problems in one run, not only the first board's
+    let mut bad: Vec<String> = Vec::new();
     for f in &list[..n] {
         let bytes = std::fs::read(f).unwrap();
         let files = DirFiles { root: f.parent().unwrap().to_path_buf() };
         let name = f.file_name().unwrap().to_string_lossy().into_owned();
         let r = import(&name, &bytes, &files, &Options::default()).unwrap_or_else(|d| panic!("{}: {:?}", f.display(), d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
         let errs: Vec<String> = r.diags.iter().filter(|d| d.is_error()).map(|d| d.message.clone()).collect();
-        assert!(errs.is_empty(), "{}: {errs:?}", f.display());
+        if !errs.is_empty() {
+            bad.push(format!("{}: {errs:?}", f.display()));
+        }
         let up: Vec<String> = r.report["unmatched"].as_array().unwrap().iter().filter(|u| passive(u["ref"].as_str().unwrap_or(""))).map(|u| format!("{} {}", u["ref"], u["symbol"])).collect();
-        assert!(up.is_empty(), "{}: unmatched passives {up:?}", f.display());
+        if !up.is_empty() {
+            bad.push(format!("{}: unmatched passives {up:?}", f.display()));
+        }
         total += r.report["matchedCount"].as_u64().unwrap() + r.report["unmatchedCount"].as_u64().unwrap();
         matched += r.report["matchedCount"].as_u64().unwrap();
     }
     eprintln!("{n} KiCad projects, {total} components, {:.1} % matched", 100.0 * matched as f64 / total.max(1) as f64);
+    assert!(bad.is_empty(), "{} of {n} projects:
+{}", bad.len(), bad.join("
+"));
     assert!(matched as f64 >= 0.9 * total as f64);
 }
 
