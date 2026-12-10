@@ -95,6 +95,27 @@ pub fn power_net_name(s: &Sym) -> String {
     }
 }
 
+/// Byte index of the `{` that pairs with the `}` ending `n`, if `n` ends with `}`.
+fn group_open(n: &str) -> Option<usize> {
+    if !n.ends_with('}') {
+        return None;
+    }
+    let mut depth = 0i32;
+    for (i, c) in n.char_indices().rev() {
+        match c {
+            '}' => depth += 1,
+            '{' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// KiCad bus names: `D[0..7]` -> D0..D7, `USB{DP DM}` -> USB.DP, USB.DM, `{SDA SCL}` -> SDA, SCL
 /// (groups may contain vectors). `None` for a plain net name.
 pub fn expand_bus(name: &str) -> Option<Vec<String>> {
@@ -111,8 +132,10 @@ pub fn expand_bus_with(name: &str, aliases: &BTreeMap<String, Vec<String>>) -> O
         }
         return Some(out);
     }
-    if let Some(i) = n.find('{') {
-        if n.ends_with('}') && !n[..i].ends_with('~') && !n[..i].ends_with('_') && !n[..i].ends_with('^') {
+    // the member list is the `{...}` that closes the name; earlier braces are text markup kept in the prefix
+    // (`PCIe_{C5x4}{PCIe}` is the group `PCIe_{C5x4}` with the members of alias PCIe)
+    if let Some(i) = group_open(n) {
+        if !n[..i].ends_with('~') && !n[..i].ends_with('_') && !n[..i].ends_with('^') {
             let prefix = &n[..i];
             let inner = &n[i + 1..n.len() - 1];
             let mut out = Vec::new();
@@ -284,6 +307,21 @@ pub fn build(ir: &Ir) -> Netlist {
                     uf.union(pid, k);
                     names.push((pid, 2, p.name.clone()));
                 }
+            }
+        }
+    }
+    // KiCad: a local label joins the global power net of the same name when that power symbol is on the same
+    // sheet (kicad-cli 10 joins them; a power symbol of that name on another sheet does not)
+    if ir.format == "kicad" {
+        let mut on_sheet: std::collections::HashSet<(usize, String)> = std::collections::HashSet::new();
+        for s in ir.syms.iter().filter(|s| matches!(s.power, Some(PowerKind::Global))) {
+            on_sheet.insert((s.sheet, power_net_name(s)));
+        }
+        for l in ir.labels.iter().filter(|l| matches!(l.kind, LabelKind::Local)) {
+            if on_sheet.contains(&(l.sheet, l.name.clone())) {
+                let pid = pt_id[&(l.sheet, l.at)];
+                let k = key(&mut uf, format!("G|{}", l.name));
+                uf.union(pid, k);
             }
         }
     }
