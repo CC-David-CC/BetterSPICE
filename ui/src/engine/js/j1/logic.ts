@@ -447,7 +447,10 @@ class Chip extends Dev {
     while (k < this.q.length && this.q[k][0] <= t + eps) { const [, o, e] = this.q[k]; if (this.apply(t, o, e, false)) ch = true; k++; }
     if (k > 0) this.q.splice(0, k);
     for (const i of this.ins) i.cin.accept(c, 3.5e-12);
-    if (ch) this.changed = true;
+    // digital.rs Chip::accept: every change this chip reports in a transient is smooth (an output transition is an Edge
+    // ramp started by go, C1 continuous, and a pushed or cancelled delay-queue entry only says when the output will move
+    // next): engine.rs keeps the integration order and step history across it instead of restarting as backward Euler
+    if (ch) { this.changed = true; this.smooth = true; }
     this.pins(c);
   }
   lte(c: Ctx, o: LteRec) { if (this.ok) for (const i of this.ins) i.cin.rec(c, o, 3.5e-12); }

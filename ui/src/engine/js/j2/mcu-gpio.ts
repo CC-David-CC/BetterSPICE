@@ -30,10 +30,25 @@ const jsonText = (v: unknown) => (v === undefined ? 'null' : JSON.stringify(v));
 const isReset = (n: string) => ['NRST', 'RESET', 'NRESET', 'RST', 'RST_N'].includes(pinBase(n));
 
 export type Mode = { k: 'in'; pull: number } | { k: 'out'; v: boolean } | { k: 'od'; v: boolean } | { k: 'pwm'; f: number; d: number };
-/** models_b.rs parse_mode */
-export function parseMode(s: string): Mode | null {
+/** f64 in Display form (Rust's `{f}`): no exponent notation, inf / -inf / NaN as its words, -0 as "-0" */
+function fdtxt(v: number): string {
+  if (Number.isNaN(v)) return 'NaN';
+  if (v === Infinity) return 'inf';
+  if (v === -Infinity) return '-inf';
+  if (Object.is(v, -0)) return '-0';
+  const s = String(v), m = /^(-?)(\d+)(?:\.(\d+))?e([+-]\d+)$/.exec(s);
+  if (!m) return s;
+  const sign = m[1], digits = m[2] + (m[3] ?? ''), at = m[2].length + Number(m[4]);
+  if (at <= 0) return `${sign}0.${'0'.repeat(-at)}${digits}`;
+  if (at >= digits.length) return sign + digits + '0'.repeat(at - digits.length);
+  return `${sign}${digits.slice(0, at)}.${digits.slice(at)}`;
+}
+/** models_b.rs parse_mode: the mode, or the reason the value is not one (the caller puts it after
+ *  `gpio mode "<value>" for <pin>: `, as the Rust parse_mode does) */
+export function parseMode(s: string): Mode | string {
   const it = s.trim().toLowerCase().split(/[: ,/@]/).filter(t => t.length > 0);
   const head = it[0];
+  if (head === undefined) return 'the mode is empty';
   switch (head) {
     case 'in': case 'input': case 'hiz': case 'analog': case 'ain': return { k: 'in', pull: 0 };
     case 'in_pu': case 'pu': case 'pullup': case 'input_pullup': return { k: 'in', pull: 1 };
@@ -44,11 +59,14 @@ export function parseMode(s: string): Mode | null {
     case 'od': case 'od0': return { k: 'od', v: false };
     case 'od1': return { k: 'od', v: true };
     case 'pwm': {
-      const f = parseF(it[1]) ?? 1e3, d = parseF(it[2]) ?? 0.5;
-      if (!(Number.isFinite(f) && f > 0 && Number.isFinite(d))) return null;
+      // absent keeps the inspector's defaults (1 kHz, duty 0.5); a token there but unreadable is refused, as Rust does
+      let f = 1e3, d = 0.5;
+      if (it.length > 1) { const x = parseF(it[1]); if (x === null) return `pwm frequency "${it[1]}" is not a number (Hz)`; f = x; }
+      if (it.length > 2) { const x = parseF(it[2]); if (x === null) return `pwm duty "${it[2]}" is not a number (0 to 1)`; d = x; }
+      if (!(Number.isFinite(f) && f > 0 && Number.isFinite(d))) return `pwm needs a frequency above 0 Hz and a finite duty (got ${fdtxt(f)} Hz, ${fdtxt(d)})`;
       return { k: 'pwm', f, d: Math.min(Math.max(d, 0), 1) };
     }
-    default: return null;
+    default: return `mode "${s}" is not one of in, in_pu, in_pd, out0, out1, od0, od1, pwm:<Hz>:<duty>`;
   }
 }
 /** models_b.rs parse_gpio: (pin index, mode) from `gpio`, an object {"PB0": "out1", "PB1": "pwm 1000 0.25"} or a text
@@ -71,7 +89,7 @@ export function parseGpio(p: BscPart, names: string[]): [number, Mode][] | Diag 
     if (k < 0) return err(`${p.id} (mcu) gpio names pin ${pin}, which the part does not have.`, `Use pin names of ${p.id} (e.g. ${names.slice(0, 4).join(', ')}).`);
     if (isSupply(names[k]) || isGround(names[k])) return err(`${p.id} (mcu) gpio sets a mode on the supply pin ${pin}.`, `Give modes to I/O pins of ${p.id} only.`);
     const md = parseMode(m);
-    if (!md) return err(`${p.id} (mcu) gpio mode "${m}" for ${pin} is not one of in, in_pu, in_pd, out0, out1, od0, od1, pwm:<Hz>:<duty>.`, `Set ${pin} of ${p.id} to a mode like "out1" or "pwm:1000:0.5".`);
+    if (typeof md === 'string') return err(`${p.id} (mcu) gpio mode "${m}" for ${pin}: ${md}.`, `Set ${pin} of ${p.id} to a mode like "out1" or "pwm:1000:0.5".`);
     out.push([k, md]);
   }
   return out;
