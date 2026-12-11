@@ -51,5 +51,5 @@ export function statusStep(d: number, mean: number): { text: string; title: stri
   if (mean > 0 && mean < 0.8 * d) {
     return { text: `${eng(mean, 's', 3)} (max ${eng(d, 's', 3)})`, title: `Mean step really taken over the last half second: ${eng(mean, 's', 3)}. The live view's max step is ${eng(d, 's', 3)}; the circuit's edges, sources and error control keep the steps shorter.` };
   }
-  return { text: eng(d, 's'), title: `The live view's max step ${eng(d, 's', 3)}; the steps taken are about as long.` };
+  return { text: eng(d, 's'), title: `The live view's max step is ${eng(d, 's', 3)}. Steps taken are about as long.` };
 }

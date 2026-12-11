@@ -179,7 +179,7 @@ const TR_PKGS = [12, 20, 30, 40, 60, 100, 200, 600].map(v => volts(`Class ${v} V
 // ---------- the table ----------
 export const KINDS: Kind[] = [
   { id: 'res', has: t => t === 'res', limits: [POWER], pkgKey: 'prated', groups: ['Surface mount', 'Through-hole axial', 'Current sense (shunt)', 'Power'], pkgs: RES_PACKAGES,
-    note: 'Typical values, not any maker’s datasheet. A current-sense shunt is a resistor: pick a sense package.' },
+    note: 'Typical values, not a datasheet. For a shunt, pick a sense package.' },
   { id: 'pot', has: t => t === 'pot', limits: [POWER], pkgKey: 'prated', groups: groupsOf(POT_PKGS), pkgs: POT_PKGS,
     note: 'Typical power ratings for the whole track. The warning uses the power in the whole part.' },
   { id: 'ind', has: t => t === 'ind', limits: [AMPS], pkgKey: 'iwork', groups: groupsOf(IND_PKGS), pkgs: IND_PKGS,
@@ -188,7 +188,7 @@ export const KINDS: Kind[] = [
   diodeKind('diode-zener', (t, v) => t === 'diode' && v === 'zener', [ZPOWER, IFMAX], D_ZENER, 'Typical powers of the usual zener packages. The package sets the power, the forward current is typed.'),
   diodeKind('diode-schottky', (t, v) => t === 'diode' && v === 'schottky', [IFMAX, VRMAX], D_SCHOTTKY, 'Typical average forward currents of the usual packages (SS1x/SS2x/SS3x style).'),
   diodeKind('diode-signal', (t, v) => t === 'diode' && (v === 'signal' || v === 'switching'), [IFMAX, VRMAX], D_SIG, 'Typical forward currents of small-signal packages (1N4148, BAS16 style).'),
-  diodeKind('diode-rect', (t, v) => t === 'diode' && v !== 'tvs' && v !== 'varactor', [IFMAX, VRMAX], D_RECT, 'Typical average forward currents of rectifier packages (1N400x, M1-M7, S2, S3 style).'),
+  diodeKind('diode-rect', (t, v) => t === 'diode' && v !== 'tvs' && v !== 'varactor', [IFMAX, VRMAX], D_RECT, 'Typical average forward currents of rectifier packages.'),
   diodeKind('led', t => t === 'led', [IFMAX], D_LED, 'Indicator LEDs run on about 20 mA, power LEDs by their watts.'),
   { id: 'transistor', has: t => ['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf', 'igbt'].includes(t), limits: [VMAX, IMAX, PMAX], pkgKey: 'vmax', groups: ['Voltage class'], pkgs: TR_PKGS,
     note: 'Absolute maximum ratings from the datasheet. The voltage class sets only the voltage: type the current and power.' },
