@@ -6,7 +6,8 @@
 //!   a current source);
 //! * `input_impedance`: the resistance seen by the source. A voltage source is driven with 1 V and the branch current
 //!   read back (V/I); a current source is driven with 1 A and the voltage across it read (V/I). For a source with its
-//!   own series resistance (`rs`, a battery's `r`) that resistance is part of the number.
+//!   own series resistance (`rs`, a battery's `r`) that resistance is part of the number. An insulated input (a MOS
+//!   gate, a VCVS control pin) draws no DC current and its resistance is infinite, never an error.
 //! * `output_impedance`: the resistance at the output node with every independent source zeroed: a 1 A probe into
 //!   `out` (and out of the reference when one is named), V/I. Dependent sources stay live: an ideal op-amp still sets
 //!   the output impedance through its feedback.
@@ -16,9 +17,14 @@
 //! one LU factor of G serves both solves: the source drive gives gain and input impedance together, the output probe
 //! gives the output impedance. This is ngspice's definition of `.tf` (SPICE2 `TF`).
 //!
+//! The output is a net (or a net pair). A part current such as `I(V1)` - which ngspice's `.tf` also accepts as its
+//! output variable - is refused with `E_PARAM`: a `.tf` reports a voltage ratio and an impedance at a net pair, and
+//! the DC sensitivity analysis is the one that takes a part current.
+//!
 //! The result is [`TfResult`], serialised snake_case like the other analyses: `output`, `source`, `transfer`, `gain`,
 //! `input_impedance`, `output_impedance`, `v_out`, `diags`. `v_out` is V(out,ref) at the operating point (the DC bias,
-//! not the small-signal gain).
+//! not the small-signal gain); an infinite `input_impedance` serialises as JSON `null`, the only non-finite number the
+//! result carries.
 use crate::analysis::SimOptions;
 use crate::circuit::Circuit;
 use crate::diag::{codes, Diag};
@@ -36,7 +42,8 @@ pub struct TfResult {
     pub transfer: String,
     /// V(out)/V(source), or V(out)/I(source) for a current source.
     pub gain: f64,
-    /// Resistance seen by the source, ohm.
+    /// Resistance seen by the source, ohm; infinite when the input draws no DC current (a MOS gate, a VCVS control
+    /// pin), which the JSON carries as `null`.
     pub input_impedance: f64,
     /// Resistance at the output node with the sources zeroed, ohm.
     pub output_impedance: f64,
@@ -51,6 +58,18 @@ fn is_independent_source(kind: &str) -> bool {
     matches!(kind, "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "idc" | "isin" | "ifunc" | "battery")
 }
 
+/// The `(...)` of a part current `I(V1)`, case-insensitively; None when the text is not that form. ngspice's `.tf`
+/// takes it as its output variable, so it is recognised here to refuse it as a part current and not as a net.
+fn part_current(s: &str) -> Option<&str> {
+    let t = s.trim();
+    let b = t.as_bytes();
+    if b.len() >= 3 && (b[0] == b'I' || b[0] == b'i') && b[1] == b'(' && t.ends_with(')') {
+        Some(t[2..t.len() - 1].trim())
+    } else {
+        None
+    }
+}
+
 /// DC transfer function from `source` to `output` ("OUT", "V(OUT)" or "V(OUT,REF)"), at the operating point.
 ///
 /// `Err` is one or more [`Diag`]s: a source that is missing, bypassed or not an independent source, an output net that
@@ -60,6 +79,12 @@ pub fn tf(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<TfR
     let bad = |m: String, fix: &str| vec![Diag::error(codes::E_PARAM, m, fix.to_string())];
     if output.trim().is_empty() {
         return Err(bad("No transfer-function output net is chosen.".into(), "Name the output net (for example --output OUT, or V(OUT,REF) for a difference)."));
+    }
+    if let Some(id) = part_current(output) {
+        return Err(bad(
+            format!("Transfer-function output {output} is a part current, not a net."),
+            &format!("Name the output net (for example --output OUT, or V(OUT,REF) for a difference). The DC sensitivity analysis takes a part current: bspice sens --output I({id})."),
+        ));
     }
     if source.trim().is_empty() {
         return Err(bad("No transfer-function input source is chosen.".into(), "Name the input source (for example --source V1), or set sim.tf.source in the .bsc file."));
@@ -121,15 +146,17 @@ pub fn tf(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<TfR
             b[k] = 1.0;
             lu.solve(&mut b);
             let i = b[k];
-            if !(i.is_finite() && i != 0.0) {
+            if !i.is_finite() {
                 return Err(vec![Diag::error(
                     codes::E_NUMERIC,
-                    format!("The input resistance at {source} is infinite: nothing conducts from it (the branch current with a 1 V drive is zero)."),
-                    "Connect a load to the source, or check that the parts it drives are not all open (a bypassed part, a switch that is off).",
+                    format!("The input resistance could not be computed: the branch current with a 1 V drive is {i} A, which is not a finite number."),
+                    "Check the circuit for parts with extreme values (a huge or tiny resistance) and run the operating point first.",
                 )
                 .with_parts([source.to_string()])]);
             }
-            (b[out_n] - b[ref_n], -1.0 / i)
+            // an insulated input (a MOS gate, a VCVS control pin) draws no DC current: the resistance is infinite,
+            // which is the answer, not a failed analysis (ngspice prints its 1e20 there)
+            (b[out_n] - b[ref_n], if i == 0.0 { f64::INFINITY } else { -1.0 / i })
         }
         None => {
             // a current source drives 1 A out of its + pin into the circuit
@@ -149,7 +176,8 @@ pub fn tf(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<TfR
     }
     lu.solve(&mut b);
     let output_impedance = b[out_n] - b[ref_n];
-    if !(gain.is_finite() && input_impedance.is_finite() && output_impedance.is_finite()) {
+    // an infinite input impedance is a result (see above); every other non-finite number is not
+    if !(gain.is_finite() && output_impedance.is_finite() && (input_impedance.is_finite() || input_impedance == f64::INFINITY)) {
         return Err(vec![Diag::error(
             codes::E_NUMERIC,
             format!("The transfer function from {source} to {target} is not finite (gain {gain}, input impedance {input_impedance}, output impedance {output_impedance})."),

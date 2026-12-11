@@ -2448,6 +2448,42 @@ mod tf {
         let e = super::simulate(DIVIDER, "tf", &json!({"source": "R1"})).unwrap_err();
         assert!(e[0].code == "E_PARAM" && e[0].message.contains("not an independent source"), "{e:?}");
     }
+
+    /// `--output I(V1)` is a part current, not a net: the CLI carries the engine's `E_PARAM` that names the form
+    /// and the analysis that takes a current, not "there is no net I(V1)".
+    #[test]
+    fn a_part_current_output_is_refused() {
+        let e = super::simulate(DIVIDER, "tf", &json!({"output": "I(V1)"})).expect_err("a part current is no net");
+        assert_eq!(e[0].code, "E_PARAM", "{e:?}");
+        assert!(e[0].message.contains("part current"), "{}", e[0].message);
+        assert!(e[0].fix.contains("V(OUT") && e[0].fix.contains("sens"), "{}", e[0].fix);
+    }
+
+    /// A source on an insulated input (a VCVS control pin, a MOS gate) draws no DC current: the input resistance
+    /// is infinite, which the JSON carries as null, while the gain and the output resistance are still numbers.
+    const NONINVERTING: &str = r#"{
+  "bsc": 1, "name": "noninverting",
+  "parts": [
+    {"id": "V1", "type": "vdc", "pins": [[0,0],[0,4]], "p": {"v": 0.5}},
+    {"id": "E1", "type": "vcvs", "pins": [[10,0],[10,4],[0,0],[20,0]], "p": {"gain": 100000}},
+    {"id": "R1", "type": "res", "pins": [[10,0],[20,0]], "p": {"r": 10000}},
+    {"id": "R2", "type": "res", "pins": [[20,0],[20,4]], "p": {"r": 1000}},
+    {"id": "GND", "type": "gnd", "pins": [[0,4]]}
+  ],
+  "wires": [[0,4,10,4],[10,4,20,4]],
+  "labels": [{"name": "OUT", "at": [10,0]}]
+}"#;
+
+    #[test]
+    fn an_insulated_input_gives_a_null_infinite_impedance() {
+        let v = super::simulate(NONINVERTING, "tf", &json!({})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["output"], "V(OUT)");
+        assert!(close(v["gain"].as_f64().unwrap(), 10.99879013307509), "gain {}", v["gain"]);
+        assert!(v["input_impedance"].is_null(), "the infinite input impedance is {}", v["input_impedance"]);
+        assert_eq!(v["output_impedance"], json!(0.0));
+        assert!(close(v["v_out"].as_f64().unwrap(), 0.5 * 10.99879013307509), "v_out {}", v["v_out"]);
+        assert_eq!(v["diags"], json!([]));
+    }
 }
 
 /// P2: `bspice sens <file.bsc>` / the MCP `simulate {analysis: "sens"}`: the rows, the output and its operating-point

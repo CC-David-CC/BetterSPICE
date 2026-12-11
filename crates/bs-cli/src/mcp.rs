@@ -2722,7 +2722,7 @@ fn sim_summary(last: &Last) -> Value {
         for k in ["output", "source", "transfer", "gain", "input_impedance", "output_impedance", "v_out"] {
             out[k] = r.get(k).cloned().unwrap_or(Value::Null);
         }
-        out["unit"] = json!("gain in V/V (V/A for a current source), impedances in ohm, v_out in V at the operating point");
+        out["unit"] = json!("gain in V/V (V/A for a current source), impedances in ohm (input_impedance null when the input draws no DC current: infinite), v_out in V at the operating point");
     }
     // DC sensitivity: the output, its value and the rows that move it most (the whole table is in the result file)
     if r.get("output_value").is_some() && r.get("rows").is_some() {
@@ -5666,6 +5666,27 @@ mod platform_tests {
             let names = t["inputSchema"]["properties"]["analysis"]["enum"].as_array().unwrap();
             assert!(names.iter().any(|v| v == "tf"), "{name}: {names:?}");
         }
+    }
+
+    /// P2: a source on an insulated input (a VCVS control pin, a MOS gate) draws no DC current, so the input
+    /// resistance is infinite. The MCP summary carries it as null and says so in `unit`; the gain stays a number.
+    #[test]
+    fn simulate_reports_the_infinite_input_impedance_as_null() {
+        let doc = json!({"bsc": 1, "name": "noninverting", "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": {"v": 0.5}},
+            {"id": "E1", "type": "vcvs", "pins": [[10, 0], [10, 4], [0, 0], [20, 0]], "p": {"gain": 100000}},
+            {"id": "R1", "type": "res", "pins": [[10, 0], [20, 0]], "p": {"r": 10000}},
+            {"id": "R2", "type": "res", "pins": [[20, 0], [20, 4]], "p": {"r": 1000}},
+            {"id": "GND", "type": "gnd", "pins": [[0, 4]]}],
+            "wires": [[0, 4, 10, 4], [10, 4, 20, 4]], "labels": [{"name": "OUT", "at": [10, 0]}], "probes": []});
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": doc})).unwrap();
+        let s = h.call("simulate", &json!({"analysis": "tf"})).expect("simulate tf");
+        assert_eq!(s["output"], "V(OUT)");
+        assert!(s["input_impedance"].is_null(), "the infinite input impedance is {}", s["input_impedance"]);
+        assert!((s["gain"].as_f64().unwrap() - 10.99879013307509).abs() < 1e-6, "{s}");
+        assert_eq!(s["output_impedance"], json!(0.0));
+        assert!(s["unit"].as_str().is_some_and(|u| u.contains("infinite")), "{s}");
     }
 
     /// P2: the MCP `simulate` tool runs the new `.sens` analysis headless, its summary carries the output, its value and
