@@ -117,7 +117,8 @@ export function SimSetup() {
             );
           })}
           {kind === 'tran' && <PredictorRow />}
-          <TempRow stepped={kind === 'step' && (p.mode === 'temp' || p.mode === 'corners')} />
+          {/* the failure estimate has its own Temperature row (empty: the circuit temperature): one place per action */}
+          {kind !== 'fail' && <TempRow stepped={kind === 'step' && (p.mode === 'temp' || p.mode === 'corners')} />}
         </div>
         <div class="dlg-f">
           <button class="btn2" onClick={() => resetSetup(kind)}>Reset tab</button>
