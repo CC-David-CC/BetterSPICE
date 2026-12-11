@@ -34,7 +34,7 @@ class RpcError extends Error {
 }
 const E_METHOD = -32601, E_PARAMS = -32602, E_TOOL = -32010;
 /** The run tools on an empty schematic: nothing to run (as the window's Run and Simulate, which are off then). */
-export const EMPTY_TOOL = 'The schematic is empty, so there is nothing to run. Add a part first (add_part or place_part), then run it.';
+export const EMPTY_TOOL = 'The schematic is empty. Add a part with add_part or place_part first.';
 function needParts() { if (S.circuitEmpty.peek()) throw new RpcError(E_TOOL, EMPTY_TOOL); }
 
 /** Pinned notes placed by agents (`annotate`). The canvas can draw these (AG4); the bridge also toasts them. */
@@ -89,7 +89,7 @@ function pointsOf(ids: string[]): Pt[] {
 
 /* ------------------------------------------------------------ edits */
 function applyAs(ops: Json[], author: string) {
-  if (!Array.isArray(ops) || !ops.length) throw new RpcError(E_PARAMS, 'apply needs ops: a non-empty array of op objects (see docs/AGENT_API.md).');
+  if (!Array.isArray(ops) || !ops.length) throw new RpcError(E_PARAMS, 'apply needs ops, a non-empty array of op objects. See docs/AGENT_API.md.');
   const before = new Set(C.doc.peek().parts.map(p => p.id));
   // A rejected batch pushes a new Diag object at the END of docDiags. Do not compare list lengths: the list is
   // capped at 20 and drops an identical earlier message, so a repeated bad batch left the length unchanged and
@@ -104,7 +104,7 @@ function applyAs(ops: Json[], author: string) {
     if (d && d !== lastBefore) {
       throw new RpcError(E_TOOL, d.message, { diags: [d] });
     }
-    return { applied: false, summary: 'No change (the ops left the circuit as it was).' };
+    return { applied: false, summary: 'No change.' };
   }
   const added = C.doc.peek().parts.map(p => p.id).filter(id => !before.has(id));
   const touched = added.length ? added : clean.flatMap((o: any) => o.ids || (o.id ? [o.id] : []));
@@ -134,7 +134,7 @@ const numP = (p: Json, key: string, d?: number): number | undefined => {
   const v = p?.[key];
   if (v === undefined || v === null || (typeof v === 'string' && !v.trim())) return d;
   const x = num(v, NaN);
-  if (typeof x !== 'number' || !Number.isFinite(x)) throw new RpcError(E_PARAMS, `The ${key} parameter is ${JSON.stringify(v)}, which is not a number. Use a number, optionally with an SI suffix: 10m, 1u, 4.7k, 1meg.`);
+  if (typeof x !== 'number' || !Number.isFinite(x)) throw new RpcError(E_PARAMS, `The ${key} parameter is ${JSON.stringify(v)}, not a number. Use a number like 10m, 1u, 4.7k or 1meg.`);
   return x;
 };
 
@@ -183,7 +183,7 @@ async function builtIn(analysis: string, p: Json, json: string): Promise<Json> {
       case 'op': return { analysis, ...await inPool('op', [json]) };
       case 'tran': {
         const stop = numP(p, 'stop', d.sim.simulate?.stop as number | undefined);
-        if (!stop) throw new RpcError(E_PARAMS, 'tran needs stop (seconds, e.g. "10m"), or sim.simulate.stop in the circuit.');
+        if (!stop) throw new RpcError(E_PARAMS, 'tran needs stop in seconds, like "10m", or sim.simulate.stop in the circuit.');
         // no step in the call or the circuit: the Auto maximum step the app's Simulate and the bspice CLI use
         const ms = numP(p, 'maxStep', (d.sim.simulate?.maxStep as number) || undefined) ?? autoStepOf(JSON.parse(json), stop)?.value ?? stop / 1000;
         webWork('tran', { steps: stop / ms });
@@ -348,7 +348,7 @@ async function screenshot(p: Json = {}): Promise<Json> {
     const png = await exportPngDataUrl(1);
     return { png, source: 'export (whole sheet; the schematic canvas is not visible)' };
   } catch (e: any) {
-    throw new RpcError(E_TOOL, `No schematic is on screen to capture and the export failed (${e?.message || e}); switch to the schematic or split view.`);
+    throw new RpcError(E_TOOL, `No schematic on screen and the export failed: ${e?.message || e}. Switch to the schematic or split view.`);
   }
 }
 
@@ -406,7 +406,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     if (!path) return { saved: false, reason: 'The user cancelled the Save dialog.' };
     const kept = await C.writeSheetFiles(path, cur, sheets, { read: (_to, circuit, file) => D.readSheetText(circuit, file), write: (to, text, circuit, file) => D.writeSheetText(circuit, file, text).catch((e: any) => { throw new RpcError(E_TOOL, `${path} was saved, but its module file ${to} was not (${e}). The circuit stays marked unsaved.`); }) });
     // a Save As copy never goes over another design's file of the same name
-    if (kept.length) throw new RpcError(E_TOOL, `${path} was saved, but not its module files ${kept.join(', ')}: another file of that name is there. The circuit stays marked unsaved; save into another folder.`);
+    if (kept.length) throw new RpcError(E_TOOL, `${path} was saved, but not its module files ${kept.join(', ')}: a file of that name exists. Save into another folder.`);
     C.markSaved(path, r, tab);
     presence(author, `Saved ${path}`);
     return { saved: true, path };
@@ -473,7 +473,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     return { selection: C.selection.peek() };
   },
   view_focus(p, author) {
-    if (!following()) return { applied: false, reason: 'The user turned off Follow AI; their view stays where it is.' };
+    if (!following()) return { applied: false, reason: 'The user turned off Follow AI. Their view stays where it is.' };
     const target = p.ids?.length ? p.ids : p.points;
     if (!target?.length) throw new RpcError(E_PARAMS, 'view_focus needs ids (element ids) or points ([x, y] grid points).');
     C.viewFocus(target, author);
@@ -481,7 +481,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     return { applied: true };
   },
   view_set(p, author) {
-    if (!following()) return { applied: false, reason: 'The user turned off Follow AI; their view stays where it is.' };
+    if (!following()) return { applied: false, reason: 'The user turned off Follow AI. Their view stays where it is.' };
     const v = C.view.peek();
     C.viewSet(typeof p.zoom === 'number' ? p.zoom : v.zoom, isPt(p.center) || Array.isArray(p.center) ? p.center : [v.cx, v.cy]);
     presence(author, 'Moved the view');
@@ -565,7 +565,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     if (last && Array.isArray(p.names)) {
       const have = Object.keys(out.last.measurements).map(k => k.toLowerCase());
       const missing = p.names.map((n: any) => String(n)).filter((n: string) => !have.includes(n.toLowerCase()));
-      if (missing.length) { out.missing = missing; out.note = `No signal named ${missing.join(', ')} in the last run; signals: ${(last.result?.series || []).map((s: any) => s.name).join(', ')}.`; }
+      if (missing.length) { out.missing = missing; out.note = `No signal named ${missing.join(', ')} in the last run. Signals: ${(last.result?.series || []).map((s: any) => s.name).join(', ')}.`; }
     }
     // the circuit's saved named measurements with PASS / FAIL, when there are any and the last run has data for them
     const defs = savedDefs();
@@ -577,7 +577,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
       if (!m || typeof m.kind !== 'string') throw new RpcError(E_PARAMS, `measurements[${i}] needs a kind, for example "rise".`);
       return { ...m, name: typeof m.name === 'string' && m.name ? m.name : `${m.kind}${m.signal ? ` of ${m.signal}` : ''}` } as MeasureDef;
     }) : savedDefs();
-    if (!defs.length) throw new RpcError(E_PARAMS, 'No measurements: pass `measurements` or save some in the circuit (the Measurements panel of the Analysis view).');
+    if (!defs.length) throw new RpcError(E_PARAMS, 'No measurements. Pass `measurements`, or save some in the Measurements panel of the Analysis view.');
     if (p.save === true) {
       if (!Array.isArray(p.measurements)) throw new RpcError(E_PARAMS, '`save` needs `measurements` to save.');
       applyAs([{ op: 'doc', key: 'measurements', value: defs }], author);
@@ -628,7 +628,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const A = await import('../panels/analysis/state');
     const MP = await import('../panels/measure/MeasurePanel');
     const base = String(p.analysis ?? 'tran').toLowerCase();
-    if (base === 'noise') throw new RpcError(E_PARAMS, 'A noise analysis over temperature runs headless for now: bspice noise x.bsc --output OUT --temp -40,25,85, or temp_sweep with the app closed (BSPICE_PORT=1).');
+    if (base === 'noise') throw new RpcError(E_PARAMS, 'Noise over temperature runs headless only: bspice noise x.bsc --output OUT --temp -40,25,85, or temp_sweep with the app closed and BSPICE_PORT=1.');
     if (!['tran', 'ac', 'dc', 'op'].includes(base)) throw new RpcError(E_PARAMS, `Unknown analysis "${base}". Use op, tran, ac, dc or noise.`);
     if (A.analysisBusy.peek()) throw new RpcError(E_TOOL, 'A simulation is already running in the window. Wait for it to finish or cancel it.');
     const list = (v: Json): string | undefined => (Array.isArray(v) ? v.join(', ') : v === undefined || v === null ? undefined : String(v));
@@ -758,7 +758,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const opts = { flat: !!p.flat, addSupplies: p.addSupplies !== false };
     let src: any;
     if (p.path) {
-      if (!D.isDesktop()) throw new RpcError(E_TOOL, 'import_file with a path needs the desktop app; in the browser pass name + base64 (the file bytes).');
+      if (!D.isDesktop()) throw new RpcError(E_TOOL, 'import_file with a path needs the desktop app. In the browser, pass name + base64.');
       src = { name: String(p.path).split(/[\\/]/).pop(), path: String(p.path), bytes: [] };
     } else if (p.name && (p.base64 || p.text)) {
       const bytes = p.base64 ? Uint8Array.from(atob(String(p.base64)), c => c.charCodeAt(0)) : new TextEncoder().encode(String(p.text));
@@ -805,17 +805,17 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     if (np) return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), ...np };
     const none = analysis !== 'op' && !all && !(result.series || []).length;
     return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), synthetic: !!r.synthetic, signals: (result.series || []).map((s: any) => s.name), points: (result.t || result.f || []).length, measurements: measure(result),
-      ...(r.missing?.length ? { missing: r.missing } : {}), ...(none ? { note: 'The circuit has no probes: add some (the apply op "probe") or pass all: true for every node voltage and current.' } : {}) };
+      ...(r.missing?.length ? { missing: r.missing } : {}), ...(none ? { note: 'The circuit has no probes. Add some with the apply op "probe", or pass all: true for every voltage and current.' } : {}) };
   },
   async get_report(p, author) {
-    if (!D.isDesktop()) throw new RpcError(E_TOOL, 'get_report runs bs-verify natively: use the desktop app, or `bspice mcp` (it builds the report itself), or `bspice report <file.bsc>`.');
+    if (!D.isDesktop()) throw new RpcError(E_TOOL, 'get_report needs the desktop app, `bspice mcp` or `bspice report <file.bsc>`.');
     const { invoke } = await import('@tauri-apps/api/core');
     const html = await invoke<string>('report', { json: JSON.stringify(engineInputDoc()), path: C.filePath.peek() ?? undefined, out: p.out ?? undefined, fftProbe: p.fftProbe ?? undefined }).catch((e: any) => { throw new RpcError(E_TOOL, String(e)); });
     presence(author, 'Generated the circuit report');
     return { out: p.out ?? null, bytes: html.length, text: htmlText(html, Number(p.maxChars) || 12000), ...(p.html ? { html } : {}) };
   },
   async verify_circuit(_p, author) {
-    if (!D.isDesktop()) throw new RpcError(E_TOOL, 'verify_circuit compares against ngspice natively: use the desktop app, `bspice mcp`, or `bspice verify <file.bsc>`.');
+    if (!D.isDesktop()) throw new RpcError(E_TOOL, 'verify_circuit needs the desktop app, `bspice mcp` or `bspice verify <file.bsc>`.');
     const { invoke } = await import('@tauri-apps/api/core');
     presence(author, 'Verifying against ngspice');
     return invoke('verify_circuit', { json: JSON.stringify(engineInputDoc()), path: C.filePath.peek() ?? undefined }).catch((e: any) => { throw new RpcError(E_TOOL, String(e)); });
@@ -890,7 +890,7 @@ async function modelInfoTool(p: Json) {
       const hit = ph && cat.models.peek().find(m => m.id === ph.hits[0].id);
       if (hit) { d = store.descOfModel(hit); matchedBy = { matchedBy: ph!.note }; }
     }
-    if (!d) throw new RpcError(E_TOOL, `No model "${q}" of a kind with key figures in the catalog. The match is on the catalog id or the part number; a plain part number also finds its vendor-named models.`);
+    if (!d) throw new RpcError(E_TOOL, `No model "${q}" with key figures in the catalog. Search by catalog id or part number.`);
   }
   if (p.measure === true) await store.measureNow(d);
   const st = await store.figuresFor(d);
@@ -1014,7 +1014,7 @@ async function startTauri() {
     const open = C.filePath.peek();
     if (!open || !D.eventIsForFile(ev.payload.path, open, open)) return;
     C.markUnsaved();
-    try { U.showToast(`${open.split(/[\\/]/).pop()} was deleted or moved on disk. The circuit is still open here and is now unsaved: Save writes it back to ${open}, Save as puts it somewhere else.`, 12000, { kind: 'warn' }); } catch { /* ui.ts not loaded */ }
+    try { U.showToast(`${open.split(/[\\/]/).pop()} was deleted or moved on disk. It stays open here, unsaved. Save writes it back to ${open}.`, 12000, { kind: 'warn' }); } catch { /* ui.ts not loaded */ }
   });
   await listen<AgentRequest>('agent://request', async ev => {
     const r = await handle(ev.payload);

@@ -247,7 +247,7 @@ function Tour() {
           <>
             <div class="tut-h"><span class="eyebrow">{eyebrow}</span></div>
             <h2 class="tut-t" id="tut-title">Leave the tour?</h2>
-            <p class="tut-ask" id="tut-body">{p.kind === 'full' ? 'Your place is saved: Help > Full tour carries on from here. ' : ''}Your own circuits and settings are put back exactly as they were, and the practice circuit closes.</p>
+            <p class="tut-ask" id="tut-body">{p.kind === 'full' ? 'Your place is saved: Help > Full tour carries on from here. ' : ''}Your circuits and settings are put back, and the practice circuit closes.</p>
             <div class="tut-f"><div class="tut-row"><button class="btn2 sm" onClick={() => exit()}>Leave the tour</button><span class="grow" /><button class="btn2 pri sm" data-keep onClick={() => { askLeave.value = false; }}>Keep going</button></div></div>
           </>
         ) : (
@@ -351,7 +351,7 @@ function Welcome() {
       <div ref={ref} class="tut-card tut-wel tut-ctr" role="dialog" aria-modal="true" aria-labelledby="tut-wt" tabIndex={-1}>
         <div class="tut-h"><Wordmark height={26} /><span class="eyebrow">Welcome</span></div>
         <h1 id="tut-wt">Learn it by using it</h1>
-        <p class="lead">Two ways in. Both run on a practice circuit in its own tab, so nothing of yours is touched. You can leave at any step.</p>
+        <p class="lead">Two ways in. Both use a practice circuit in its own tab. Leave at any step.</p>
         <div class="tut-opts">
           <div class="tut-opt rec"><div class="top">{IC.bolt}<h3>Quick intro</h3></div>
             <div class="meta"><span class="tut-chip acc">{IC.clock}about 2 minutes</span><span class="tut-chip">{stepsOf({ kind: 'quick', ch: 0, i: 0 }).length} steps</span></div>
@@ -405,7 +405,7 @@ function Chapters() {
         </div>
         <div class="tut-side">
           <div class="blk" style={{ paddingTop: 44 }}><h4 class="eyebrow" style={{ margin: 0 }}>What it covers</h4>
-            <p>Every area of the app, in the order you meet it: drawing, parts and models, live simulation, the scope, every analysis, sheets and modules, reports and import.</p>
+            <p>Every area of the app, in the order you meet it.</p>
             <ul>{['Short chapters. Pick any one from the list', 'Hands-on: most steps ask you to do the thing', 'Runs on a practice circuit. Your circuits are never touched', 'Leave at any step and come back to the same place'].map(b => <li key={b}><span style={{ color: 'var(--accent)' }}>{IC.checkSm}</span><span>{b}</span></li>)}</ul></div>
           <div class="blk"><h4 class="eyebrow" style={{ margin: 0 }}>Your progress</h4>
             <div class="tut-stat"><div><b>{done.size} / {list.length}</b>chapters</div><div><b>{doneSteps} / {all}</b>steps</div><div><b>{left}</b>left</div></div></div>

@@ -181,7 +181,7 @@ export default function View(p: AdvViewProps) {
       ? [{ name: 'Output frequency', calc: eng(1 / (N.tw * 5), 'Hz'), range: '±1 %' }, { name: 'Pulse width (duty of the 5 widths period)', calc: `${eng(N.tw, 's')}, duty 20 %`, range: '19.7 to 20.3 %', st: 'info' as const }]
       : [{ name: 'Frequency', calc: eng(N.f, 'Hz'), range: `${eng(N.f * 0.985, 'Hz')} to ${eng(N.f * 1.015, 'Hz')}` }, { name: 'Duty', calc: pct(N.duty), range: `${(N.duty * 100 - 1).toFixed(1)} to ${(N.duty * 100 + 1).toFixed(1)} %` }, { name: 'Capacitor peak (overshoot)', calc: eng(N.vH, 'V'), range: 'not measured' }, { name: 'Capacitor valley', calc: eng(N.vL, 'V'), range: 'not measured' }]), { name: 'Spread, Monte Carlo 99.7 %', calc: `±${(r.mcSig * 300).toFixed(1)} %`, range: `yield within ±${a.t.acc} %` }]} />
     {acts}
-    <Note>The placed {r.ch.name} carries ithr {eng(a.chip.ith * r.ch.ithT / r.ch.ith, 'A')}, rdis {eng(a.chip.ron, 'Ω')}, the output level and iq. The tolerance button places it with tol on R and C and runs 100 Monte Carlo boards of the output (the chip's own error is not a part and stays in the budget). The engine key tdelay carries the propagation delay (0.8.1 engine and newer), and the frequency limits are those of the model.</Note>
+    <Note>The placed {r.ch.name} carries ithr {eng(a.chip.ith * r.ch.ithT / r.ch.ith, 'A')}, rdis {eng(a.chip.ron, 'Ω')}, the output level and iq. The tolerance button places it with tol on R and C and runs 100 Monte Carlo boards of the output. The engine key tdelay carries the propagation delay.</Note>
   </>;
 
   const WarnBox = () => <><Warn items={r.W} /></>;
@@ -191,7 +191,7 @@ export default function View(p: AdvViewProps) {
   const BudgetBody = () => <><Budget rows={budgetRows()} /><Note>Each line moves one item to its limit with the rest nominal. All corners at once: {sp(r.qmin / N.q - 1, 1)} / {sp(r.qmax / N.q - 1, 1)}.{r.ch.star.includes('err') && <> <span class="adv-tm-star">*</span> Chip error not in the current datasheet: assumed value.</>}</Note></>;
   const Output = () => <>
     <Tiles cols={3} items={[{ k: 'Output high', v: eng(r.voh, 'V'), s: `at ${eng(a.out.iload, 'A')} out` }, { k: 'Chip power', v: eng(r.pchip, 'W'), s: `θJA ${a.chip.theta} °C/W` }, { k: 'Junction', v: `${r.tj.toFixed(0)} °C`, s: `at ${a.sup.tmax} °C ambient` }]} />
-    <Note>{r.ch.tech === 'bipolar' ? 'NE555 output high is about 1.7 V below the supply at 100 mA (TI SLFS022K). It sources and sinks up to 200 mA. Each output edge draws a supply current spike, so decouple at the pins.' : `CMOS 555 outputs are weak sources (${r.ch.name}: about ${eng(a.chip.roh, 'Ω')} high side, from VOH at IOH in the datasheet). Enough for logic and a MOSFET gate. A relay or LED string needs a transistor.`}</Note>
+    <Note>{r.ch.tech === 'bipolar' ? 'NE555 output high is about 1.7 V below the supply at 100 mA. It sources and sinks up to 200 mA. Decouple at the pins.' : `CMOS 555 outputs are weak sources, about ${eng(a.chip.roh, 'Ω')} high side. Enough for logic and a MOSFET gate. A relay or LED string needs a transistor.`}</Note>
   </>;
 
   const dots = (): Record<string, '' | 'ok' | 'warn' | 'bad'> => {

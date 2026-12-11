@@ -94,7 +94,7 @@ const actions: CalcAction[] = [
 const def: CalcDef = {
   id: 'tau', title: 'Time constant', group: 'Circuit',
   icon: '<path d="M3 26c6-18 12-20 24-21"/><path d="M3 4v22h26"/><path d="M11 4v22" stroke-dasharray="2 2"/>',
-  blurb: 'RC and L/R time constants, the charge curve of a step, and the time to reach any percentage of it. The placed check runs a transient and measures the rise and settling times.',
+  blurb: 'RC and L/R time constants, the charge curve of a step, and the time to reach any percentage of it.',
   keywords: ['time constant', 'tau', 'rc', 'rl', 'l/r', 'charge', 'discharge', 'step', 'rise time', 'settling', 'exponential', 'delay'],
   choices: [{ key: 'tab', label: 'Circuit', value: 'RC', options: [{ value: 'RC', label: 'RC' }, { value: 'RL', label: 'L / R' }] }],
   fields: [
@@ -127,7 +127,7 @@ const def: CalcDef = {
     choiceLinks: [{ simple: 'tab', adv: 'head.ckt', map: { RC: 'RC', RL: 'RL' } }],
   },
   related: ['filter', 'reactance', 'lc', 'divider'],
-  source: 'First-order step response (any circuit theory text). The placed check measures the 10 to 90 % rise (τ ln 9) and the 2 % settling time (τ ln 50).',
+  source: 'First-order step response. The placed check measures the 10 to 90 % rise and the 2 % settling time.',
   suggest: (sel): CalcSuggestion | null => {
     const R = sel.find(p => p.type === 'res'), C = sel.find(p => p.type === 'cap'), L = sel.find(p => p.type === 'ind');
     const r = +R?.p?.r, c = +C?.p?.c, l = +L?.p?.l;

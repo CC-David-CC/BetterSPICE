@@ -9,7 +9,7 @@ import { isAutoText } from './autoStep';
 /** A field left empty on purpose: the transient's maximum step is then Auto (chosen from the circuit). */
 const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => kind === 'tran' && key === 'maxStep' && isAutoText(text);
 
-const SOURCE_MISSING = 'Pick the input source in Setup (the circuit has no source to pick: add one first).';
+const SOURCE_MISSING = 'Pick the input source. If there is none, add one first.';
 
 /** Field values that are numbers but that the run refuses, with the reason (field key -> text). */
 /** `stepWhy`: why a parameter step's value list is refused (engineRun's stepValues), if the caller can ask. `stepAll`:

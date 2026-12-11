@@ -99,11 +99,11 @@ function Options({ r }: { r: any }) {
 function Vias({ r }: { r: any }) {
   const T = r.T, K = r.K, P = r.pAvg, ta = r.tain, list = [0, 4, 9, 16, 25];
   const rows = list.map(n => { const th = r.rjc + K.boardTheta(P, ta, T.pcbA, T.oz, T.layers, n).th; return [`${n}`, n ? `${(K.viaR() / n).toFixed(1)} °C/W` : '–', `${th.toFixed(1)} °C/W`, degC(ta + P * th)]; });
-  return <><Table head={['Vias', 'Vias together', 'θJA', 'Tj']} hl={list.indexOf(T.vias)} rows={rows} /><Note>One via, {eng(T.drill, 'm')} drill, {(T.plate * 1e6).toFixed(0)} µm plating, {(T.thick * 1e3).toFixed(1)} mm long: {K.viaR().toFixed(0)} °C/W. {T.layers === 1 ? 'A single-layer board has nothing for vias to reach.' : 'The FR-4 under and around the pad also carries heat to the next layer. Vias matter most on small pads and thick boards.'}</Note></>;
+  return <><Table head={['Vias', 'Vias together', 'θJA', 'Tj']} hl={list.indexOf(T.vias)} rows={rows} /><Note>One via, {eng(T.drill, 'm')} drill, {(T.plate * 1e6).toFixed(0)} µm plating, {(T.thick * 1e3).toFixed(1)} mm long: {K.viaR().toFixed(0)} °C/W. {T.layers === 1 ? 'A single-layer board has nothing for vias to reach.' : 'Vias matter most on small pads and thick boards.'}</Note></>;
 }
 function AirSink({ r }: { r: any }) {
   const T = r.T, need = (T.tjDes - r.tain) / r.pAvg - r.rjc - 0.42;
-  return <><Spec rows={[{ k: 'Free-air limit', v: <><b>{eng((T.tjDes - r.tain) / T.rja, 'W')}</b> at θJA {T.rja} °C/W</> }, { k: 'θSA with grease', v: <>θSA ≤ <b>{need > 0 ? need.toFixed(1) + ' °C/W' : 'not possible'}</b></> }, { k: 'Volume', v: need > 0 ? `${(500 / need).toFixed(0)}–${(800 / need).toFixed(0)} cm³ natural air` : '–' }]} /><Note>θJA in free air is measured on the vendor's board or socket in still air. In an enclosure, use the inside air temperature.</Note></>;
+  return <><Spec rows={[{ k: 'Free-air limit', v: <><b>{eng((T.tjDes - r.tain) / T.rja, 'W')}</b> at θJA {T.rja} °C/W</> }, { k: 'θSA with grease', v: <>θSA ≤ <b>{need > 0 ? need.toFixed(1) + ' °C/W' : 'not possible'}</b></> }, { k: 'Volume', v: need > 0 ? `${(500 / need).toFixed(0)}–${(800 / need).toFixed(0)} cm³ natural air` : '–' }]} /><Note>θJA is for still air on the vendor's board. In an enclosure use the inside air temperature.</Note></>;
 }
 function Multi({ r }: { r: any }) {
   const T = r.T;
@@ -113,7 +113,7 @@ function Multi({ r }: { r: any }) {
     ...r.othT.map((o: any) => [o.n || 'Other', eng(o.p, 'W'), o.rjc.toFixed(2), o.rcs.toFixed(2), degC(o.tjv, 1), `${o.tj}`, ic(o.tjv <= o.tj - 25, o.tjv <= o.tj)])];
   const w = [r.s.tj - T.tjDes, ...r.othT.map((o: any) => o.tjv - (o.tj - 25))].reduce((a: number, b: number, i: number, arr: number[]) => (b > arr[a] ? i : a), 0);
   return <><Table head={['Part', 'P', 'θJC', 'θCS', 'Tj', 'Limit', '']} left={[0]} hl={w} rows={rows} />
-    <Note>Heatsink {degC(r.s.ts, 1)} carrying {eng(r.pAvg + r.pOth, 'W')} at θSA {r.s.th.toFixed(2)} °C/W. Ts = Ta + ΣP · θSA, each Tj = Ts + P (θJC + θCS). Highlighted: least margin. A part far from the fins runs hotter than this model.</Note></>;
+    <Note>Heatsink {degC(r.s.ts, 1)} carrying {eng(r.pAvg + r.pOth, 'W')} at θSA {r.s.th.toFixed(2)} °C/W. Ts = Ta + ΣP · θSA, each Tj = Ts + P (θJC + θCS). Highlighted: least margin.</Note></>;
 }
 function Parts({ r, copy, copyLabel }: { r: any; copy: () => void; copyLabel: string }) {
   const T = r.T, K = r.K;
@@ -206,7 +206,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
   const theta = thetaKeys(r), targets = ctx.selection.filter((p: any) => SELFHEAT_TYPE.test(p.type));
   const run = async (label: string, ops: Parameters<AdvViewProps['place']>[1], open: Parameters<AdvViewProps['place']>[2]) => { if (busy) return; setBusy(true); try { await place(label, ops, open); } finally { setBusy(false); } };
   const verify = <>
-    <VerifyTable rows={thVerify(r)} full={full} extra={<Note>Thermal network: current source of the average power ({eng(r.pAvg, 'A')}, 1 A = 1 W), the junction-case stages, the interface and the {m === 'sink' ? 'heatsink' : m === 'pcb' ? 'board' : 'package'} stage as R in parallel with C = τ / R, and a {eng(r.tain, 'V')} source for the ambient (1 Ω = 1 °C/W, 1 F = 1 J/K, 1 V = 1 °C). A transient gives Tj(t) as V(TJ). Self-heating on a placed part: rth_jc, rth_ca, cth and tamb give the steady Tj in the operating point. cth is a single time constant, so pulses need the network.</Note>} />
+    <VerifyTable rows={thVerify(r)} full={full} extra={<Note>Thermal network: current source of the average power ({eng(r.pAvg, 'A')}, 1 A = 1 W), the junction-case stages, the interface and the {m === 'sink' ? 'heatsink' : m === 'pcb' ? 'board' : 'package'} stage as R in parallel with C = τ / R, and a {eng(r.tain, 'V')} source for the ambient (1 Ω = 1 °C/W, 1 F = 1 J/K, 1 V = 1 °C). A transient gives Tj(t) as V(TJ).</Note>} />
     <Acts><Btn disabled={!targets.length} title={targets.length ? `Writes rth_jc ${theta.rth_jc}, rth_ca ${theta.rth_ca}, tamb ${theta.tamb} and cth ${theta.cth} on the selected part` : 'Select a diode, LED, transistor, regulator or op-amp'} onClick={() => run('Apply θ', c => c.selection.filter((p: any) => SELFHEAT_TYPE.test(p.type)).flatMap((p: any) => (['rth_jc', 'rth_ca', 'tamb', 'cth'] as const).map(k => ({ op: 'set', id: p.id, key: k, value: (theta as any)[k] }) as any)), undefined)}>Apply θ</Btn><Btn pri disabled={busy} onClick={() => run('Place thermal network', c => thOps(r, c.placeAt), { ...thOpen(r), live: true })}>Place thermal network</Btn></Acts>
   </>;
   const mountTitle = m === 'sink' ? (T.cool === 'forced' ? 'Heatsink, forced air' : 'Heatsink, natural air') : m === 'pcb' ? 'PCB copper area' : 'Free air by package';

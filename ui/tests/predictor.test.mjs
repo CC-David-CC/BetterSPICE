@@ -24,10 +24,7 @@ test('the note is one line with the speed-up and both differences', () => {
   const slow = P.predictorNote({ ...m, speedup: 1.0, best: 1.55, typDiff: 2.3e-8 });
   assert.equal(slow, 'Newton predictor on: not faster on most circuits (up to 1.55x), results differ from the exact run by up to 1 % (typically under 0.001 %)');
   const d = P.predictorDetail({ ...m, board: 1.14, finalMax: 0.004, pointMax: 0.94 });
-  assert.match(d, /1\.2x the speed in the median, 1\.14x on a 578-part board/);
-  assert.match(d, /final values by up to 0\.4 %/);
-  assert.match(d, /up to 94 %/);
-  assert.match(d, /exact start/);
+  assert.equal(d, 'Starts each step from an extrapolated point. 1.2x faster in the median, signals within 1 % of exact.');
   assert.ok(!/[;!—]/.test(d));
 });
 

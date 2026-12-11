@@ -150,7 +150,7 @@ export function benchSpec(q: LibInd, r: Result) {
   };
   const open: CalcOpen = {
     view: 'split', analysis: { kind: 'tran', args: { stop, maxStep: stop / 2000 } }, measurements,
-    note: `Placed the L(I) bench of ${q.mpn}: a 1 A/µs current ramp to ${eng(imax, 'A')}. V(LI) in volts is L in µH and the time in µs is the current in A.${q.sim === 'pspice' ? ' The model is encrypted: Simulate runs it only in PSpice for TI.' : q.satModel ? '' : ' The vendor model has no saturation, so the curve stays flat.'}`,
+    note: `Placed the L(I) bench of ${q.mpn}: a 1 A/µs current ramp to ${eng(imax, 'A')}. V(LI) in volts is L in µH, time in µs is current in A.${q.sim === 'pspice' ? ' The model is encrypted: Simulate runs it only in PSpice for TI.' : q.satModel ? '' : ' The vendor model has no saturation, so the curve stays flat.'}`,
   };
   return { ops, open, imax, stop, pred, want: measurements };
 }

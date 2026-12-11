@@ -44,7 +44,7 @@ function SendBar({ ids }: { ids: string[] }) {
       {ids.length > 1
         ? <select class="input" aria-label="Send to" value={to} onChange={e => { target.value = (e.currentTarget as HTMLSelectElement).value; }}>{ids.map(id => <option key={id} value={id}>{id}</option>)}</select>
         : <span class="con-to">{to}</span>}
-      <input class="input" aria-label={`Text to send through ${to}`} placeholder={`Type text for ${to} to send on TXD. Enter sends it with its line ending`} spellcheck={false}
+      <input class="input" aria-label={`Text to send through ${to}`} placeholder={`Text for ${to} to send on TXD. Enter sends it`} spellcheck={false}
         value={draft.value} onInput={e => { draft.value = (e.currentTarget as HTMLInputElement).value; }} />
       <button class="btn2" type="submit" disabled={!draft.value}>Send</button>
     </form>
@@ -139,14 +139,14 @@ export function Console() {
         {chip(conWall.value, 'Clock', () => { conWall.value = !conWall.value; }, 'Show the wall clock time of each line')}
         {chip(conSim.value, 'Sim time', () => { conSim.value = !conSim.value; }, 'Show the simulated time of each line')}
         <span class="con-sep" />
-        {chip(conFollow.value, 'Follow', () => { conFollow.value = !conFollow.value; if (conFollow.value) conEndTick.value++; }, 'Scroll to new lines as they arrive (End). Scrolling up turns it off.')}
+        {chip(conFollow.value, 'Follow', () => { conFollow.value = !conFollow.value; if (conFollow.value) conEndTick.value++; }, 'Follow new lines (End). Scrolling up stops it.')}
         <button class="btn2 sm" title="Copy the lines shown, tab separated (Ctrl+Shift+C)" disabled={!shown.length} onClick={copy}>Copy</button>
         <button class="btn2 sm" title="Save the lines shown as a text file" disabled={!shown.length} onClick={() => void save()}>Save</button>
         <button class="btn2 sm" title="Empty the console, with Undo (Ctrl+L)" disabled={!lines.length} onClick={clear}>Clear</button>
       </div>
       <div class="con-body">
         {!lines.length
-          ? <div class="empty pad">{ids.length ? 'Console is empty. Text the MCU sends to a USB-UART bridge appears here. Type below to send text to it.' : 'Console is empty. log("…") calls in ctrl block code, MCU print lines, text received by a USB-UART bridge and script errors appear here.'}</div>
+          ? <div class="empty pad">{ids.length ? 'Console is empty. Text from the MCU\'s USB-UART bridge appears here. Type below to send to it.' : 'Console is empty. log() calls, MCU prints, USB-UART text and script errors appear here.'}</div>
           : !shown.length
             ? <div class="empty pad">No lines match. <button class="linkbtn" onClick={() => { conFilter.value = FILTER_ALL; }}>Show everything</button></div>
             : <VirtualList items={shown} rowHeight={22} class="console" label="Console" stickToEnd={conFollow.value} endTick={conEndTick.value} focusIndex={conSel.value}

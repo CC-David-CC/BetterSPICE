@@ -46,7 +46,7 @@ function solve(s: CalcState): Solved {
     if (s.solve === 'rm') v.rm = Math.max(s.v.width / (1.1 * c), 0);
     const r = v.rm, t = monostableWidth(r, c);
     v.width = t;
-    if (r < 1e3) warnings.push('R below 1 kΩ draws too much from the supply while the capacitor charges. The datasheet range for R is 1 kΩ to 10 MΩ.');
+    if (r < 1e3) warnings.push('R below 1 kΩ draws too much from the supply. The datasheet range is 1 kΩ to 10 MΩ.');
     if (r > 10e6) warnings.push('R above 10 MΩ is limited by the threshold input current, so the pulse gets longer than 1.1 R C.');
     if (c < 100e-12) warnings.push('A timing capacitor under 100 pF is dominated by stray capacitance, so the pulse is not 1.1 R C.');
     return { v, outputs: [{ label: 'Pulse width', value: t, unit: 's', accent: true }, { label: 'Resistor', value: r, unit: 'Ω' }, { label: 'Capacitor', value: c, unit: 'F' }, { label: 'Trigger must stay low for less than', value: t, unit: 's' }], warnings, extra: { mono, t, r, c, vcc } };
@@ -64,7 +64,7 @@ function solve(s: CalcState): Solved {
   if (v.rb < 1e3) warnings.push('RB below 1 kΩ is outside the datasheet range of 1 kΩ to 10 MΩ.');
   if (v.ra + v.rb > 10e6) warnings.push('RA + RB above 10 MΩ is limited by the threshold input current.');
   if (!diode && q.duty <= 0.5 + 1e-9) warnings.push('The duty cannot go under 50 % without the diode across RB.');
-  if (!diode && q.duty < 0.55) warnings.push('The duty is close to 50 %. Make RB much larger than RA for a square wave, or add the diode across RB for 50 % with RA = RB.');
+  if (!diode && q.duty < 0.55) warnings.push('The duty is close to 50 %. Make RB much larger than RA for a square wave, or add the diode across RB with RA = RB.');
   if (q.f > 500e3) warnings.push('Above about 500 kHz a bipolar 555 drifts from these equations. Use a CMOS 555 and a smaller capacitor.');
   if (q.th < 10e-6 || q.tl < 10e-6) warnings.push('A phase shorter than a few microseconds is limited by the 555 propagation delays, so the real frequency is lower.');
   const outputs = [
@@ -196,13 +196,13 @@ const openFor = (_s: CalcState, r: Solved): CalcOpen => {
   return { view: 'split' as const, analysis: { kind: 'tran' as const, args: { stop: e.T * 12, maxStep: e.T / 300 } }, measurements: [
     { name: 'Output frequency', kind: 'freq', signal: 'V(OUT)', min: e.f * 0.95, max: e.f * 1.05, args: { from: e.T * 3 } },
     { name: 'Output duty', kind: 'duty', signal: 'V(OUT)', min: e.duty * 100 - 3, max: e.duty * 100 + 3, args: { from: e.T * 3 } },
-  ], note: `Placed the astable and ran a transient. Frequency should read ${fmt(e.f, 'Hz')} and duty ${Math.round(e.duty * 1000) / 10} %. The 555 output loaded by 10 kΩ sits a little under the supply, so the duty reads a few tenths of a percent off.` };
+  ], note: `Placed the astable and ran a transient. Frequency should read ${fmt(e.f, 'Hz')} and duty ${Math.round(e.duty * 1000) / 10} %.` };
 };
 
 const def: CalcDef = {
   id: 'timer555', title: '555 timer', group: 'Parts',
   icon: '<rect x="6" y="5" width="18" height="20"/><path d="M10 15h3v-4h4v8h3"/>',
-  blurb: 'Astable frequency and duty from RA, RB and C (and back), the diode trick for duty under 50 %, and the monostable pulse width.',
+  blurb: 'Astable frequency and duty from RA, RB and C and back, the diode trick for duty under 50 %, and the monostable pulse width.',
   keywords: ['555', 'ne555', 'timer', 'astable', 'monostable', 'oscillator', 'pulse', 'duty', 'frequency', 'one shot', 'multivibrator'],
   choices: [
     { key: 'tab', label: 'Mode', value: 'astable', options: [{ value: 'astable', label: 'Astable' }, { value: 'monostable', label: 'Monostable' }] },
@@ -211,7 +211,7 @@ const def: CalcDef = {
   fields: [
     { key: 'vcc', label: 'Supply', unit: 'V', value: 5, min: 4.5, max: 18, note: 'Only sets the plotted levels and the placed source. The timing does not depend on it.' },
     { key: 'ra', label: 'RA', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], value: 1e3, solvable: true, min: 1, when: s => s.c.tab !== 'monostable', note: 'Between the supply and the discharge pin.' },
-    { key: 'vd', label: 'Diode forward voltage', unit: 'V', value: 0.7, min: 0, max: 1, when: s => s.c.tab !== 'monostable' && s.c.diode === 'diode', note: 'The drop of the diode across RB at the charging current, about 0.7 V for a small silicon diode. 0 gives the datasheet 0.693 R C.' },
+    { key: 'vd', label: 'Diode forward voltage', unit: 'V', value: 0.7, min: 0, max: 1, when: s => s.c.tab !== 'monostable' && s.c.diode === 'diode', note: 'The drop of the diode across RB at the charging current. 0 gives the datasheet 0.693 R C.' },
     { key: 'rb', label: 'RB', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], value: 10e3, min: 1, when: s => s.c.tab !== 'monostable' && s.solve !== 'ra', note: 'Between the discharge pin and the timing capacitor.' },
     { key: 'f', label: 'Frequency', unit: 'Hz', units: [['Hz', 1], ['kHz', 1e3]], value: 1000, min: 0.001, when: s => s.c.tab !== 'monostable' && s.solve === 'ra', note: 'The frequency to design RA and RB for.' },
     { key: 'duty', label: 'Duty cycle', unit: '%', value: 60, min: 1, max: 99, when: s => s.c.tab !== 'monostable' && s.solve === 'ra', note: 'High time over the period.' },
@@ -261,6 +261,6 @@ const def: CalcDef = {
     choiceLinks: [{ simple: 'tab', adv: 'head.mode', map: { astable: 'astable', monostable: 'mono' } }, { simple: 'diode', adv: 'head.net', map: { plain: 'plain', diode: 'diode' } }],
   },
   related: ['led', 'opamp', 'buck'],
-  source: 'NE555 datasheet (TI SLFS022): astable f = 1.44 / ((RA + 2 RB) C), monostable t = 1.1 R C. The diode across RB is the usual way to a duty under 50 %.',
+  source: 'NE555 datasheet: astable f = 1.44 / ((RA + 2 RB) C), monostable t = 1.1 R C. The diode across RB gives a duty under 50 %.',
 };
 register(def);

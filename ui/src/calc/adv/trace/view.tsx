@@ -85,7 +85,7 @@ function DropTable({ r }: { r: TrResult }) {
         ['AC resistance factor', `${r.cs[0].rac.toFixed(2)}×`, `${r.W.rac.toFixed(2)}×`],
         ['Loss (DC + AC)', eng(r.cs[0].P, 'W'), eng(r.W.P, 'W')],
         ['Skin depth at ' + eng(T.fac, 'Hz'), um(skinDepth(T.fac)), `copper ${um(r.W.t)}`]]} />
-      <Note>The AC part (ripple) heats with R(f). It enters the IPC-2152 rise as the equivalent current √(Idc² + Iac² · R(f)/Rdc).</Note>
+      <Note>The AC part heats with R(f). It enters the IPC-2152 rise as the equivalent current √(Idc² + Iac² · R(f)/Rdc).</Note>
     </>
   );
 }
@@ -153,7 +153,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
         <Btn pri disabled={!canSeries || busy} title={canSeries ? undefined : 'Select a straight wire at least 8 grid units long'} onClick={() => run('Insert in wire', c => traceSeriesOps(r, c) ?? [], { ...traceSeriesOpen(r), live: true })}>Insert in wire and run</Btn>
         <Btn disabled={busy} onClick={() => run('Place line', c => traceLineOps(r, c.placeAt), traceLineOpen(r))}>Place line and run AC</Btn>
       </Acts>
-      <Note>Simulation column: the run results worked out the same way. R_TRACE is a resistor with the copper tempco at the trace temperature. The AC line is the tline microstrip variant with the same width, copper and length.</Note>
+      <Note>Simulation column: the run results. R_TRACE is a resistor at the trace temperature. The AC line is a tline of the same width, copper and length.</Note>
     </>
   );
   const rows = chk.map(toCheck);

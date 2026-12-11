@@ -85,8 +85,8 @@ function solve(s: CalcState): Solved {
   } else v.gain = Math.abs(g);
   const gStd = idealGain(mode, r1, rfStd);
   const zin = mode === 'inverting' ? r1 : mode === 'summing' ? r1 : mode === 'difference' ? 2 * r1 : Infinity;
-  if (Math.min(r1, rf) < 1e3) warnings.push('A resistor under 1 kΩ loads the output hard. Scale both resistors up by the same factor.');
-  if (Math.max(r1, rf) > 1e6) warnings.push('A resistor over 1 MΩ adds noise and makes the input bias current matter. Scale both down.');
+  if (Math.min(r1, rf) < 1e3) warnings.push('A resistor under 1 kΩ loads the output hard. Scale both resistors up.');
+  if (Math.max(r1, rf) > 1e6) warnings.push('A resistor over 1 MΩ adds noise and makes bias current matter. Scale both down.');
   if (fc < 20e3) warnings.push(`The bandwidth is ${fmt(fc, 'Hz')}. A signal near it loses gain and shifts in phase. Use an op-amp with more gain-bandwidth.`);
   if (gErr > 1) warnings.push(`The finite open-loop gain costs ${+gErr.toPrecision(2)} % of the gain. Use an op-amp with more DC gain or a lower stage gain.`);
   if (mode === 'summing' && Math.abs(r1 - r2) / r1 > 0.5) warnings.push(`R1 and R2 differ by ${Math.round(Math.abs(r2 / r1 - 1) * 100)} %. Input 1 is weighted ${+(-rf / r1).toPrecision(3)} V/V and input 2 ${+(-rf / r2).toPrecision(3)} V/V. Use equal resistors for an equal sum.`);
@@ -261,7 +261,7 @@ const def: CalcDef = {
     },
   ],
   related: ['led', 'timer555', 'thermal'],
-  source: 'Ideal op-amp gain equations as in the textbooks (Horowitz and Hill, The Art of Electronics). Bandwidth from the single-pole model of a compensated op-amp: fc = GBW / (1 + Rf / R1).',
+  source: 'Ideal op-amp gain equations from Horowitz and Hill, The Art of Electronics. Bandwidth fc = GBW / (1 + Rf / R1).',
   advanced: {
     load: () => import('../adv/opamp/view'),
     defaults: () => advDefaults(),

@@ -47,7 +47,7 @@ function notes(r: AttenResult) {
   return <Spec rows={[
     { k: 'V(port 2) / V(port 1), matched', v: (Math.sqrt(r.z2 / r.z1) / K).toFixed(4) },
     { k: 'Isolation', v: `load RL 10 dB gives ${at10[1].toFixed(1)} dB at port 1` },
-    { k: 'Noise figure (matched, 290 K)', v: `${r.fw.att.toFixed(2)} dB (= loss)` },
+    { k: 'Noise figure, matched, 290 K', v: `${r.fw.att.toFixed(2)} dB, the loss` },
     { k: 'Exact pad', v: r.ex.vals.map((v, i) => `${r.ex.names[i].split(' ')[0]} ${eng(v, 'Ω', 5)}`).join(' · ') },
   ]} />;
 }
@@ -59,7 +59,7 @@ const powerTable = (r: AttenResult) => (
   <>
     <Table head={['Resistor', 'Matched', 'Load open', 'Shorted', 'Reverse', 'Needs']}
       rows={r.vals.map((v, i) => [<>{r.ex.names[i].split(' ')[0]} <span class="adv-at-mu">{eng(v, 'Ω', 3)}</span></>, ...r.cases.map(c => { const p = c[1].pw[i]; return <span class={p === r.worstP[i] ? 'adv-at-hot' : ''}>{p < 1e-9 ? '0' : eng(p, 'W')}</span>; }), `${eng(r.need[i], 'W')} · ${pkgFor(r.need[i])}`])} />
-    <Note>The source delivers {r.o.pin} dBm ({eng(r.pW, 'W')}) into a matched pad. An open or shorted load moves the dissipation to other resistors. The rating covers the worst case with ×{r.o.margin} margin at 70 °C (thick film). Derate above 70 °C.</Note>
+    <Note>The source delivers {r.o.pin} dBm ({eng(r.pW, 'W')}) into a matched pad. The rating covers the worst case with ×{r.o.margin} margin at 70 °C. Derate above 70 °C.</Note>
   </>
 );
 const specCard = (r: AttenResult, copy: () => void) => (

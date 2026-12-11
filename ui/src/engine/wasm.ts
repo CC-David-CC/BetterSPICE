@@ -21,7 +21,7 @@ export const READOUT_ENTRY = 1 << 23;
 export function wasmAvailable(): boolean { return !!entryKey(); }
 
 function engDiag(message: string, code = 'E_ENGINE', time: number | null = null): Diag {
-  return { severity: 'error', code, message, fix: 'See the message; report it if it looks like an engine bug.', parts: [], at: [], time, source: 'wasm' };
+  return { severity: 'error', code, message, fix: 'See the message. Report it if it looks like an engine bug.', parts: [], at: [], time, source: 'wasm' };
 }
 
 export function asDiag(x: any): Diag {
@@ -140,7 +140,7 @@ export function wasmLoadFailure(): string | null { return loadFailure; }
  *  parameter steps of a sweep) when the WASM engine did not load: the live view and the operating point still run (OR2 A6). */
 export function noWasmMessage(what: string, cause?: unknown): string {
   const why = cause !== undefined ? String((cause as any)?.message ?? cause) : loadFailure;
-  return `${what} needs the WASM engine, which did not load${why ? ` (${why})` : ''}. The live view and the operating point still run on the built-in JavaScript engine. Reload the page, or rebuild ui/src/engine/wasm/pkg (scripts/build-wasm.ps1).`;
+  return `${what} needs the WASM engine, which did not load${why ? ` (${why})` : ''}. The live view and the operating point still run. Reload the page, or rebuild ui/src/engine/wasm/pkg with scripts/build-wasm.ps1.`;
 }
 
 /** Load the WASM engine for an analysis that needs it; when it cannot load, throw the honest message instead of the raw load error. */
@@ -187,7 +187,7 @@ export class WasmEngine implements LiveEngine {
       const p = doc.parts.find(x => x.id === id);
       if (!p) continue;
       out.push({ severity: 'warning', code: 'W_SYMBOL_ONLY', source: 'wasm', parts: [id], at: [], time: null,
-        message: `${id} (${p.type}${p.variant ? ' ' + p.variant : ''}) is symbol only: the engine has no simulation model for it yet, so it is left unconnected and the rest of the circuit runs. Engine: ${why.replace(/^WASM engine: /, '')}`,
+        message: `${id} (${p.type}${p.variant ? ' ' + p.variant : ''}) is symbol only, with no simulation model. It is left unconnected. Engine: ${why.replace(/^WASM engine: /, '')}`,
         fix: `Replace ${id} with a simulated part for live results, or keep it for the drawing only.` });
     }
     return out;
