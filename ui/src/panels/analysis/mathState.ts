@@ -1,7 +1,7 @@
 // Waveform math: the rows of the Math panel. The Analysis plot and the live scope each keep their
 // own list (M1, M2 ...), the same panel and the same expressions work in both. The Transient plot's rows are saved with the circuit (the .bsc `math` list).
 import { signal, effect, type Signal } from '@preact/signals';
-import { root } from '@/state/circuit';
+import { root, markUnsaved } from '@/state/circuit';
 import { PALETTE, TEMPLATES, rowName, rowsToDoc, rowsFromDoc, type MathRow } from './mathExpr';
 
 export interface MathStore { live: boolean; rows: Signal<MathRow[]>; open: Signal<boolean> }
@@ -58,4 +58,5 @@ effect(() => {
   const m = rowsToDoc(anMathStore.rows.value), d = root.peek();
   if (same(d.math, m)) return;
   if (m.length) d.math = m; else delete d.math;
+  markUnsaved(); // a row added, edited or dropped is an edit of the circuit like any other
 });
