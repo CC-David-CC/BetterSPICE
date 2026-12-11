@@ -21,6 +21,25 @@
       "doc": "Item P17: the engine tests of the hierarchical ngspice export (crates/bs-engine/tests/it/p17_hier.rs, writer in crates/bs-engine/src/export_hier.rs) on the fixtures in tests/circuits/p17: a sheet placed twice is one .subckt and two X lines, nested sheets, a global and a power flag inside a sheet as extra ports, two same-name sheets as Stage and Stage_2, the vendor-part and pin-shadows-global refusals, and the flat deck unchanged."
     },
     {
+      "id": "p17-hier-reference",
+      "tier": "weekly",
+      "cmd": [
+        "cargo",
+        "test",
+        "--profile",
+        "quick",
+        "-p",
+        "bs-engine",
+        "--test",
+        "p17_reference"
+      ],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "parse": "cargo",
+      "est_s": 120,
+      "doc": "Item P17 reference: the flat deck and the --hier deck of the fixtures (also the three-level one at .tran) and of four multi-sheet examples run in ngspice and every V(...)/I(...) vector must be bit-identical under the documented flat-to-hierarchical name map; the two refusal fixtures must refuse with their diagnostic. Needs the ngspice library (BSPICE_NGSPICE); a loud skip without it, a failure under BS_REQUIRE_ALL=1."
+    },
+    {
       "id": "p17-hier-cli",
       "tier": "weekly",
       "cmd": [

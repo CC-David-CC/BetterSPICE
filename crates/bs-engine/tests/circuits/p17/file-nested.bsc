@@ -1,0 +1,79 @@
+{
+  "bsc": 1,
+  "name": "p17: three nested sheet levels, each loaded from a sheet file in a subfolder",
+  "parts": [
+    {
+      "id": "V1",
+      "type": "vdc",
+      "pins": [
+        [0, 0],
+        [0, 8]
+      ],
+      "p": {
+        "v": 5
+      }
+    },
+    {
+      "id": "GND1",
+      "type": "gnd",
+      "pins": [
+        [0, 8]
+      ]
+    },
+    {
+      "id": "RLOAD",
+      "type": "res",
+      "pins": [
+        [28, 2],
+        [28, 6]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "GND2",
+      "type": "gnd",
+      "pins": [
+        [28, 6]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [
+    {
+      "name": "IN",
+      "at": [0, 0]
+    },
+    {
+      "name": "IN",
+      "at": [20, 2]
+    },
+    {
+      "name": "OUT",
+      "at": [28, 2]
+    }
+  ],
+  "probes": [],
+  "sheets": [
+    {
+      "id": "S1",
+      "name": "StageA",
+      "file": "files/stage-a.bsc",
+      "at": [20, 0],
+      "size": [8, 6],
+      "pins": [
+        {
+          "name": "IN",
+          "side": "l",
+          "offset": 2
+        },
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "bsc": 1,
+  "name": "stage-a (sheet file of file-nested.bsc, places b/stage-b.bsc)",
+  "parts": [
+    {
+      "id": "R1",
+      "type": "res",
+      "pins": [
+        [0, 0],
+        [4, 0]
+      ],
+      "p": {
+        "r": 1000
+      }
+    }
+  ],
+  "wires": [],
+  "labels": [
+    {
+      "name": "MIDA",
+      "at": [4, 0]
+    },
+    {
+      "name": "MIDA",
+      "at": [10, 2]
+    }
+  ],
+  "probes": [],
+  "ports": [
+    {
+      "name": "IN",
+      "at": [0, 0]
+    },
+    {
+      "name": "OUT",
+      "at": [16, 2]
+    }
+  ],
+  "sheets": [
+    {
+      "id": "S2",
+      "name": "StageB",
+      "file": "b/stage-b.bsc",
+      "at": [10, 0],
+      "size": [6, 4],
+      "pins": [
+        {
+          "name": "IN",
+          "side": "l",
+          "offset": 2
+        },
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ]
+    }
+  ]
+}

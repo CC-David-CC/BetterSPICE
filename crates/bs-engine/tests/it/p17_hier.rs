@@ -1,9 +1,10 @@
 //! P17 hierarchical SPICE export: deck shapes and refusals on the `tests/circuits/p17/` fixtures.
 //!
 //! Characterisation tests of the seeded `bs_engine::export_hier` module: each test pins one rule (a sheet
-//! definition placed twice, nested sheets, a global inside a sheet, power flags inside a sheet, two same-name
-//! sheets, a vendor part in a sheet, a pin that shadows a global) and the flat export's byte identity. They
-//! read the fixture decks only; a failure is a finding against `src/export_hier.rs`, never a test to loosen.
+//! definition placed twice, two levels of nested sheets, three levels of nested sheets, a global inside a sheet, power
+//! flags inside a sheet, two same-name sheets, a vendor part in a sheet, a pin that shadows a global) and the flat
+//! export's byte identity. They read the fixture decks only; a failure is a finding against `src/export_hier.rs`,
+//! never a test to loosen.
 use std::path::{Path, PathBuf};
 
 use bs_engine::diag::codes;
@@ -99,6 +100,67 @@ fn nested_sheets_become_side_by_side_definitions_with_the_inner_x_inside_its_par
     assert!(s.find("XS1 IN OUT Stage").unwrap() < first_def, "{s}");
     assert_eq!(s.matches("XS1 IN OUT Stage").count(), 1, "{s}");
     assert_eq!(s.matches("XS2 MID OUT Cell").count(), 1, "{s}");
+    assert_balanced(&s);
+    assert_no_analysis(&s);
+}
+
+/// `three-level.bsc` has a sheet inside a sheet inside a sheet: three definitions stand side by side, the inner
+/// `X` lines sit in their own parent's body, the top level has one `X`, and the values are the flat deck's cards
+/// (1k, 2k, 4k, 1k and a 1 nF capacitor). The names of the three definitions are distinct (`StageA`, `StageB`,
+/// `Leaf`), so the deck also proves the sheet names/instances of every level.
+#[test]
+fn three_sheet_levels_become_three_definitions_with_the_x_lines_at_their_level() {
+    let s = deck("three-level.bsc", include_str!("../circuits/p17/three-level.bsc"));
+    assert_eq!(s.matches(".subckt ").count(), 3, "{s}");
+    assert_eq!(s.matches(".ends").count(), 3, "{s}");
+    assert!(s.contains(".subckt StageA IN OUT"), "{s}");
+    assert!(s.contains(".subckt StageB IN OUT"), "{s}");
+    assert!(s.contains(".subckt Leaf IN OUT"), "{s}");
+    assert_eq!(x_lines(&s), vec!["XS1 IN OUT StageA", "XS2 MIDA OUT StageB", "XS3 MIDB OUT Leaf"], "{s}");
+    let stage_a = subckt(&s, ".subckt StageA IN OUT");
+    assert!(stage_a.contains("R1 IN MIDA 1e3"), "{s}");
+    assert!(stage_a.contains("XS2 MIDA OUT StageB"), "the second level's X line is in the StageA body:\n{s}");
+    assert!(!stage_a.contains("XS1") && !stage_a.contains("XS3"), "only its own level:\n{s}");
+    let stage_b = subckt(&s, ".subckt StageB IN OUT");
+    assert!(stage_b.contains("R2 IN MIDB 2e3"), "{s}");
+    assert!(stage_b.contains("XS3 MIDB OUT Leaf"), "the third level's X line is in the StageB body:\n{s}");
+    assert!(!stage_b.contains("XS1") && !stage_b.contains("XS2"), "only its own level:\n{s}");
+    let leaf = subckt(&s, ".subckt Leaf IN OUT");
+    assert!(leaf.contains("R3 IN OUT 4e3"), "{s}");
+    assert!(leaf.contains("R4 OUT 0 1e3"), "{s}");
+    assert!(leaf.contains("C1 OUT 0 1e-9"), "{s}");
+    let top = &s[..s.find(".subckt ").unwrap()];
+    assert!(top.contains("XS1 IN OUT StageA"), "{s}");
+    assert!(!top.contains("XS2") && !top.contains("XS3"), "a nested placement is not a top-level X line:\n{s}");
+    // the flat deck carries the same devices and values; only the names and the deck shape differ
+    let f = flat_deck("three-level.bsc");
+    assert!(f.contains("RS1_R1 IN S1_MIDA 1e3"), "{f}");
+    assert!(f.contains("RS1_S2_R2 S1_MIDA S1_S2_MIDB 2e3"), "{f}");
+    assert!(f.contains("RS1_S2_S3_R3 S1_S2_MIDB OUT 4e3"), "{f}");
+    assert!(f.contains("RS1_S2_S3_R4 OUT 0 1e3"), "{f}");
+    assert!(f.contains("CS1_S2_S3_C1 OUT 0 1e-9"), "{f}");
+    // the hierarchical deck's ids are subcircuit-local: no flat `RS1_` / `CS1_` prefix reaches it
+    assert!(!s.contains("RS1_") && !s.contains("CS1_") && !s.contains("S1_MIDA"), "{s}");
+    assert_balanced(&s);
+    assert_no_analysis(&s);
+}
+
+/// `file-nested.bsc`: the same three levels, but every level is a sheet **file** (`files/stage-a.bsc`, then
+/// `b/stage-b.bsc` relative to it, then `leaf.bsc` beside that one), so the exporter's recursive file resolution is
+/// proven at depth three and across a subfolder. Same definitions, `X` lines and values as the embedded fixture.
+#[test]
+fn three_sheet_levels_from_sheet_files_in_subfolders_export_the_same_shape() {
+    let s = deck("file-nested.bsc", include_str!("../circuits/p17/file-nested.bsc"));
+    assert_eq!(s.matches(".subckt ").count(), 3, "{s}");
+    assert_eq!(s.matches(".ends").count(), 3, "{s}");
+    assert_eq!(x_lines(&s), vec!["XS1 IN OUT StageA", "XS2 MIDA OUT StageB", "XS3 MIDB OUT Leaf"], "{s}");
+    let stage_a = subckt(&s, ".subckt StageA IN OUT");
+    assert!(stage_a.contains("R1 IN MIDA 1e3") && stage_a.contains("XS2 MIDA OUT StageB"), "{s}");
+    let stage_b = subckt(&s, ".subckt StageB IN OUT");
+    assert!(stage_b.contains("R2 IN MIDB 2e3") && stage_b.contains("XS3 MIDB OUT Leaf"), "{s}");
+    let leaf = subckt(&s, ".subckt Leaf IN OUT");
+    assert!(leaf.contains("R3 IN OUT 4e3") && leaf.contains("R4 OUT 0 1e3") && leaf.contains("C1 OUT 0 1e-9"), "{s}");
+    assert!(!s.contains("RS1_") && !s.contains("S1_MIDA"), "no flat prefix in the hierarchical deck:\n{s}");
     assert_balanced(&s);
     assert_no_analysis(&s);
 }

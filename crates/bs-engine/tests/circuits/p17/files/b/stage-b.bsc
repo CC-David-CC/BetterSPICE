@@ -1,0 +1,60 @@
+{
+  "bsc": 1,
+  "name": "stage-b (sheet file of files/stage-a.bsc, places leaf.bsc beside it)",
+  "parts": [
+    {
+      "id": "R2",
+      "type": "res",
+      "pins": [
+        [0, 0],
+        [6, 0]
+      ],
+      "p": {
+        "r": 2000
+      }
+    }
+  ],
+  "wires": [],
+  "labels": [
+    {
+      "name": "MIDB",
+      "at": [6, 0]
+    },
+    {
+      "name": "MIDB",
+      "at": [10, 2]
+    }
+  ],
+  "probes": [],
+  "ports": [
+    {
+      "name": "IN",
+      "at": [0, 0]
+    },
+    {
+      "name": "OUT",
+      "at": [16, 2]
+    }
+  ],
+  "sheets": [
+    {
+      "id": "S3",
+      "name": "Leaf",
+      "file": "leaf.bsc",
+      "at": [10, 0],
+      "size": [6, 4],
+      "pins": [
+        {
+          "name": "IN",
+          "side": "l",
+          "offset": 2
+        },
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "leaf (sheet file of files/b/stage-b.bsc)",
+  "parts": [
+    {
+      "id": "R3",
+      "type": "res",
+      "pins": [
+        [0, 0],
+        [6, 0]
+      ],
+      "p": {
+        "r": 4000
+      }
+    },
+    {
+      "id": "R4",
+      "type": "res",
+      "pins": [
+        [6, 0],
+        [6, 4]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "C1",
+      "type": "cap",
+      "pins": [
+        [6, 0],
+        [6, 4]
+      ],
+      "p": {
+        "c": 1e-9
+      }
+    },
+    {
+      "id": "G1",
+      "type": "gnd",
+      "pins": [
+        [6, 4]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [],
+  "probes": [],
+  "ports": [
+    {
+      "name": "IN",
+      "at": [0, 0]
+    },
+    {
+      "name": "OUT",
+      "at": [6, 0]
+    }
+  ]
+}
