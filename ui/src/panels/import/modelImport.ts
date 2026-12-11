@@ -7,7 +7,7 @@ import { openDialog, showToast } from '@/state/ui';
 
 import { type Outcome, type Diag, type PileEntry } from './modelCard';
 export * from './modelCard';
-import { MODEL_ACCEPT } from './modelCard';
+import { MODEL_ACCEPT, withPinRoles } from './modelCard';
 
 /** what the open card shows: the picked files, the backend's answer (or its refusal) and the part it is for */
 export interface Pending { files: File[] | null; pile: PileEntry[]; outcome: Outcome | null; refused: Diag[] | null; to: string | null; busy: boolean }
@@ -37,12 +37,12 @@ export async function openModelImport(files: File[], to: string | null = null) {
 }
 
 /** Write the read part to My parts through the app's own user library (the list updates at once). Returns its item id. */
-export async function saveModelImport(): Promise<{ ok: true; name: string; id: string } | { ok: false; diags: Diag[] }> {
+export async function saveModelImport(roles: string[] | null = null): Promise<{ ok: true; name: string; id: string } | { ok: false; diags: Diag[] }> {
   const o = pending.peek()?.outcome;
   if (!o?.part) return { ok: false, diags: [{ severity: 'Error', code: 'E_IMPORT_MODEL_NONE', message: 'No model is open.' }] };
   try {
     const { saveUserPart } = await import('@/editor/userlib');
-    const it = await saveUserPart(o.part);
+    const it = await saveUserPart(roles ? withPinRoles(o.part, roles) : o.part);
     return { ok: true, name: it.name, id: it.id };
   } catch (e) { return { ok: false, diags: asDiags(e) }; }
 }

@@ -50,15 +50,22 @@ export function ImportModel() {
   const p = pending.value;
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<Diag[] | null>(null);
+  const [editPins, setEditPins] = useState(false);
+  const [roles, setRoles] = useState<string[] | null>(null);
   const backdrop = (body: preact.ComponentChildren) => <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>{body}</div>;
   if (!p) return null;
   const from = p.pile.find(f => f.name.toLowerCase().endsWith('.zip'))?.name ?? p.pile[0]?.name ?? '';
   if (p.busy) return backdrop(<div class="dlg mimp" role="dialog" aria-label="Reading the model"><div class="dlg-h"><h2>Reading the model…</h2><span class="pill">From <b>{from}</b></span></div><div class="mi-b" /></div>);
   if (p.refused || !p.outcome) return backdrop(<Refused diags={p.refused ?? []} from={from} />);
   const c = toCard(p.outcome, p.pile);
+  const names = (p.outcome.summary?.pins ?? []).map((x: any) => String(x.name).toUpperCase()) as string[];
+  const shown = roles ?? names;
+  if (roles) c.rows[0] = ['Pins', roles.join('  '), 'set by you'];
+  const twice = shown.find((n, i) => shown.indexOf(n) !== i);
+  if (twice) c.notes = [{ lvl: 'warn', text: `${twice} is set on two nodes. Give each pin one node.` }, ...c.notes];
   const add = async (place: boolean, to: string | null = null) => {
     setSaving(true); setErr(null);
-    const r = await saveModelImport();
+    const r = await saveModelImport(roles);
     setSaving(false);
     if (!r.ok) { setErr(r.diags); return; }
     const what = to ? await useForPart(r.id, to) : place ? `${r.name} added; click to place it` : `${r.name} added to My parts`;
@@ -76,7 +83,10 @@ export function ImportModel() {
           <div class="mi-left"><Symbol c={c} /><span class="mi-cap">{c.symbolFromFile ? 'Symbol from the maker' : 'Built-in symbol'}</span></div>
           <div class="mi-right">
             <div class="mi-title"><b>{c.name}</b><span>{c.type} · {c.maker}</span></div>
-            <dl class="mi-rows">{c.rows.map(([k, v, s]) => <Fragment key={k}><dt>{k}</dt><dd><b>{v}</b>{s && <span> · {s}</span>}</dd></Fragment>)}</dl>
+            <dl class="mi-rows">{c.rows.map(([k, v, s]) => <Fragment key={k}><dt>{k}</dt><dd><b>{v}</b>{s && <span> · {s}</span>}
+              {k === 'Pins' && names.length > 1 && <button class="mi-ed" onClick={() => setEditPins(!editPins)}>{editPins ? 'Done' : 'Edit'}</button>}</dd>
+              {k === 'Pins' && editPins && <div class="mi-edit">{shown.map((n, i) => <label key={i}>Node {i + 1}<select value={n} onChange={e => { const r = [...shown]; r[i] = (e.currentTarget as HTMLSelectElement).value; setRoles(r); }}>{names.map(x => <option key={x} value={x}>{x}</option>)}</select></label>)}
+                <span class="muted">set them to the datasheet's pinout</span></div>}</Fragment>)}</dl>
             {c.live.length > 0 && <div class="mi-live"><span class="mi-lt">Live view values, from the model card</span>
               <div class="mi-chips">{c.live.map(([k, v]) => <span key={k} class="mi-c"><span>{k}</span><b>{v}</b></span>)}</div>
             </div>}
@@ -87,10 +97,10 @@ export function ImportModel() {
       <div class="dlg-f">
         <span>Saved in My parts, under {c.shelf}.</span><span class="grow" />
         <button class="btn2" onClick={closeDialog}>Cancel</button>
-        <button class={'btn2' + (p.to ? '' : ' pri')} disabled={saving} onClick={() => add(false)}>{saving ? 'Adding…' : 'Add to My parts'}</button>
+        <button class={'btn2' + (p.to ? '' : ' pri')} disabled={saving || !!twice} onClick={() => add(false)}>{saving ? 'Adding…' : 'Add to My parts'}</button>
         {p.to
-          ? <button class="btn2 pri" disabled={saving} onClick={() => add(false, p.to)}>Add and use for {p.to}</button>
-          : <button class="btn2" disabled={saving} onClick={() => add(true)}>Add and place</button>}
+          ? <button class="btn2 pri" disabled={saving || !!twice} onClick={() => add(false, p.to)}>Add and use for {p.to}</button>
+          : <button class="btn2" disabled={saving || !!twice} onClick={() => add(true)}>Add and place</button>}
       </div>
     </div>
   );

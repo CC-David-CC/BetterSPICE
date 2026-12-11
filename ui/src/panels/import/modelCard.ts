@@ -80,3 +80,12 @@ export function toCard(o: Outcome, pile: PileEntry[]): Card {
   return { from: zip?.name ?? modelFile ?? pile[0]?.name ?? '', files, name: s.mpn ?? 'Part', type, maker: s.manufacturer || 'maker not named in the file', rows, live, notes, device: s.type ?? '', symbolFromFile: !!symSrc, shelf };
 }
 
+
+/** The part with its pins set by hand: SPICE node i (package pin i) gets roles[i] (Pins > Edit on the card). The
+ *  backend's part is not changed. */
+export function withPinRoles(part: any, roles: string[]): any {
+  const out = JSON.parse(JSON.stringify(part));
+  const pins: any[] = out?.package?.pins ?? [];
+  pins.forEach((p, i) => { if (roles[i]) { p.function = roles[i].toLowerCase(); p.name = roles[i].toUpperCase(); } });
+  return out;
+}

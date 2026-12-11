@@ -49,3 +49,10 @@ test('numbers with units', () => {
   assert.equal(m.eng(630, ''), '630');
   assert.equal(m.kB(1536), '1.5 kB');
 });
+
+test('pins set by hand on the card change the saved part, not the backend answer', () => {
+  const part = { package: { pins: [{ number: '1', name: 'd', function: 'd' }, { number: '2', name: 'g', function: 'g' }, { number: '3', name: 's', function: 's' }] } };
+  const out = m.withPinRoles(part, ['G', 'D', 'S']);
+  assert.deepEqual(out.package.pins.map(p => [p.number, p.function, p.name]), [['1', 'g', 'G'], ['2', 'd', 'D'], ['3', 's', 'S']]);
+  assert.equal(part.package.pins[0].function, 'd');
+});
