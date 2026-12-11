@@ -487,7 +487,7 @@ class McuRun extends Dev {
     }
     if (xf.kind === 'can' && bus.ack === 0 && !bus.warned.includes('canack')) {
       bus.warned.push('canack');
-      this.diags.push({ code: 'W_MCU_BUS', message: `${this.id} bus ${bus.name}: no node acknowledged the CAN frame on line ${xf.line}. ${bus.name}.ack = 0.`, fix: 'Add a second node with a when ... gets block on the same bus, at the same bit rate, and 120 Ω terminations on CANH-CANL.', severity: 'warning', time: t });
+      this.diags.push({ code: 'W_MCU_BUS', message: `${this.id} bus ${bus.name}: nobody acknowledged the CAN frame sent on line ${xf.line} (${bus.name}.ack = 0).`, fix: 'Connect a second node on the same bus, at the same bit rate, with 120 Ω terminations on CANH-CANL.', severity: 'warning', time: t });
     }
     if (xf.into !== null && result !== null) this.vars[xf.into] = result;
     if (xf.th >= 0) { const th = this.th[xf.th]; if (th && th.st.k === 'bus') { th.st = { k: 'ready' }; th.tb = t; th.spin = 0; } }
