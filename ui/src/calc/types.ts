@@ -214,7 +214,7 @@ function guard(d: CalcDef): CalcDef {
     const solve = typeof s?.solve === 'string' && d.fields.some(f => f.key === s.solve) ? s.solve : undefined;
     return { v, c, solve };
   };
-  const none = (s: CalcState, why: string): Solved => ({ v: s.v, outputs: [], warnings: [`These values give no result (${why}). Check them: a zero, a negative or a very large value is outside what this calculator can work out.`] });
+  const none = (s: CalcState, why: string): Solved => ({ v: s.v, outputs: [], warnings: [`These values give no result: ${why}. Check for zero, negative or very large values.`] });
   const solve0 = d.solve;
   d.solve = (s0: CalcState) => {
     const s = clean(s0);

@@ -3,7 +3,7 @@
 import { readDigits, stepDigits, DIGITS_MIN, DIGITS_MAX } from './readDigits';
 import './digits.css';
 
-const TIP = 'Digits of the readouts: hover values, cursors, trace values and measurements. The axes add digits by themselves when you zoom in. The stored results keep every digit.';
+const TIP = 'Digits shown in readouts. Stored results keep every digit.';
 
 export function DigitsControl() {
   const d = readDigits.value;
@@ -11,7 +11,7 @@ export function DigitsControl() {
   return (
     <span class="dig-ctl" role="group" aria-label="Readout digits" title={TIP}>
       <button class="dig-b" aria-label="Fewer digits" title="Fewer digits" disabled={d === DIGITS_MIN} onClick={() => set(stepDigits(d, -1))}>−</button>
-      <button class={'dig-v' + (d ? ' set' : '')} aria-label={d ? `${d} significant digits, click for Auto` : 'Digits Auto'} title={d ? `${d} significant digits. Click for Auto` : `Auto: 4 significant digits in hover values and trace values, 3 in tables. Use − and + to choose ${DIGITS_MIN} to ${DIGITS_MAX}`}
+      <button class={'dig-v' + (d ? ' set' : '')} aria-label={d ? `${d} significant digits, click for Auto` : 'Digits Auto'} title={d ? `${d} significant digits. Click for Auto` : `Auto: 4 digits, 3 in tables. Set ${DIGITS_MIN} to ${DIGITS_MAX} with − and +.`}
         onClick={() => set(0)} onWheel={e => { e.preventDefault(); set(stepDigits(d, e.deltaY < 0 ? 1 : -1)); }}>
         <span class="dig-l">Digits</span>{d ? d : 'Auto'}
       </button>

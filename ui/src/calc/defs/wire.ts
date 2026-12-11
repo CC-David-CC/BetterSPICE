@@ -63,8 +63,8 @@ function solve(s: CalcState): Solved {
   if (mode === 'If') v.If = onderdonkI(A, v.tf, v.Ta); else v.tf = onderdonkT(A, v.If, v.Ta);
   const warnings: string[] = [];
   if (v.I > amp) warnings.push(`${num(v.I, 3)} A is above the ampacity of ${num(amp, 3)} A for ${ins.name} at ${num(v.Ta, 3)} °C. Use a larger size or a higher insulation class.`);
-  if (v.tf < 0.005) warnings.push('Under 5 ms the heating is not adiabatic for thick wire and Onderdonk is optimistic at the short end. Check the fuse maker curves.');
-  if (v.tf > 10) warnings.push('Onderdonk assumes no heat leaves the wire, which fails for long times. Beyond about 10 s use Preece, the steady melting current.');
+  if (v.tf < 0.005) warnings.push('Under 5 ms Onderdonk is optimistic for thick wire. Check the fuse maker curves.');
+  if (v.tf > 10) warnings.push('Onderdonk fails for long times. Beyond about 10 s use Preece, the steady melting current.');
   if (awgEq < -3 || awgEq > 40) warnings.push('The size is outside the AWG 0000 to 40 range.');
   if (v.T > 105) warnings.push('Above 105 °C most insulation is past its rating.');
   if (v.If < v.I) warnings.push('The fault current is below the operating current.');
@@ -94,7 +94,7 @@ const def: CalcDef = {
   title: 'Wire gauge and fusing',
   group: 'PCB',
   icon: '<path d="M3 15c6-8 18 8 24 0"/><path d="M3 21c6-8 18 8 24 0"/>',
-  blurb: 'Resistance, voltage drop and ampacity of a copper wire by AWG or mm², solid or stranded, with the current and time that fuse it.',
+  blurb: 'Resistance, voltage drop, ampacity and fusing of copper wire by AWG or mm².',
   keywords: ['wire', 'awg', 'gauge', 'mm2', 'resistance', 'ampacity', 'fusing', 'fuse', 'onderdonk', 'preece', 'cable', 'drop', 'stranded'],
   choices: [
     { key: 'size', label: 'Size in', value: 'awg', options: [{ value: 'awg', label: 'AWG' }, { value: 'mm2', label: 'mm²' }], when: s => s.c.cond !== 'str' },
@@ -148,7 +148,7 @@ const def: CalcDef = {
       id: 'add-wire', label: 'Add the wire as a resistor in series and run', primary: true,
       when: (s, ctx) => !!pickWire(ctx) && !!seriesOps(pickWire(ctx)!, [{ type: 'res', id: 'R_WIRE', p: {} }], ctx.wires),
       ops: (s, r, ctx) => seriesOps(pickWire(ctx)!, [{ type: 'res', id: 'R_WIRE', p: { r: r.extra.R } }], ctx.wires) || [],
-      open: { view: 'split', live: true, note: 'The wire is in the circuit as R_WIRE, its drop shows in the live view.' },
+      open: { view: 'split', live: true, note: 'The wire is placed as R_WIRE. Its drop shows in the live view.' },
     },
   ],
   solveDefault: 'tf',
@@ -162,7 +162,7 @@ const def: CalcDef = {
     choiceLinks: [{ simple: 'cond', adv: 'cond' }, { simple: 'size', adv: 'size' }, { simple: 'ins', adv: 'ins' }],
   },
   related: ['trace', 'via', 'db'],
-  source: 'AWG diameters and copper resistance: ASTM B258 (100 % IACS, 1.7241e-8 Ω m, 0.393 % per K). Ampacity: a heat balance of the insulated wire in still air (Churchill and Chu natural convection, radiation, the wall as a thermal resistance) at the rating of the insulation, within 8 % of NEC Table 310.17 for a single conductor in free air. Fusing: W. M. Onderdonk (adiabatic, I = A √(log10(1 + (Tm − Ta) / (234 + Ta)) / 33 t), A in circular mil) and Preece (I = K d^1.5, K = 10244 for copper, d in inch). Stranded wire: strand area times count, 2 % longer for the lay.',
+  source: 'AWG diameters and copper resistance: ASTM B258, 100 % IACS. Ampacity: a heat balance of the insulated wire in still air, within 8 % of NEC Table 310.17. Fusing: Onderdonk and Preece, I = K d^1.5 with K = 10244 for copper and d in inch. Stranded wire: strand area times count, 2 % longer for the lay.',
 };
 register(def);
 export default def;

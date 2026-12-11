@@ -126,7 +126,7 @@ export function trWarn(r: TrResult): string[] {
   if (T.Ta + r.riseP > T.Tlim) out.push(`${eng(T.Ip, 'A')} for ${eng(T.tp, 's')} heats the trace to ${degC(T.Ta + r.riseP)}, limit ${T.Tlim} °C. Draw at least ${mm(pulseWidth(r))} or clear the fault sooner.`);
   if (r.tMelt < 2 * T.tp) out.push(`The trace melts after ${eng(r.tMelt, 's')} at ${eng(T.Ip, 'A')}. Clear the fault well before that.`);
   if (T.plane !== 'yes') out.push(`No plane under the trace. A plane ${mm(T.pd)} below lowers the IPC-2152 rise by ${n3(1 / Math.pow(trMods({ ...T, plane: 'yes' }).mp, 1.15), 2)}×.`);
-  if (r.n > 1) out.push(`${r.n} traces in parallel are treated as thermally separate. Side by side on one layer they heat each other (IPC-2152 section 5).`);
+  if (r.n > 1) out.push(`${r.n} traces in parallel are treated as thermally separate. Side by side they heat each other.`);
   for (const m of r.M.out) out.push(`${m} Modifier held at the chart end value.`);
   return out;
 }

@@ -39,17 +39,17 @@ export function ClaudeConnect() {
           {s.phase === 'asking' && <>
             <p class="claude-ask"><b>Claude wants to control this circuit.</b></p>
             {s.mismatch && <p class="claude-warn" role="alert" data-claude-mismatch>This request comes from a different network or country than this tab. Deny it unless you know it is you.</p>}
-            <p>The request comes from {s.from}. If you allow it, Claude can read and change the open circuit and your saved parts and symbols, and run simulations. Every change shows in the Activity panel as made by Claude, and you can undo it. You can disconnect at any time.</p>
+            <p>The request comes from {s.from}. If you allow it, Claude can read and change the open circuit and your saved parts and symbols, and run simulations. Every change shows in the Activity panel and can be undone.</p>
             <p class="muted">Press Deny if you did not start this in Claude.</p>
           </>}
           {s.phase === 'allowed' && <p>Allowed. Claude is finishing the connection.</p>}
           {s.phase === 'live' && <>
             <p><b>Claude is connected.</b> It has made {s.calls} tool call{s.calls === 1 ? '' : 's'}{s.last ? `, the last one ${s.last}` : ''}.</p>
-            <p class="muted">The connection ends when you press Disconnect, when you close or reload this tab, or after 30 minutes without a call.</p>
+            <p class="muted">The connection ends on Disconnect, when this tab closes or reloads, or after 30 minutes without a call.</p>
           </>}
           {(s.phase === 'off' || s.phase === 'connecting' || s.phase === 'waiting' || s.phase === 'ended') && <>
-            <p>Let Claude draw and simulate in this tab, with nothing to install. Anyone with Claude can do it: the Claude apps on the web or desktop, or Claude Code.</p>
-            <p class="claude-step"><b>1.</b> In Claude, add a custom connector (Customize, Connectors, Add custom connector) with this address.</p>
+            <p>Let Claude draw and simulate in this tab, with nothing to install. Works in the Claude apps and Claude Code.</p>
+            <p class="claude-step"><b>1.</b> In Claude, add a custom connector with this address: Customize &gt; Connectors &gt; Add custom connector.</p>
             <CopyRow label="Connector address" text={connectorUrl()} />
             <p class="muted">In Claude Code, run this once instead.</p>
             <CopyRow label="Claude Code command" text={claudeCodeCommand()} />

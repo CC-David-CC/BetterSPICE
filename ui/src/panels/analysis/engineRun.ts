@@ -82,7 +82,7 @@ export async function engineOp(src: BscDoc): Promise<AnalysisResult> {
     const errs = ld.filter(x => x.severity === 'error');
     if (errs.length) throw new AnalysisError(errs[0].message);
     const open = ld.find(x => x.code === 'E_MODEL' && /has no model/.test(x.message));
-    if (open) throw new AnalysisError(`${open.message} The WASM engine is not loaded (ui/src/engine/wasm/pkg missing or out of date), so this operating point would be wrong. Rebuild it with scripts/build-wasm.ps1.`);
+    if (open) throw new AnalysisError(`${open.message} The WASM engine is not loaded, so this operating point would be wrong. Rebuild it with scripts/build-wasm.ps1.`);
     f = eng.frame();
   }
   // the table lists everything (it is not a plot): the probes first, then every net voltage, then part currents
@@ -124,7 +124,7 @@ export function stepValues(text: string): { values: number[]; why: string | null
   const toks = text.split(/[,;\s]+/).filter(Boolean);
   const values = toks.map(t => parseValue(t));
   const bad = toks.filter((_, i) => !isFinite(values[i]));
-  if (bad.length) return { values, why: `"${bad[0]}" is not a value: use numbers with SI prefixes, such as 100, 4k7, 1u.` };
+  if (bad.length) return { values, why: `"${bad[0]}" is not a value. Use numbers like 100, 4k7, 1u.` };
   if (!toks.length) return { values, why: 'Give at least one value, for example 100, 220, 470.' };
   if (toks.length > STEP_MAX) return { values, why: `At most ${STEP_MAX} values at a time: this list has ${toks.length}.` };
   return { values, why: null };
@@ -140,9 +140,9 @@ export function stepPlan(src: BscDoc, p: Params): { id: string; key: string; val
   if (!part) throw new AnalysisError(`There is no part ${id} in this circuit.`);
   // a bypassed part is not simulated: every run would be the same circuit
   const by = bypassOf(part);
-  if (by) throw new AnalysisError(`${part.id} is bypassed (${by}), so stepping its values changes nothing. Put it back in the circuit first (Inspector, Simulation: In circuit), or step another part.`);
+  if (by) throw new AnalysisError(`${part.id} is bypassed, so stepping it changes nothing. Put it back with Inspector > Simulation: In circuit, or step another part.`);
   const numeric = Object.entries(part.p ?? {}).filter(([, v]) => typeof v === 'number').map(([k]) => k);
-  if (!key) throw new AnalysisError(`Add the value to step after the part id, for example ${part.id}.${numeric[0] ?? 'r'} (part.key).`);
+  if (!key) throw new AnalysisError(`Add the value after the part id: ${part.id}.${numeric[0] ?? 'r'}`);
   // a key the part does not have would run the same circuit every time: say so instead of plotting identical traces
   if (!(key in (part.p ?? {}))) throw new AnalysisError(`${part.id} has no value "${key}"${numeric.length ? `; its values: ${numeric.join(', ')}` : ''}. Set it in the inspector first, or step one of those.`);
   const { values, why } = stepValues(p.values || '');

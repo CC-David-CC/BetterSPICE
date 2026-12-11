@@ -189,7 +189,7 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
   const node = (
     <div class="fft-wrap" tabIndex={0} onKeyDown={onKey} aria-label="Spectrum">
       <div class="fft-bar" role="toolbar" aria-label="Spectrum settings">
-        <Sel label="Window" value={s.window} opts={WINDOWS} on={v => set({ window: v })} title="Window function (W). Flat top reads a level most exactly, Blackman-Harris leaks least, Hann is a good start, rectangular suits a whole number of cycles." />
+        <Sel label="Window" value={s.window} opts={WINDOWS} on={v => set({ window: v })} title="Window function (W). Hann: a good start. Flat top: exact levels. Blackman-Harris: least leakage. Rectangular: whole cycles." />
         <Sel label="Average" value={s.avg} opts={[{ id: 'off', label: 'Off' }, { id: 'linear', label: 'Linear' }, { id: 'exp', label: 'Exponential' }, { id: 'max', label: 'Max hold' }]} on={v => set({ avg: v as AvgMode })} title="Averaging in power (A). Max hold keeps the largest value in every bin." />
         {(s.avg === 'linear' || s.avg === 'exp') && <Sel label="Count" value={s.avgCount} opts={[2, 4, 8, 16, 32].map(c => ({ id: c, label: String(c) }))} on={v => set({ avgCount: Number(v) })} />}
         <Sel label="Unit" value={s.unit} opts={FFT_UNITS} on={v => set({ unit: v as FftUnit })} title="Level of each bin as an RMS value (U). dBV is relative to 1 V rms, dBm to 1 mW in the load." />
@@ -213,7 +213,7 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
       </div>
       <div class="fft-read" aria-label="Distortion figures and record">
         {s.readouts && <Readouts d={r.dist} r={r} s={s} />}
-        <span class="fft-info" title={`${info.label} window, ${r.sp.n.toLocaleString('en-US')} points over ${eng(r.span, 's', 4)}. Bin spacing 1/T. The resolution bandwidth is the window's noise bandwidth times the bin spacing.`}>
+        <span class="fft-info" title={`${info.label} window, ${r.sp.n.toLocaleString('en-US')} points over ${eng(r.span, 's', 4)}. Δf: bin spacing. RBW: resolution bandwidth.`}>
           {`${r.name}  ·  ${r.sp.n.toLocaleString('en-US')} pts  ·  ${eng(r.span, 's', 3)}  ·  fs ${eng(1 / r.sp.dt, 'Hz', 3)}  ·  Δf ${eng(df, 'Hz', 3)}  ·  RBW ${eng(rbw(r.sp), 'Hz', 3)}${avgText}`}
         </span>
       </div>

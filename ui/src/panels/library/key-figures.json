@@ -1,9 +1,9 @@
 {
   "about": "Key figures of a vendor model, per catalog kind. Read by ui/src/panels/library/keyfigures.ts (Inspector, model dialog, library hover) and by crates/bs-models/src/info.rs (bspice models info, the model_info tool): one table, two readers. A row takes its number from the first source that has it: m = stored bench result (model-status, `bspice models validate`), p = a model parameter (source `card` for a vendor model card passed through whole, `fit` for the fitted live-view model), calc = a named calculation on the bench results, ds = the maker's datasheet (datasheet-figures.json). `scale` is applied before the value is written (V/s shown as V/us). A datasheet figure is shown next to the model's own number when both exist.",
   "legend": {
-    "bench": "Measured on the vendor model by BetterSPICE's test circuits (bspice models validate), stored with the catalog.",
+    "bench": "Measured on the vendor model, stored with the catalog.",
     "measured": "Measured on the vendor model now, in the desktop app.",
-    "fit": "From the fitted live-view model, which is built from the bench results.",
+    "fit": "From the fitted live-view model.",
     "card": "A parameter of the vendor model card, as written.",
     "datasheet": "From the maker's datasheet."
   },

@@ -176,7 +176,7 @@ const AC_DEFS = (type: string): Def[] => (type === 'vpwl' ? [] : [['ac_mag', 'AC
 /** The open-circuit voltage of one cell against the state of charge (board.rs Battery `ocv`); empty: the chemistry's table */
 const OCV_CURVE: CurveSpec = {
   title: 'Open-circuit voltage against charge',
-  hint: 'Volts per cell at each state of charge (the discharge curve of the datasheet). Empty: the chemistry table above, as before.',
+  hint: 'Volts per cell at each state of charge. Empty: the chemistry table.',
   example: '0  3.0, 50  3.8, 100  4.2',
   x: { label: 'State of charge', unit: '%', scale: 100 },
   y: { label: 'Voltage per cell', unit: 'V' },

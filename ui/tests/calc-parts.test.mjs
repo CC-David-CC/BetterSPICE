@@ -326,7 +326,7 @@ test('crystal: ppm to hertz, pulling and critical transconductance', () => {
   // gm,crit = 4 ESR (2 pi f)^2 (C0 + CL)^2 for 16 MHz, 40 ohm, 3 pF, 18 pF
   near(xtal.gmCrit(40, 16e6, 3e-12, 18e-12), 4 * 40 * (2 * Math.PI * 16e6) ** 2 * (21e-12) ** 2, 1e-12);
   near(xtal.gmCrit(40, 16e6, 3e-12, 18e-12), 7.1e-4, 0.01);
-  assert.ok(d.solve(state(d, { cl: 3e-12, cstray: 5e-12 })).warnings.some(w => /no positive capacitor/.test(w)));
+  assert.ok(d.solve(state(d, { cl: 3e-12, cstray: 5e-12 })).warnings.some(w => /Stray capacitance is as large as the load/.test(w)));
   assert.equal(d.actions.some(a => a.id === 'place'), false);   // no placed circuit: the amplifier is the user's
 });
 test('crystal: apply writes the selected capacitors and the crystal CL', () => {

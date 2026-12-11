@@ -61,7 +61,7 @@ test('a plain browser can only carry out the sections of the short report, and s
   assert.deepEqual(o.choiceFor(all, false).sections, ['parts', 'tran', 'diagnostics']);
   assert.deepEqual(o.choiceFor({ sections: ['summary', 'tol', 'tran'], runMissing: true }, false), { sections: ['tran'], runMissing: false });
   assert.deepEqual(o.choiceFor({ sections: ['summary', 'tol'], runMissing: false }, false).sections, []);
-  assert.match(o.choiceSummary(all, [], false), /^3 of 3 sections\. .*browser.*desktop app/);
+  assert.match(o.choiceSummary(all, [], false), /^3 of 3 sections\. The other sections need the desktop app/);
   assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, [], false), 'Tick at least one section.');
   assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, []), '1 of 11 sections.');
 });

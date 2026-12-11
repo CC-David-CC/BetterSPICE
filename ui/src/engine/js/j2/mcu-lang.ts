@@ -129,7 +129,7 @@ function tokenize(line: string, ln: number): Tok[] {
         let tail = '';
         while (i < ch.length && (isAlpha(ch[i]) || ch[i] === 'Ω')) { tail += ch[i]; i++; }
         const us = unitScale(`${p === 'R' ? '' : p}${tail}`);
-        if (!us) err(ln, col, `${ch.slice(start, i).join('')} is not a number with a unit. Write e.g. 4k7, 10ms, 25kHz`);
+        if (!us) err(ln, col, `${ch.slice(start, i).join('')} is not a number with a unit. Write 4k7, 10ms or 25kHz`);
         const x = parseF64(text);
         if (x === null) err(ln, col, `${text} is not a number`);
         out.push({ t: { k: 'num', v: x! * us![0], u: us![1] }, col });
@@ -144,7 +144,7 @@ function tokenize(line: string, ln: number): Tok[] {
       const tail = ch.slice(i, e).join('');
       i = e;
       const us = unitScale(tail);
-      if (!us) err(ln, col, `${text}${tail} is not a number with a unit. Write e.g. 10ms, 100us, 25kHz, 3.3V, 4k7, 50%`);
+      if (!us) err(ln, col, `${text}${tail} is not a number with a unit. Write 10ms, 100us, 25kHz, 3.3V, 4k7 or 50%`);
       out.push({ t: { k: 'num', v: x! * us![0], u: us![1] }, col });
     } else if (isAlpha(c) || c === '_') {
       const start = i;
@@ -396,7 +396,7 @@ class Parser {
     const fn = funcOf(w);
     if (fn) {
       const [f, n] = fn;
-      if (!c.isOp('(')) err(ln, c.col(), `${w} needs its values in brackets, e.g. ${w}(${new Array(n).fill('x').join(', ')})`);
+      if (!c.isOp('(')) err(ln, c.col(), `${w} needs its values in brackets: ${w}(${new Array(n).fill('x').join(', ')})`);
       c.next();
       const args: Expr[] = [];
       for (;;) { args.push(this.expr(c)); if (c.isOp(',')) { c.next(); continue; } break; }
@@ -470,7 +470,7 @@ class Parser {
       c.endOfLine('the variable');
       return v;
     }
-    if (need) return err(c.ln, c.col(), `${what} needs into and a variable, e.g. ${what} into x`);
+    if (need) return err(c.ln, c.col(), `${what} needs into and a variable: ${what} into x`);
     c.endOfLine('the values');
     return null;
   }
@@ -521,7 +521,7 @@ class Parser {
       if (p.u === 'H') err(c.ln, col, `${what} takes a time like 10ms, not a frequency`);
       if (p.u !== 's' && p.v !== 0) { const s = tkText(p); err(c.ln, col, `${what} ${s} needs a unit: write ${what} ${s}ms or ${what} ${s}s`); }
     }
-    if (c.done()) err(c.ln, col, `${what} needs a time, e.g. ${what} 10ms`);
+    if (c.done()) err(c.ln, col, `${what} needs a time: ${what} 10ms`);
     return this.expr(c);
   }
   stmt(seg: Thread, top: boolean, toks: Tok[], ln: number, afterLoop: { l: number | null }): Term | null {
@@ -581,7 +581,7 @@ class Parser {
           else if (ev === 'falls') trig = { k: 'fall', pin: p };
           else if (ev === 'changes') trig = { k: 'change', pin: p };
           else return err(ln, ec, `a pin event is rises, falls or changes: when ${n} falls`);
-        } else return err(ln, nc, `${n} is not declared. Declare it first (pin ${n} in)`);
+        } else return err(ln, nc, `${n} is not declared. Declare it first: pin ${n} in`);
         const t: Thread = { trig, code: [], lines: [] };
         this.block(t, 'when', ln);
         Parser.emit(t, { k: 'end' }, ln);
@@ -649,7 +649,7 @@ class Parser {
         const bc = c.col();
         const n = c.word(`a bus name after ${w}`);
         const b = this.bus(n);
-        if (b === null) return err(ln, bc, `${n} is not a bus. Declare it, e.g. bus ${n} uart TX RX 9600`);
+        if (b === null) return err(ln, bc, `${n} is not a bus. Declare it: bus ${n} uart TX RX 9600`);
         const kind = this.prog.buses[b].kind;
         if (w === 'send') {
           const it = this.items(c);
@@ -758,7 +758,7 @@ function compilePlain(code: string): Program {
     const v = p.prog.vars[k];
     const [l, c] = p.firstRead[k] ?? [1, 1];
     const cands = [...p.prog.pins.map(x => x.name), ...p.prog.vars.filter((_, i) => p.assigned[i])];
-    err(l, c, `${v} has no value: set it first (e.g. ${v} = 0) or declare it as a pin (pin ${v} in).${didYouMean(v, cands)}`);
+    err(l, c, `${v} has no value. Set it first, ${v} = 0, or declare it as a pin: pin ${v} in.${didYouMean(v, cands)}`);
   }
   return p.prog;
 }

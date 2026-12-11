@@ -75,7 +75,7 @@ export const CATEGORIES: Category[] = [
       { label: 'SR latch', sym: 'srlatch', type: 'srlatch' },
     ] },
   { id: 'digital', label: 'Digital control', sym: 'ctrl', summary: 'code drives the circuit', modelCats: ['controller', 'ctrl', 'pwm'],
-    note: 'The Controller runs your Rhai code every 1/fs: it samples analog inputs and drives PWM, digital and DAC outputs. The other blocks are ready-made pieces of a digital loop.',
+    note: 'The Controller runs your Rhai code every 1/fs. The other blocks are ready-made loop pieces.',
     variants: [
       { label: 'Controller (code)', sym: 'ctrl', type: 'ctrl' }, { label: 'PWM generator', sym: 'pwmgen', type: 'pwmgen' }, { label: 'PID', sym: 'ic', type: 'pid' },
       { label: 'ADC', sym: 'ic', type: 'adc' }, { label: 'DAC', sym: 'ic', type: 'dac' }, { label: 'Sample and hold', sym: 'ic', type: 'sh' },

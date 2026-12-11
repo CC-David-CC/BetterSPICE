@@ -41,7 +41,7 @@ function Chain({ r }: { r: any }) {
   return (
     <>
       <Table head={['Stage', 'G', 'NF', 'IIP3', 'ΣG', 'ΣNF', 'ΣIIP3', 'Noise', 'IM3']} left={[0]} rows={rows} />
-      <Note>Noise floor in {eng(r.a.nz.bw, 'Hz')}: {fdb(c.N0 + c.NF, 'dBm')} at the input. SFDR {fdb(c.sfdr, 'dB')}. SNR at {fdb(r.a.pin, 'dBm', 0)}: {fdb(r.snrOut, 'dB')}. IIP3 in dBm. Noise and IM3 columns: each stage's share of the added noise and of the third-order products. NF by Friis, intercepts by 1/IIP3 = Σ G<sub>before</sub>/IIP3<sub>k</sub> (coherent, worst case).</Note>
+      <Note>Noise floor in {eng(r.a.nz.bw, 'Hz')}: {fdb(c.N0 + c.NF, 'dBm')} at the input. SFDR {fdb(c.sfdr, 'dB')}. SNR at {fdb(r.a.pin, 'dBm', 0)}: {fdb(r.snrOut, 'dB')}. IIP3 in dBm. Noise and IM3 columns: each stage's share. NF by Friis, intercepts by 1/IIP3 = Σ G<sub>before</sub>/IIP3<sub>k</sub> (coherent, worst case).</Note>
     </>
   );
 }
@@ -128,7 +128,7 @@ export default function View({ a, set, full, Head, place }: AdvViewProps) {
   const gCh = <Group key="ch" title="Gain chain" badge={`${fdb(r.ch.NF, 'dB', 1)} NF`}>
     <F2><Num label="Input signal" value={a.pin} unit="dBm" onChange={x => set({ pin: x })} /></F2>
     {a.chain.map((s: any, i: number) => <div key={i} class="adv-parts-oth"><Check label={s.n || `Stage ${i + 1}`} on={!!s.on} onChange={on => setSt(i, { on: on ? 1 : 0 })} /><Text label="Stage" value={s.n} placeholder="add a stage" onChange={n => setSt(i, { n })} />
-      <F3><Num label="G dB" value={s.g} onChange={x => setSt(i, { g: x })} /><Num label="NF dB" value={s.nf} onChange={x => setSt(i, { nf: x })} /><Num label="OIP3 dBm" value={s.oip3 ?? NaN} onChange={x => setSt(i, { oip3: x })} title="Empty: no limit (passive parts)" /></F3>
+      <F3><Num label="G dB" value={s.g} onChange={x => setSt(i, { g: x })} /><Num label="NF dB" value={s.nf} onChange={x => setSt(i, { nf: x })} /><Num label="OIP3 dBm" value={s.oip3 ?? NaN} onChange={x => setSt(i, { oip3: x })} title="Empty: no limit." /></F3>
       {s.oip3 != null && <Btn small onClick={() => setSt(i, { oip3: null })}>OIP3 no limit</Btn>}</div>)}
     <Note>Passive parts: NF = loss, OIP3 no limit.</Note>
   </Group>;
@@ -143,7 +143,7 @@ export default function View({ a, set, full, Head, place }: AdvViewProps) {
   const W = (k: string) => <Warn items={r.by[k].map((w: any) => w.t)} />;
   const run = async (label: string, ops: Parameters<AdvViewProps['place']>[1], open: Parameters<AdvViewProps['place']>[2]) => { if (busy) return; setBusy(true); try { await place(label, ops, open); } finally { setBusy(false); } };
   const verify = <>
-    <VerifyTable rows={dbVerify(r)} full={full} extra={<Note>Placed chain: one {eng(a.z0, 'Ω')} gain block per stage, a controlled source of twice its voltage gain with {eng(a.z0, 'Ω')} in and out, so the transducer gain of the chain is the sum of the stage gains. The Noise chain puts a matched resistive pad of loss F in front of a noiseless gain block per stage (a pad alone has NF = F), and the noise figure is the noise of the source and pad resistors over the share of the source. The block resistors and the termination are left out of that sum (noiseless termination). The simulator runs at 27 °C (300.15 K), 0.15 dB above the 290 K of the NF definition in absolute floor, which cancels in the ratio.</Note>} />
+    <VerifyTable rows={dbVerify(r)} full={full} extra={<Note>Placed chain: one {eng(a.z0, 'Ω')} gain block per stage, a controlled source of twice its voltage gain with {eng(a.z0, 'Ω')} in and out, so the chain gain is the sum of the stage gains. The Noise chain puts a matched pad of loss F in front of a noiseless gain block per stage. The simulator runs at 27 °C, 0.15 dB above the 290 K of the NF definition.</Note>} />
     <Acts>
       <Btn pri disabled={busy} onClick={() => run('Place noise chain', c => noiseChainOps(r, c.placeAt), { view: 'split', analysis: { kind: 'noise', args: { out: 'OUT', source: 'V1', fStart: 1e5, fStop: 1e7, ppd: 10 } } })}>Place chain, run Noise</Btn>
       <Btn disabled={busy} onClick={() => run('Place chain', c => chainOps(r, c.placeAt), chainOpen(r))}>Place chain, run AC</Btn>

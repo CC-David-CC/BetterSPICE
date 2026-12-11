@@ -118,7 +118,7 @@ test('the inspector hint names the class and stays away from vendor models', () 
   assert.match(h({ type: 'nmos', variant: 'gan', p: { vdmos: 1 } }), /100 V, 16 A GaN/);
   assert.match(h({ type: 'nmos', variant: 'sic', p: { vdmos: 1 } }), /650 V, 37 A SiC/);
   assert.match(h({ type: 'pmos', variant: 'enh', p: { cgs: 5e-11 } }), /small-signal/);
-  assert.match(h({ type: 'igbt', p: { cgs: 9e-10 } }), /600 V, 20 A part.*LG, LE, LC/);
+  assert.match(h({ type: 'igbt', p: { cgs: 9e-10 } }), /600 V, 20 A part\. For package inductance/);
   assert.match(h({ type: 'nmos', variant: 'enh', p: { vto: 2 } }), /^No gate capacitance set/);
   assert.equal(h({ type: 'nmos', variant: 'power', p: { model: 'IRF540N', vto: 3 } }), null);
   assert.equal(h({ type: 'npn', p: {} }), null);
