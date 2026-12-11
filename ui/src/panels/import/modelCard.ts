@@ -89,3 +89,33 @@ export function withPinRoles(part: any, roles: string[]): any {
   pins.forEach((p, i) => { if (roles[i]) { p.function = roles[i].toLowerCase(); p.name = roles[i].toUpperCase(); } });
   return out;
 }
+
+/** Datasheet values the card offers per part type: [label, electrical key, slot, unit] (Add missing values). */
+export const DS_FIELDS: Record<string, [string, string, 'min' | 'typ' | 'max', string][]> = {
+  npn: [['Vceo', 'vceo', 'max', 'V'], ['Ic max', 'ic_max', 'max', 'A'], ['Ptot', 'pd_max', 'max', 'W'], ['Vce(sat)', 'vce_sat', 'max', 'V'], ['hFE min', 'hfe', 'min', ''], ['Tj max', 'tj_max', 'max', '°C']],
+  nmos: [['Vds max', 'vds_max', 'max', 'V'], ['Id max', 'id_max', 'max', 'A'], ['Rds(on) max', 'rds_on', 'max', 'Ω'], ['Qg', 'qg', 'typ', 'C'], ['Ptot', 'pd_max', 'max', 'W'], ['Tj max', 'tj_max', 'max', '°C']],
+};
+DS_FIELDS.pnp = DS_FIELDS.npn; DS_FIELDS.pmos = DS_FIELDS.nmos;
+
+/** a datasheet value as typed: "800m", "0.8", "45 V", "2.5 nC" -> number (null when it is not one) */
+export function parseValue(text: string): number | null {
+  const m = /^\s*([-+]?\d*\.?\d+(?:e[-+]?\d+)?)\s*([GMkmuµnpf]?)/i.exec(text);
+  if (!m) return null;
+  const mult: Record<string, number> = { G: 1e9, M: 1e6, k: 1e3, K: 1e3, m: 1e-3, u: 1e-6, µ: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15, '': 1 };
+  const v = parseFloat(m[1]) * (mult[m[2]] ?? 1);
+  return isFinite(v) ? v : null;
+}
+
+/** the part with the datasheet values typed on the card (empty fields are left out). */
+export function withDatasheet(part: any, device: string, typed: Record<string, string>): any {
+  const out = JSON.parse(JSON.stringify(part));
+  for (const [label, key, slot, unit] of DS_FIELDS[device] ?? []) {
+    const t = typed[key];
+    if (t === undefined || !t.trim()) continue;
+    const v = parseValue(t);
+    if (v === null) continue;
+    out.electrical = out.electrical ?? {};
+    out.electrical[key] = { ...(out.electrical[key] ?? {}), [slot]: v, ...(unit && unit !== '°C' ? { unit } : unit ? { unit: 'C' } : {}), source: { table: 'datasheet', row: label } };
+  }
+  return out;
+}

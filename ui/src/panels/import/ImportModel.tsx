@@ -3,7 +3,7 @@
 import { Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import { closeDialog, showToast, logActivity } from '@/state/ui';
-import { pending, toCard, saveModelImport, useForPart, type Card, type Diag } from './modelImport';
+import { pending, toCard, saveModelImport, useForPart, DS_FIELDS, eng, type Card, type Diag } from './modelImport';
 
 /** the symbol for the part type, with the pins named (BJT or MOSFET; other types show no picture) */
 function Symbol({ c }: { c: Card }) {
@@ -52,6 +52,8 @@ export function ImportModel() {
   const [err, setErr] = useState<Diag[] | null>(null);
   const [editPins, setEditPins] = useState(false);
   const [roles, setRoles] = useState<string[] | null>(null);
+  const [dsOpen, setDsOpen] = useState(false);
+  const [typed, setTyped] = useState<Record<string, string>>({});
   const backdrop = (body: preact.ComponentChildren) => <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>{body}</div>;
   if (!p) return null;
   const from = p.pile.find(f => f.name.toLowerCase().endsWith('.zip'))?.name ?? p.pile[0]?.name ?? '';
@@ -61,11 +63,17 @@ export function ImportModel() {
   const names = (p.outcome.summary?.pins ?? []).map((x: any) => String(x.name).toUpperCase()) as string[];
   const shown = roles ?? names;
   if (roles) c.rows[0] = ['Pins', roles.join('  '), 'set by you'];
+  const elec = p.outcome.part?.electrical ?? {};
+  const ds = (DS_FIELDS[c.device] ?? []).map(([label, key, slot, unit]) => {
+    const v = elec[key]?.[slot];
+    return { label, key, unit, from: typeof v === 'number' ? eng(v, unit === '°C' ? '' : unit) + (unit === '°C' ? ' °C' : '') : '' };
+  });
+  const filled = ds.filter(f => f.from || (typed[f.key] ?? '').trim()).length;
   const twice = shown.find((n, i) => shown.indexOf(n) !== i);
   if (twice) c.notes = [{ lvl: 'warn', text: `${twice} is set on two nodes. Give each pin one node.` }, ...c.notes];
   const add = async (place: boolean, to: string | null = null) => {
     setSaving(true); setErr(null);
-    const r = await saveModelImport(roles);
+    const r = await saveModelImport(roles, typed);
     setSaving(false);
     if (!r.ok) { setErr(r.diags); return; }
     const what = to ? await useForPart(r.id, to) : place ? `${r.name} added; click to place it` : `${r.name} added to My parts`;
@@ -92,6 +100,12 @@ export function ImportModel() {
             </div>}
           </div>
         </div>
+        {ds.length > 0 && <div class="mi-ds">
+          <div class="mi-ds-h"><span>Datasheet values: {filled} of {ds.length} filled{ds.some(f => f.from) ? ' from the file' : ''}</span>
+            <button class="mi-ed" onClick={() => setDsOpen(!dsOpen)}>{dsOpen ? 'Hide' : 'Add missing values'}</button></div>
+          {dsOpen && <div class="mi-ds-g">{ds.map(f => <label key={f.key}><span>{f.label}</span><input class={f.from ? 'from' : ''} value={typed[f.key] ?? f.from} placeholder={f.unit ? 'value in ' + f.unit : 'value'}
+            onInput={e => setTyped({ ...typed, [f.key]: (e.currentTarget as HTMLInputElement).value })} /></label>)}</div>}
+        </div>}
         {(err ?? c.notes).length > 0 && <ul class="mi-notes">{(err ? err.map(d => ({ lvl: 'bad', text: d.message })) : c.notes).map((n, i) => <li key={i} class={n.lvl}>{n.text}</li>)}</ul>}
       </div>
       <div class="dlg-f">

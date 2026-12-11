@@ -56,3 +56,17 @@ test('pins set by hand on the card change the saved part, not the backend answer
   assert.deepEqual(out.package.pins.map(p => [p.number, p.function, p.name]), [['1', 'g', 'G'], ['2', 'd', 'D'], ['3', 's', 'S']]);
   assert.equal(part.package.pins[0].function, 'd');
 });
+
+test('datasheet values typed on the card go into the part; the file values stay', () => {
+  assert.equal(m.parseValue('800m'), 0.8);
+  assert.equal(m.parseValue('2.5 n'), 2.5e-9);
+  assert.equal(m.parseValue('abc'), null);
+  const part = { electrical: { vceo: { max: 45, unit: 'V' } } };
+  const out = m.withDatasheet(part, 'npn', { pd_max: '625m', hfe: '250', vce_sat: '' });
+  assert.equal(out.electrical.vceo.max, 45);
+  assert.equal(out.electrical.pd_max.max, 0.625);
+  assert.equal(out.electrical.pd_max.unit, 'W');
+  assert.equal(out.electrical.hfe.min, 250);
+  assert.equal(out.electrical.vce_sat, undefined);
+  assert.equal(part.electrical.pd_max, undefined);
+});
