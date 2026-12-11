@@ -1,0 +1,7 @@
+/* The Transfer function tab (TfView.tsx): three cards of big numbers over the table of every value. */
+.tfv { display: flex; flex-direction: column; gap: 12px; padding: 10px 12px; overflow: auto; }
+.tfv .hb3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.tfv .bigv { font-size: 34px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tfv .bigv small { font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 6px; }
+.tfv .dimn { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.tfv .tol-tab td.l, .tfv .tol-tab th.l { text-align: left; }
