@@ -20,9 +20,9 @@ import type { BscDoc } from '@/engine/types';
 import './autostep.css';
 import { predictorOn, predictorNote, predictorDetail } from '@/state/predictor';
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz', 'loop', 'tf'];
 /** The analyses that have no built-in JavaScript path (the JS fallback engine runs the live view and the operating point only). */
-const NEEDS_WASM: Partial<Record<AnalysisKind, string>> = { ac: 'The AC analysis', dc: 'The DC sweep', tol: 'The tolerance analysis', noise: 'The noise analysis', pz: 'The pole-zero analysis', loop: 'The loop-gain analysis' };
+const NEEDS_WASM: Partial<Record<AnalysisKind, string>> = { ac: 'The AC analysis', dc: 'The DC sweep', tol: 'The tolerance analysis', noise: 'The noise analysis', pz: 'The pole-zero analysis', tf: 'The transfer function', loop: 'The loop-gain analysis' };
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
 
 /** What the circuit offers for each kind of pick field (the run uses the same flat document). */

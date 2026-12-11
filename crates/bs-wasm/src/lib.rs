@@ -596,6 +596,12 @@ mod imp {
         let r = e::pz::pz(&c, output, source, &o).map_err(|d| throw(&d))?;
         Ok(to_js(&r))
     }
+    pub fn tf(json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
+        let c = load(json)?;
+        let o = e::analysis::SimOptions::for_circuit(&c);
+        let r = e::tf::tf(&c, output, source, &o).map_err(|d| throw(&d))?;
+        Ok(to_js(&r))
+    }
     /// The period-locked Fourier harmonics of a sampled waveform: `bs_engine::fourier::four`, the engine's one Fourier
     /// core, so the app's THD tab and the report compute the same numbers. Each option that is `None` keeps its
     /// ngspice-47 default (harmonics 9, grid 200, periods 1, no settling guard).
@@ -840,6 +846,9 @@ mod imp {
     pub fn pz(_j: &str, _o: &str, _s: &str) -> Result<JsValue, JsValue> {
         Err(missing())
     }
+    pub fn tf(_j: &str, _o: &str, _s: &str) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
     pub fn fourier(_t: &[f64], _y: &[f64], _f0: f64, _h: Option<u32>, _g: Option<u32>, _p: Option<u32>, _s: Option<f64>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
@@ -939,6 +948,13 @@ pub fn loopgain(bsc_json: &str, at: &str, f_start: f64, f_stop: f64, pts_per_dec
 #[wasm_bindgen]
 pub fn pz(bsc_json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
     imp::pz(bsc_json, output, source)
+}
+
+/// DC transfer function (bs_engine::tf::TfResult) from `source` to `output` at the operating point: gain, input and
+/// output resistance (input null when the source drives an insulated input). Throws EngineError.
+#[wasm_bindgen]
+pub fn tf(bsc_json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
+    imp::tf(bsc_json, output, source)
 }
 
 /// Period-locked Fourier harmonics of samples `t`/`y` at `f0` (bs_engine::fourier::four, the engine's one Fourier core,

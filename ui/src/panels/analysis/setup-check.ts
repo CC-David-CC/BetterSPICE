@@ -43,7 +43,7 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
     if (!(v('fStop') > v('fStart'))) out.fStop = 'Must be above the start frequency.';
     if (!(v('ppd') >= 1)) out.ppd = 'A whole number of 1 or more, such as 20.';
-  } else if (kind === 'noise' || kind === 'pz') {
+  } else if (kind === 'noise' || kind === 'pz' || kind === 'tf') {
     if (!(p.out ?? '').trim()) out.out = 'Name the output net, for example OUT.';
     if (!(p.source ?? '').trim()) out.source = SOURCE_MISSING;
     if (kind === 'noise') {
@@ -59,6 +59,7 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
 const SOURCE_ORDER: Partial<Record<AnalysisKind, string[]>> = {
   ac: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
   noise: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
+  tf: ['vdc', 'battery', 'vsin', 'vfunc', 'vsquare', 'vpulse', 'idc', 'isin', 'ifunc'],
   pz: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
   dc: ['vdc', 'idc', 'vsin', 'vfunc', 'vsquare', 'vpulse'],
 };

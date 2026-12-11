@@ -11,7 +11,7 @@ export interface Field {
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
-  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain',
+  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain', tf: 'Transfer function',
 };
 /** Label inside a sentence ("Run AC sweep", "Ran transient"): acronyms keep their case. */
 export function kindInText(k: AnalysisKind): string {
@@ -28,6 +28,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   fft: 'Turns a transient result into a spectrum, showing which frequencies are present and how strong they are.',
   tol: 'Repeats an analysis with every toleranced part value drawn at random (Monte Carlo) or set to its extremes (worst case). Shows all runs at once, how a measurement spreads and how many runs meet its limits.',
   noise: 'Finds the electrical noise at an output over frequency: thermal noise of resistors, shot and flicker noise of diodes and transistors. Shows the noise density, what each part adds, the noise referred to the input and the total over a band.',
+  tf: 'The DC gain from an input source to an output node at the operating point, with the resistance the source sees and the output resistance.',
   pz: 'Finds the poles and zeros of the transfer function from an input source to an output node at the operating point: their frequency, damping and Q, on the s-plane and in a table.',
   loop: 'Finds the loop gain of a feedback loop (an op-amp circuit, a regulator) and how stable it is: the crossover frequency, the phase margin and the gain margin. The loop is opened at one point you mark, with no change to the circuit: two small signals are injected there and combined (double injection), which is exact even where the parts load each other.',
 };
@@ -86,6 +87,10 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '10', help: 'Lowest frequency in the sweep. The loop gain here is shown as the low-frequency gain.' },
     { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '10Meg', help: 'Highest frequency in the sweep. It should lie well above the crossover.' },
     { key: 'ppd', label: 'Points per decade', def: '20', help: 'How many frequencies are plotted per factor of ten. The crossover and margins are solved exactly between points.' },
+  ],
+  tf: [
+    { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The output, e.g. OUT, or V(OUT,REF) for a difference.' },
+    { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'A voltage source gives a voltage gain, a current source a transresistance.' },
   ],
   pz: [
     { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The output of the transfer function, e.g. OUT, or V(OUT,REF) for a difference.' },

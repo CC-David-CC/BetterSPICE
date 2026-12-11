@@ -296,7 +296,7 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   if (kind === 'tran' && n(params.stop, 0.2) > 0 && n(params.start, 0) >= n(params.stop, 0.2)) throw new Error('"Start saving at" must be earlier than the stop time, or nothing is kept. Fix it in the setup (F6).');
   const probes = plotted(d, extra);
   if (kind === 'tol') return engineTolerance(d, params, tran, extra, probes, opts.tol);
-  if (kind === 'noise' || kind === 'pz') return noisePz(kind, params, d);
+  if (kind === 'noise' || kind === 'pz' || kind === 'tf') return noisePz(kind, params, d);
   if (kind === 'loop') return loopGain(params, d);
   // the native engine keeps every net and current at every step (packed.rs sends the columns as they are, gigabytes
   // too). Only when the user chose Keep less before a big run does the WASM pool run it, with the probes at every step
@@ -347,7 +347,7 @@ async function loopGain(params: Params, d: Doc): Promise<AnalysisResult> {
 
 /** Noise / pole-zero: the desktop app's native engine (ngspice for a circuit with vendor models, whose noise sources
  *  live in the vendor subcircuits), else bs-engine in the WASM pool. Errors carry the engine's message and fix. */
-async function noisePz(kind: 'noise' | 'pz', params: Params, d: Doc): Promise<AnalysisResult> {
+async function noisePz(kind: 'noise' | 'pz' | 'tf', params: Params, d: Doc): Promise<AnalysisResult> {
   const desk = D.isDesktop();
   if (!desk && !wasmAvailable()) throw new Error('The noise and pole-zero analyses need the WASM engine (ui/src/engine/wasm/pkg). Rebuild it with scripts/build-wasm.ps1.');
   const json = JSON.stringify(d);

@@ -41,7 +41,7 @@ export const csvLast = signal<{ path: string; rows: number; ms: number } | null>
 export const analysisKind = signal<AnalysisKind>('tran');
 export const analysisParams = signal<Record<AnalysisKind, Params>>({
   tran: defaults('tran'), ac: defaults('ac'), dc: defaults('dc'), op: defaults('op'), step: defaults('step'), fft: defaults('fft'), tol: defaults('tol'),
-  noise: defaults('noise'), pz: defaults('pz'), loop: defaults('loop'),
+  noise: defaults('noise'), pz: defaults('pz'), loop: defaults('loop'), tf: defaults('tf'),
 });
 /** The result the selected analysis tab shows: that tab's own last result (each tab keeps its own, see below). */
 export const analysisResult = signal<AnalysisResult | null>(null);
@@ -73,7 +73,7 @@ function setupWords(kind: AnalysisKind, p: Params): string {
   if (kind === 'tol') return `${p.mode === 'worst' ? 'worst case' : `${p.runs} runs, seed ${p.seed}`} of ${KIND_LABEL[(p.base as AnalysisKind) in KIND_LABEL ? (p.base as AnalysisKind) : 'tran'].toLowerCase()}`;
   if (kind === 'fft') return p.signal || 'first probe';
   if (kind === 'noise') return `${p.out} · ${p.source} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
-  if (kind === 'pz') return `${p.out} / ${p.source}`;
+  if (kind === 'pz' || kind === 'tf') return `${p.out} / ${p.source}`;
   if (kind === 'loop') return `at ${p.at} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   return '';
 }
@@ -114,7 +114,7 @@ export function setParam(kind: AnalysisKind, key: string, value: string) {
 }
 
 /** Where each analysis setup is saved in the circuit file (doc.sim.<key>), so it opens with the circuit. */
-const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol', noise: 'noise', pz: 'pz', loop: 'loopgain' };
+const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol', noise: 'noise', pz: 'pz', loop: 'loopgain', tf: 'tf' };
 /** Setup fields saved as numbers (the engines read sim.simulate.stop / sim.ac.fStart ... as numbers). */
 const NUMERIC = new Set(['stop', 'start', 'maxStep', 'fStart', 'fStop', 'ppd', 'step', 'points', 'from', 'runs', 'seed']);
 let ownWrite = false;
@@ -177,7 +177,7 @@ export interface RunStatus { startedAt: number; elapsedMs: number; percent: numb
   /** what the line says for an analysis whose engine reports no progress (AC sweep, noise, ...): runStep.ts */ noCount?: string }
 /** The analyses the built-in engine runs without a progress count: the run line names them (an indeterminate bar) instead
  *  of saying "Preparing the circuit" for the whole run (HX2-3). */
-const NO_COUNT: Partial<Record<AnalysisKind, string>> = { ac: 'Running the AC sweep', op: 'Finding the operating point', noise: 'Running the noise analysis', pz: 'Finding the poles and zeros', loop: 'Running the loop-gain analysis' };
+const NO_COUNT: Partial<Record<AnalysisKind, string>> = { ac: 'Running the AC sweep', op: 'Finding the operating point', noise: 'Running the noise analysis', pz: 'Finding the poles and zeros', tf: 'Finding the transfer function', loop: 'Running the loop-gain analysis' };
 export const runStatus = signal<RunStatus | null>(null);
 
 /** A transient that is going to take long, with the faster choice and what it costs. Shown without stopping the run; nothing changes
@@ -813,6 +813,7 @@ function docDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; 
   // noise and pole-zero: the AC sweep's source, the AC output or a net named OUT / VOUT (noisePz.ts noiseDefaults)
   p.noise = noiseDefaults('noise', d as any, p.ac);
   p.pz = noiseDefaults('pz', d as any, p.ac);
+  p.tf = noiseDefaults('tf', d as any, p.ac);
   // loop gain: a 0 V source named like an injection point (VINJ, VLOOP), else the user marks the break
   p.loop = loopDefaults(d as any);
   p.fft = { ...defaults('fft') };
