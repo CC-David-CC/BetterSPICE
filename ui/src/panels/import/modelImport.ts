@@ -13,10 +13,10 @@ import { MODEL_ACCEPT } from './modelCard';
 export interface Pending { files: File[] | null; pile: PileEntry[]; outcome: Outcome | null; refused: Diag[] | null; to: string | null; busy: boolean }
 export const pending = signal<Pending | null>(null);
 
-async function invokeModel(files: File[], save: boolean): Promise<Outcome> {
+async function invokeModel(files: File[]): Promise<Outcome> {
   const { invoke } = await import('@tauri-apps/api/core');
   const payload = await Promise.all(files.map(async f => ({ name: f.name, bytes: Array.from(new Uint8Array(await f.arrayBuffer())) })));
-  return invoke<Outcome>('import_model', { files: payload, save });
+  return invoke<Outcome>('import_model', { files: payload });
 }
 
 const asDiags = (e: unknown): Diag[] => Array.isArray(e) ? e as Diag[] : [{ severity: 'Error', code: 'E_IMPORT_MODEL_NONE', message: e instanceof Error ? e.message : String(e) }];
@@ -29,20 +29,21 @@ export async function openModelImport(files: File[], to: string | null = null) {
   pending.value = { files, pile, outcome: null, refused: null, to, busy: true };
   openDialog('modelimport');
   try {
-    const outcome = await invokeModel(files, false);
+    const outcome = await invokeModel(files);
     pending.value = { ...pending.peek()!, outcome, busy: false };
   } catch (e) {
     pending.value = { ...pending.peek()!, refused: asDiags(e), busy: false };
   }
 }
 
-/** Write the part to the user library (the same pile, now with save). */
-export async function saveModelImport(): Promise<{ ok: true; name: string } | { ok: false; diags: Diag[] }> {
-  const p = pending.peek();
-  if (!p?.files) return { ok: false, diags: [{ severity: 'Error', code: 'E_IMPORT_MODEL_NONE', message: 'No model files are open.' }] };
+/** Write the read part to My parts through the app's own user library (the list updates at once). Returns its item id. */
+export async function saveModelImport(): Promise<{ ok: true; name: string; id: string } | { ok: false; diags: Diag[] }> {
+  const o = pending.peek()?.outcome;
+  if (!o?.part) return { ok: false, diags: [{ severity: 'Error', code: 'E_IMPORT_MODEL_NONE', message: 'No model is open.' }] };
   try {
-    const o = await invokeModel(p.files, true);
-    return { ok: true, name: o.summary?.mpn ?? 'Part' };
+    const { saveUserPart } = await import('@/editor/userlib');
+    const it = await saveUserPart(o.part);
+    return { ok: true, name: it.name, id: it.id };
   } catch (e) { return { ok: false, diags: asDiags(e) }; }
 }
 

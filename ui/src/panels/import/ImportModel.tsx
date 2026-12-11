@@ -56,13 +56,14 @@ export function ImportModel() {
   if (p.busy) return backdrop(<div class="dlg mimp" role="dialog" aria-label="Reading the model"><div class="dlg-h"><h2>Reading the model…</h2><span class="pill">From <b>{from}</b></span></div><div class="mi-b" /></div>);
   if (p.refused || !p.outcome) return backdrop(<Refused diags={p.refused ?? []} from={from} />);
   const c = toCard(p.outcome, p.pile);
-  const add = async () => {
+  const add = async (place: boolean) => {
     setSaving(true); setErr(null);
     const r = await saveModelImport();
     setSaving(false);
     if (!r.ok) { setErr(r.diags); return; }
-    const what = `${r.name} added to My parts`;
+    const what = place ? `${r.name} added; click to place it` : `${r.name} added to My parts`;
     showToast(what, 3000, { kind: 'ok' }); logActivity('user', what); closeDialog();
+    if (place) { const { placeUserPart } = await import('@/editor/userlib'); placeUserPart(r.id); }
   };
   return backdrop(
     <div class="dlg mimp" role="dialog" aria-label="Model found">
@@ -86,7 +87,8 @@ export function ImportModel() {
       <div class="dlg-f">
         <span>Saved in My parts, under {c.shelf}.</span><span class="grow" />
         <button class="btn2" onClick={closeDialog}>Cancel</button>
-        <button class="btn2 pri" disabled={saving} onClick={add}>{saving ? 'Adding…' : 'Add to My parts'}</button>
+        <button class="btn2 pri" disabled={saving} onClick={() => add(false)}>{saving ? 'Adding…' : 'Add to My parts'}</button>
+        {!p.to && <button class="btn2" disabled={saving} onClick={() => add(true)}>Add and place</button>}
       </div>
     </div>
   );
