@@ -13,6 +13,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Esc` | Close dialog / menu, take over from the AI | dialog |  |
 | `.` | Step one timestep | editor | Simulate |
 | `A` | AC (sine) source | editor | Place |
+| `Alt+Wheel on a part` | Step its value through standard values (E12, E24, E96) | editor |  |
 | `B` | Power block | editor | Place |
 | `Backspace` | Delete | editor | Edit |
 | `C` | Capacitor | editor | Place |
@@ -181,3 +182,4 @@ The viewer (share links on bspicesim.com/view/, Interactive HTML files, the webs
 | `.` | Step one timestep |
 
 Touch: two fingers move and zoom the circuit, and a tap is a click. In a web page (`?embed`) one finger scrolls the page; in its own tab one finger on a part, pin or wire is the mouse, and with the Wire tool on every finger draws.
+

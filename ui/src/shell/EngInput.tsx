@@ -1,6 +1,6 @@
 // Text input for engineering values: shows "200 ms" when idle, accepts "200m", "0.2", "1u", "4k7", "1meg" while editing.
 // Keys: Enter applies, Esc cancels (the old value stays), Tab applies and moves on; Up / Down step the value (Shift
-// finer, Ctrl a decade; PageUp / PageDown the next preset or a decade), as does Alt + wheel over the field. A step is
+// finer, Ctrl a decade; PageUp / PageDown the next preset or a decade); the wheel over the field steps it (shell/wheelStep.ts: Wheel 1-2-5, Shift fine, Alt x10). A step is
 // one in the second significant digit of the decade the value moves into (4.7k -> 4.8k, 1.0 -> 0.99; Shift: the
 // third), or the field's own linear `step`.
 import { wheelDir, wheelMode, wheelValue, type WheelMode } from './wheelStep';
@@ -26,7 +26,7 @@ interface Props {
    *  entry, ∞ / inf or "auto" calls onUnset */
   unset?: string;
   onUnset?: () => void;
-  /** Up / Down (and Alt + wheel): the next value for the keys held, in place of the default step (the Inspector's nudge) */
+  /** Up / Down: the next value for the keys held, in place of the default step (the Inspector's nudge) */
   nudge?: (v: number, dir: 1 | -1, keys: { shift: boolean; ctrl: boolean }) => number;
 }
 
