@@ -40,3 +40,8 @@
 .thd-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
 .thd .res2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .thd .big { font-size: 22px; font-variant-numeric: tabular-nums; }
+
+/* THD warning bar: one bar, one line; several problems show their count and names, the fixes on hover */
+.thd-warn { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px; margin-bottom: 8px; border: 1px solid var(--warn); border-radius: var(--radius-surface); font-size: 12px; }
+.thd-warn b { color: var(--warn); white-space: nowrap; }
+.thd-warn-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

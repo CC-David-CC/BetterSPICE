@@ -5,6 +5,7 @@ import { eng } from '@/shell/format';
 import { WaveView } from './WaveView';
 import { saveCsv } from './AnalysisView';
 import type { AnalysisResult } from './types';
+import { setParam, runCurrentAnalysis } from './state';
 import './tolerance.css';
 
 type ThdRes = Extract<AnalysisResult, { kind: 'thd' }>;
@@ -32,6 +33,11 @@ export function ThdView({ r }: { r: ThdRes }) {
   const st = (k: string, v: string) => <div><span>{k}</span><b>{v}</b></div>;
   return (
     <div class="tol thd" aria-label="THD result">
+      {d.problems.length > 0 && <div class="thd-warn" role="status" title={d.problems.map(p => `${p.what}. Fix: ${p.fix}.`).join(' ')}>
+        <b>{d.problems.length === 1 ? d.problems[0].what : `${d.problems.length} problems`}</b>
+        <span class="thd-warn-t">{d.problems.length === 1 ? `Fix: ${d.problems[0].fix}.` : d.problems.map((p, i) => (i ? p.what.toLowerCase() : p.what)).join(', ')}</span>
+        <button class="btn2 sm pri" onClick={() => { for (const p of d.problems) setParam(p.kind, p.key, p.value); void runCurrentAnalysis(); }}>{d.problems.length === 1 ? 'Fix' : 'Fix all'}</button>
+      </div>}
       <div class="thd-head">
         <div class="stabs" role="tablist" aria-label="THD views">{(['Spectrum', 'Harmonics'] as Sub[]).map(k => <button key={k} role="tab" aria-selected={k === sub.value} class={k === sub.value ? 'on' : ''} onClick={() => { sub.value = k; }}>{k}</button>)}</div>
         <span class="dim">{d.signal} · {eng(d.f0, 'Hz', 4)} · {d.periods} periods after {eng(d.settle, 's', 3)}{d.band ? ` · THD+N to ${eng(d.band[1], 'Hz', 3)}` : ''}</span>

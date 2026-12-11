@@ -94,4 +94,6 @@ export interface ThdData {
   spectrum: Waves;
   /** the THD limit in dB (pass at or below), when the setup gives one */
   max?: number;
+  /** what makes the result unreliable, each with its fix (a setup key and value) */
+  problems: { what: string; fix: string; kind: 'tran' | 'thd'; key: string; value: string }[];
 }

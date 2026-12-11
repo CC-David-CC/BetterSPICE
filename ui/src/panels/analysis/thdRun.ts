@@ -3,7 +3,7 @@
 // THD+N. The spectrum of the same periods (the FFT tab's maths) is kept for the plot.
 import type { BscDoc, BscProbe } from '@/engine';
 import { loadWasmModule } from '@/engine/wasm';
-import { parseEng } from '@/shell/format';
+import { parseEng, eng } from '@/shell/format';
 import { fourierDetail, setFourier, type MeasureDef } from '@/panels/measure/measure';
 import { engineTran, warningNote, joinNotes } from './engineRun';
 import { fftOf, fftUnit } from './synthetic';
@@ -30,9 +30,22 @@ export async function engineThd(src: BscDoc, p: Params, tran: Params, extra: Bsc
   const w = fftOf(r.t.subarray(i0), s.values.subarray(i0), 'blackman', 65536);
   w.series[0].name = `|${s.name}|`; w.series[0].unit = fftUnit(s.unit);
   let step = 0; for (let k = i0 + 1; k < r.t.length; k++) step = Math.max(step, r.t[k] - r.t[k - 1]);
+  // what makes the figures unreliable, as the engine grades them: a coarse step, an unsettled window, too few periods
+  const problems: { what: string; fix: string; kind: 'tran' | 'thd'; key: string; value: string }[] = [];
+  const H = def.harmonics ?? 9, bound = 1 / (20 * H * d.f0);
+  if (step > bound * 1.0001) { const v = eng(bound, 's', 2).replace(/[⁠]/g, ''); problems.push({ what: 'Step too coarse', fix: `step ${v}`, kind: 'tran', key: 'maxStep', value: v.replace(/\s/g, '') }); }
+  if (def.periods! >= 2) {
+    const mid = d.to - (d.to - d.from) / 2;
+    let k = 0; while (k < r.t.length && r.t[k] <= mid) k++;
+    try {
+      const a = fourierDetail({ ...def, kind: 'thd', periods: Math.floor(def.periods! / 2), bw: undefined }, r.t.subarray(0, k), s.values.subarray(0, k)).thd;
+      if (Math.abs(a - d.thd) > 0.05 * Math.max(a, d.thd) && Math.max(a, d.thd) > 1e-9) { const v = eng((def.settle ?? 0) + 20 / d.f0, 's', 3).replace(/[⁠]/g, ''); problems.push({ what: 'Not settled', fix: `settle ${v}`, kind: 'thd', key: 'settle', value: v.replace(/\s/g, '') }); }
+    } catch { /* too short to split: no verdict */ }
+  }
+  if (def.periods! < 5) problems.push({ what: 'Too few periods', fix: 'periods 5', kind: 'thd', key: 'periods', value: '5' });
   const note = joinNotes(warningNote(r.diags));
   return {
     kind: 'thd', waves: { t: new Float64Array(0), series: [] }, elapsedMs: performance.now() - t0, ...(note ? { note } : {}),
-    thd: { signal: s.name, f0: d.f0, from: d.from, to: d.to, periods: def.periods!, settle: def.settle ?? 0, step, harmonics: d.harmonics, thd: d.thd, thdn: d.thdn, band: d.band, spectrum: w, ...(opt(p.max) !== undefined ? { max: opt(p.max) } : {}) },
+    thd: { signal: s.name, f0: d.f0, from: d.from, to: d.to, periods: def.periods!, settle: def.settle ?? 0, step, harmonics: d.harmonics, thd: d.thd, thdn: d.thdn, band: d.band, spectrum: w, problems, ...(opt(p.max) !== undefined ? { max: opt(p.max) } : {}) },
   } as AnalysisResult;
 }
