@@ -77,7 +77,7 @@ const actions: CalcAction[] = [
         analysis: { kind: 'ac', args: { source: 'V1', fStart: 10, fStop: 1e6, ppd: 20 } },
         // a matched source halves the voltage: OUT is the pad's attenuation plus 6.02 dB below the source
         measurements: [{ name: 'Pad gain at 1 kHz', kind: 'gain', signal: 'V(OUT)', args: { at: 1000 }, min: +(g - 0.02).toFixed(3), max: +(g + 0.02).toFixed(3) }],
-        note: `Placed the pad between a ${eng(r.extra.z, 'Ω')} source and load. OUT must be ${(-g).toFixed(2)} dB below the source: the pad's ${act.db.toFixed(2)} dB plus 6.02 dB of the matched source.`,
+        note: `Placed the pad between a ${eng(r.extra.z, 'Ω')} source and load. OUT must be ${(-g).toFixed(2)} dB below the source.`,
       };
     },
   },
@@ -92,7 +92,7 @@ const actions: CalcAction[] = [
 const def: CalcDef = {
   id: 'atten', title: 'Attenuator pads', group: 'Circuit',
   icon: '<rect x="4" y="6" width="22" height="18"/><path d="M8 6v18M22 6v18M8 11h14"/>',
-  blurb: 'Pi and T resistive pads for an attenuation and an impedance, with the nearest standard values and the attenuation and match they give.',
+  blurb: 'Pi and T resistive pads for an attenuation and impedance, with standard values.',
   keywords: ['attenuator', 'pad', 'pi pad', 't pad', 'db', 'attenuation', 'matched', '50 ohm', 'resistive', 'impedance'],
   choices: [
     { key: 'tab', label: 'Pad', value: 'PI', options: [{ value: 'PI', label: 'Pi pad' }, { value: 'T', label: 'T pad' }] },
@@ -108,7 +108,7 @@ const def: CalcDef = {
     items: isT(s) ? [{ lhs: 'R<sub>1</sub>', num: 'Z (K − 1)', den: 'K + 1' }, { lhs: 'R<sub>2</sub>', num: '2ZK', den: 'K<sup>2</sup> − 1' }] : [{ lhs: 'R<sub>1</sub>', num: 'Z (K + 1)', den: 'K − 1' }, { lhs: 'R<sub>2</sub>', num: 'Z (K<sup>2</sup> − 1)', den: '2K' }],
   }),
   related: ['divider', 'filter', 'reactance'],
-  source: 'Symmetric matched pads (Reference Data for Radio Engineers, ITT). The attenuation is the insertion loss between Z and Z.',
+  source: 'Symmetric matched pads, from Reference Data for Radio Engineers, ITT. Attenuation is the insertion loss between Z and Z.',
   advanced: {
     load: () => import('../adv/atten/view'),
     defaults: () => advDefaults(),

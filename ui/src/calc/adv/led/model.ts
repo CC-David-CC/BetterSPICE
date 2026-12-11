@@ -199,14 +199,14 @@ export function ledWarn(r: A): W[] {
   const L = r.L, out: W[] = [], mx = r.mx, mn = r.mn;
   if (L.nAsked > LED_MAX_STRING) out.push({ t: `At most ${LED_MAX_STRING} LEDs in one string: the results are for ${LED_MAX_STRING}.`, bad: true });
   if (L.vsNom < L.vsMin || L.vsNom > L.vsMax) out.push({ t: `Nominal supply ${eng(L.vsNom, 'V')} is outside the ${eng(L.vsMin, 'V')} to ${eng(L.vsMax, 'V')} range. Set min and max around it.`, bad: true });
-  if (r.mx.T > L.tjMax) out.push({ t: `LED Tj ${degC(r.mx.T)} (Rth ${L.rth} °C/W × ${eng(r.mx.I * r.mx.vf, 'W')}) is above the ${L.tjMax} °C limit. Add copper under the LED or lower the current.`, bad: true });
+  if (r.mx.T > L.tjMax) out.push({ t: `LED Tj ${degC(r.mx.T)} is above the ${L.tjMax} °C limit. Add copper under the LED or lower the current.`, bad: true });
   if (!r.d.ok) out.push({ t: `${L.n} LEDs need ${eng(L.n * L.vfTyp, 'V')}, the supply is ${eng(L.vsNom, 'V')}. Use fewer LEDs per string or a boost driver.`, bad: true });
   if (mx.I > L.ifMax) out.push({ t: `Highest-corner current ${eng(mx.I, 'A')} is above the ${eng(L.ifMax, 'A')} rating. ${L.driver === 'res' ? `Use R ≥ ${eng(around((L.vsMax - L.n * mx.vf) / L.ifMax / 0.9, L.series)[1], 'Ω')} (10 % margin) or a current sink.` : 'Lower the set current.'}`, bad: true });
-  if (L.driver === 'res' && r.spread > 0.5) out.push({ t: `Current spread ${pct(mn.I / r.typ.I - 1, 0).replace('-', '−')} / +${pct(mx.I / r.typ.I - 1, 0)}: the resistor drops ${eng(L.vsNom - L.n * r.typ.vf, 'V')} of ${eng(L.vsNom, 'V')}. Use fewer LEDs per string, a higher supply or a current sink (${pct((r.all.sink[2].I - r.all.sink[0].I) / r.all.sink[1].I, 0)} spread).` });
+  if (L.driver === 'res' && r.spread > 0.5) out.push({ t: `Current spread ${pct(mn.I / r.typ.I - 1, 0).replace('-', '−')} / +${pct(mx.I / r.typ.I - 1, 0)}: the resistor drops ${eng(L.vsNom - L.n * r.typ.vf, 'V')} of ${eng(L.vsNom, 'V')}. Use fewer LEDs, a higher supply or a current sink.` });
   if (L.driver === 'res' && r.pRavg > r.allowed) out.push({ t: `Resistor ${eng(r.pRavg, 'W')} at ${L.taMax} °C. A ${L.pkg} allows ${eng(r.allowed, 'W')} at ${L.marg} % of its derated rating. Use a ${r.pkgNeed} or two resistors in series.` });
   if (L.driver !== 'res' && mn.drop) out.push({ t: `${L.driver === 'sink' ? 'Sink' : 'Regulator'} drops out at ${eng(L.vsMin, 'V')} with the Vf max bin: current ${eng(mn.I, 'A')}. Use one LED fewer per string or a lower reference.`, bad: true });
   if (r.str.m > 1 && L.ballast === 'shared' && r.str.imbShared > 0.2) out.push({ t: `Shared ${L.driver === 'res' ? 'resistor' : 'driver'}: string currents differ by ${pct(r.str.imbShared, 0)} and the hot string runs away. Use one ${L.driver === 'res' ? 'resistor' : 'driver'} per string.` });
-  if (L.pwm === 'on' && L.fpwm < 1250) out.push({ t: `PWM ${eng(L.fpwm, 'Hz')} at 100 % modulation is above the IEEE 1789 low-risk line. Use ≥ 1.25 kHz (low risk) or ≥ 3 kHz (no observable effect).` });
+  if (L.pwm === 'on' && L.fpwm < 1250) out.push({ t: `PWM ${eng(L.fpwm, 'Hz')} at 100 % modulation is above the IEEE 1789 low-risk line. Use ≥ 1.25 kHz, or ≥ 3 kHz for no observable effect.` });
   return out;
 }
 /** the band gap the placed LED carries so its Vf follows the datasheet tempco: eg = Vj - XTI Vt - T TC (XTI = 3, T = 300.15 K) */

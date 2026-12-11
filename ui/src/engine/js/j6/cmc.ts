@@ -42,7 +42,7 @@ function cnum(v: unknown): number | undefined {
 /** cmc_curve.rs parse_curve: the table validated, every refusal says what to change */
 export function parseCurve(rows: unknown, name: string): Curve | string {
   if (!Array.isArray(rows)) return `${name} must be a list of rows [frequency Hz, |Z| ohm] or [f, |Z|, R, X]`;
-  if (rows.length < 5) return `${name} has ${rows.length} points. At least 5 are needed (a datasheet curve read at 8 to 20 frequencies fits well)`;
+  if (rows.length < 5) return `${name} has ${rows.length} points. It needs at least 5, and 8 to 20 fit well`;
   const f: number[] = [], z: number[] = [], r: number[] = [], x: number[] = [];
   for (let k = 0; k < rows.length; k++) {
     const c = rows[k];
@@ -51,7 +51,7 @@ export function parseCurve(rows: unknown, name: string): Curve | string {
     if (vals.some(v => v === undefined)) return `${name} row ${k + 1} holds something that is not a number`;
     const vv = vals as number[], fk = vv[0], zk = vv[1];
     if (!(Number.isFinite(fk) && fk > 0)) return `${name} row ${k + 1}: frequency ${fk} must be above 0 Hz`;
-    if (!(Number.isFinite(zk) && zk > 0)) return `${name} row ${k + 1}: |Z| = ${zk} must be above 0 ohm (a log scale cannot hold 0 or a negative value)`;
+    if (!(Number.isFinite(zk) && zk > 0)) return `${name} row ${k + 1}: |Z| = ${zk} must be above 0 ohm`;
     if (f.length && fk <= f[f.length - 1]) return `${name} row ${k + 1}: frequency ${fk} Hz does not rise above the row before (${f[f.length - 1]} Hz). Sort the table and remove duplicates`;
     f.push(fk); z.push(zk);
     if (vv.length === 4) {

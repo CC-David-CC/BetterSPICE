@@ -583,7 +583,7 @@ function StepPins({ t, r }: { t: Template; r: Resolved }) {
         <button class="btn2 sm" disabled={!dev.length} title="Give unassigned pins a function from their datasheet names (VIN -> in, GND -> gnd, NC -> nc)" onClick={() => setPins(autoAssign(pk.pins, dev))}>Auto-assign functions</button>
         <button class={'btn2 sm' + (armReset ? ' danger' : '')} disabled={!dev.length} onClick={() => { if (!armReset) { setArmReset(true); setTimeout(() => setArmReset(false), 4000); return; } setArmReset(false); setPins(defaultPins(wiz.value, t)); }}>{armReset ? 'Press again to reset' : 'One pin per device pin'}</button>
       </div>
-      <p class="wiz-p">Several package pins may share a function (four source pins of an SO-8 MOSFET): they are tied together in the model. Power pins are pins like any other (v+, vcc, gnd). One part is one unit: for a dual op-amp or a quad gate, map one unit and mark the other unit's pins nc.</p>
+      <p class="wiz-p">Pins with one function are tied together. For a dual part, map one unit and mark the other unit's pins nc.</p>
     </div>
     <SymbolCard t={t} r={r} />
     <FieldTable t={t} fields={t.fields.filter(f => sectionOf(f.group) === 'package')} />
@@ -621,7 +621,7 @@ function StepModel({ t, r }: { t: Template; r: Resolved }) {
     {!isGeneric(t) && <ParamTable r={r} fitted={fitted} title="Model parameters" intro="What the simulation uses, from your datasheet fields (or the model default). Type a value to override one, for example to match a curve. It is saved in model.live.p. The inspector shows the same parameters." />}
     <VerifyCard t={t} />
     <div class="fgrp"><h4>Vendor SPICE model (optional, used by Simulate)</h4>
-      {IS_WEB_APP && <p class="wiz-p muted" data-web-spice-note>In the web app the file is read here only for its subcircuit names and nodes. Its text is not stored, and Simulate does not run it in the browser: the live view and Simulate use the model fitted from your datasheet fields above. The part keeps the file name, so the desktop app can run the vendor model.</p>}
+      {IS_WEB_APP && <p class="wiz-p muted" data-web-spice-note>The web app reads only names and nodes from this file. The desktop app runs the vendor model.</p>}
       <label class="idrow"><span class="nm">Model file</span>
         <span class="wiz-pick"><input class="input" value={sp.file} placeholder="vendor/AP2112.lib" aria-label="SPICE model file" onInput={e => set({ file: (e.currentTarget as HTMLInputElement).value })} />
           <button class="btn2 sm" onClick={async e => {

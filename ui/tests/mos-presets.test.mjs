@@ -37,7 +37,7 @@ test('only an N-channel MOSFET without a vendor model gets the menu', () => {
 });
 test('the hint says whose values a part set from a rating has', () => {
   const pr = M.MOS_PRESETS[0];
-  assert.match(G.gateCapsHint({ type: 'nmos', variant: 'power', p: { ...pr.p } }), /^Values of the AO3400A \(30 V 5 A\)\. Draw package inductance/);
+  assert.match(G.gateCapsHint({ type: 'nmos', variant: 'power', p: { ...pr.p } }), /^Values of the AO3400A \(30 V 5 A\)\. For package inductance/);
   assert.match(G.gateCapsHint({ type: 'nmos', variant: 'power', p: { ...pr.p, cgs: 1e-9 } }), /^Capacitances typical of a 55 V, 47 A part/);
 });
 test('the menu shows the preset the part has (so the arrow keys of the closed menu step on from it)', () => {

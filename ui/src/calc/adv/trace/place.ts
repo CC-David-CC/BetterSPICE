@@ -32,7 +32,7 @@ export function traceEngineRac(r: TrResult) {
 }
 /** the operating point of the circuit the trace sits in: its current against the design current, its drop against the calculator's */
 export function traceSeriesOpen(r: TrResult): CalcOpen {
-  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: seriesMeasures('Trace', 'R_TRACE', r.T.I, r.W.R), note: 'The trace is in the circuit as R_TRACE at its trace temperature. The Measurements panel checks its current and drop against the calculator.' };
+  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: seriesMeasures('Trace', 'R_TRACE', r.T.I, r.W.R), note: 'The trace is in the circuit as R_TRACE at its trace temperature.' };
 }
 /** the AC run of the line: the loss at the ripple frequency between the calculator's R(f) and the engine's skin form with the plane return
  *  term (the Verify row), 8 % and 0.01 dB around both */
@@ -42,7 +42,7 @@ export function traceLineOpen(r: TrResult): CalcOpen {
     view: 'split',
     analysis: { kind: 'ac', args: { source: 'V1', fStart: p6(Math.min(1e5, T.fac / 10)), fStop: p6(Math.max(1e8, T.fac * 10)), ppd: 20 } },
     measurements: [{ name: `Trace loss at ${eng(T.fac, 'Hz')}`, kind: 'gain', signal: 'V(OUT)', args: { at: p6(T.fac) }, min: p6(HALF_DB - hi * 1.08 - 0.01), max: p6(HALF_DB - lo * 0.92 + 0.01) }],
-    note: `Placed the ${eng(T.L, 'm')} line and ran the AC analysis. V(OUT) must read ${(HALF_DB - loss).toFixed(3)} dB at ${eng(T.fac, 'Hz')}: half the source less the calculator's ${loss.toFixed(3)} dB of copper loss.`,
+    note: `Placed the ${eng(T.L, 'm')} line and ran the AC analysis. V(OUT) must read ${(HALF_DB - loss).toFixed(3)} dB at ${eng(T.fac, 'Hz')}.`,
   };
 }
 export function traceVerify(r: TrResult): VRow[] {

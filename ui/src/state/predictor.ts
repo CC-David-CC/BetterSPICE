@@ -33,5 +33,5 @@ export function predictorNote(m: PredictorMeasured = PREDICTOR_MEASURED): string
 
 /** The longer text behind the note (its tooltip, the notes of the run and the setup row). */
 export function predictorDetail(m: PredictorMeasured = PREDICTOR_MEASURED): string {
-  return `Each time step starts its Newton solve from a point extrapolated from the last two steps instead of from the last solution. Measured on 92 circuits: ${times(m.speedup)} the speed in the median, ${times(m.board)} on a 578-part board, at most ${times(m.best)}. Signals differ from the exact run by up to ${pct(m.maxDiff)} of their swing over the run (typically ${pct(m.typDiff)}), final values by up to ${pct(m.finalMax)}. Near fast switching edges single points can differ by up to ${pct(m.pointMax)} because an edge moves by a fraction of a step, and in switching converters the cycle count can differ. A step whose predicted start fails runs again from the exact start. Turn it off for results identical to the exact run.`;
+  return `Starts each step from an extrapolated point. ${times(m.speedup)} faster in the median, signals within ${pct(m.maxDiff)} of exact.`;
 }

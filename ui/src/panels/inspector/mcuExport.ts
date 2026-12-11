@@ -245,9 +245,9 @@ const indent = (s: string, n = 2) => {
 
 /** The firmware source for the program, or an error sentence. */
 export function exportFirmware(code: string, kind: ExportKind, opts: { variant?: string; vdd?: number; title?: string } = {}): { ok: true; text: string; file: string } | { ok: false; error: string } {
-  if (!needsLowering(code)) return { ok: false, error: 'Export needs a program in the Arduino style (braces, setup and loop). A program in the line style has no braces to carry over: start from the Arduino-style template.' };
+  if (!needsLowering(code)) return { ok: false, error: 'Export needs an Arduino-style program. Start from the Arduino-style template.' };
   const toks = lexMcu(code);
-  if (!toks) return { ok: false, error: 'The program has a character the language does not know, so it cannot be exported.' };
+  if (!toks) return { ok: false, error: 'The program has an unknown character and cannot be exported.' };
   const specs = mcuSpecs(code);
   const vdd = opts.vdd ?? 3.3;
   const pins = new Map<string, Pin>();

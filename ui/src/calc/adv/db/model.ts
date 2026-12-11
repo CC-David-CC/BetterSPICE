@@ -68,10 +68,10 @@ export function dbWarn(Dd, r) {
   const out = [], on = Dd.chain.filter(s => s.on);
   if (r.margin < 0) out.push({ k: 'link', t: `Link ${fdb(-r.margin, 'dB')} short at ${eng(Dd.lk.d, 'm')}. Range with fade margin: ${eng(r.dmax, 'm')}. Use higher-gain antennas, a lower NF or less bandwidth.`, bad: true });
   if (r.eirp > Dd.lk.eirp) out.push({ k: 'link', t: `EIRP ${fdb(r.eirp, 'dBm')} is above the ${fdb(Dd.lk.eirp, 'dBm')} limit.`, bad: true });
-  if (r.nfDeg > 0.5) out.push({ k: 'adc', t: `ADC adds ${fdb(r.nfDeg, 'dB', 1)} to the NF. Chain noise at the ADC is ${r.adcGap >= 0 ? fdb(r.adcGap, 'dB', 0) + ' above' : fdb(-r.adcGap, 'dB', 0) + ' below'} its floor (${fdb(r.nsd, 'dBm/Hz')}). Add ${fdb(10 - r.adcGap, 'dB', 0)} of gain before the ADC for a 10 dB gap, or use an ADC with a lower floor.`, bad: r.nfDeg > 2 });
-  if (on[0] && on[0].g < 0) out.push({ k: 'chain', t: `${fdb(-on[0].g, 'dB')} loss before the LNA adds ${fdb(-on[0].g, 'dB')} to the NF. Move the LNA closer to the antenna where the filtering allows.` });
+  if (r.nfDeg > 0.5) out.push({ k: 'adc', t: `ADC adds ${fdb(r.nfDeg, 'dB', 1)} to the NF. Chain noise at the ADC is ${r.adcGap >= 0 ? fdb(r.adcGap, 'dB', 0) + ' above' : fdb(-r.adcGap, 'dB', 0) + ' below'} its floor of ${fdb(r.nsd, 'dBm/Hz')}. Add ${fdb(10 - r.adcGap, 'dB', 0)} of gain before the ADC for a 10 dB gap, or use a lower-floor ADC.`, bad: r.nfDeg > 2 });
+  if (on[0] && on[0].g < 0) out.push({ k: 'chain', t: `${fdb(-on[0].g, 'dB')} loss before the LNA adds ${fdb(-on[0].g, 'dB')} to the NF. Move the LNA closer to the antenna.` });
   if (Dd.lv.z !== Dd.z0) out.push({ k: 'lvl', t: `Level referenced to ${eng(Dd.lv.z, 'Ω')}. System impedance is ${eng(Dd.z0, 'Ω')}.` });
-  if (Dd.lv.z <= 75) out.push({ k: 'lvl', t: `Generator levels assume a ${eng(Dd.lv.z, 'Ω')} load. A 1 MΩ scope input reads twice the voltage (+6.02 dB).` });
+  if (Dd.lv.z <= 75) out.push({ k: 'lvl', t: `Generator levels assume a ${eng(Dd.lv.z, 'Ω')} load. A 1 MΩ scope input reads twice the voltage, +6.02 dB.` });
   return out;
 }
 /** everything the view needs for one state */

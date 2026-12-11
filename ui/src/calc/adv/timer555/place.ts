@@ -66,5 +66,5 @@ export function tolOpen555(r: Solved555, runs = 100): CalcOpen {
   const m = r.mono
     ? [{ name: 'Pulse width (duty of the 5 widths period)', kind: 'duty', signal: 'V(OUT)', min: 20 * (1 - acc), max: 20 * (1 + acc), args: o.measurements![1].args }]
     : [{ name: 'Output frequency', kind: 'freq', signal: 'V(OUT)', min: N.f * (1 - acc), max: N.f * (1 + acc), args: o.measurements![0].args }];
-  return tolOpen('tran', runs, m, `Monte Carlo of R and C tolerances, ${runs} runs. The yield is the share of boards within ±${r.s.t.acc} % of the target.`);
+  return tolOpen('tran', runs, m, `Monte Carlo of R and C tolerances, ${runs} runs. Yield: boards within ±${r.s.t.acc} % of the target.`);
 }

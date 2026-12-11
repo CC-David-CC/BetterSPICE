@@ -11,7 +11,7 @@ export interface ReportSection {
 /** In page order. The ids are the ones the builder takes (`ReportOptions::sections`). */
 export const REPORT_SECTIONS: ReportSection[] = [
   { id: 'summary', label: 'Summary', help: 'Name, date, version, every named measurement with PASS or FAIL, and the verdicts.', needs: null },
-  { id: 'parts', label: 'Schematic and parts', help: 'The picture, the part list with values, tolerances, models and ratings, and the operating point against the ratings.', needs: null },
+  { id: 'parts', label: 'Schematic and parts', help: 'The picture, the part list, and the operating point against the ratings.', needs: null },
   { id: 'tran', label: 'Transient', help: 'Plots of the probed signals, statistics, measurements and the kept reference run.', needs: 'tran' },
   { id: 'ac', label: 'AC analysis', help: 'Bode plots with the -3 dB points, margins of a loop gain, gain at chosen frequencies.', needs: 'ac' },
   { id: 'dc', label: 'DC sweep and operating point', help: 'The operating point tables and the DC sweep.', needs: 'dc' },
@@ -77,7 +77,7 @@ export function reportOptions(choice: ReportChoice, ran: string[], theme: 'dark'
 export function choiceSummary(choice: ReportChoice, ran: string[], desktop = true): string {
   if (!desktop) {
     const n = choiceFor(choice, false).sections.length;
-    return n ? `${n} of ${BROWSER_SECTIONS.length} sections. This page runs in a browser, which writes the short report. The other sections need the desktop app.` : 'Tick at least one section.';
+    return n ? `${n} of ${BROWSER_SECTIONS.length} sections. The other sections need the desktop app.` : 'Tick at least one section.';
   }
   const n = choice.sections.length;
   if (!n) return 'Tick at least one section.';
@@ -85,5 +85,5 @@ export function choiceSummary(choice: ReportChoice, ran: string[], desktop = tru
   const s = `${n} of ${REPORT_SECTIONS.length} sections.`;
   if (!miss.length) return s;
   const names = miss.map(m => m.label).join(', ');
-  return choice.runMissing ? `${s} ${names} will be run for the report.` : `${s} ${names} have no result yet and will read "not run" in the report. Tick "run what is missing" to run them.`;
+  return choice.runMissing ? `${s} ${names} will be run for the report.` : `${s} ${names} have no result yet. Tick "run what is missing" to run them.`;
 }

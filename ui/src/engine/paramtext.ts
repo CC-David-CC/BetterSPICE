@@ -17,5 +17,5 @@ export function storedParam(v: unknown, numeric: boolean, text: boolean, id: str
   if (!numeric && (text || !SPICE_NUM.test(v.trim()))) return v;
   const x = engineValue(v, kind, key);
   if (isFinite(x)) return x;
-  throw new Error(`${id}.${key} is a number: "${v}" is not one. Write it as 10n, 100k, 4.7u, 2.2meg or 1e-9 (SPICE scale letters), or null to clear it.`);
+  throw new Error(`${id}.${key} needs a number, not "${v}". Write 10n, 100k, 4.7u, 2.2meg or 1e-9, or null to clear it.`);
 }

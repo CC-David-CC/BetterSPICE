@@ -267,7 +267,7 @@ function CalcView({ def }: { def: CalcDef }) {
         <div class="calc-out">
           {formulas && <FormulaBox f={formulas} />}
           {solved.outputs.length > 0 && <div class="calc-res">{solved.outputs.map((o, i) => <div key={i}><div class="k" title={o.label}><Caps s={o.label} /></div><div class={'v' + (o.accent ? ' a' : '')}>{fmtOut(o)}</div></div>)}{Array.from({ length: (4 - solved.outputs.length % 4) % 4 }, (_, i) => <div key={'f' + i} aria-hidden="true" />)}</div>}
-          {problems.length > 0 && <p class="calc-warn" role="alert">Check the input: {problems.join(', ')}. The drawing and the buttons wait for a usable value.</p>}
+          {problems.length > 0 && <p class="calc-warn" role="alert">Check the input: {problems.join(', ')}. The drawing and the buttons wait.</p>}
           {(solved.warnings ?? []).map((w, i) => <p key={'w' + i} class="calc-warn">{w}</p>)}
           {(solved.notes ?? []).map((w, i) => <p key={'n' + i} class="calc-note">{w}</p>)}
         </div>
@@ -286,7 +286,7 @@ function CalcView({ def }: { def: CalcDef }) {
         {acts.map(a => <button key={a.id} class={'btn2' + (a.primary ? ' pri' : '')} disabled={busy || problems.length > 0} onClick={() => run(a)}>{labelOf(a, s, ctx)}</button>)}
         <button class="btn2" onClick={copy}>Copy values</button>
       </div>
-      {acts.length > 0 && <p class="calc-note">The buttons place the circuit at a free spot in view, drawn with library symbols and wires, with a source and probes, as one step you can undo. Apply writes the values into the parts you selected.</p>}
+      {acts.length > 0 && <p class="calc-note">The buttons place the circuit in view with a source and probes, as one undo step. Apply writes the values into the selected parts.</p>}
       {def.source && <p class="calc-src">{def.source}</p>}
       </div>
     </section>
@@ -297,7 +297,7 @@ function Overview() {
   return (
     <section class="calc-view" aria-label="All calculators">
       <div class="calc-head"><div class="calc-bigico"><CalcIcon calc size={30} /></div><h2>All calculators</h2></div>
-      <p class="calc-sub">Each one is built for the simulator: values come in from the selected part or a measured signal, and results go back as part values or a placed circuit with the analysis that checks it.</p>
+      <p class="calc-sub">Each one takes values from the selected part or a measured signal, and gives back part values or a placed circuit with its check.</p>
       {GROUPS.map(g => CALCS.some(d => d.group === g) && (
         <Fragment key={g}>
           <div class="calc-grp">{g}</div>

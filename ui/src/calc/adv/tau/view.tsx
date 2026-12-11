@@ -88,13 +88,13 @@ function Clamps({ r }: { r: any }) {
   const L = r.s.l;
   return <><Table head={['Clamp', 'Release', 'Current to 0', 'Switch peak', 'Into clamp']} left={[0]} hl={['diode', 'zener', 'res'].indexOf(L.clamp)}
     rows={Object.entries(r.offs).map(([k, o]: [string, any]) => [k === 'diode' ? 'Diode' : k === 'zener' ? `Diode + ${L.vz} V zener` : `Resistor ${eng(L.roff, 'Ω')}`, eng(o.tRel, 's'), isFinite(o.tZero) ? eng(o.tZero, 's') : 'exponential', eng(o.vpk, 'V'), eng(r.eClamp(k), 'J')])} />
-    <Note>Release is the time for the coil current to fall to the release level. A higher clamp voltage puts more of the coil energy into the clamp, so the current stops sooner and the switch voltage is higher.</Note></>;
+    <Note>Release is the time for the coil current to fall to the release level. A higher clamp voltage stops the current sooner and raises the switch voltage.</Note></>;
 }
 function Times({ r }: { r: any }) {
   if (!r.rc) { const L = r.s.l; return <Table head={['', 'Value']} left={[0]} rows={[['τ = L / (R + DCR)', eng(r.tau, 's')], ['Final current', eng(r.I0, 'A')], [`To pick-up (${L.ipick} %)`, eng(r.tOn[1], 's')], ['Stored energy ½ L I²', eng(r.E, 'J')], ['Coil current cold / hot', `${eng(r.Icold, 'A')} / ${eng(r.Ihot, 'A')}`]]} />; }
   const d = r.s.d, rs: [string, number, number][] = [['τ (63.2 %)', r.t63[0], r.t63[1]], [`${d.pct} %`, r.tP[0], r.tP[1]], ['Rise 10 to 90 %', r.tr[0], r.tr[1]], [`Settle ${d.bits} bits (½ LSB)`, r.tN[0], r.tN[1]], ['Threshold typ', NaN, r.th[1]]];
   return <><Table head={['Time to', 'Ideal R C', 'Real part', 'Diff.']} left={[0]} rows={rs.map(([a, b, c]) => [a, eng(b, 's'), eng(c, 's'), isFinite(b) && isFinite(c) ? sp(c / b - 1, 1) : '–'])} />
-    <Note>Ideal is τ = (R + Rsource) C. Real is the curve integrated with the capacitor's C(v), the leakage and the source resistance.</Note></>;
+    <Note>Ideal is τ = (R + Rsource) C. Real uses the capacitor's C(v), the leakage and the source resistance.</Note></>;
 }
 
 export default function View(p: AdvViewProps) {
@@ -168,7 +168,7 @@ export default function View(p: AdvViewProps) {
       ? [{ name: 'Rise 10 to 90 %', calc: eng(r.tr[1], 's'), range: `${eng(r.tr[1] * 0.97, 's')} to ${eng(r.tr[1] * 1.03, 's')}` }, { name: `Settling to ${d.bits} bits`, calc: eng(r.tN[1], 's'), range: 'not measured' }, { name: 'Threshold crossing', calc: eng(r.th[1], 's'), range: 'calculator only' }, { name: 'Final value (leakage)', calc: eng(r.real.vF, 'V'), range: 'not measured' }, { name: 'Spread over tolerance', calc: `${sp(r.kmin - 1, 0)} / ${sp(r.kmax - 1, 0)}`, range: 'Tolerance analysis of the rise time' }]
       : [{ name: 'Switch peak at turn-off', calc: eng(r.sel.vpk, 'V'), range: `${eng(r.sel.vpk * 0.97, 'V')} to ${eng(r.sel.vpk * 1.03, 'V')}` }, { name: 'Final current', calc: eng(r.I0, 'A'), range: 'not measured' }, { name: 'Release time', calc: eng(r.sel.tRel, 's'), range: 'not measured' }]} />
     {acts}
-    <Note>{rc ? `The placed circuit is a step source with ${eng(P.rs, 'Ω')} source resistance, R, and C with rleak ${eng(P.rleak, 'Ω')}${DIEL[P.diel].bias ? ` and a cbias curve for the ${P.pkg} X7R` : ''}, both with tol. The transient measures the 10 to 90 % rise. The tolerance button runs 100 Monte Carlo boards of the rise time. The input threshold spread is a part of the receiving chip, so the delay window stays a calculator figure.` : `The placed circuit is a ${eng(L.vs, 'V')} supply, a pulse-driven switch, the coil (ind with dcr ${eng(L.dcr, 'Ω')} and dcr_tc 0.0039) and the ${L.clamp} clamp across it. The transient measures the maximum of V(SW), the switch voltage at turn-off.`}</Note>
+    <Note>{rc ? `The placed circuit is a step source with ${eng(P.rs, 'Ω')} source resistance, R, and C with rleak ${eng(P.rleak, 'Ω')}${DIEL[P.diel].bias ? ` and a cbias curve for the ${P.pkg} X7R` : ''}, both with tol. The transient measures the 10 to 90 % rise. The tolerance button runs 100 Monte Carlo boards. The threshold spread stays in the calculator.` : `The placed circuit is a ${eng(L.vs, 'V')} supply, a pulse-driven switch, the coil, ind with dcr ${eng(L.dcr, 'Ω')} and dcr_tc 0.0039, and the ${L.clamp} clamp across it. The transient measures the maximum of V(SW) at turn-off.`}</Note>
   </>;
 
   const checks = rows(r.checks);

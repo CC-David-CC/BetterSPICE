@@ -62,7 +62,7 @@ export async function runLoop(p: Params, json: string,
   const t0 = performance.now();
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
   const at = (p.at ?? '').trim();
-  if (!at) throw new Error('The loop-gain analysis needs a break point: pick a wire of the loop in the setup (F6), or name a pin such as U1.in- or a 0 V source.');
+  if (!at) throw new Error('Loop gain needs a break point: pick a loop wire, a pin such as U1.in- or a 0 V source in Setup (F6).');
   const f1 = n(p.fStart, 10), f2 = n(p.fStop, 1e7), ppd = Math.max(1, Math.round(n(p.ppd, 20)));
   const r = native ? await native('loopgain', { at, fStart: f1, fStop: f2, ptsPerDec: ppd }) : await wasm('loopgain', [json, at, f1, f2, ppd]);
   const v = typeof r === 'string' ? JSON.parse(r) : r;

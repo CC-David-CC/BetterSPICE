@@ -92,7 +92,7 @@ export function PzView({ r }: { r: PzRes }) {
       </div>
       <div class="pz-grid2">
         <div class="nz-card"><SPlane poles={z.poles} zeros={z.zeros} log={log} hot={hot} setHot={setHot} />
-          <div class="nz-leg"><span><i class="pz-k-pole" />Pole</span><span><i class="pz-k-zero" />Zero</span>{log && <span>Axes: symmetric log (decades), so roots far apart all show</span>}</div>
+          <div class="nz-leg"><span><i class="pz-k-pole" />Pole</span><span><i class="pz-k-zero" />Zero</span>{log && <span>Axes: symmetric log, so roots far apart all show</span>}</div>
         </div>
         <div class="nz-card">
           <table class="nz-tab">
