@@ -11,7 +11,7 @@ import { eng, engv, engineValue, TS } from '../engine/format';
 import { eng as engUnit } from '../shell/format';
 import { readoutLabel } from '../panels/inspector/ext-readouts';
 import { buildTopology, type Topology } from '../engine/topology';
-import { wheelDir, wheelValue, eSeriesStep, seriesFor, type Series } from '../shell/wheelStep';
+import { wheelDir, partWheelStep } from '../shell/wheelStep';
 import { showWheelBadge } from '../shell/wheelNumbers';
 import { MAIN_PARAM } from './menu';
 import * as C from '../state/circuit';
@@ -2165,11 +2165,7 @@ export class Editor {
     const raw = part.p?.[key] ?? CATALOG[part.type]?.params[key];
     const cur = typeof raw === 'number' ? raw : typeof raw === 'string' ? engineValue(raw, part.type, key) : NaN;
     if (!isFinite(cur)) return false;
-    const rlc = /^(res|cap|ind|pot)$/.test(part.type);
-    // (tol is in %, as the Inspector stores it; a part without one set keeps E12)
-    const tol0 = Number(part.p?.tol), tol = isFinite(tol0) && tol0 > 0 ? tol0 : undefined;
-    const series = rlc ? seriesFor(tol) : '';
-    const nv = rlc ? (cur > 0 ? eSeriesStep(cur, dir, series as Series) : cur) : wheelValue(cur, dir, 'step');
+    const { value: nv, series } = partWheelStep(part.type, cur, dir, part.p?.tol);
     if (nv === cur) return true;
     const now = performance.now(), g = this.wheelGest;
     if (!g || g.id !== id || now - g.t > 800) this.wheelGest = { id, t: now, n: (g?.n ?? 0) + 1 }; else g.t = now;

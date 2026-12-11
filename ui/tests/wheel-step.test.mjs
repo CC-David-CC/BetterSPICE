@@ -66,3 +66,13 @@ test('the series follows the tolerance', () => {
   assert.equal(W.seriesFor(1), 'E96');
   assert.equal(W.seriesFor(0.1), 'E96');
 });
+
+test('Alt+Wheel on a part: no tolerance steps E12, 1 % steps E96, 5 % E24; other parts 1-2-5', () => {
+  assert.deepEqual(W.partWheelStep('res', 10e3, 1), { value: 12e3, series: 'E12' });
+  assert.deepEqual(W.partWheelStep('res', 10e3, -1, undefined), { value: 8.2e3, series: 'E12' });
+  assert.deepEqual(W.partWheelStep('res', 10e3, 1, 1), { value: 10.2e3, series: 'E96' });
+  assert.deepEqual(W.partWheelStep('res', 10e3, -1, 1), { value: 9.76e3, series: 'E96' });
+  assert.deepEqual(W.partWheelStep('res', 10e3, 1, 5), { value: 11e3, series: 'E24' });
+  assert.deepEqual(W.partWheelStep('cap', 100e-9, 1, ''), { value: 120e-9, series: 'E12' });
+  assert.deepEqual(W.partWheelStep('vdc', 5, 1), { value: 10, series: '' });
+});

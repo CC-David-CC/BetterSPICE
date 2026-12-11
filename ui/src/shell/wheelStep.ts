@@ -70,3 +70,11 @@ export function eSeriesStep(v: number, dir: 1 | -1, series: Series): number {
   for (let i = cand.length - 1; i >= 0; i--) if (cand[i] < v * (1 - eps)) return cand[i];
   return v;
 }
+
+/** One Alt+Wheel notch on a part's main value: a resistor, capacitor, inductor or pot steps through its standard series
+ *  (E12 without a tolerance set; tolerance in %, as the Inspector stores it), any other part 1-2-5 with no series. */
+export function partWheelStep(type: string, v: number, dir: 1 | -1, tol?: unknown): { value: number; series: Series | '' } {
+  if (!/^(res|cap|ind|pot)$/.test(type)) return { value: wheelValue(v, dir, 'step'), series: '' };
+  const t = Number(tol), series = seriesFor(isFinite(t) && t > 0 ? t : undefined);
+  return { value: v > 0 ? eSeriesStep(v, dir, series) : v, series };
+}
