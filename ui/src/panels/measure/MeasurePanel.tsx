@@ -9,12 +9,18 @@ import { csvField } from '@/shell/files';
 import { showToast } from '@/state/ui';
 import { saveCsv } from '@/panels/analysis/AnalysisView';
 import type { AnalysisResult } from '@/panels/analysis/types';
-import { evalAll, KINDS, type MData, type MeasureDef, type MeasureResult } from './measure';
+import { evalAll, KINDS, setFourier, type MData, type MeasureDef, type MeasureResult } from './measure';
+import { loadWasmModule } from '@/engine/wasm';
 import './measure.css';
 
 /** The panel is open (module signal: it survives a switch of the analysis kind). Closed at the start so the plot has
  *  the room; the header still shows the count and the PASS / FAIL badge, and Add measurement opens it. */
 const open = signal(false);
+
+/** THD and THD+N read the engine's Fourier core: the WASM engine's `fourier` export, set when it has loaded (the table
+ *  shows "still loading" until then and redraws once it is in). */
+const fourierIn = signal(false);
+loadWasmModule().then(m => { if (typeof m.fourier === 'function') { setFourier(m.fourier); fourierIn.value = true; } }).catch(() => { /* no engine: the rows say so */ });
 
 export function savedMeasurements(): MeasureDef[] {
   const m = root.value.measurements as MeasureDef[] | undefined;
@@ -92,7 +98,7 @@ export function MeasurePanel({ r }: { r: AnalysisResult }) {
   const defs = savedMeasurements();
   const datas = useMemo(() => dataOf(r), [r]);
   // a measurement for the other kind of result is not judged here (no FAIL for a rise time on an AC sweep)
-  const rows = useMemo(() => datas.map(d => ({ label: d.label, res: evalAll(defs, d.data).map((m, i) => (fits(defs[i], r) ? m : { ...m, pass: null, note: `Applies to ${KINDS.find(k => k.kind === defs[i].kind)?.data === 'ac' ? 'an AC sweep' : 'a transient, DC sweep or operating point'}.` })) })), [datas, defs, r]);
+  const rows = useMemo(() => datas.map(d => ({ label: d.label, res: evalAll(defs, d.data).map((m, i) => (fits(defs[i], r) ? m : { ...m, pass: null, note: `Applies to ${KINDS.find(k => k.kind === defs[i].kind)?.data === 'ac' ? 'an AC sweep' : 'a transient, DC sweep or operating point'}.` })) })), [datas, defs, r, fourierIn.value]);
   const [edit, setEdit] = useState<{ at: number; def: MeasureDef } | null>(null);
   if (r.kind === 'fft' || r.kind === 'tol' || r.kind === 'noise' || r.kind === 'pz' || r.kind === 'loop') return null;
   const sigNames = names(r);
@@ -148,13 +154,14 @@ function autoName(d: MeasureDef): string {
 
 /** Which fields show a percent (stored as a fraction). */
 const PCT = new Set(['band', 'low', 'high']);
-const LABEL: Record<string, string> = { signal: 'Signal', signal2: 'Signal 2', from: 'From', to: 'To', at: 'At', band: 'Band', low: 'Lower threshold', high: 'Upper threshold', level: 'Level', edge: 'Edge' };
+const LABEL: Record<string, string> = { signal: 'Signal', signal2: 'Signal 2', from: 'From', to: 'To', at: 'At', band: 'Band', low: 'Lower threshold', high: 'Upper threshold', level: 'Level', edge: 'Edge', f0: 'Fundamental', harmonics: 'Harmonics', periods: 'Periods', settle: 'Settle' };
+const NUMS = ['from', 'to', 'at', 'band', 'low', 'high', 'level', 'f0', 'harmonics', 'periods', 'settle'] as const;
 
 function Editor({ def, adding, acRun, signals, xUnit, onDone, onCancel }: { def: MeasureDef; adding: boolean; acRun: boolean; signals: string[]; xUnit: string; onDone: (d: MeasureDef) => void; onCancel: () => void }) {
   const [d, setD] = useState<MeasureDef>(def);
   const [txt, setTxt] = useState<Record<string, string>>(() => {
     const t: Record<string, string> = {};
-    for (const k of ['from', 'to', 'at', 'band', 'low', 'high', 'level', 'min', 'max'] as const) {
+    for (const k of [...NUMS, 'min', 'max'] as const) {
       // a delay's level is a fraction shown in percent, as the thresholds (Edit showed 0.3 for 30 % and Save made it 0.3 %, HX2-4)
       const v = def[k]; if (typeof v === 'number') t[k] = String(PCT.has(k) || (k === 'level' && def.kind === 'delay') ? +(v * 100).toPrecision(6) : v);
     }
@@ -165,19 +172,20 @@ function Editor({ def, adding, acRun, signals, xUnit, onDone, onCancel }: { def:
   const num = (k: string): number | undefined => { const s = (txt[k] ?? '').trim(); if (!s) return undefined; const v = parseEng(s); return isFinite(v) ? (PCT.has(k) ? v / 100 : v) : NaN; };
   const bad = (k: string) => { const s = (txt[k] ?? '').trim(); return !!s && !isFinite(parseEng(s)); };
   const used = new Set<string>(info.fields);
-  const problems = [...used, 'min', 'max'].filter(k => k !== 'signal' && k !== 'signal2' && k !== 'edge' && bad(k));
+  const problems = [...used, 'min', 'max'].filter(k => k !== 'signal' && k !== 'signal2' && k !== 'edge' && k !== 'unit' && bad(k));
   const needs = (info.fields.includes('at') && num('at') === undefined) ? 'Give the position.' : !(d.signal ?? '').trim() ? 'Pick a signal.' : (info.fields.includes('signal2') && !(d.signal2 ?? '').trim()) ? 'Fill Signal 2.' : '';
   const build = (): MeasureDef => {
     const out: MeasureDef = { name: d.name, kind: d.kind, signal: (d.signal ?? '').trim() };
     if (info.fields.includes('signal2')) out.signal2 = (d.signal2 ?? '').trim();
-    for (const k of ['from', 'to', 'at', 'band', 'low', 'high', 'level'] as const) if (info.fields.includes(k)) { const v = num(k); if (v !== undefined && isFinite(v)) out[k] = d.kind === 'delay' && k === 'level' ? v / 100 : v; }
+    for (const k of NUMS) if (info.fields.includes(k)) { const v = num(k); if (v !== undefined && isFinite(v)) out[k] = d.kind === 'delay' && k === 'level' ? v / 100 : v; }
     if (info.fields.includes('edge') && d.edge === 'fall') out.edge = 'fall';
+    if (info.fields.includes('unit') && d.unit === 'dB') out.unit = 'dB';
     const lo = num('min'), hi = num('max');
     if (lo !== undefined && isFinite(lo)) out.min = lo;
     if (hi !== undefined && isFinite(hi)) out.max = hi;
     return out;
   };
-  const unitOf = (k: string) => PCT.has(k) || (k === 'level' && d.kind === 'delay') ? '%' : k === 'level' ? 'dB' : (k === 'from' || k === 'to' || k === 'at') ? xUnit : '';
+  const unitOf = (k: string) => PCT.has(k) || (k === 'level' && d.kind === 'delay') ? '%' : k === 'level' ? 'dB' : (k === 'from' || k === 'to' || k === 'at') ? xUnit : k === 'f0' ? 'Hz' : k === 'settle' ? 's' : '';
   return (
     <form class="ms-ed" onSubmit={e => { e.preventDefault(); if (!problems.length && !needs) onDone(build()); }} aria-label={adding ? 'Add a measurement' : 'Edit the measurement'}>
       <label>Name<input class="input" value={d.name} placeholder={autoName(d)} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setD(x => ({ ...x, name: v })); }} /></label>
@@ -188,10 +196,11 @@ function Editor({ def, adding, acRun, signals, xUnit, onDone, onCancel }: { def:
           : <><input class="input" value={d.signal ?? ''} list="ms-sig" spellcheck={false} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setD(x => ({ ...x, signal: v })); }} /><datalist id="ms-sig">{signals.map(s => <option key={s} value={s} />)}</datalist></>}
       </label>
       {info.fields.includes('signal2') && <label>{d.kind === 'efficiency' ? 'Input power' : 'Second signal'}<input class="input" value={d.signal2 ?? ''} list="ms-sig" placeholder={d.kind === 'efficiency' ? '-"Vin"*"Iin"' : ''} spellcheck={false} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setD(x => ({ ...x, signal2: v })); }} /></label>}
-      {info.fields.filter(k => k !== 'signal' && k !== 'signal2' && k !== 'edge').map(k => (
-        <label key={k}>{LABEL[k]}{unitOf(k) ? ` (${unitOf(k)})` : ''}<input class={'input' + (bad(k) ? ' bad' : '')} value={txt[k] ?? ''} placeholder={k === 'band' ? '2' : k === 'low' ? '10' : k === 'high' ? '90' : k === 'level' && d.kind === 'delay' ? '50' : k === 'from' ? 'start of the run' : k === 'to' ? 'end of the run' : ''} spellcheck={false} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setTxt(x => ({ ...x, [k]: v })); }} /></label>
+      {info.fields.filter(k => k !== 'signal' && k !== 'signal2' && k !== 'edge' && k !== 'unit').map(k => (
+        <label key={k}>{LABEL[k]}{unitOf(k) ? ` (${unitOf(k)})` : ''}<input class={'input' + (bad(k) ? ' bad' : '')} value={txt[k] ?? ''} placeholder={k === 'band' ? '2' : k === 'low' ? '10' : k === 'high' ? '90' : k === 'level' && d.kind === 'delay' ? '50' : k === 'from' ? 'start of the run' : k === 'to' ? 'end of the run' : k === 'f0' ? 'from the run' : k === 'harmonics' ? '9' : k === 'periods' ? '1' : k === 'settle' ? '0' : ''} spellcheck={false} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setTxt(x => ({ ...x, [k]: v })); }} /></label>
       ))}
       {info.fields.includes('edge') && <label>Edge<select class="input" value={d.edge ?? 'rise'} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; setD(x => ({ ...x, edge: v })); }}><option value="rise">Rising</option><option value="fall">Falling</option></select></label>}
+      {info.fields.includes('unit') && <label>Unit<select class="input" value={d.unit === 'dB' ? 'dB' : '%'} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; setD(x => ({ ...x, unit: v === 'dB' ? 'dB' : undefined })); }}><option value="%">%</option><option value="dB">dB</option></select></label>}
       <label>Lowest allowed<input class={'input' + (bad('min') ? ' bad' : '')} value={txt.min ?? ''} placeholder="no limit" spellcheck={false} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setTxt(x => ({ ...x, min: v })); }} /></label>
       <label>Highest allowed<input class={'input' + (bad('max') ? ' bad' : '')} value={txt.max ?? ''} placeholder="no limit" spellcheck={false} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setTxt(x => ({ ...x, max: v })); }} /></label>
       <p class="ms-help">{info.help}{d.kind === 'efficiency' || d.kind === 'delay' ? ' Signals are the probe labels.' : ''}{(problems.length || needs) ? <b class="badtxt"> {problems.length ? 'Some fields are not numbers. Use plain values or SI prefixes such as 2m or 1k.' : needs}</b> : null}</p>
