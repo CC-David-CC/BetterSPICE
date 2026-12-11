@@ -70,7 +70,8 @@ with the reason.
   and crosses other wires only straight through. Each grounded pin gets its own ground symbol, as close below it as
   there is room. A net that finds no path gets a pair of net labels, and a warning names the nets still without a wire.
   A netlist deck is routed once; a Multisim design whose symbols still overlap after the pull-apart is drawn again on
-  a wider sheet.
+  a wider sheet. The router keeps its search state in dense arrays, 12 bytes a state up to 12 M states (144 MB), and
+  falls back to hash maps above that. Both searches pop the same states and find the same wires.
 - Nets with a name in the source (not a bare node number) get a label.
 
 ## Multisim

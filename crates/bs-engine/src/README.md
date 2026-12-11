@@ -29,8 +29,8 @@
 | `lib.rs` | Crate root: module list, public re-exports and the load functions. |
 | `live.rs` | `Live`, the stepping engine of the live view: advance, edits that keep state, parameter changes and ramps, the sampler and the logic analyzer feed. |
 | `loopgain.rs` | Loop gain and stability margins by Tian double injection: loop gain, crossover, phase margin and gain margin. |
-| `math.rs` | One math library for every build: the `CrMath` methods call correctly rounded functions so all platforms give the same bits. |
-| `matrix.rs` | The MNA matrix pattern with handles into a flat value array, and the dense and sparse LU solvers. |
+| `math.rs` | One math library for every build: the `CrMath` methods call correctly rounded functions so all platforms give the same bits. A source scan test refuses the std float methods (`.exp(`, `.powi(`, `f64::sin(` and the rest) in `src/`, the test modules included, so tests use plain arithmetic there (`1.0 / 1048576.0` for `2f64.powi(-20)`). |
+| `matrix.rs` | The MNA matrix pattern with handles into a flat value array, and the dense and sparse LU solvers. The sparse LU's symbolic fill is a mark-and-worklist closure over a stamp array and emits the same `rowptr`/`cols`/`diag` as the old `BTreeSet` fill, which is kept in the tests as the reference it must match element for element. |
 | `measure.rs` | Named measurements with pass and fail limits (rise time, overshoot, settling, ripple, efficiency, phase margin, THD and THD+N) evaluated on a finished run; the `thd`/`thdn` arms call the Fourier core, add the `W_FOUR_WINDOW`/`W_FOUR_STEP` guards and compute the transient an absent stop or step needs (`fourier_need`). |
 | `noise.rs` | Small-signal noise analysis like ngspice `.noise`: output and input-referred noise and each part's share. |
 | `num.rs` | Numeric helpers: a scalar trait for the real and complex solvers, a small complex type and smooth functions so Newton never sees a kink. |
