@@ -566,39 +566,7 @@ impl<T: Scalar> SparseLu<T> {
             cinv[cperm[k]] = k;
         }
         // symbolic fill in pivot order
-        let mut pat: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
-        for &(r, c) in &self.inp {
-            if r != usize::MAX {
-                pat[rinv[r]].insert(cinv[c]);
-            }
-        }
-        let mut upper: Vec<Vec<usize>> = vec![Vec::new(); n];
-        for i in 0..n {
-            let mut s = std::mem::take(&mut pat[i]);
-            s.insert(i);
-            let mut k = 0;
-            while let Some(&kk) = s.range(k..i).next() {
-                for &j in &upper[kk] {
-                    s.insert(j);
-                }
-                k = kk + 1;
-            }
-            upper[i] = s.range(i + 1..).copied().collect();
-            pat[i] = s;
-        }
-        let mut rowptr = Vec::with_capacity(n + 1);
-        let mut cols = Vec::new();
-        let mut diag = Vec::with_capacity(n);
-        rowptr.push(0);
-        for (i, s) in pat.iter().enumerate() {
-            for &c in s {
-                if c == i {
-                    diag.push(cols.len());
-                }
-                cols.push(c);
-            }
-            rowptr.push(cols.len());
-        }
+        let (rowptr, cols, diag) = symbolic_fill(n, &self.inp, &rinv, &cinv);
         // scatter map
         let mut scat = Vec::with_capacity(self.inp.len());
         for &(r, c) in &self.inp {
@@ -732,6 +700,69 @@ impl<T: Scalar> SparseLu<T> {
             b[self.cperm[i] + 1] = w[i];
         }
     }
+}
+
+/// Symbolic fill in pivot order: `row_i = A_i ∪ ⋃_{k < i, k ∈ row_i} upper_k` with `upper_i = row_i ∩ (i, n)`,
+/// emitted as the CSR pattern (`rowptr`, `cols`, `diag`).
+///
+/// The reference held a `BTreeSet` per row and grew it with `range(k..i).next()`: every fill entry was a tree-node
+/// insert with a comparison chain. Here a row is a worklist over a stamp array: `marks[j] == stamp` says column `j`
+/// is in the row, so adding a fill entry is one comparison and one push, and the row is sorted once when it is
+/// emitted. The worklist visits every element of the closure once - the result is the least fixed point of the same
+/// recurrence - so it emits the same set.
+fn symbolic_fill(n: usize, inp: &[(usize, usize)], rinv: &[usize], cinv: &[usize]) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
+    debug_assert!(n <= u32::MAX as usize, "pattern columns are held in u32");
+    let mut arow: Vec<Vec<u32>> = vec![Vec::new(); n];
+    for &(r, c) in inp {
+        if r != usize::MAX {
+            arow[rinv[r]].push(cinv[c] as u32);
+        }
+    }
+    // column -> stamp of the row that holds it: no clearing pass between rows
+    let mut marks = vec![0u32; n];
+    let mut upper: Vec<Vec<u32>> = vec![Vec::new(); n];
+    let mut list: Vec<u32> = Vec::new();
+    let mut rowptr = Vec::with_capacity(n + 1);
+    let mut cols = Vec::new();
+    let mut diag = Vec::with_capacity(n);
+    rowptr.push(0);
+    for i in 0..n {
+        let stamp = i as u32 + 1;
+        list.clear();
+        marks[i] = stamp;
+        list.push(i as u32);
+        for &j in &arow[i] {
+            if marks[j as usize] != stamp {
+                marks[j as usize] = stamp;
+                list.push(j);
+            }
+        }
+        // every earlier row that is in this row adds its upper part; new columns join the worklist
+        let mut q = 0;
+        while q < list.len() {
+            let k = list[q] as usize;
+            q += 1;
+            if k < i {
+                for &j in &upper[k] {
+                    if marks[j as usize] != stamp {
+                        marks[j as usize] = stamp;
+                        list.push(j);
+                    }
+                }
+            }
+        }
+        list.sort_unstable();
+        let split = list.partition_point(|&c| (c as usize) <= i);
+        upper[i].extend_from_slice(&list[split..]);
+        for &c in list.iter() {
+            if c as usize == i {
+                diag.push(cols.len());
+            }
+            cols.push(c as usize);
+        }
+        rowptr.push(cols.len());
+    }
+    (rowptr, cols, diag)
 }
 
 #[cfg(test)]
@@ -1000,5 +1031,202 @@ mod tests {
         let (p, v) = build(&a);
         let mut lu: Lu<f64> = Lu::new_dense(2, &p);
         assert!(lu.factor(&v).is_ok());
+    }
+
+    /// The symbolic fill as it was before the worklist: a `BTreeSet` per row and `range` scans. The reference
+    /// the worklist fill has to reproduce element for element.
+    fn symbolic_fill_reference(n: usize, inp: &[(usize, usize)], rperm: &[usize], cperm: &[usize]) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
+        let mut rinv = vec![0; n];
+        let mut cinv = vec![0; n];
+        for k in 0..n {
+            rinv[rperm[k]] = k;
+            cinv[cperm[k]] = k;
+        }
+        let mut pat: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
+        for &(r, c) in inp {
+            if r != usize::MAX {
+                pat[rinv[r]].insert(cinv[c]);
+            }
+        }
+        let mut upper: Vec<Vec<usize>> = vec![Vec::new(); n];
+        for i in 0..n {
+            let mut s = std::mem::take(&mut pat[i]);
+            s.insert(i);
+            let mut k = 0;
+            while let Some(&kk) = s.range(k..i).next() {
+                for &j in &upper[kk] {
+                    s.insert(j);
+                }
+                k = kk + 1;
+            }
+            upper[i] = s.range(i + 1..).copied().collect();
+            pat[i] = s;
+        }
+        let mut rowptr = Vec::with_capacity(n + 1);
+        let mut cols = Vec::new();
+        let mut diag = Vec::with_capacity(n);
+        rowptr.push(0);
+        for (i, s) in pat.iter().enumerate() {
+            for &c in s {
+                if c == i {
+                    diag.push(cols.len());
+                }
+                cols.push(c);
+            }
+            rowptr.push(cols.len());
+        }
+        (rowptr, cols, diag)
+    }
+
+    /// One captured ordering dump: the matrix pattern, the pivot order and the fill triple the engine made.
+    /// The file is little-endian u64 words (f64 for the values): an 8-byte format tag, the matrix size, the
+    /// handle count, the fill-entry count, the (row, column) of every handle (`u64::MAX` for the trash slot),
+    /// the handle values, the row and column permutations, `rowptr`, `cols`, `diag` and the LU values. The
+    /// values and the LU are not read here.
+    struct OrderingDump {
+        n: usize,
+        inp: Vec<(usize, usize)>,
+        rperm: Vec<usize>,
+        cperm: Vec<usize>,
+        rowptr: Vec<usize>,
+        cols: Vec<usize>,
+        diag: Vec<usize>,
+    }
+
+    fn read_ordering_dump(path: &std::path::Path) -> OrderingDump {
+        use std::io::Read;
+        fn word(r: &mut impl Read) -> u64 {
+            let mut b = [0u8; 8];
+            r.read_exact(&mut b).unwrap_or_else(|e| panic!("short ordering dump: {e}"));
+            u64::from_le_bytes(b)
+        }
+        let mut r = std::io::BufReader::new(std::fs::File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display())));
+        let mut tag = [0u8; 8];
+        r.read_exact(&mut tag).expect("ordering dump tag");
+        let n = word(&mut r) as usize;
+        let handles = word(&mut r) as usize;
+        let entries = word(&mut r) as usize;
+        let mut inp = Vec::with_capacity(handles);
+        for _ in 0..handles {
+            let (row, col) = (word(&mut r), word(&mut r));
+            let at = |x: u64| if x == u64::MAX { usize::MAX } else { x as usize };
+            inp.push((at(row), at(col)));
+        }
+        for _ in 0..handles {
+            word(&mut r);
+        }
+        let rperm = (0..n).map(|_| word(&mut r) as usize).collect();
+        let cperm = (0..n).map(|_| word(&mut r) as usize).collect();
+        let rowptr = (0..=n).map(|_| word(&mut r) as usize).collect();
+        let cols = (0..entries).map(|_| word(&mut r) as usize).collect();
+        let diag = (0..n).map(|_| word(&mut r) as usize).collect();
+        OrderingDump { n, inp, rperm, cperm, rowptr, cols, diag }
+    }
+
+    /// The worklist fill gives the reference's `rowptr`/`cols`/`diag` element for element: on the five large
+    /// matrices captured from the engine (their pattern, their Markowitz order and the fill triple the reference
+    /// fill made), and on 360 random patterns whose values are zeros, signed zeros, entries near the 1e-3 pivot
+    /// threshold and singular matrices. The capture folder is named by `BSPICE_ORDER_DUMP_DIR`; without it the
+    /// five-matrix case is skipped loudly and the random corpus still runs.
+    #[test]
+    fn symbolic_fill_matches_the_reference() {
+        if let Some(dir) = std::env::var_os("BSPICE_ORDER_DUMP_DIR") {
+            let dir = std::path::PathBuf::from(dir);
+            for (file, n) in [
+                ("mat-4097-0.bin", 4097),
+                ("mat-10001-0.bin", 10001),
+                ("mat-5002-0.bin", 5002),
+                ("mat-20002-0.bin", 20002),
+                ("mat-10002-0.bin", 10002),
+            ] {
+                let path = dir.join(file);
+                assert!(path.is_file(), "BSPICE_ORDER_DUMP_DIR={}: {file} is not there", dir.display());
+                let d = read_ordering_dump(&path);
+                assert_eq!(d.n, n, "{file}: matrix size");
+                let want = symbolic_fill_reference(d.n, &d.inp, &d.rperm, &d.cperm);
+                assert_eq!((&want.0, &want.1, &want.2), (&d.rowptr, &d.cols, &d.diag), "{file}: the capture is the reference fill's own output");
+                let mut rinv = vec![0; d.n];
+                let mut cinv = vec![0; d.n];
+                for k in 0..d.n {
+                    rinv[d.rperm[k]] = k;
+                    cinv[d.cperm[k]] = k;
+                }
+                let got = symbolic_fill(d.n, &d.inp, &rinv, &cinv);
+                assert_eq!((&got.0, &got.1, &got.2), (&want.0, &want.1, &want.2), "{file}: rowptr/cols/diag");
+                eprintln!("{file}: n = {}, pattern = {}, fill = {} - identical", d.n, d.inp.len() - 1, d.cols.len());
+            }
+        } else {
+            eprintln!(
+                "SKIPPED the five captured matrices (set BSPICE_ORDER_DUMP_DIR to the folder holding mat-4097-0.bin, mat-10001-0.bin, mat-5002-0.bin, mat-20002-0.bin and mat-10002-0.bin); the random corpus below ran"
+            );
+        }
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut compared = 0usize;
+        let mut singular = 0usize;
+        let mut refused = 0usize;
+        for case in 0..360 {
+            // every fifth case is above the dense pick's range, so both picks supply the order
+            let n = if case % 5 == 4 { 97 + (rnd() % 40) as usize } else { 3 + (rnd() % 60) as usize };
+            let mut p = Pattern::new();
+            for i in 1..=n {
+                p.entry(i, i);
+            }
+            for _ in 0..(n * (1 + (rnd() % 4) as usize)) {
+                p.entry(1 + (rnd() % n as u64) as usize, 1 + (rnd() % n as u64) as usize);
+            }
+            // zeros, signed zeros, and magnitudes on both sides of the 1e-3 relative pivot threshold
+            let val = |r: u64| -> f64 {
+                match r % 12 {
+                    0 => 0.0,
+                    1 => -0.0,
+                    2 => 3e-3 * (1.0 + (1.0 / 1048576.0)),
+                    3 => 3e-3 * (1.0 - (1.0 / 1048576.0)),
+                    4 => -3e-3,
+                    5 => 0.5,
+                    6 => -0.5,
+                    7 => 1.0,
+                    8 => -1.0,
+                    9 => 1e-3,
+                    _ => ((r >> 8) % 2001) as f64 / 100.0 - 10.0 + ((r >> 20) % 7) as f64 * 1e-9,
+                }
+            };
+            let raw: Vec<f64> = (0..p.len()).map(|_| val(rnd())).collect();
+            // order on the same values with a heavier diagonal (a matrix the pick always finishes); the
+            // factorization below runs on the raw ones, which cancel and leave a singular pivot
+            let mut ord_vals = raw.clone();
+            for (h, &(r, c)) in p.pos.iter().enumerate() {
+                if h > 0 && r == c {
+                    ord_vals[h] += 3.0;
+                }
+            }
+            let mut lu: SparseLu<f64> = SparseLu::new(n, &p);
+            if lu.order(&ord_vals).is_err() {
+                refused += 1;
+                continue;
+            }
+            let mut rinv = vec![0; n];
+            let mut cinv = vec![0; n];
+            for k in 0..n {
+                rinv[lu.rperm[k]] = k;
+                cinv[lu.cperm[k]] = k;
+            }
+            let want = symbolic_fill_reference(n, &lu.inp, &lu.rperm, &lu.cperm);
+            assert_eq!((&lu.rowptr, &lu.cols, &lu.diag), (&want.0, &want.1, &want.2), "case {case}: order() uses the worklist fill");
+            let got = symbolic_fill(n, &lu.inp, &rinv, &cinv);
+            assert_eq!((&got.0, &got.1, &got.2), (&want.0, &want.1, &want.2), "case {case}: rowptr/cols/diag");
+            if lu.numeric(&raw).is_err() {
+                singular += 1;
+            }
+            compared += 1;
+        }
+        assert!(compared >= 300, "only {compared} of the 360 random matrices ordered");
+        assert!(singular >= 1, "the corpus must hold singular factorizations of an ordered pattern, found {singular}");
+        eprintln!("random patterns: {compared} compared, {singular} singular factorizations, {refused} with no usable pivot");
     }
 }
