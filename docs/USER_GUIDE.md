@@ -1084,6 +1084,58 @@ data, which carry no rating, and which fault rows do not fit their part; the shi
 (one failure-estimate example rates its shunts and its load; the rest of the catalog, 14,707 parts when it was counted,
 carries none), so a "no overstress" result means only that no rating was set, not that no part can be stressed.
 
+### The THD tab
+
+Pick **THD** in the analysis setup to measure the distortion of one probe. It runs a transient and looks at the
+last whole periods of the run.
+
+Setup:
+- **Signal**: the probe to measure. Empty: the first probe.
+- **Fundamental** (Hz): the test tone. Empty: the repeating frequency of the run.
+- **Harmonics**: THD adds up harmonics 2 to this number (9 by default, 50 at most).
+- **Periods**: how many whole periods at the end of the run are used (5 by default).
+- **Settle** (s): the periods used start at or after this time.
+- **THD+N to** (Hz): the top of the band for THD+N. Empty: the whole spectrum.
+- **Highest THD** (dB): the limit, -40 dB by default. The result passes at or below it. Empty: no limit.
+
+The result has two views, **Spectrum** and **Harmonics**. Spectrum shows the probe's spectrum in dB with the
+fundamental (F) and each harmonic (H2, H3, ...) marked in dBc. Harmonics shows one line per harmonic at its frequency,
+with its amplitude in volts (peak). Beside the plot, **Result** gives THD and THD+N in % and dB, the fundamental, the
+level, the periods used and the largest step. With a Highest THD set, the header shows Pass or Fail and the result
+shows the margin in dB. **All harmonics** lists every harmonic with its frequency, level, dBc and % of the
+fundamental. **Export CSV** saves the table and the two figures.
+
+THD and THD+N are also measurement rows in the Measurements panel: pick the signal, and set Fundamental,
+Harmonics, Periods, Settle and THD+N to as above, the unit (% or dB) and a Min or Max limit. They apply to a
+transient.
+
+### The Failure estimate tab
+
+Pick **Failure estimate** in the analysis setup to estimate the chance that a measurement leaves its limits during
+the circuit's working life. Each part fails open, short or drifts, one part at a time; a part pushed past its rating
+by that fault fails too.
+
+Setup:
+- **Analysis to repeat**: Operating point or Transient. Each fault reruns it and checks the measurements.
+- **Mission time** (years): how long the circuit is in use, 10 by default (87 600 h).
+- **Temperature** (°C): rates grow with heat. Empty: the circuit temperature.
+- **Cascades**: On or Off. On: a part pushed past its rating fails too, then the circuit is checked again.
+- **Rate spread** (×): each rate may be this much higher or lower, 1.2 by default. It sets the interval.
+
+The header shows the mission time, the temperature and the rate spread, three views and **Export CSV**.
+
+- **Result**: one card per measurement with its limits, the chance of failure in % over the mission (about 1 in N),
+  the interval from the rate spread, and **What drives it**: the part modes with the largest share, in FIT. Hover
+  **Estimate\*** for what the number rests on: generic rates and modes, not a safety rating. **What it rests on**
+  shows how many parts have failure data, how many faults were run, the whole circuit's chance and FIT, and whether
+  cascades are on.
+- **FMEA table**: one row per part and mode with its share, FIT, each measurement's value (pass or fail), the
+  severity and the cascade. Filter by **Part** and **Severity**, and **Sort** the rows. Click a row to see it
+  explained on the right; **Show the cascade** opens it in Cascades.
+- **Cascades**: the chain for one fault, step by step: the part, what happens to it and its stress against its
+  rating, ending with the measurements and the severity. **Other cascades** lists the rest. A part with no rating
+  never fails this way, so the estimate is then a lower bound.
+
 ### Temperature sweep and corners
 
 Analog and power circuits are checked over temperature: offset, gain, dropout and bandwidth at cold, room and hot. The
