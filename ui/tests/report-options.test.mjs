@@ -6,7 +6,7 @@ register('./ts-hooks.mjs', import.meta.url);
 const o = await import('../src/panels/report/options.ts');
 
 test('sections are in page order with the ids the Rust builder takes', () => {
-  assert.deepEqual(o.REPORT_SECTIONS.map(s => s.id), ['summary', 'parts', 'tran', 'ac', 'dc', 'step', 'tol', 'spectrum', 'diagnostics', 'appendix']);
+  assert.deepEqual(o.REPORT_SECTIONS.map(s => s.id), ['summary', 'parts', 'derate', 'tran', 'ac', 'dc', 'step', 'tol', 'spectrum', 'diagnostics', 'appendix']);
 });
 
 test('a transient result also makes the spectrum available', () => {
@@ -51,7 +51,7 @@ test('the summary line says what happens to a section with no result', () => {
   assert.match(o.choiceSummary(c, []), /Tolerance have no result yet/);
   assert.match(o.choiceSummary({ ...c, runMissing: true }, []), /Tolerance will be run/);
   assert.equal(o.choiceSummary({ sections: [], runMissing: false }, []), 'Tick at least one section.');
-  assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, []), '1 of 10 sections.');
+  assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, []), '1 of 11 sections.');
 });
 
 test('a plain browser can only carry out the sections of the short report, and says so', () => {
@@ -63,5 +63,5 @@ test('a plain browser can only carry out the sections of the short report, and s
   assert.deepEqual(o.choiceFor({ sections: ['summary', 'tol'], runMissing: false }, false).sections, []);
   assert.match(o.choiceSummary(all, [], false), /^3 of 3 sections\. .*browser.*desktop app/);
   assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, [], false), 'Tick at least one section.');
-  assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, []), '1 of 10 sections.');
+  assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, []), '1 of 11 sections.');
 });
