@@ -13,7 +13,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Esc` | Close dialog / menu, take over from the AI | dialog |  |
 | `.` | Step one timestep | editor | Simulate |
 | `A` | AC (sine) source | editor | Place |
-| `Alt+Wheel on a part` | Step its value through standard values (E12, E24, E96) | editor |  |
+| `Alt+Wheel on a part` | Step standard values | editor |  |
 | `B` | Power block | editor | Place |
 | `Backspace` | Delete | editor | Edit |
 | `C` | Capacitor | editor | Place |

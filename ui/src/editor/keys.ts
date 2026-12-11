@@ -30,7 +30,7 @@ export const EDITOR_KEYS: EditorKey[] = [
   // view and simulation
   { keys: 'F', action: 'Fit view' }, { keys: 'Ctrl+R', action: 'Run / pause the live simulation' }, { keys: '.', action: 'Step one timestep' },
   // mouse
-  { keys: 'Wheel / pinch', action: 'Zoom at cursor' }, { keys: 'Alt+Wheel on a part', action: 'Step its value through standard values (E12, E24, E96)' }, { keys: 'Middle / right drag, two-finger scroll', action: 'Pan' },
+  { keys: 'Wheel / pinch', action: 'Zoom at cursor' }, { keys: 'Alt+Wheel on a part', action: 'Step standard values' }, { keys: 'Middle / right drag, two-finger scroll', action: 'Pan' },
   { keys: 'Right-click part', action: 'Context menu' }, { keys: 'Double-click part', action: 'Assign model' },
   { keys: 'Double-click value label', action: 'Edit value' }, { keys: 'Double-click net label', action: 'Rename net' },
   { keys: 'Double-click power flag, global label or sheet port', action: 'Rename it' },
