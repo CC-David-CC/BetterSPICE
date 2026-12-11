@@ -2166,7 +2166,8 @@ export class Editor {
     const cur = typeof raw === 'number' ? raw : typeof raw === 'string' ? engineValue(raw, part.type, key) : NaN;
     if (!isFinite(cur)) return false;
     const rlc = /^(res|cap|ind|pot)$/.test(part.type);
-    const tol0 = Number(part.p?.tol), tol = isFinite(tol0) && tol0 > 0 ? (tol0 < 0.5 ? tol0 * 100 : tol0) : undefined;
+    // (tol is in %, as the Inspector stores it; a part without one set keeps E12)
+    const tol0 = Number(part.p?.tol), tol = isFinite(tol0) && tol0 > 0 ? tol0 : undefined;
     const series = rlc ? seriesFor(tol) : '';
     const nv = rlc ? (cur > 0 ? eSeriesStep(cur, dir, series as Series) : cur) : wheelValue(cur, dir, 'step');
     if (nv === cur) return true;
