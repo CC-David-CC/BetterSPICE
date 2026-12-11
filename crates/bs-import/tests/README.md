@@ -15,6 +15,7 @@ Integration tests for `bs-import`. Tests that need LTspice or a folder of the us
 | `import_text_hx3.rs` | What the importer says it reads (file types, messages) matches what it reads. |
 | `layout_time.rs` | The medium `tools/netlist-golden` SPICE decks draw byte for byte as before (whole-document hashes) and import within a release-build time budget; the biggest deck is drawn in a single routing attempt and reports that attempt's failed nets (all ignored; the weekly tier runs them on a release build). |
 | `ltspice.rs` | LTspice `.asc` import against LTspice example schematics (skipped without LTspice), plus zip import, carried include models and hierarchical blocks against a hand-written reference netlist (no LTspice needed). |
+| `logical_lines.rs` | A card split over `+` continuation lines imports exactly like the one-line card: a SPICE deck, an included `.lib`, an LTspice `.asc`/`.lib` model card and a `.tran` directive, also with a comment or a blank line between the card and its continuation. |
 | `modelsym.rs` | A library model takes its LTspice symbol from an `.asy` (hand-written LT5400 fixture) with the pins at the `.asy` positions; a wrong pin count or name gives none. |
 | `ltspice_std_hx3.rs` | Ordinary `.asc` files import with the built-in standard symbol table, without LTspice. |
 | `matcher.rs` | One unit test per matching rule: device type, variant, parameters and pin landing. |

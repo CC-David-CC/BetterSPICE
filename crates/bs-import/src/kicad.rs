@@ -344,14 +344,15 @@ impl<'a> Reader<'a> {
                         let h = item.get("effects").and_then(|e| e.get("font")).and_then(|f| f.get("size")).and_then(|s| s.arg_num(0)).unwrap_or(1.27);
                         self.ir.graphics.push((sheet_idx, Graphic { kind: "text".into(), pts: vec![(x * IU_PER_MM, y * IU_PER_MM)], text: unescape(t), size: h * IU_PER_MM }));
                     }
-                    for line in t.lines() {
-                        let l = line.trim();
-                        if l.starts_with('.') {
+                    // a directive is a card: `+` continuation lines belong to it, and a comment or a blank line between
+                    // them does not end it (as the deck reader and the model parser read one)
+                    for line in crate::spice::logical_lines(t, "") {
+                        if line.text.starts_with('.') {
                             let e = self.ir.meta.entry("spice_directives".into()).or_default();
                             if !e.is_empty() {
                                 e.push('\n');
                             }
-                            e.push_str(l);
+                            e.push_str(&line.text);
                         }
                     }
                 }

@@ -552,10 +552,10 @@ pub fn import_ir(ir: &ir::Ir, opts: &Options) -> ImportResult {
     ImportResult { doc, report, diags }
 }
 
-/// ".tran 1u 10m" -> { simulate: { stop, maxStep } }
+/// ".tran 1u 10m" -> { simulate: { stop, maxStep } }. A directive is a card: its `+` continuation lines are joined first.
 fn sim_from_directives(d: &str) -> Option<serde_json::Value> {
-    for line in d.lines() {
-        let t: Vec<&str> = line.split_whitespace().collect();
+    for line in spice::logical_lines(d, "") {
+        let t: Vec<&str> = line.text.split_whitespace().collect();
         if t.first().map(|x| x.eq_ignore_ascii_case(".tran")).unwrap_or(false) {
             // ".tran Tstep Tstop [Tstart [dTmax]]", or LTspice's ".tran Tstop"; keywords (startup, uic, steady) skipped
             let nums: Vec<f64> = t[1..].iter().filter_map(|x| values::parse(x, values::Kind::Other)).collect();

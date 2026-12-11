@@ -24,7 +24,8 @@ KiCad 5 `.sch` files are not read. Open them in KiCad 6 or newer and save once.
 
 A netlist has no drawing, so `spice.rs` maps every element to a part and `layout.rs` draws the schematic.
 
-- **Reading**, as ngspice reads a deck: the first line is the title; `+` continues a line; `*` starts a comment line,
+- **Reading**, as ngspice reads a deck: the first line is the title; `+` continues a line, also when a comment or a blank
+  line sits between the card and its continuation line; `*` starts a comment line,
   `;`, ` $` and `//` an inline comment; names are case-insensitive; `0` and `gnd` are ground; nothing after the deck's
   own `.end` is read. Numbers take the SPICE scale letters (`1k`, `4.7u`, `1meg`, `10mil`; `M` is milli) and any unit
   after them (`5V`, `10kohm`). Digits right after a scale letter are decimals, as in ngspice: `4k7` is 4.7 k, `3m3` is
@@ -202,7 +203,8 @@ in the files (see the agent report for the table); two of them are in `tests/fix
 - **Terminals:** every primitive gets `Sim.Pins` in LTspice's SPICE order (C B E, D G S, A K), so no terminal is
   swapped. `ltspice_terminals_in_spice_order` checks 208 parts of the examples.
 - **Models:** each part gets the simulation fields its SPICE prefix implies (R C L D Q M J V I E G S X).
-  - A `.model` written on the schematic travels in the part as `p.modelText`.
+  - A `.model` written on the schematic travels in the part as `p.modelText`. A card split with `+` continuation lines
+    is read whole, also when a comment or a blank line text sits between the card and its continuation line.
   - A model in an `.include` / `.lib` next to the schematic keeps that file as `p.lib`.
   - Otherwise `p.lib` is the file LTspice itself reads: `cmp/standard.dio`, `.bjt`, `.mos` or `.jft`, or the
     symbol's `ModelFile` / `SpiceModel` under `sub/`, such as `sub/LTC.lib` for an LT1001. Simulate finds it in
@@ -385,7 +387,8 @@ Parts below 0.75 get a `W_IMPORT_APPROX` warning that names the rule.
   - other power symbols become `power` flags;
   - global labels become `globals`; local labels become `labels`.
 - `--flat` writes one document with instance prefixes (`S1/R3`), labels only, like `ui/src/editor/flatten.ts`.
-- `import`: `{ source, format, gridMm, summary }`. KiCad `.tran` text directives become `sim.simulate`.
+- `import`: `{ source, format, gridMm, summary }`. KiCad `.tran` text directives become `sim.simulate` (a directive
+  continued on a `+` line is one card).
 - **Supplies**: a rail named like a voltage (`+5V`, `3V3`, `VCC_12V`) or `VBUS` that nothing drives gets a
   `vdc` source next to the drawing, with a warning. Nothing drives it means no source, no regulator output and
   no switcher output behind its inductor. Use `--no-supplies` to turn this off.

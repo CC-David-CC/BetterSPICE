@@ -123,7 +123,8 @@ fn read_and_write_text_touch_only_the_apps_own_kinds_of_file() {
 }
 
 /// Module files (a sheet's `file`) are read and written only inside the folder of their circuit: a path with a root,
-/// one that climbs out with `..`, and one through a link are refused before any read or write.
+/// one that climbs out with `..`, and one through a link are refused before any read or write. A link that stays inside
+/// the folder is followed, and the read and the write use the file it leads to.
 #[test]
 fn module_files_are_read_and_written_only_inside_the_circuit_folder() {
     let a = app();
@@ -141,6 +142,22 @@ fn module_files_are_read_and_written_only_inside_the_circuit_folder() {
     block(commands::write_sheet_text(h.clone(), circuit.clone(), "sub/m.bsc".into(), "{}".into())).unwrap();
     block(commands::write_sheet_text(h.clone(), circuit.clone(), "sub/new.bsc".into(), RC.into())).unwrap();
     assert_eq!(std::fs::read_to_string(top.join("sub").join("new.bsc")).unwrap(), RC);
+    // a link inside the folder is allowed and followed: a file reached through it is read and written at its real place
+    let inside = top.join("inside");
+    #[cfg(unix)]
+    let inside_made = std::os::unix::fs::symlink(top.join("sub"), &inside).is_ok();
+    #[cfg(windows)]
+    let inside_made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&inside).arg(top.join("sub")).output().map(|o| o.status.success()).unwrap_or(false);
+    #[cfg(not(any(unix, windows)))]
+    let inside_made = false;
+    assert!(inside_made, "the test could not make a link inside the folder");
+    assert_eq!(block(commands::read_sheet_text(circuit.clone(), "inside/m.bsc".into())).unwrap(), "{}");
+    block(commands::write_sheet_text(h.clone(), circuit.clone(), "inside/m.bsc".into(), RC.into())).unwrap();
+    assert_eq!(std::fs::read_to_string(top.join("sub").join("m.bsc")).unwrap(), RC, "an inside link did not write to its target");
+    block(commands::write_sheet_text(h.clone(), circuit.clone(), "inside/n.bsc".into(), RC.into())).unwrap();
+    assert_eq!(std::fs::read_to_string(top.join("sub").join("n.bsc")).unwrap(), RC, "a new file through an inside link did not reach its target");
+    let _ = std::fs::remove_dir(&inside);
+    let _ = std::fs::remove_file(&inside);
     // out: climbing, an absolute path, and a link
     let abs = s(&root.join("outside.bsc"));
     let mut bad = vec!["../outside.bsc".to_string(), "../../outside.bsc".into(), "sub/../../outside.bsc".into(), "../elsewhere/o.bsc".into(), abs];
@@ -158,6 +175,9 @@ fn module_files_are_read_and_written_only_inside_the_circuit_folder() {
         assert!(block(commands::read_sheet_text(circuit.clone(), f.clone())).is_err(), "{f} was read");
         assert!(block(commands::write_sheet_text(h.clone(), circuit.clone(), f.clone(), "x".into())).is_err(), "{f} was written");
     }
+    // a file that exists through a link out is refused for writing too, and is left as it was
+    assert!(block(commands::write_sheet_text(h.clone(), circuit.clone(), "linked/o.bsc".into(), "x".into())).is_err(), "an existing file through a link out was written");
+    assert_eq!(std::fs::read_to_string(other.join("o.bsc")).unwrap(), "other", "the target of the link was written");
     let _ = std::fs::remove_dir(&link);
     let _ = std::fs::remove_file(&link);
     assert_eq!(std::fs::read_to_string(root.join("outside.bsc")).unwrap(), "outside");

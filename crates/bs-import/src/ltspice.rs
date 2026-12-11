@@ -407,10 +407,19 @@ pub fn definitions(text: &str) -> BTreeMap<String, String> {
         if low.starts_with(".model") {
             let name = t.split_whitespace().nth(1).unwrap_or("").to_ascii_uppercase();
             let mut s = vec![lines[i].to_string()];
-            while i + 1 < lines.len() && lines[i + 1].trim_start().starts_with('+') {
-                i += 1;
-                s.push(lines[i].to_string());
+            // `+` continuation lines, also with blank or comment lines between them and the card: a comment or a blank
+            // line does not end a card in SPICE (the deck reader, ngspice and the model parser join them the same way)
+            let mut j = i + 1;
+            while j < lines.len() {
+                let next = lines[j].trim_start();
+                if next.starts_with('+') {
+                    s.push(lines[j].to_string());
+                } else if !(next.is_empty() || next.starts_with('*') || next.starts_with(';') || next.starts_with("//")) {
+                    break;
+                }
+                j += 1;
             }
+            i = j - 1;
             if !name.is_empty() {
                 out.insert(name, s.join("\n"));
             }
