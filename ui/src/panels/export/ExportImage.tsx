@@ -53,7 +53,7 @@ export function ExportImage() {
       } else {
         const name = `${base}@${scale}x.png`;
         if (!(await saveUserFile(name, await exportPng(Number(scale), opts), { name: 'PNG image', extensions: ['png'] }))) return;
-        showToast(pngScaleUsed() < Number(scale) ? `Exported ${name} at ${pngScaleUsed()}× (the sheet is too large for ${scale}× as one PNG)` : `Exported ${name}`, pngScaleUsed() < Number(scale) ? 6000 : 2400); logActivity('user', `Exported ${name}`);
+        showToast(pngScaleUsed() < Number(scale) ? `Exported ${name} at ${pngScaleUsed()}×. The sheet is too large for ${scale}×.` : `Exported ${name}`, pngScaleUsed() < Number(scale) ? 6000 : 2400); logActivity('user', `Exported ${name}`);
       }
       closeDialog();
     } catch (e) { showToast(`Export failed: ${(e as Error).message}`); }

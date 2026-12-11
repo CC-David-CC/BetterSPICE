@@ -280,7 +280,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         <div class="sp-legend">
           {data.series.map(t => (
             <TraceChip key={t.name} label={t.shown ?? t.name} color={t.color} off={o.hidden.includes(t.name)} value={readVal(floored(lastFinite(t.values), t.unit), t.unit, 3)}
-              title={`${t.shown ?? t.name}${t.shown && t.shown !== t.name ? ` (automatic name ${t.name})` : ''}: click to show or hide, double-click to rename, right-click for options, drag to another pane or below the last for a new one`} removeTitle={`Remove ${t.shown ?? t.name} from the scope`}
+              title={`${t.shown ?? t.name}: click to hide or show, double-click to rename, right-click for options, drag to another pane or below the last for a new one`} removeTitle={`Remove ${t.shown ?? t.name} from the scope`}
               onRename={e => renameProbeInline(((e.target as Node).ownerDocument ?? document).body, e.clientX, e.clientY, t.name)}
               drag={{ type: 'application/x-bs-trace', data: t.name }}
               onMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: t.name })}

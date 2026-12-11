@@ -24,7 +24,7 @@ function pickFiles(accept: string): Promise<File[]> {
   });
 }
 /** What the picker says while it is open (web): the schematic goes in with its neighbours. */
-export const PICK_HINT = 'Pick the schematic together with its .asy and .lib files, or a .zip of the folder.';
+export const PICK_HINT = 'Pick the schematic with its .asy and .lib files, or a .zip of the folder.';
 
 const mod = import.meta.glob('../../import/index.ts');
 export const importReport = signal<{ file: string; report: Record<string, unknown> } | null>(null);
@@ -46,10 +46,10 @@ export function noSourceHint(d: any) {
   const walk = (x: any, depth: number) => { if (!x || depth > 8) return; parts.push(...(x.parts ?? [])); for (const sh of x.sheets ?? []) walk(sh?.doc, depth + 1); };
   walk(d, 0);
   if (!parts.length || parts.some(p => SOURCES.has(p?.type))) return;
-  const msg = 'This imported circuit has no supply or signal source, so every voltage and current is 0. Schematics usually show supplies as power flags only.';
+  const msg = 'This imported circuit has no supply or signal source, so every voltage and current is 0.';
   C.docDiags.value = [...C.docDiags.peek().filter(x => x.code !== 'W_NO_SOURCE'),
-    { severity: 'warning', code: 'W_NO_SOURCE', message: msg, fix: 'Place a DC source (V) on the supply net, e.g. between +3V3 and GND, or import with supplies added for rails named like a voltage.', parts: [], at: [], time: null, source: 'editor' }];
-  showToast('No supply in the imported circuit: add a DC source (see Diagnostics)');
+    { severity: 'warning', code: 'W_NO_SOURCE', message: msg, fix: 'Place a DC source (V) on the supply net, such as +3V3 to GND, or import with supplies added.', parts: [], at: [], time: null, source: 'editor' }];
+  showToast('No supply in the imported circuit. Add a DC source, see Diagnostics.');
 }
 
 /** Open an importer result in a new tab with its report (File > Import and files dropped on the window alike). */
@@ -60,7 +60,7 @@ export function finishImport(file: string, r: any, how = '', note?: string) {
     const w0 = Array.isArray(r?.report?.warnings) ? r.report.warnings[0] : undefined;
     // a warning is a diagnostic ({ message, fix, ... }) from the importers, a bare string from older ones
     const why = w0 ? ` ${typeof w0 === 'string' ? w0 : String(w0.message ?? '')}`.trimEnd() : '';
-    throw new Error(`${file} gave nothing to import: no parts or wires that BetterSPICE could read. Is it a schematic file of that type?${why}`);
+    throw new Error(`${file} has no parts or wires BetterSPICE can read. Is it a schematic file of that type?${why}`);
   }
   // no path: the circuit is not on disk yet (Save asks where; the tab is named after the document)
   if (!openDoc(d, undefined, { newTab: true })) throw new Error('the converted circuit did not open. See Diagnostics');
@@ -74,7 +74,7 @@ export function finishImport(file: string, r: any, how = '', note?: string) {
 
 export async function runImport() {
   const key = Object.keys(mod)[0];
-  if (!key) { showToast('Import is not in this build yet (KiCad / EasyEDA Pro importer, @/import).'); return; }
+  if (!key) { showToast('Import is not in this build yet.'); return; }
   const m = (await mod[key]()) as { chooseRoot: (files: File[]) => { root: File; extra: File[]; note?: string } | null; importFile?: (file: File | { name: string; bytes: number[]; path?: string }, options?: object, extra?: File[]) => Promise<any>; pickImportFile?: () => Promise<string | null> };
   // desktop: picked by path, so sub-sheets next to the file and the schematic of a .kicad_pro are found
   const chooseRoot = m.chooseRoot;
@@ -91,7 +91,7 @@ export async function runImport() {
     if (hint !== undefined) dismissToast(hint);
     if (!picked.length) return;
     const set = chooseRoot(picked);
-    if (!set) { showToast(`${picked[0].name} is not a schematic BetterSPICE imports. Pick the schematic together with its .asy and .lib files, or a .zip of the folder.`, 6000, { kind: 'warn' }); return; }
+    if (!set) { showToast(`${picked[0].name} is not a schematic BetterSPICE imports. Pick the schematic with its .asy and .lib files, or a .zip of the folder.`, 6000, { kind: 'warn' }); return; }
     f = set.root; extra = set.extra; note = set.note;
   }
   if (importing.peek()) { showToast(`Still importing ${importing.peek()}…`); return; }

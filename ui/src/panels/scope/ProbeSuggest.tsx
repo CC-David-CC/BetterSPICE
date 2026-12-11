@@ -118,7 +118,7 @@ export function ProbeSuggest({ scope }: { scope: number }) {
       </span>
       <span class="psg-acts">
         {list.length > 1 && <button type="button" class="btn2 sm pri" onClick={() => addProbes(list, scope)}>Add these {list.length}</button>}
-        <button type="button" class="btn2 sm" title="Hide the suggestion for this circuit. View > Suggest probes turns it off for every circuit." onClick={() => { markDone(); C.highlight([]); }}>Not now</button>
+        <button type="button" class="btn2 sm" title="Hide for this circuit. View > Suggest probes turns it off everywhere." onClick={() => { markDone(); C.highlight([]); }}>Not now</button>
       </span>
     </div>
   );
