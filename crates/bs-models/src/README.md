@@ -6,7 +6,7 @@ The modules of the `bs-models` library. `lib.rs` lists them. The flow for one ca
 
 | File | What it does |
 |---|---|
-| `accurate.rs` | Exports a circuit as an ngspice deck with vendor models in place and runs it (`simulate_accurate`), with convergence retries. |
+| `accurate.rs` | Exports a circuit as an ngspice deck with vendor models in place and runs it (`simulate_accurate`), with convergence retries. `needs_accurate_file` answers the vendor question on a parsed document, for a caller that parses once. |
 | `bench.rs` | Device-class benches: one description gives both the ngspice deck and the equivalent `.bsc` circuit. |
 | `catalog.rs` | Reads the model catalog JSON files and the source roots they list, and the retired entries. |
 | `check.rs` | Whole-catalog integrity check (`bspice models check`): file, definition, includes, pin list, encrypted flag. |

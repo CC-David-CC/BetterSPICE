@@ -75,6 +75,207 @@ pub fn format_diags(json: &str) -> Vec<DiagJson> {
     out
 }
 
+/// A `.bsc` document read and parsed once for a command-line run (`bspice op`, `tran`, `ac`, `dc`): the file model (when
+/// the text parses) and the diagnostics the run reports before loading it, in the order the two old paths reported them.
+pub struct RunDocument {
+    /// The text the run was given (the vendor route needs it; the model and the diagnostics came from it).
+    pub text: String,
+    /// The parsed document; `None` when the text does not parse (then `diags` says why).
+    pub file: Option<bs_engine::BscFile>,
+    /// The diagnostics `format_diags` + `load_in` report for this text, in their order.
+    pub diags: Vec<DiagJson>,
+}
+
+/// A finished simulation as the command line writes it.
+pub enum SimOutput {
+    /// The result as a JSON value (the CSV path, and the analyses without a typed result).
+    Value(Value),
+    /// The result as JSON text, plus its diagnostics as the compact JSON lines printed on stderr. For `op`, `tran`, `ac`
+    /// and `dc` the text is written straight from the typed result: the same bytes, without a `serde_json::Value` tree.
+    Json { text: String, diags: Vec<String> },
+}
+
+/// Whether the text states the format version, i.e. the top level object has a `"bsc"` key: the run's format check needs
+/// that, and a missing `bsc` is accepted by the parser (it defaults to 1) but refused by the app's check. Reads only the
+/// top level. `None` when the scan cannot follow the text (then the caller asks `format_diags`, which is exact); the
+/// scan only walks valid JSON, which the caller has just parsed.
+fn format_version_stated(json: &str) -> Option<bool> {
+    fn ws(b: &[u8], mut i: usize) -> usize {
+        while i < b.len() && matches!(b[i], b' ' | b'\t' | b'\n' | b'\r') {
+            i += 1;
+        }
+        i
+    }
+    /// The index after the string that starts at `i` (an opening quote), escapes included.
+    fn string(b: &[u8], mut i: usize) -> Option<usize> {
+        debug_assert_eq!(b.get(i), Some(&b'"'));
+        i += 1;
+        while i < b.len() {
+            match b[i] {
+                b'\\' => i += 2,
+                b'"' => return Some(i + 1),
+                _ => i += 1,
+            }
+        }
+        None
+    }
+    /// The index after the container that starts at `i` (an opening bracket); a string is skipped whole.
+    fn container(b: &[u8], mut i: usize, open: u8, close: u8) -> Option<usize> {
+        let mut depth = 0usize;
+        while i < b.len() {
+            match b[i] {
+                b'"' => i = string(b, i)?,
+                c if c == open => {
+                    depth += 1;
+                    i += 1;
+                }
+                c if c == close => {
+                    depth -= 1;
+                    i += 1;
+                    if depth == 0 {
+                        return Some(i);
+                    }
+                }
+                _ => i += 1,
+            }
+        }
+        None
+    }
+    /// The index after the value that starts at `i`.
+    fn value(b: &[u8], i: usize) -> Option<usize> {
+        let i = ws(b, i);
+        match *b.get(i)? {
+            b'"' => string(b, i),
+            b'{' => container(b, i, b'{', b'}'),
+            b'[' => container(b, i, b'[', b']'),
+            _ => {
+                let mut j = i;
+                while j < b.len() && !matches!(b[j], b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r') {
+                    j += 1;
+                }
+                (j > i).then_some(j)
+            }
+        }
+    }
+    let b = json.as_bytes();
+    let i = ws(b, 0);
+    if *b.get(i)? != b'{' {
+        return Some(false);
+    }
+    let mut i = ws(b, i + 1);
+    loop {
+        match *b.get(i)? {
+            b'}' => return Some(false),
+            b'"' => {
+                let end = string(b, i)?;
+                let key: String = serde_json::from_str(&json[i..end]).ok()?;
+                if key == "bsc" {
+                    return Some(true);
+                }
+                i = ws(b, end);
+                if *b.get(i)? != b':' {
+                    return None;
+                }
+                i = ws(b, value(b, i + 1)?);
+                match *b.get(i)? {
+                    b',' => i = ws(b, i + 1),
+                    b'}' => return Some(false),
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// The `format_diags` checks on the model `parse_file` just built: the format version (only a missing `bsc` can be wrong
+/// once the text parses: any other value fails the parse itself) and the part ids. A text whose `bsc` key the scan cannot
+/// place is checked by `format_diags` itself, so the diagnostics are the ones the old path gave.
+fn format_diags_parsed(text: &str, f: &bs_engine::BscFile) -> Vec<DiagJson> {
+    let Some(stated) = format_version_stated(text) else { return format_diags(text) };
+    let mut out = Vec::new();
+    if !stated {
+        out.push(DiagJson::error(
+            "E_PARSE",
+            "Unsupported .bsc file: the \"bsc\" format version is missing, expected 1.",
+            "Set \"bsc\": 1 at the top of the file (the only format version), or re-save the file from BetterSPICE.",
+        ));
+    }
+    let mut seen = std::collections::HashSet::new();
+    for (i, p) in f.parts.iter().enumerate() {
+        let id = p.id.as_str();
+        if id.is_empty() {
+            out.push(DiagJson::error("E_PARSE", format!("parts[{i}] has no \"id\"."), "Give every part a unique id, a string such as R1 or C2."));
+        } else if !seen.insert(id.to_string()) {
+            out.push(DiagJson::error("E_PARSE", format!("Part id {} is used twice.", crate::mcp::clip_text(id, 60)), "Give every part its own id (R1, R2, ...)."));
+        }
+    }
+    out
+}
+
+/// Parse a `.bsc` document once for a command-line run. `simulate_path` used to parse it three times: `accurate_needed`
+/// asked the vendor question with a whole `bs_engine::parse`, `format_diags` built a `serde_json::Value` for the `bsc` and
+/// part-id checks, and `load_in` parsed and netlisted again. This is the one parse: the format checks read the same model,
+/// and the vendor question does too ([`vendor_needed`]). The diagnostics are the same ones, in the same order: the format
+/// checks first (from the model, or from `format_diags` on a text that does not parse) and then the loader's.
+pub fn parse_run(text: String) -> RunDocument {
+    #[cfg(feature = "engine")]
+    {
+        match bs_engine::circuit::parse_file(&text) {
+            Ok(f) => {
+                let diags = format_diags_parsed(&text, &f);
+                RunDocument { text, file: Some(f), diags }
+            }
+            Err(e) => {
+                // a text that does not parse: `format_diags` reported its own findings first (a wrong or missing `bsc`,
+                // a part without an id) and the loader's parse error came only when it found none
+                let d = format_diags(&text);
+                RunDocument { text, file: None, diags: if d.is_empty() { imp::conv(e) } else { d } }
+            }
+        }
+    }
+    #[cfg(not(feature = "engine"))]
+    {
+        let diags = format_diags(&text);
+        RunDocument { text, file: None, diags }
+    }
+}
+
+/// Does the document need the vendor (ngspice) route? `accurate_needed` answered this with a second full parse; the answer
+/// is the same on the model this run parsed (`needs_accurate_file`), with the parts netlisting keeps and the inline sheets.
+pub fn vendor_needed(doc: &RunDocument) -> bool {
+    #[cfg(feature = "engine")]
+    {
+        doc.file.as_ref().is_some_and(crate::models_cmd::bs_models::accurate::needs_accurate_file)
+    }
+    #[cfg(not(feature = "engine"))]
+    {
+        let _ = doc;
+        false
+    }
+}
+
+/// The native run of a document [`parse_run`] read: the format checks, then the sheet files, the netlist, the checks and
+/// the analysis. `as_text`: the result as JSON text (the command line's JSON output) instead of a value.
+pub fn simulate_document(doc: RunDocument, base: &std::path::Path, analysis: &str, params: &Value, as_text: bool) -> Result<SimOutput, Vec<DiagJson>> {
+    if !doc.diags.is_empty() {
+        return Err(doc.diags);
+    }
+    #[cfg(feature = "engine")]
+    {
+        let Some(f) = doc.file else {
+            return Err(doc.diags);
+        };
+        let c = imp::load_parsed(f, base)?;
+        imp::simulate_circuit_out(&c, analysis, params, as_text && !bs_cols::active())
+    }
+    #[cfg(not(feature = "engine"))]
+    {
+        let _ = (base, as_text);
+        imp::simulate(&doc.text, analysis, params).map(SimOutput::Value)
+    }
+}
+
 /// Run an analysis. `analysis` is one of `op`, `tran`, `ac`, `dc` (alias `dc_sweep`), `noise`, `pz`, `loopgain`, `tf`,
 /// `four`.
 /// `params`: tran `{stop, maxStep}`, ac `{source, fStart, fStop, ptsPerDec}`,
@@ -1065,13 +1266,7 @@ mod imp {
     }
 
     fn ser<T: serde::Serialize>(v: &T, analysis: &str) -> Result<Value, Vec<DiagJson>> {
-        let mut v = serde_json::to_value(v).map_err(|err| {
-            vec![DiagJson::error(
-                "E_INTERNAL",
-                format!("Could not serialize the {analysis} result: {err}."),
-                "Report this with the circuit attached.",
-            )]
-        })?;
+        let mut v = serde_json::to_value(v).map_err(|err| ser_err(analysis, err))?;
         if let Value::Object(m) = &mut v {
             m.insert("analysis".into(), Value::String(analysis.into()));
         }
@@ -1090,13 +1285,13 @@ mod imp {
         Ok(v)
     }
 
-    /// [`ser_waves`] for a transient that carries waveform math in `--probes`: `ddt(V(OUT))`, `avg(I(R1))`, `db(...)`,
-    /// a difference (`V(A,B)`) and `xy(V(A),V(B))` are evaluated on the finished run and become one more column, or the
-    /// result's `curves` array for a curve (`{"name","xName","yName","xUnit","yUnit","x","y"}`, no time axis). A plain
+    /// The waveform math of a transient that carries it in `--probes`: `ddt(V(OUT))`, `avg(I(R1))`, `db(...)`, a
+    /// difference (`V(A,B)`) and `xy(V(A),V(B))` are evaluated on the finished run and become one more column, or the
+    /// result's `curves` entry for a curve (`{"name","xName","yName","xUnit","yUnit","x","y"}`, no time axis). A plain
     /// signal name is already a column and is left alone; the pre-run [`keep_mask`](super::budget::keep_mask) kept the
-    /// series an expression reads so the run could record them.
-    fn ser_tran(r: e::Waves, c: &e::Circuit, params: &Value) -> Result<Value, Vec<DiagJson>> {
-        let mut r = r;
+    /// series an expression reads so the run could record them. The columns come back separately so every expression reads
+    /// the run it was written for (the caller appends them after the walk).
+    fn tran_math(r: &e::Waves, c: &e::Circuit, params: &Value) -> Result<(Vec<e::Series>, Vec<Value>), Vec<DiagJson>> {
         let mut columns: Vec<e::Series> = Vec::new();
         let mut curves: Vec<Value> = Vec::new();
         for w in super::probe_names(c, params) {
@@ -1106,21 +1301,23 @@ mod imp {
             if e::wavemath::parse(&w).is_err() {
                 continue;
             }
-            match e::wavemath::eval(&r, &w).map_err(conv)? {
+            match e::wavemath::eval(r, &w).map_err(conv)? {
                 e::wavemath::Wave::Series { name, unit, y } => columns.push(e::Series { name, unit, values: y.into_owned() }),
                 e::wavemath::Wave::Xy { name, x_name, y_name, x_unit, y_unit, x, y } => {
                     curves.push(serde_json::json!({"name": name, "xName": x_name, "yName": y_name, "xUnit": x_unit, "yUnit": y_unit, "x": x, "y": y}));
                 }
             }
         }
-        r.series.extend(columns);
-        let mut v = ser_waves(r, "tran")?;
-        if !curves.is_empty() {
-            if let Value::Object(m) = &mut v {
-                m.insert("curves".into(), Value::Array(curves));
-            }
-        }
-        Ok(v)
+        Ok((columns, curves))
+    }
+
+    /// The serialize error `ser` reports (the same diagnostic).
+    fn ser_err(analysis: &str, err: serde_json::Error) -> Vec<DiagJson> {
+        vec![DiagJson::error(
+            "E_INTERNAL",
+            format!("Could not serialize the {analysis} result: {err}."),
+            "Report this with the circuit attached.",
+        )]
     }
 
     pub fn simulate(json: &str, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
@@ -1128,14 +1325,19 @@ mod imp {
         simulate_circuit(&c, analysis, params)
     }
 
-    /// In-memory document whose sheet `file` references resolve against `base`.
-    pub fn load_in(json: &str, base: &std::path::Path) -> Result<e::Circuit, Vec<DiagJson>> {
-        let mut f = e::circuit::parse_file(json).map_err(conv)?;
+    /// A document whose text is already parsed: its sheet `file` references resolved against `base`, then the netlist and
+    /// the checks (`load_in` without the parse).
+    pub fn load_parsed(mut f: e::BscFile, base: &std::path::Path) -> Result<e::Circuit, Vec<DiagJson>> {
         let d = e::hier::resolve_sheet_files(&mut f, base, 0);
         if e::diag::has_errors(&d) {
             return Err(conv(d));
         }
         e::from_file(f).map_err(conv)
+    }
+
+    /// In-memory document whose sheet `file` references resolve against `base`.
+    pub fn load_in(json: &str, base: &std::path::Path) -> Result<e::Circuit, Vec<DiagJson>> {
+        load_parsed(e::circuit::parse_file(json).map_err(conv)?, base)
     }
 
     /// The file's options, with `reltol` from the call when given (`--reltol 1e-6`, used by tools/robustness).
@@ -1346,13 +1548,93 @@ mod imp {
         Ok(FourSetup { signal, options: o, stop, max_step })
     }
 
+    /// [`ser_waves`] for a transient or DC sweep: the same value, or (`as_text`) the result's JSON text with its diagnostic
+    /// lines. The text is `textout::waves_text` (the typed result written straight), the value is [`ser_waves`].
+    fn finish_waves(as_text: bool, r: e::Waves, analysis: &str, curves: &[Value]) -> Result<SimRaw, Vec<DiagJson>> {
+        if !as_text {
+            let mut v = ser_waves(r, analysis)?;
+            if !curves.is_empty() {
+                if let Value::Object(m) = &mut v {
+                    m.insert("curves".into(), Value::Array(curves.to_vec()));
+                }
+            }
+            return Ok(SimRaw::Value(v));
+        }
+        let t = crate::textout::waves_text(&r, analysis, curves).map_err(|e| ser_err(analysis, e))?;
+        Ok(SimRaw::Text { text: t, diags: r.diags.iter().map(crate::textout::diag_line).collect() })
+    }
+
+    /// The finished run as the CLI's value or as its JSON text (the text is the bytes of the value).
+    fn finish(as_text: bool, r: &impl ResultText, analysis: &str) -> Result<SimRaw, Vec<DiagJson>> {
+        if !as_text {
+            return Ok(SimRaw::Value(ser(r, analysis)?));
+        }
+        let t = r.result_text(analysis).map_err(|e| ser_err(analysis, e))?;
+        Ok(SimRaw::Text { text: t, diags: r.diags().iter().map(crate::textout::diag_line).collect() })
+    }
+
+    /// A result that can be written as JSON text straight from its typed fields ([`crate::textout`]): the same bytes as the
+    /// `pretty_json_parts` of its `Value`, without the tree.
+    trait ResultText: serde::Serialize {
+        fn diags(&self) -> &[e::Diag];
+        fn result_text(&self, analysis: &str) -> Result<String, serde_json::Error>;
+    }
+
+    impl ResultText for e::OpResult {
+        fn diags(&self) -> &[e::Diag] {
+            &self.diags
+        }
+        fn result_text(&self, analysis: &str) -> Result<String, serde_json::Error> {
+            crate::textout::op_text(self, analysis)
+        }
+    }
+
+    impl ResultText for e::AcResult {
+        fn diags(&self) -> &[e::Diag] {
+            &self.diags
+        }
+        fn result_text(&self, analysis: &str) -> Result<String, serde_json::Error> {
+            crate::textout::ac_text(self, analysis)
+        }
+    }
+
+    /// A finished run: a value (`--out csv`, the MCP server, the analyses without a typed result) or JSON text.
+    enum SimRaw {
+        Value(Value),
+        Text { text: String, diags: Vec<String> },
+    }
+
+    /// [`simulate_circuit`] for the command line: `text` asks for the JSON text of the four analyses that have a typed
+    /// result (`op`, `tran`, `ac`, `dc`), so their numbers are never put into a `serde_json::Value` tree. Every other
+    /// analysis comes back as the value and is turned into its text here.
+    pub fn simulate_circuit_out(c: &e::Circuit, analysis: &str, params: &Value, as_text: bool) -> Result<SimOutput, Vec<DiagJson>> {
+        match run_circuit(c, analysis, params, as_text)? {
+            SimRaw::Text { text, diags } => Ok(SimOutput::Json { text, diags }),
+            SimRaw::Value(v) if as_text => {
+                let diags = v.get("diags").and_then(|d| d.as_array()).map(|a| a.iter().map(|d| d.to_string()).collect()).unwrap_or_default();
+                Ok(SimOutput::Json { text: crate::textout::pretty_json_parts(&v).concat(), diags })
+            }
+            SimRaw::Value(v) => Ok(SimOutput::Value(v)),
+        }
+    }
+
     pub fn simulate_circuit(c: &e::Circuit, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
-        let c = c.clone();
+        match run_circuit(c, analysis, params, false)? {
+            SimRaw::Value(v) => Ok(v),
+            SimRaw::Text { .. } => Err(vec![DiagJson::error(
+                "E_INTERNAL",
+                "The run produced JSON text where a value was expected.",
+                "Report this with the circuit attached.",
+            )]),
+        }
+    }
+
+    fn run_circuit(c: &e::Circuit, analysis: &str, params: &Value, as_text: bool) -> Result<SimRaw, Vec<DiagJson>> {
         match analysis.to_ascii_lowercase().as_str() {
             "op" | "dc_op" => {
                 let o = sim_options(&c, params)?;
                 let r = e::analysis::op_with(&c, &o).map_err(conv)?;
-                ser(&r, "op")
+                finish(as_text, &r, "op")
             }
             "tran" | "transient" => {
                 let sim = c.file.sim.simulate.clone().unwrap_or_default();
@@ -1380,7 +1662,7 @@ mod imp {
                 }
                 // the CLI and MCP paths (D03): an estimate before the run, a refusal that names the options, and a
                 // memory watchdog during it. The desktop app has its own notice before a big run and does not come here.
-                if super::budget::active() {
+                let run = if super::budget::active() {
                     let keep = super::budget::keep_mask(&c, params)?;
                     // the Auto step's reason when the call and the file give none (the step the refusal is about)
                     let why = auto.map(|a| a.reason);
@@ -1394,10 +1676,14 @@ mod imp {
                             k.get(i - 1).copied().unwrap_or(false)
                         });
                     }
-                    return ser_tran(r, &c, params);
-                }
-                let r = e::analysis::tran_with(&c, stop, max_step, &o).map_err(conv)?;
-                ser_tran(r, &c, params)
+                    r
+                } else {
+                    e::analysis::tran_with(&c, stop, max_step, &o).map_err(conv)?
+                };
+                let mut r = run;
+                let (columns, curves) = tran_math(&r, &c, params)?;
+                r.series.extend(columns);
+                finish_waves(as_text, r, "tran", &curves)
             }
             "ac" => {
                 let source = text(params, &["source", "src"])
@@ -1426,7 +1712,7 @@ mod imp {
                 }
                 let o = sim_options(&c, params)?;
                 let r = e::analysis::ac_with(&c, &source, f_start, f_stop, ppd, &o).map_err(conv)?;
-                ser(&r, "ac")
+                finish(as_text, &r, "ac")
             }
             "dc" | "dc_sweep" | "dcsweep" => {
                 let source = text(params, &["source", "src"])
@@ -1445,7 +1731,7 @@ mod imp {
                 }
                 let o = sim_options(&c, params)?;
                 let r = e::analysis::dc_sweep_with(&c, &source, start, stop, step, &o).map_err(conv)?;
-                ser_waves(r, "dc")
+                finish_waves(as_text, r, "dc", &[])
             }
             "noise" => {
                 // the call's values, else the file's sim.noise, else defaults (the first source, 1 Hz to 1 MHz, 20 per decade)
@@ -1476,7 +1762,7 @@ mod imp {
                 }
                 let o = sim_options(&c, params)?;
                 let r = e::noise::noise(&c, &output, &source, f_start, f_stop, ppd.min(u32::MAX as f64) as u32, &o).map_err(conv)?;
-                ser(&r, "noise")
+                Ok(SimRaw::Value(ser(&r, "noise")?))
             }
             "pz" | "pole_zero" | "polezero" => {
                 let saved = c.file.sim.extra.get("pz").cloned().unwrap_or(Value::Null);
@@ -1489,7 +1775,7 @@ mod imp {
                 let output = pick(&["output", "out", "node"]).ok_or_else(|| bad("output", "pole-zero", "Name the output net (for example --output OUT)."))?;
                 let o = sim_options(&c, params)?;
                 let r = e::pz::pz(&c, &output, &source, &o).map_err(conv)?;
-                ser(&r, "pz")
+                Ok(SimRaw::Value(ser(&r, "pz")?))
             }
             "loopgain" | "loop" | "loop_gain" => {
                 // the call's values, else the file's sim.loopgain, else defaults (10 Hz to 10 MHz, 20 per decade)
@@ -1510,7 +1796,7 @@ mod imp {
                 }
                 let o = sim_options(&c, params)?;
                 let r = e::loopgain::loopgain(&c, &at, f_start, f_stop, ppd.min(u32::MAX as f64) as u32, &o).map_err(conv)?;
-                ser(&r, "loopgain")
+                Ok(SimRaw::Value(ser(&r, "loopgain")?))
             }
             "tf" | "transfer" | "transfer_function" => {
                 // the call's values, else the file's sim.tf, else the documented defaults (the first independent
@@ -1556,7 +1842,7 @@ mod imp {
                     .ok_or_else(|| bad("output", "transfer function", "Name the output net (for example --output OUT, or V(OUT,REF) for a difference)."))?;
                 let o = sim_options(&c, params)?;
                 let r = e::tf::tf(&c, &output, &source, &o).map_err(conv)?;
-                ser(&r, "tf")
+                Ok(SimRaw::Value(ser(&r, "tf")?))
             }
             "sens" | "sensitivity" | "dc_sensitivity" => {
                 // the call's values, else the file's sim.sens, else the documented defaults (the net OUT, else the
@@ -1595,7 +1881,7 @@ mod imp {
                 let filter = sens_filter(params.get("param"), saved.get("param"))?;
                 let o = sim_options(&c, params)?;
                 let r = e::sens::sens(&c, &output, &filter, &o).map_err(conv)?;
-                ser(&r, "sens")
+                Ok(SimRaw::Value(ser(&r, "sens")?))
             }
             "four" | "fourier" => {
                 // the call's settings, else sim.four, else the ngspice-47 defaults; the transient's stop and step
@@ -1605,10 +1891,10 @@ mod imp {
                 if super::budget::active() {
                     super::budget::check_tran(&c, s.stop, s.max_step, None, params, None)?;
                     let r = super::budget::watch(params, || e::four::four(&c, &s.signal, &s.options, s.stop, s.max_step, &o)).map_err(conv)?;
-                    ser(&r, "four")
+                    Ok(SimRaw::Value(ser(&r, "four")?))
                 } else {
                     let r = e::four::four(&c, &s.signal, &s.options, s.stop, s.max_step, &o).map_err(conv)?;
-                    ser(&r, "four")
+                    Ok(SimRaw::Value(ser(&r, "four")?))
                 }
             }
             other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{}`.", crate::mcp::clip_text(other, 80)), "Use one of: op, tran, ac, dc, noise, pz, loopgain, tf, sens, four.")]),
@@ -1757,6 +2043,87 @@ mod imp {
     }
     pub fn simulate(_json: &str, _analysis: &str, _params: &Value) -> Result<Value, Vec<DiagJson>> {
         Err(vec![missing()])
+    }
+}
+
+#[cfg(all(test, feature = "engine"))]
+mod pf2_r1 {
+    use super::*;
+
+    /// The diagnostics a run reports before its analysis: the old pair (`format_diags` on a JSON `Value`, then `load_in`'s
+    /// own parse) and the single parse (`parse_run`, then `load_parsed`) give the same list, in the same order, for a valid
+    /// deck and for every bad shape (a missing or wrong `bsc`, malformed JSON, a bad graphics entry, ids, a check error).
+    #[test]
+    fn one_parse_reports_the_same_diagnostics_as_the_old_two() {
+        let cases = [
+            r#"{"bsc":1,"parts":[]}"#,
+            "{ \"bsc\" : 1 ,\n \"parts\" : [] }",
+            r#"{"\u0062sc":1,"parts":[]}"#,
+            r#"{"parts":[]}"#,
+            r#"{"bsc":2,"parts":[]}"#,
+            r#"{"bsc":1.5,"parts":[]}"#,
+            r#"{"bsc":"1","parts":[]}"#,
+            r#"{"bsc":null,"parts":[]}"#,
+            r#"{"bsc":true,"parts":[]}"#,
+            r#"{"bsc":1,"parts":[{"type":"res","pins":[]}]}"#,
+            r#"{"bsc":1,"parts":[{"id":"","type":"res","pins":[]}]}"#,
+            r#"{"bsc":1,"parts":[{"id":"R1","type":"res","pins":[]},{"id":"R1","type":"res","pins":[]}]}"#,
+            r#"{"bsc":1,"parts":[{"id":"R1","type":"res"}"#,
+            r#"{"bsc":1,"parts":[1,2]}"#,
+            r#"[]"#,
+            r#"{"bsc":1,"graphics":[1,2],"parts":[]}"#,
+            r#"{"bsc":1,"name":"a nested \"bsc\" text","parts":[]}"#,
+            // a `bsc` key inside another object is not the format version (it is kept in that block's extra fields)
+            r#"{"name":"x","sim":{"bsc":1},"parts":[]}"#,
+            r#"{"extra":{"bsc":2},"bsc":1,"parts":[]}"#,
+            r#"{"bsc":1,"power":[{"net":"VCC","at":[0,0]}],"parts":[]}"#,
+            // a deck the loader refuses at the checks (no ground) and one the loader accepts
+            r#"{"bsc":1,"parts":[{"id":"R1","type":"res","pins":[[0,0],[8,0]],"p":{"r":1000}}]}"#,
+            r#"{"bsc":1,"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000}},{"id":"G","type":"gnd","pins":[[0,4]]}]}"#,
+        ];
+        let base = std::path::Path::new(".");
+        let old = |text: &str| -> Vec<DiagJson> {
+            let d = format_diags(text);
+            if !d.is_empty() {
+                return d;
+            }
+            match imp::load_in(text, base) {
+                Ok(_) => Vec::new(),
+                Err(d) => d,
+            }
+        };
+        let new = |text: &str| -> Vec<DiagJson> {
+            let doc = parse_run(text.to_string());
+            if !doc.diags.is_empty() {
+                return doc.diags;
+            }
+            match doc.file.map(|f| imp::load_parsed(f, base)) {
+                Some(Err(d)) => d,
+                _ => Vec::new(),
+            }
+        };
+        for text in cases {
+            assert_eq!(old(text), new(text), "{text}");
+        }
+    }
+
+    /// The vendor question answered on the parsed model is the one the second full parse answered (`accurate_needed`), for
+    /// decks with and without vendor parts, a bypassed vendor part and an inline sheet. `bs-models` tests cover the part
+    /// shapes; this covers the two steps the command line takes.
+    #[test]
+    fn the_vendor_question_needs_no_second_parse() {
+        for (text, want) in [
+            (r#"{"bsc":1,"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000}},{"id":"G","type":"gnd","pins":[[0,4]]}]}"#, false),
+            (r#"{"bsc":1,"parts":[{"id":"U1","type":"subckt","pins":[[0,0]],"p":{"model":"BUF","lib":"v.lib"}}]}"#, true),
+            (r#"{"bsc":1,"parts":[{"id":"U1","type":"subckt","pins":[[0,0]],"p":{"model":"BUF","lib":"v.lib"},"bypass":"open"}]}"#, false),
+            (r#"{"bsc":1,"parts":[],"sheets":[{"id":"S1","name":"s","at":[0,0],"size":[8,6],"pins":[],"doc":{"bsc":1,"parts":[{"id":"U1","type":"subckt","pins":[[0,0]],"p":{"model":"BUF","lib":"v.lib"}}]}}]}"#, true),
+        ] {
+            let doc = parse_run(text.to_string());
+            assert!(doc.file.is_some(), "{text}");
+            assert_eq!(vendor_needed(&doc), want, "{text}");
+        }
+        // a text that does not parse is left to the native path, which reports it (as the second parse did)
+        assert!(!vendor_needed(&parse_run("{".into())));
     }
 }
 
@@ -2504,7 +2871,7 @@ pub mod budget {
     #[cfg(feature = "engine")]
     /// `--probes V(OUT),I(L1)` (or `probes` as an array) as a mask over the transient's series; None to keep all.
     /// A waveform-math name (`ddt(V(OUT))`, `avg(I(R1))`, `xy(V(A),V(B))`) keeps the series it reads; the expression's
-    /// own column is added to the result after the run ([`super::imp`]'s `ser_tran`).
+    /// own column is added to the result after the run ([`super::imp`]'s `tran_math`).
     pub fn keep_mask(c: &bs_engine::Circuit, params: &Value) -> Result<Option<Vec<bool>>, Vec<DiagJson>> {
         let want: Vec<String> = match params.get("probes") {
             Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),

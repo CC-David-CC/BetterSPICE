@@ -514,9 +514,13 @@ fn engine(c: &Circuit, o: &SimOptions) -> Result<Engine, Vec<Diag>> {
 
 /// A checked engine for `c` with the options applied (noise and pole-zero analyses build theirs here too).
 pub(crate) fn engine_for(c: &Circuit, o: &SimOptions) -> Result<Engine, Vec<Diag>> {
-    let d = crate::checks::check(c);
-    if crate::diag::has_errors(&d) {
-        return Err(d);
+    // a circuit the loader checked (from_file) carries that verdict: the same suite runs only for a circuit built without
+    // it (netlist alone, an edited copy), whose result is the one it always gave
+    if !c.checked {
+        let d = crate::checks::check(c);
+        if crate::diag::has_errors(&d) {
+            return Err(d);
+        }
     }
     let mut e = Engine::new(c)?;
     o.apply(&mut e);

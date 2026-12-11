@@ -1262,7 +1262,7 @@ pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], it
             is_port[i] = true;
             devs.push(build_port(c, i, &mut branch, &mut extra));
         } else if rails && p.kind == "opamp" {
-            let node = |what: &str| eng.unk.iter().position(|u| u.name == format!("{} internal node {what}", p.id));
+            let node = |what: &str| (0..eng.unk.len()).find(|&i| eng.unk_name(i) == format!("{} internal node {what}", p.id).as_str());
             let Some(ni) = node("pole") else {
                 return Err(bad(format!("{} has no pole node in the engine.", p.id), "Report it: the op-amp model changed."));
             };
@@ -1372,7 +1372,7 @@ pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], it
         if empty {
             if touched[i] {
                 gm[i][i] = GMIN;
-                gmin_nodes.push(eng.unk[i].name.clone());
+                gmin_nodes.push(eng.unk_name(i).into_owned());
             } else {
                 gm[i][i] = 1.0;
             }

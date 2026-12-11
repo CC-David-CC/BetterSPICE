@@ -621,9 +621,12 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
     if args.opt(&["temp"]).is_some() || args.opt(&["corners"]).is_some() {
         return cmd_sweep(cmd, args, file, &text);
     }
+    let base = Path::new(file).parent().map(|p| p.to_path_buf()).filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+    // one parse for the whole command: it answers the vendor question, the app's format checks and then serves the native
+    // run (the file used to be read twice and parsed three times)
+    let doc = bs_cli::sim::parse_run(text);
     // a circuit with vendor models runs the way the app's Simulate does: the vendor files in ngspice (accurate mode)
-    if bs_cli::mcp::accurate_needed(&text) {
-        let base = Path::new(file).parent().map(|p| p.to_path_buf()).filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+    if bs_cli::sim::vendor_needed(&doc) {
         // the D03 memory limit on ngspice's transient too: stopped once its projected size passes the limit
         let params = sim_params(cmd, args);
         let csv = args.opt(&["out", "o"]).is_some_and(|o| o == "csv" || o.to_ascii_lowercase().ends_with(".csv"));
@@ -655,7 +658,7 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
                 }
             });
         }
-        let result = bs_ngspice::budget::with(budget, || bs_cli::mcp::accurate_simulate(&text, cmd, &params, &base));
+        let result = bs_ngspice::budget::with(budget, || bs_cli::mcp::accurate_simulate(&doc.text, cmd, &params, &base));
         drop(done_tx);
         return match result {
             Ok(v) => {
@@ -673,16 +676,20 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
         };
     }
     // a transient keeps every step: one that will not fit in memory is refused before it starts (D03)
-    let run = || bs_cli::sim::simulate_path(Path::new(file), cmd, &sim_params(cmd, args));
-    let csv = args.opt(&["out", "o"]).is_some_and(|o| o == "csv" || o.to_ascii_lowercase().ends_with(".csv"));
-    let factor = if csv { bs_cli::sim::budget::CLI_CSV_FACTOR } else { bs_cli::sim::budget::CLI_FACTOR };
+    let params = sim_params(cmd, args);
+    let (fmt, out_path) = result_out(args.opt(&["out", "o"]));
+    let factor = if fmt == "csv" { bs_cli::sim::budget::CLI_CSV_FACTOR } else { bs_cli::sim::budget::CLI_FACTOR };
+    let run = || bs_cli::sim::simulate_document(doc, &base, cmd, &params, fmt == "json");
     match bs_cli::sim::budget::budgeted(factor, run) {
-        Ok(v) => {
+        Ok(bs_cli::sim::SimOutput::Value(v)) => {
             for d in v.get("diags").and_then(|d| d.as_array()).into_iter().flatten() {
                 eprintln!("{d}");
             }
+            // the value path picks its own format and file from `--out` (CSV needs the value)
             write_result(&v, args.opt(&["out", "o"]), file, cmd)
         }
+        // the text path is the JSON one, so the file is the one `result_out` resolved
+        Ok(bs_cli::sim::SimOutput::Json { text, diags }) => write_result_text(&text, &diags, out_path, file),
         Err(d) => {
             print_diags(Some(file), &d);
             if any_error(&d) {
@@ -912,12 +919,56 @@ fn sens_csv(v: &Value) -> Option<Vec<String>> {
     Some(vec![out])
 }
 
-fn write_result(v: &Value, out: Option<&str>, src: &str, analysis: &str) -> ExitCode {
-    let (fmt, path) = match out {
+/// The output format and file of a result (`--out`): `("json" | "csv", Some(path) when it goes to a file)`.
+fn result_out(out: Option<&str>) -> (&'static str, Option<&str>) {
+    match out {
         None | Some("json") => ("json", None),
         Some("csv") => ("csv", None),
         Some(p) => (if p.to_ascii_lowercase().ends_with(".csv") { "csv" } else { "json" }, Some(p)),
+    }
+}
+
+/// Write a JSON-mode result that is already text (`bs_cli::sim::SimOutput::Json`): the same bytes `write_result` writes
+/// for the value, without the `serde_json::Value` tree behind it. The result's diagnostics go to stderr first, as before.
+fn write_result_text(text: &str, diags: &[String], path: Option<&str>, src: &str) -> ExitCode {
+    for d in diags {
+        eprintln!("{d}");
+    }
+    if let Some(e) = path.and_then(|p| refuse_overwrite(src, p)) {
+        return e;
+    }
+    let write_all = |w: &mut dyn std::io::Write| -> std::io::Result<()> {
+        w.write_all(text.as_bytes())?;
+        w.flush()
     };
+    match path {
+        None => {
+            let mut o = std::io::BufWriter::new(std::io::stdout().lock());
+            match write_all(&mut o).and_then(|_| std::io::Write::write_all(&mut o, b"\n")).and_then(|_| std::io::Write::flush(&mut o)) {
+                Ok(()) => ExitCode::SUCCESS,
+                // `bspice tran x | head`: the reader has what it wanted
+                Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("bspice: cannot write the result to stdout: {e}.");
+                    ExitCode::from(1)
+                }
+            }
+        }
+        Some(p) => match std::fs::File::create(p).and_then(|f| write_all(&mut std::io::BufWriter::new(f))) {
+            Ok(()) => {
+                eprintln!("wrote {p}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                print_diags(Some(src), &[DiagJson::error("E_FILE", format!("Cannot write {p}: {e}."), "Check the folder exists and is writable.")]);
+                ExitCode::from(1)
+            }
+        },
+    }
+}
+
+fn write_result(v: &Value, out: Option<&str>, src: &str, analysis: &str) -> ExitCode {
+    let (fmt, path) = result_out(out);
     if let Some(e) = path.and_then(|p| refuse_overwrite(src, p)) {
         return e;
     }

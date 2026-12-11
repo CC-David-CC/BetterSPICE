@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "large-linear-op-budget",
+      "only": ["weekly"],
+      "cmd": ["cargo", "test", "--release", "-p", "bs-cli", "--test", "large_deck_budget", "--", "--ignored", "--nocapture"],
+      "timeout_s": 1800,
+      "lane": "cargo-ignored",
+      "needs": [],
+      "parse": "cargo",
+      "est_s": 300,
+      "doc": "A plain operating point of a large linear deck loads, checks and solves once: a generated 20 000-resistor chain's `bspice op` carries all 20 002 nets and its median release run stays under 300 ms. The same run took about 390 ms before the duplicated load work (three parses, two netlists, two check suites and a whole-circuit copy) and the result's `serde_json::Value` tree were removed. #[ignore]d for its size (a 20 000-resistor deck), so cargo-workspace never runs it; this weekly, release-profile entry does."
+    }
+  ]
+}

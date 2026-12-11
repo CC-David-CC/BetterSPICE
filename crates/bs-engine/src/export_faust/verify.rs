@@ -188,6 +188,8 @@ pub fn against_ac_controls(c: &Circuit, m: &dk::DkModel, set: usize) -> Result<V
             theta[ci] = val;
             let mats = m.mats_at(set, &theta);
             let mut c2 = c.clone();
+            // a control value is written into the copy below: the analysis must check it as it always did
+            c2.checked = false;
             let pi = c2.part_index(&k.part).ok_or_else(|| vec![Diag::error(codes::E_PARAM, format!("There is no part {}.", k.part), "Name a control by its part id.")])?;
             c2.parts[pi].p.insert(k.key.clone(), serde_json::json!(val));
             // every transfer at this value, then the differences relative to the largest of them (a channel that does

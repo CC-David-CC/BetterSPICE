@@ -80,10 +80,14 @@ impl States {
 
 #[derive(Clone, Debug)]
 pub struct UnkInfo {
+    /// The diagnostic name of an internal node or a branch current. Empty for a net unknown, whose name ("net OUT") is
+    /// built by [`Engine::unk_name`] only when a diagnostic asks for it.
     pub name: String,
     pub is_current: bool,
     /// Owning part for internal unknowns.
     pub part: Option<usize>,
+    /// The net of a node unknown, for its name; `None` for internal nodes and branch currents.
+    pub net: Option<usize>,
 }
 
 /// Given to `Device::setup`.
@@ -101,13 +105,13 @@ impl Setup<'_> {
     }
     /// New internal node unknown.
     pub fn internal(&mut self, what: &str) -> usize {
-        self.unk.push(UnkInfo { name: format!("{} internal node {}", self.id, what), is_current: false, part: Some(self.part) });
+        self.unk.push(UnkInfo { name: format!("{} internal node {}", self.id, what), is_current: false, part: Some(self.part), net: None });
         self.unk.len() - 1
     }
     /// New branch-current unknown.
     pub fn branch(&mut self, what: &str) -> usize {
         let name = if what.is_empty() { format!("the current of {}", self.id) } else { format!("the {} current of {}", what, self.id) };
-        self.unk.push(UnkInfo { name, is_current: true, part: Some(self.part) });
+        self.unk.push(UnkInfo { name, is_current: true, part: Some(self.part), net: None });
         self.unk.len() - 1
     }
     /// How many integration states exist so far (devices that need a zeroed copy of them).
@@ -269,8 +273,9 @@ pub const EVENT_TOL: f64 = 1e-9;
 pub struct PartRef {
     pub id: String,
     pub kind: String,
-    /// Declared pin names (variant- and parameter-aware), for diagnostics.
-    pub pin_names: Vec<String>,
+    /// Declared pin names (variant- and parameter-aware), for diagnostics. A type with a fixed pin list keeps the static
+    /// table (no String per pin at `Engine::new`); a type whose pins depend on parameters keeps the built names.
+    pub pin_names: PinNames,
     /// Behaves like a voltage constraint between its first two pins (source, inductor,
     /// 0-ohm link): used to name source loops in singular-matrix diagnostics.
     pub vlike: bool,
@@ -278,6 +283,25 @@ pub struct PartRef {
     pub pins: Vec<[i32; 2]>,
     /// Carries an isolated ground domain's barrier (circuit.rs mark_iso_barriers).
     pub iso: bool,
+}
+
+/// Pin names of a part for diagnostics ([`PartRef::pin_names`]).
+#[derive(Clone, Debug, PartialEq)]
+pub enum PinNames {
+    /// The declared table of a type whose pins are fixed (`res`: "1", "2"; `npn`: "c", "b", "e").
+    Static(&'static [&'static str]),
+    /// The names a parameter-dependent type builds (`conn` with a pinout, `subckt` with a pin list).
+    Owned(Vec<String>),
+}
+
+impl PinNames {
+    /// Pin `i`'s name; a pin past the declared names is numbered (`3`), as `params::pin_name` names it.
+    pub fn name(&self, i: usize) -> std::borrow::Cow<'_, str> {
+        match self {
+            PinNames::Static(t) => t.get(i).copied().map_or_else(|| std::borrow::Cow::Owned((i + 1).to_string()), std::borrow::Cow::Borrowed),
+            PinNames::Owned(v) => v.get(i).map_or_else(|| std::borrow::Cow::Owned((i + 1).to_string()), |s| std::borrow::Cow::Borrowed(s.as_str())),
+        }
+    }
 }
 
 pub enum NewtonFail {
@@ -449,7 +473,8 @@ impl Engine {
         let mut unk: Vec<UnkInfo> = c
             .nets
             .iter()
-            .map(|n| UnkInfo { name: format!("net {}", n.name), is_current: false, part: None })
+            .enumerate()
+            .map(|(i, _)| UnkInfo { name: String::new(), is_current: false, part: None, net: Some(i) })
             .collect();
         let mut pat = Pattern::new();
         let mut st = States::default();
@@ -611,6 +636,18 @@ impl Engine {
 
     pub fn n_unknowns(&self) -> usize {
         self.unk.len() - 1
+    }
+
+    /// The name of unknown `i` for a diagnostic: "net OUT", "Q1 internal node rc", "the current of V1". A net unknown's
+    /// name is built here from the net name, not at `Engine::new` (a large deck has one per net and most runs never
+    /// print a diagnostic).
+    pub fn unk_name(&self, i: usize) -> std::borrow::Cow<'_, str> {
+        let u = &self.unk[i];
+        match (&u.name, u.net) {
+            (name, _) if !name.is_empty() => std::borrow::Cow::Borrowed(name),
+            (_, Some(net)) => std::borrow::Cow::Owned(format!("net {}", self.net_names[net])),
+            _ => std::borrow::Cow::Borrowed(""),
+        }
     }
 
     /// Every device's `load` at `self.xg` into `vals` / `rhs` (zeroed by the caller). Big circuits load on several
@@ -956,7 +993,7 @@ impl Engine {
         let p = &self.parts[i];
         let mut s = Vec::new();
         for (k, &n) in p.nets.iter().enumerate() {
-            let pin = &p.pin_names[k];
+            let pin = p.pin_names.name(k);
             s.push(format!("{} {} on {}", pin, eng(x[n], "V"), self.net_names[n]));
         }
         format!("{} ({})", p.id, s.join(", "))
@@ -964,12 +1001,11 @@ impl Engine {
 
     fn singular_diag(&self, s: Singular, t: Option<f64>) -> Diag {
         let u = &self.unk[s.col.min(self.unk.len() - 1)];
-        let mut d = if s.col < self.nnodes {
-            let net = s.col;
+        let mut d = if s.col < self.nnodes {            let net = s.col;
             let pins: Vec<String> = self
                 .parts
                 .iter()
-                .flat_map(|p| p.nets.iter().enumerate().filter(move |(_, &n)| n == net).map(move |(k, _)| format!("{} pin {}", p.id, p.pin_names[k])))
+                .flat_map(|p| p.nets.iter().enumerate().filter(move |(_, &n)| n == net).map(move |(k, _)| format!("{} pin {}", p.id, p.pin_names.name(k))))
                 .take(4)
                 .collect();
             Diag::error(
@@ -1003,7 +1039,7 @@ impl Engine {
             let pid = u.part.map(|p| self.parts[p].id.clone()).unwrap_or_default();
             Diag::error(
                 codes::E_SINGULAR,
-                format!("The circuit equations are singular at {}: it is not determined.", u.name),
+                format!("The circuit equations are singular at {}: it is not determined.", self.unk_name(s.col.min(self.unk.len() - 1))),
                 if u.is_current {
                     format!("Check that {} is not in a loop of sources or inductors, or across an open.", pid)
                 } else {
@@ -2175,7 +2211,7 @@ impl Engine {
                         format!(
                             "The current of {} pin {} is not a finite number ({}): a parameter of {} is too large or too small to compute with.",
                             p.id,
-                            p.pin_names.get(k).map(String::as_str).unwrap_or("?"),
+                            p.pin_names.name(k),
                             pi[k],
                             p.id
                         ),
@@ -2219,7 +2255,7 @@ impl Engine {
             let linked = crate::devices::ext::sensors::with_link(c, p);
             devs.push(crate::devices::build(linked.as_ref().unwrap_or(p)).ok()?);
         }
-        let mut unk: Vec<UnkInfo> = c.nets.iter().map(|_| UnkInfo { name: String::new(), is_current: false, part: None }).collect();
+        let mut unk: Vec<UnkInfo> = c.nets.iter().enumerate().map(|(i, _)| UnkInfo { name: String::new(), is_current: false, part: None, net: Some(i) }).collect();
         let mut pat = Pattern::new();
         let mut st = States::default();
         for (i, d) in devs.iter_mut().enumerate() {
@@ -2424,10 +2460,20 @@ impl Engine {
 }
 
 fn part_ref(p: &crate::circuit::Part) -> PartRef {
+    // a type with a fixed pin list names its pins from the static table (no String per pin on a large deck); a type whose
+    // pins depend on parameters builds them as before
+    let pin_names = if crate::params::dynamic_pins(&p.kind) {
+        PinNames::Owned((0..p.nets.len()).map(|k| crate::params::pin_name_of(p, k)).collect())
+    } else {
+        match crate::params::pin_names(&p.kind, p.variant.as_deref()) {
+            Some(t) => PinNames::Static(t),
+            None => PinNames::Owned((0..p.nets.len()).map(|k| crate::params::pin_name_of(p, k)).collect()),
+        }
+    };
     PartRef {
         id: p.id.clone(),
         kind: p.kind.clone(),
-        pin_names: (0..p.nets.len()).map(|k| crate::params::pin_name_of(p, k)).collect(),
+        pin_names,
         vlike: matches!(p.kind.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "vcvs" | "ind" | "wireseg" | "jumper" | "net_tie")
             || (p.kind == "battery" && p.num("r", 0.05) <= 1e-3)
             || (matches!(p.kind.as_str(), "res" | "fuse") && p.num("r", 1000.0) <= 1e-3),

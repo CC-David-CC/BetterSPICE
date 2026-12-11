@@ -6,14 +6,14 @@
 
 | File | What it does |
 |---|---|
-| `analysis.rs` | The batch analyses of Simulate: `op`, `tran`, `ac`, `dc_sweep`, the options (`SimOptions`, `Method`), progress and cancel state, the trapezoidal ringing guard and result recording. |
+| `analysis.rs` | The batch analyses of Simulate: `op`, `tran`, `ac`, `dc_sweep`, the options (`SimOptions`, `Method`), progress and cancel state, the trapezoidal ringing guard and result recording. The engine of a run is built on the circuit's load-time check verdict (`Circuit::checked`): a circuit the loader checked is not checked again. |
 | `autostep.rs` | Chooses the transient's maximum step from the circuit when a run gives none, by the same rule as the app's Auto step. |
 | `checks.rs` | Pre-solve checks that give exact diagnostics (no ground, floating nets, voltage source loops, bad parameters) before any matrix is built. |
-| `circuit.rs` | The `.bsc` file model (`BscFile`, `Part`, `Circuit`) and the geometric net list: pins and wire ends on the same grid point form one net. |
+| `circuit.rs` | The `.bsc` file model (`BscFile`, `Part`, `Circuit`) and the geometric net list: pins and wire ends on the same grid point form one net. `Circuit::checked` records that the loader ran the pre-solve checks and found no errors. |
 | `device.rs` | The `Device` trait: stamps, states, breakpoints, events, pin currents, readouts and the life cycle of a model. |
 | `diag.rs` | `Diag`: one problem with a code, a direct message and a fix, and the code list. |
 | `doctor.rs` | The convergence doctor: retries a run that failed with a fixed ladder of settings and reports the one that worked. |
-| `engine.rs` | The MNA core: unknowns, Newton iteration, the operating point (gmin and source stepping) and the adaptive transient with LTE control, breakpoints and event location. |
+| `engine.rs` | The MNA core: unknowns, Newton iteration, the operating point (gmin and source stepping) and the adaptive transient with LTE control, breakpoints and event location. The per-unknown names a diagnostic prints are built when it asks (`Engine::unk_name`); a part's pin names come from the declared table for a type with a fixed pin list. |
 | `export.rs` | ngspice netlist export (`to_spice`) with every parameter written explicitly, used by verification. |
 | `export_faust.rs` | Faust export of an audio circuit (`to_faust`, `bspice export-faust`): the inputs, outputs and controls it takes, the limits it checks (the sample rates, the oversampling and the size of one `dk` export), the choice of method, and the `sos` method (the small-signal transfer from each input to each output as second-order sections), contract in `docs/FAUST_EXPORT.md`. |
 | `export_faust/` | The `dk` method of the Faust export (the circuit with its distortion, live pots and resistors) and `bspice verify-faust`. |

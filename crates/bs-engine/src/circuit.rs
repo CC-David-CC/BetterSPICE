@@ -416,6 +416,11 @@ pub struct Circuit {
     pub net_of_point: BTreeMap<String, usize>,
     /// Warnings found while loading.
     pub diags: Vec<Diag>,
+    /// The pre-solve checks ran on this circuit when it was loaded (`from_file`) and found no errors: the analyses can
+    /// trust that verdict instead of running the same checks again ([`crate::analysis::engine_for`]). A circuit built by
+    /// `netlist` alone is unchecked, and a caller that changes its parts in place has to load it again or leave this false.
+    #[serde(default)]
+    pub checked: bool,
     /// True if at least one ground part exists.
     pub has_ground: bool,
     /// Problems found while flattening sheets (missing child documents).
@@ -938,5 +943,5 @@ pub fn netlist(file: BscFile) -> Circuit {
     for (i, &p) in pts.iter().enumerate() {
         net_of_point.insert(point_key(p), net_of_pt[i]);
     }
-    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground, load_diags: flat_diags, bypassed }
+    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), checked: false, has_ground, load_diags: flat_diags, bypassed }
 }

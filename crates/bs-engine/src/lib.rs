@@ -70,6 +70,8 @@ pub fn from_file(file: BscFile) -> Result<Circuit, Vec<Diag>> {
     }
     d.extend(temperature::check(&c.file));
     c.diags = d;
+    // the checks passed: an analysis builds its engine without running the same suite again (analysis::engine_for)
+    c.checked = true;
     Ok(c)
 }
 

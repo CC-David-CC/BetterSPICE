@@ -67,7 +67,8 @@ fn diagnostics_use_the_variant_pin_names() {
     );
     let e = bs_engine::engine::Engine::new(&c).unwrap();
     let k = c.part_index("U1").unwrap();
-    assert_eq!(e.parts[k].pin_names, vec!["cathode", "anode", "ref"]);
+    let names: Vec<String> = (0..3).map(|i| e.parts[k].pin_names.name(i).into_owned()).collect();
+    assert_eq!(names, vec!["cathode", "anode", "ref"]);
 }
 
 #[test]

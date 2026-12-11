@@ -124,6 +124,9 @@ pub fn apply_part(part: &mut Part, t: f64) {
 /// settings as written in the file (a temperature step, the report's corners). Parts that set their own keep it.
 pub fn at(c: &Circuit, t: f64) -> Circuit {
     let mut out = c.clone();
+    // the parts are edited below: the load-time check verdict no longer covers this copy, so an analysis runs the checks
+    // on it as it always did (they are structural and cheap; this is the temperature-sweep path, not a plain run)
+    out.checked = false;
     out.file.sim.extra.insert("temp".into(), Value::from(t));
     for part in &mut out.parts {
         // the part's keys as the file has them (what `apply` added for the previous temperature goes)

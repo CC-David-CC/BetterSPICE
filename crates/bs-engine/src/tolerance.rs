@@ -322,6 +322,8 @@ pub fn plan_nested(parts: &[TolPart], effect: &[f64]) -> Vec<Vec<f64>> {
 /// A copy of the circuit with the part values of one run.
 pub fn apply(c: &Circuit, parts: &[TolPart], values: &[f64]) -> Circuit {
     let mut out = c.clone();
+    // the values change below: the load-time check verdict no longer covers this copy, so an analysis checks it as before
+    out.checked = false;
     for (tp, v) in parts.iter().zip(values) {
         if let Some(p) = out.parts.iter_mut().find(|p| p.id == tp.id) {
             p.p.insert(tp.key.clone(), serde_json::json!(*v));

@@ -1050,7 +1050,7 @@ impl Live {
                 let c = cnt.entry((id.clone(), is_current)).or_insert(0);
                 if let Some(v) = old_by.get(&(id, is_current, *c)) {
                     x[k] = *v;
-                } else if !ne.unk[k].is_current && (ne.unk[k].name.ends_with("internal node esr") || ne.unk[k].name.ends_with("internal node esl")) {
+                } else if !ne.unk[k].is_current && (ne.unk_name(k).ends_with("internal node esr") || ne.unk_name(k).ends_with("internal node esl")) {
                     // a capacitor that got an ESR or ESL: the new node between the pin and the plate starts at the pin's voltage
                     // (at 0 V the plate would see 0 V across it and the capacitor would be empty)
                     x[k] = x[ne.parts[p].nets[0]];

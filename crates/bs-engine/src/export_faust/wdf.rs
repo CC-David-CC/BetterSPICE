@@ -185,7 +185,7 @@ pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], controls: &[Con
     eng.op().map_err(|d| vec![d])?;
     if let Some(i) = (1..eng.x.len()).find(|&i| eng.x[i].abs() > 1e-9 && i < eng.unk.len()) {
         return Err(bad(
-            format!("The wdf method starts the circuit at rest, and this one has a DC operating point ({} at {} V).", eng.unk[i].name, super::fnum((eng.x[i] * 1e6).round() / 1e6)),
+            format!("The wdf method starts the circuit at rest, and this one has a DC operating point ({} at {} V).", eng.unk_name(i), super::fnum((eng.x[i] * 1e6).round() / 1e6)),
             "Use the dk method, which starts at the operating point.",
         ));
     }

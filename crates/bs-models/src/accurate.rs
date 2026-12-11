@@ -2428,6 +2428,45 @@ fn settled_op(deck: String, card: &str, w: bs_ngspice::NgWaves, raw_head: Option
 
 #[cfg(test)]
 mod tests {
+    /// The vendor question asked on the parsed file ([`super::needs_accurate_file`]) is the one asked on the circuit
+    /// `bs_engine::parse` builds ([`super::needs_accurate`]) for every shape a deck takes it: a vendor subcircuit, a
+    /// discrete vendor `.model`, a part with its own text, a bypassed part (which leaves the netlist), an inline sheet and
+    /// a file with power flags (both of which the netlist flattens), and a plain circuit.
+    #[test]
+    fn the_vendor_question_on_the_file_is_the_one_on_the_parsed_circuit() {
+        let cases: &[(&str, bool)] = &[
+            (r#"{"bsc":1,"parts":[]}"#, false),
+            (r#"{"bsc":1,"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000}},{"id":"G","type":"gnd","pins":[[0,4]]}]}"#, false),
+            // a vendor subcircuit (accurate-only kind)
+            (r#"{"bsc":1,"parts":[{"id":"U1","type":"subckt","pins":[[0,0]],"p":{"model":"BUF","lib":"v.lib"}}]}"#, true),
+            // a discrete part with a vendor .model card
+            (r#"{"bsc":1,"parts":[{"id":"D1","type":"diode","pins":[[0,0],[8,0]],"p":{"model":"DV","lib":"v.lib"}}]}"#, true),
+            // a catalog model id, a model only in the catalog
+            (r#"{"bsc":1,"parts":[{"id":"D1","type":"diode","pins":[[0,0],[8,0]],"p":{"model":"DV","modelId":"1N4148"}}]}"#, true),
+            (r#"{"bsc":1,"parts":[{"id":"D1","type":"diode","pins":[[0,0],[8,0]],"p":{"modelId":"1N4148"}}]}"#, true),
+            // the edited copy of a model is its own vendor definition
+            (r#"{"bsc":1,"parts":[{"id":"U1","type":"npn","pins":[[0,0]],"p":{"model":"Q","modelText":".model Q npn"}}]}"#, true),
+            // a bypassed part leaves the netlist, so it cannot ask for the accurate path
+            (r#"{"bsc":1,"parts":[{"id":"U1","type":"subckt","pins":[[0,0]],"p":{"model":"BUF","lib":"v.lib"},"bypass":"open"}]}"#, false),
+            (r#"{"bsc":1,"parts":[{"id":"D1","type":"diode","pins":[[0,0],[8,0]],"p":{"model":"DV","lib":"v.lib"},"bypass":"short"}]}"#, false),
+            // ... except where the bypass is an error and the part stays in the circuit
+            (r#"{"bsc":1,"parts":[{"id":"U1","type":"subckt","pins":[[0,0],[8,0],[8,4]],"p":{"model":"BUF","lib":"v.lib"},"bypass":"short"}]}"#, true),
+            (r#"{"bsc":1,"parts":[{"id":"U1","type":"subckt","pins":[[0,0]],"p":{"model":"BUF","lib":"v.lib"},"bypass":"opne"}]}"#, true),
+            (r#"{"bsc":1,"parts":[{"id":"U1","type":"subckt","pins":[[0,0]],"p":{"model":"BUF","lib":"v.lib"},"bypass":null}]}"#, true),
+            // power flags make a file hierarchical (the netlist flattens it) without changing a part
+            (r#"{"bsc":1,"power":[{"net":"VCC","at":[0,0]}],"parts":[{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000}}]}"#, false),
+            // an inline sheet carries its own parts into the netlist
+            (r#"{"bsc":1,"parts":[],"sheets":[{"id":"S1","name":"s","at":[0,0],"size":[8,6],"pins":[],"doc":{"bsc":1,"parts":[{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000}}]}}]}"#, false),
+            (r#"{"bsc":1,"parts":[],"sheets":[{"id":"S1","name":"s","at":[0,0],"size":[8,6],"pins":[],"doc":{"bsc":1,"parts":[{"id":"U1","type":"subckt","pins":[[0,0]],"p":{"model":"BUF","lib":"v.lib"}}]}}]}"#, true),
+        ];
+        for (json, want) in cases {
+            let f = bs_engine::circuit::parse_file(json).unwrap_or_else(|d| panic!("{json}: {d:#?}"));
+            let c = bs_engine::parse(json).unwrap_or_else(|d| panic!("{json}: {d:#?}"));
+            assert_eq!(super::needs_accurate_file(&f), *want, "the file: {json}");
+            assert_eq!(super::needs_accurate(&c), *want, "the circuit: {json}");
+        }
+    }
+
     #[test]
     fn export_deck_holds_the_vendor_definition() {
         let dir = std::env::temp_dir().join(format!("bs_export_deck_{}", std::process::id()));
@@ -2874,4 +2913,47 @@ R1 vcc vee 10k
 /// [`needs_accurate`] on `.bsc` JSON.
 pub fn needs_accurate_json(json: &str) -> Result<bool, Vec<Diag>> {
     Ok(needs_accurate(&bs_engine::parse(json)?))
+}
+
+/// Does a parsed `.bsc` document need the vendor (ngspice) route? The same answer [`needs_accurate`] gives for the circuit
+/// `bs_engine::parse` builds from it, without that netlist: the parts the netlist keeps (a bypassed part leaves it) and the
+/// parts of the inline sheets a hierarchical file is flattened from. A command that asks the vendor question once on its
+/// one parse can then load the same document or hand it to the accurate path.
+pub fn needs_accurate_file(f: &bs_engine::BscFile) -> bool {
+    let flat;
+    let file = if f.sheets.is_empty() {
+        // flatten without sheets only clones the parts it already has (power flags and global labels change no part)
+        f
+    } else {
+        flat = bs_engine::hier::flatten(f).0;
+        &flat
+    };
+    file.parts.iter().any(|p| netlist_keeps(p) && has_vendor_model_def(p))
+}
+
+/// The part `netlist` keeps: `take_bypassed` removes every part with a valid `bypass` setting (except a ground symbol and
+/// a short on a part that does not have two pins, which are errors and stay in the circuit).
+fn netlist_keeps(p: &bs_engine::PartDef) -> bool {
+    let Some(v) = p.bypass_raw() else { return true };
+    let mode = v.as_str();
+    if mode != Some(bs_engine::circuit::BYPASS_OPEN) && mode != Some(bs_engine::circuit::BYPASS_SHORT) {
+        return true;
+    }
+    if p.kind == "gnd" {
+        return true;
+    }
+    if mode == Some(bs_engine::circuit::BYPASS_SHORT) && p.pins.len() != 2 {
+        return true;
+    }
+    false
+}
+
+/// [`has_vendor_model`] on the file's part (the parameters are the same before and after netlisting: `with_spice_names`
+/// only adds the source parameter aliases).
+fn has_vendor_model_def(p: &bs_engine::PartDef) -> bool {
+    let model = p.p.get("model").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false);
+    let edited = p.p.get("modelText").and_then(|v| v.as_str()).is_some_and(|s| !s.trim().is_empty());
+    (model && (p.p.contains_key("lib") || p.p.contains_key("modelId") || edited))
+        || p.p.get("modelId").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false)
+        || p.kind == "subckt"
 }
