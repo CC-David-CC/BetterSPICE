@@ -16,11 +16,11 @@ export const EDITOR_KEYS: EditorKey[] = [
   { keys: 'Shift+N', action: 'Global label tool' }, { keys: 'Shift+G', action: 'Power flag tool (VCC)' },
   { keys: 'T', action: 'Text tool' }, { keys: 'Shift+L', action: 'Line tool' }, { keys: 'Shift+R', action: 'Rectangle tool' },
   // while placing
-  { keys: 'Same part key', action: 'Rotate the part being placed (another part key switches to that part)', when: 'placing' }, { keys: 'Space / Ctrl+E', action: 'Rotate / mirror the part being placed (Shift+Space: counter-clockwise)', when: 'placing', cmds: ['edit.rotate', 'edit.mirror'] },
+  { keys: 'Same part key', action: 'Rotate the part being placed', when: 'placing' }, { keys: 'Space / Ctrl+E', action: 'Rotate / mirror the part being placed (Shift+Space: counter-clockwise)', when: 'placing', cmds: ['edit.rotate', 'edit.mirror'] },
   { keys: 'Tab', action: 'Next ground domain: main, ISO1, …, a new one', when: 'placing a ground' },
   // edit
   { keys: 'Space', action: 'Rotate selection, or the part being dragged, in place (Shift: counter-clockwise)' }, { keys: 'Hold Space + drag', action: 'Pan (a tap that panned does not rotate)' }, { keys: 'Ctrl+E', action: 'Mirror selection' },
-  { keys: 'O', action: 'Pin the live values of the part under the mouse (else the selected parts) as a card on the schematic; again: unpin', cmds: ['part.pin'] },
+  { keys: 'O', action: 'Pin or unpin live values', cmds: ['part.pin'] },
   { keys: 'Delete / Backspace', action: 'Delete selection' }, { keys: 'Ctrl+C', action: 'Copy' }, { keys: 'Ctrl+X', action: 'Cut' },
   { keys: 'Ctrl+V', action: 'Paste at the mouse (system clipboard fallback)' }, { keys: 'Ctrl+D', action: 'Duplicate' }, { keys: 'Ctrl+A', action: 'Select all' },
   { keys: 'Ctrl+Z', action: 'Undo' }, { keys: 'Ctrl+Y / Ctrl+Shift+Z', action: 'Redo' },

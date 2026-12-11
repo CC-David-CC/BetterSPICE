@@ -51,7 +51,7 @@ export function chooseRoot(files: File[]): PickedSet | null {
   const roots = files.filter(f => ROOT_RE.test(f.name)).sort((a, b) => Number(PROJECT_RE.test(b.name)) - Number(PROJECT_RE.test(a.name)) || a.name.localeCompare(b.name, 'en', { numeric: true }));
   const root = roots[0];
   if (!root) return null;
-  const note = roots.length > 1 ? `${roots.length} schematics were picked: imported ${root.name}, the others are its neighbours (open them one by one to import them).` : undefined;
+  const note = roots.length > 1 ? `${roots.length} schematics were picked. Imported ${root.name}. Open the others one by one.` : undefined;
   return { root, extra: files.filter(f => f !== root), note };
 }
 
@@ -110,7 +110,7 @@ export async function importFile(src: File | ImportSource, options: ImportOption
       throw fail(name, messageOf(e, d), d);
     }
   } else {
-    if (!wasmAvailable()) throw fail(name, 'the importer needs the WebAssembly engine, which is not built in this page. Run scripts/build-wasm (or npm run dev, which builds it).');
+    if (!wasmAvailable()) throw fail(name, 'the importer needs the WebAssembly engine. Run scripts/build-wasm.');
     const m = await loadWasmModule();
     if (typeof m.importFile !== 'function') throw fail(name, 'this WebAssembly build has no importFile. Rebuild it with scripts/build-wasm.');
     const bytes = await bytesOf(src);
@@ -147,7 +147,7 @@ async function applyCatalogFits(doc: any, report: ImportResult['report']) {
   }
   if (notes.length) {
     const warnings = Array.isArray(report.warnings) ? report.warnings : (report.warnings = []);
-    warnings.push({ severity: 'info', code: 'I_MODEL_FIT', message: `Live view uses the values fitted from the catalog model of the same name for ${notes.join(', ')}. Simulate uses the project's model files.`, parts: todo.filter(p => notes.some(n => n.startsWith(p.id + ' '))).map(p => p.id) });
+    warnings.push({ severity: 'info', code: 'I_MODEL_FIT', message: `Live view uses the catalog model of the same name for ${notes.join(', ')}. Simulate uses the project's model files.`, parts: todo.filter(p => notes.some(n => n.startsWith(p.id + ' '))).map(p => p.id) });
   }
 }
 
