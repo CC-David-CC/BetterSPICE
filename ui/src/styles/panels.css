@@ -391,7 +391,7 @@ table.meas.op tr.op-row.on td { color: var(--accent-text); }
 .op-more { display: block; margin-top: 10px; color: var(--muted); font-size: 12px; }
 
 /* ---------- simulation setup ---------- */
-.dlg.setup { width: 760px; }
+.dlg.setup { width: 840px; }
 .setup-b { padding: 14px 22px 18px; overflow: auto; display: grid; gap: 0; }
 .setup-help { margin: 0 0 10px; color: var(--muted); line-height: 1.45; }
 .setup-row { display: grid; grid-template-columns: 190px 200px minmax(0, 1fr); gap: 4px 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--rule); }
