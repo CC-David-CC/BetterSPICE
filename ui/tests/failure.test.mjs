@@ -55,3 +55,12 @@ test('severity names and a mode that does not apply', () => {
   assert.equal(F.modeText({ mode: 'pin_open', pins: ['IN'] }), 'pin open IN');
   assert.deepEqual(F.measureCell(undefined, eng), { text: '–', pass: null });
 });
+
+test('one estimate per measurement: its own failing rows, scaled to the report total', () => {
+  const m = F.estimatesByMeasure(rep);
+  assert.deepEqual(m.map(x => x.name), ['V(V LDO)', 'I(LED1)']);
+  const v = m[0];
+  assert.ok(v.top.every(t => t.row.severity === 3 || t.row.measurements[0].pass === false));
+  assert.ok(v.lo < v.p && v.p < v.hi);
+  assert.ok(m.every(x => x.lambda <= rep.probability.lambdaFit + 1e-9));
+});

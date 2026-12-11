@@ -94,6 +94,24 @@ export function estimate(rep: FmeaReportJson) {
   return { p: p.pFail, lo, hi, hours: p.missionHours, years: p.missionHours / 8760, lambda: p.lambdaFit, top, temperature: p.temperature, spread: p.rateSpread };
 }
 
+/** The estimate per measurement (one card each, as approved): the rows that take it out of its limits (or destroy a
+ *  part), their rates scaled by the report's own temperature factor, the chance over the mission and the interval. */
+export function estimatesByMeasure(rep: FmeaReportJson) {
+  const p = rep.probability;
+  if (!p) return [];
+  const counted = rep.rows.filter(r => r.severity === 2 || r.severity === 3);
+  const raw = counted.reduce((a, r) => a + rowFit(r), 0);
+  const af = raw > 0 ? p.lambdaFit / raw : 1;
+  const sp = p.rateSpread ?? 1;
+  return rep.nominal.map(m => {
+    const rows = counted.filter(r => r.severity === 3 || r.measurements.some(x => x.name === m.name && x.pass === false));
+    const lam = rows.reduce((a, r) => a + rowFit(r), 0) * af;
+    const top = [...rows].sort((a, b) => rowFit(b) - rowFit(a)).map(r => ({ row: r, fit: rowFit(r) * af, share: lam ? rowFit(r) * af / lam : 0 }));
+    const lim = rep.rows.flatMap(r => r.measurements).find(x => x.name === m.name);
+    return { name: m.name, unit: m.unit, nominal: m.value, min: lim?.min ?? null, max: lim?.max ?? null, lambda: lam, p: pOf(lam, p.missionHours), lo: sp > 1 ? pOf(lam / sp, p.missionHours) : null, hi: sp > 1 ? pOf(lam * sp, p.missionHours) : null, top };
+  });
+}
+
 /** One measurement cell: the faulted value with its unit and pass/fail (null: no limits, not judged). */
 export function measureCell(m: FmeaMeasureJson | undefined, eng: (v: number, u: string) => string): { text: string; pass: boolean | null } {
   if (!m || m.value == null) return { text: '–', pass: m?.pass ?? null };

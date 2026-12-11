@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
 import {
-  chainOf, countLine, estimate, filterRows, measureCell, modeText, NO_FILTER, oneIn, partsOf, pctText, rowFit, sevName,
+  chainOf, countLine, estimate, estimatesByMeasure, filterRows, measureCell, modeText, NO_FILTER, oneIn, partsOf, pctText, rowFit, sevName,
   type FailFilter, type FmeaReportJson, type FmeaRowJson,
 } from './failure';
 import './tolerance.css';
@@ -20,6 +20,7 @@ export function FailView({ rep, circuit, page: page0 = 'result', pick: pick0 }: 
   const firstCascade = rep.rows.findIndex(r => r.cascade.length);
   const [sel, setSel] = useState<number>(pick0 ?? (firstCascade >= 0 ? firstCascade : 0));
   const est = useMemo(() => estimate(rep), [rep]);
+  const byM = useMemo(() => estimatesByMeasure(rep), [rep]);
   const rows = useMemo(() => filterRows(rep.rows, f), [rep, f]);
   const names = rep.nominal.map(m => m.name);
   const selRow: FmeaRowJson | undefined = rep.rows[sel];
@@ -32,29 +33,27 @@ export function FailView({ rep, circuit, page: page0 = 'result', pick: pick0 }: 
         <span class="fail-tabs" role="tablist">{PAGES.map(([k, t]) => <button key={k} role="tab" aria-selected={page === k} class={'btn2 sm' + (page === k ? ' on' : '')} onClick={() => setPage(k)}>{t}</button>)}</span>
       </div>
 
-      {page === 'result' && <div class="tol-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-        <div class="tol-card">
-          <h3>{names.length ? names.join(', ') : 'Measurements'} <span class="dim">{rep.nominal.map(m => m.value != null ? e3(m.value, m.unit) : '–').join(', ')} nominal</span></h3>
-          {est ? <>
-            <div class="fail-big"><span class="big">{pctText(est.p)} %</span><span class="estchip" title="Estimate from generic rates and modes. Edit the rates to match your parts. Not a safety rating.">Estimate<span class="star">*</span></span></div>
-            <div class="dim nums fail-sub">{est.lo != null && est.hi != null ? `Interval ${pctText(est.lo)} % to ${pctText(est.hi)} % · ` : ''}about 1 in {oneIn(est.p)} over {+est.years.toFixed(1)} years</div>
-            <h3 style={{ marginTop: '12px' }}>What drives it</h3>
-            {est.top.slice(0, 4).map(t => <div class="hbar fail-bar" key={t.row.part + t.row.mode}>
-              <span>{t.row.part} {modeText(t.row)}</span><span class="track"><i style={{ width: `${(t.share * 100).toFixed(0)}%` }} /></span>
-              <span class="nums">{(t.share * 100).toFixed(0)} % · {t.fit.toFixed(2)} FIT</span></div>)}
-            <div class="tol-leg"><span>{est.top.length} modes fail the spec · {est.top.reduce((a, t) => a + t.fit, 0).toFixed(1)} FIT in all</span></div>
-          </> : <p class="tol-note">Set a mission time to get the chance of failure.</p>}
-        </div>
+      {page === 'result' && <>
+        {est ? <div class="tol-grid" style={{ gridTemplateColumns: `repeat(${Math.min(2, byM.length) || 1},minmax(0,1fr))` }}>{byM.map(m => <div class="tol-card" key={m.name}>
+          <h3>{m.name} <span class="dim">{m.min != null && m.max != null ? `${e3(m.min, m.unit)} to ${e3(m.max, m.unit)}` : 'no limits'}</span></h3>
+          <div class="fail-big"><span class="big">{pctText(m.p)} %</span><span class="estchip" title="Estimate from generic rates and modes. Edit the rates to match your parts. Not a safety rating.">Estimate<span class="star">*</span></span></div>
+          <div class="dim nums fail-sub">{m.lo != null && m.hi != null ? `Interval ${pctText(m.lo)} % to ${pctText(m.hi)} % · ` : ''}about 1 in {oneIn(m.p)} over {+est.years.toFixed(1)} years</div>
+          <h3 style={{ marginTop: '12px' }}>What drives it</h3>
+          {m.top.slice(0, 4).map(t => <div class="hbar fail-bar" key={t.row.part + t.row.mode}>
+            <span>{t.row.part} {modeText(t.row)}</span><span class="track"><i style={{ width: `${(t.share * 100).toFixed(0)}%` }} /></span>
+            <span class="nums">{(t.share * 100).toFixed(0)} % · {t.fit.toFixed(2)} FIT</span></div>)}
+          <div class="tol-leg"><span>{m.top.length} modes fail this measurement · {m.lambda.toFixed(1)} FIT in all</span></div>
+        </div>)}</div> : <p class="tol-note">Set a mission time in the setup to get the chance of failure.</p>}
         <div class="tol-card"><h3>What it rests on</h3>
-          <div class="tol-stats" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }}>
-            <div><span>Parts with failure data</span><b>{rep.partsWithData} of {rep.partsTotal}</b></div>
-            <div><span>Faults run</span><b>{rep.faultsRun} of {rep.faultsPlanned}</b></div>
-            <div><span>Cascades</span><b>{rep.maxDepth ? `On · ${rep.cascadeRuns} runs` : 'Off'}</b></div>
-            <div><span>No rating</span><b>{rep.noRating.length ? rep.noRating.join(', ') : 'None'}</b></div>
+          <div class="tol-stats" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))' }}>
+            <div><span>Failure data</span><b>{rep.partsWithData} of {rep.partsTotal} parts</b></div>
+            <div><span>Faults run</span><b>{rep.faultsRun} of {rep.faultsPlanned}, one part at a time</b></div>
+            <div><span>Whole circuit</span><b>{est ? `${pctText(est.p)} % · ${est.lambda.toFixed(1)} FIT` : '–'}</b></div>
+            <div><span>Cascades</span><b>{rep.maxDepth ? `On${rep.noRating.length ? ` · ${rep.noRating.length} ${rep.noRating.length === 1 ? 'part has' : 'parts have'} no rating, so it is a lower bound` : ''}` : 'Off'}</b></div>
           </div>
-          {rep.noRating.length > 0 && <p class="tol-note">A part with no rating never fails by stress, so the estimate is a lower bound.</p>}
+          <p class="tol-note" style={{ marginTop: '8px' }}><button class="linkbtn" onClick={() => setPage('fmea')}>Open the FMEA table</button></p>
         </div>
-      </div>}
+      </>}
 
       {page === 'fmea' && <>
         <div class="tol-lim" style={{ marginTop: 0 }}>

@@ -28,3 +28,4 @@
 .fail .cas .cas-n { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--accent); color: var(--accent-text); display: grid; place-content: center; font-weight: 700; font-size: 11px; }
 .fail .cas .cas-n.f { border-color: var(--danger); color: var(--danger); }
 .fail .cas b { font-weight: 600; }
+.fail .tol-tab td.l, .fail .tol-tab th.l { text-align: left; }
