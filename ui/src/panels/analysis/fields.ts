@@ -11,7 +11,7 @@ export interface Field {
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
-  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain',
+  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain', thd: 'THD',
 };
 /** Label inside a sentence ("Run AC sweep", "Ran transient"): acronyms keep their case. */
 export function kindInText(k: AnalysisKind): string {
@@ -30,6 +30,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   noise: 'Finds the electrical noise at an output over frequency: thermal noise of resistors, shot and flicker noise of diodes and transistors. Shows the noise density, what each part adds, the noise referred to the input and the total over a band.',
   pz: 'Finds the poles and zeros of the transfer function from an input source to an output node at the operating point: their frequency, damping and Q, on the s-plane and in a table.',
   loop: 'Finds the loop gain of a feedback loop (an op-amp circuit, a regulator) and how stable it is: the crossover frequency, the phase margin and the gain margin. The loop is opened at one point you mark, with no change to the circuit: two small signals are injected there and combined (double injection), which is exact even where the parts load each other.',
+  thd: 'Runs a transient and measures the distortion of one probe: the harmonics against the fundamental (THD) and everything but the fundamental (THD+N), over the last whole periods.',
 };
 
 export const FIELDS: Record<AnalysisKind, Field[]> = {
@@ -96,6 +97,14 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'window', label: 'Window', def: 'hann', options: ['hann', 'blackman', 'rect'], labels: { hann: 'Hann', blackman: 'Blackman', rect: 'Rectangular (none)' }, help: 'Tapers the capture edges to reduce leakage. Hann is a good default. Rect keeps exact amplitudes for periodic signals.' },
     { key: 'points', label: 'Points', def: '65536', options: ['4096', '16384', '65536', '262144'], labels: { 4096: '4,096', 16384: '16,384', 65536: '65,536', 262144: '262,144' }, help: 'Least number of points taken from the waveform (the FFT takes at least one per simulated sample, so nothing folds down). More points show higher frequencies. The frequency resolution is set by the length of the data: stop time minus "Use data from".' },
     { key: 'from', label: 'Use data from', unit: 's', def: '100m', help: 'Skips start-up transients: only data after this time is analysed.' },
+  ],
+  thd: [
+    { key: 'signal', label: 'Signal', def: '', pick: 'probe', ph: 'empty: the first probe', help: 'The probe (its label) whose distortion is measured.' },
+    { key: 'f0', label: 'Fundamental', unit: 'Hz', def: '', ph: 'empty: from the run', help: 'The frequency of the test tone. Empty: the repeating frequency of the run.' },
+    { key: 'harmonics', label: 'Harmonics', def: '9', help: 'THD sums harmonics 2 to this number (at most 50).' },
+    { key: 'periods', label: 'Periods', def: '5', help: 'Whole periods at the end of the run that are analysed.' },
+    { key: 'settle', label: 'Settle', unit: 's', def: '0', help: 'The analysed periods start at or after this time.' },
+    { key: 'bw', label: 'THD+N to', unit: 'Hz', def: '', ph: 'empty: whole spectrum', help: 'The top of the THD+N noise band.' },
   ],
 };
 

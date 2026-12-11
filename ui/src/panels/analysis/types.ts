@@ -1,6 +1,6 @@
 // Analysis result shapes shared by the setup dialog, the waveform viewer and the engine adapter.
 import type { TolResult } from './tolerance';
-export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'noise' | 'pz' | 'loop';
+export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'noise' | 'pz' | 'loop' | 'thd';
 
 export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** a parameter step's later values: the probe's colour mixed this far (0..1) toward the plot background, so every step of
    *  a probe keeps the probe's colour family (panels/analysis/WaveView.tsx seriesColor) */ shade?: number; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean; /** a reference trace: the live trace it compares with */ refOf?: string;
@@ -70,6 +70,8 @@ export type AnalysisResult = (
   | { kind: 'pz'; waves: Waves; pz: PzData; elapsedMs: number }
   /** loop gain has its own view (LoopView); `waves` stays empty */
   | { kind: 'loop'; waves: Waves; loop: LoopData; elapsedMs: number }
+  /** THD: the Fourier core's harmonics of one probe of a transient, its own view (ThdView); `waves` stays empty as for 'loop' */
+  | { kind: 'thd'; waves: Waves; thd: ThdData; elapsedMs: number }
 ) & {
   /** produced by the preview generator, not the engine */ synthetic?: boolean;
   /** an accurate-mode (ngspice, vendor models) run */ ngspice?: boolean;
@@ -82,3 +84,12 @@ export type AnalysisResult = (
 };
 
 export type Params = Record<string, string>;
+
+/** A THD run: the probe, the Fourier detail (fundamental, harmonics, THD and THD+N fractions) and how it was taken. */
+export interface ThdData {
+  signal: string; f0: number; from: number; to: number; periods: number; settle: number; step: number;
+  harmonics: { n: number; freq: number; mag: number; normMag: number }[];
+  thd: number; thdn: number; band: [number, number] | null;
+  /** the dB spectrum of the analysed periods (x in hertz) */
+  spectrum: Waves;
+}

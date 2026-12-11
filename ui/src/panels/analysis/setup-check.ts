@@ -7,7 +7,7 @@ import type { AnalysisKind } from './types';
 import { isAutoText } from './autoStep';
 
 /** A field left empty on purpose: the transient's maximum step is then Auto (chosen from the circuit). */
-const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => kind === 'tran' && key === 'maxStep' && isAutoText(text);
+const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => (kind === 'tran' && key === 'maxStep' && isAutoText(text)) || (kind === 'thd' && (key === 'f0' || key === 'bw') && !(text ?? '').trim());
 
 const SOURCE_MISSING = 'Pick the input source in Setup (the circuit has no source to pick: add one first).';
 
