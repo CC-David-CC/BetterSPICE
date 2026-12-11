@@ -157,8 +157,8 @@ function autoName(d: MeasureDef): string {
 
 /** Which fields show a percent (stored as a fraction). */
 const PCT = new Set(['band', 'low', 'high']);
-const LABEL: Record<string, string> = { signal: 'Signal', signal2: 'Signal 2', from: 'From', to: 'To', at: 'At', band: 'Band', low: 'Lower threshold', high: 'Upper threshold', level: 'Level', edge: 'Edge', f0: 'Fundamental', harmonics: 'Harmonics', periods: 'Periods', settle: 'Settle' };
-const NUMS = ['from', 'to', 'at', 'band', 'low', 'high', 'level', 'f0', 'harmonics', 'periods', 'settle'] as const;
+const LABEL: Record<string, string> = { signal: 'Signal', signal2: 'Signal 2', from: 'From', to: 'To', at: 'At', band: 'Band', low: 'Lower threshold', high: 'Upper threshold', level: 'Level', edge: 'Edge', f0: 'Fundamental', harmonics: 'Harmonics', periods: 'Periods', settle: 'Settle', bw: 'Bandwidth', high_pass: 'High-pass' };
+const NUMS = ['from', 'to', 'at', 'band', 'low', 'high', 'level', 'f0', 'harmonics', 'periods', 'settle', 'bw', 'high_pass'] as const;
 
 function Editor({ def, adding, acRun, signals, xUnit, onDone, onCancel }: { def: MeasureDef; adding: boolean; acRun: boolean; signals: string[]; xUnit: string; onDone: (d: MeasureDef) => void; onCancel: () => void }) {
   const [d, setD] = useState<MeasureDef>(def);
@@ -188,7 +188,7 @@ function Editor({ def, adding, acRun, signals, xUnit, onDone, onCancel }: { def:
     if (hi !== undefined && isFinite(hi)) out.max = hi;
     return out;
   };
-  const unitOf = (k: string) => PCT.has(k) || (k === 'level' && d.kind === 'delay') ? '%' : k === 'level' ? 'dB' : (k === 'from' || k === 'to' || k === 'at') ? xUnit : k === 'f0' ? 'Hz' : k === 'settle' ? 's' : '';
+  const unitOf = (k: string) => PCT.has(k) || (k === 'level' && d.kind === 'delay') ? '%' : k === 'level' ? 'dB' : (k === 'from' || k === 'to' || k === 'at') ? xUnit : k === 'f0' || k === 'bw' || k === 'high_pass' ? 'Hz' : k === 'settle' ? 's' : '';
   return (
     <form class="ms-ed" onSubmit={e => { e.preventDefault(); if (!problems.length && !needs) onDone(build()); }} aria-label={adding ? 'Add a measurement' : 'Edit the measurement'}>
       <label>Name<input class="input" value={d.name} placeholder={autoName(d)} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setD(x => ({ ...x, name: v })); }} /></label>
@@ -200,7 +200,7 @@ function Editor({ def, adding, acRun, signals, xUnit, onDone, onCancel }: { def:
       </label>
       {info.fields.includes('signal2') && <label>{d.kind === 'efficiency' ? 'Input power' : 'Second signal'}<input class="input" value={d.signal2 ?? ''} list="ms-sig" placeholder={d.kind === 'efficiency' ? '-"Vin"*"Iin"' : ''} spellcheck={false} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setD(x => ({ ...x, signal2: v })); }} /></label>}
       {info.fields.filter(k => k !== 'signal' && k !== 'signal2' && k !== 'edge' && k !== 'unit').map(k => (
-        <label key={k}>{LABEL[k]}{unitOf(k) ? ` (${unitOf(k)})` : ''}<input class={'input' + (bad(k) ? ' bad' : '')} value={txt[k] ?? ''} placeholder={k === 'band' ? '2' : k === 'low' ? '10' : k === 'high' ? '90' : k === 'level' && d.kind === 'delay' ? '50' : k === 'from' ? 'start of the run' : k === 'to' ? 'end of the run' : k === 'f0' ? 'from the run' : k === 'harmonics' ? '9' : k === 'periods' ? '1' : k === 'settle' ? '0' : ''} spellcheck={false} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setTxt(x => ({ ...x, [k]: v })); }} /></label>
+        <label key={k}>{LABEL[k]}{unitOf(k) ? ` (${unitOf(k)})` : ''}<input class={'input' + (bad(k) ? ' bad' : '')} value={txt[k] ?? ''} placeholder={k === 'band' ? '2' : k === 'low' ? '10' : k === 'high' ? '90' : k === 'level' && d.kind === 'delay' ? '50' : k === 'from' ? 'start of the run' : k === 'to' ? 'end of the run' : k === 'f0' ? 'from the run' : k === 'harmonics' ? '9' : k === 'periods' ? '1' : k === 'settle' ? '0' : k === 'bw' ? 'whole window' : k === 'high_pass' ? '0' : ''} spellcheck={false} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setTxt(x => ({ ...x, [k]: v })); }} /></label>
       ))}
       {info.fields.includes('edge') && <label>Edge<select class="input" value={d.edge ?? 'rise'} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; setD(x => ({ ...x, edge: v })); }}><option value="rise">Rising</option><option value="fall">Falling</option></select></label>}
       {info.fields.includes('unit') && <label>Unit<select class="input" value={d.unit === 'dB' ? 'dB' : '%'} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; setD(x => ({ ...x, unit: v === 'dB' ? 'dB' : undefined })); }}><option value="%">%</option><option value="dB">dB</option></select></label>}

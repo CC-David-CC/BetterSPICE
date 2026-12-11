@@ -35,6 +35,10 @@ export interface MeasureDef {
   settle?: number;
   /** `thd` / `thdn`: `%` (default) or `dB` (20 log10 of the fraction; limits in the same unit) */
   unit?: string;
+  /** `thdn`: the top of the noise band in hertz (absent: the whole window) */
+  bw?: number;
+  /** `thdn`: the bottom of the noise band in hertz (default 0; DC never counts) */
+  high_pass?: number;
   min?: number; max?: number;
 }
 
@@ -56,7 +60,7 @@ export type MData =
   | { kind: 'op'; rows: { name: string; value: number; unit: string }[] };
 
 /** Every kind: its label, what it reads and which of the optional fields it uses (the editor shows only those). */
-export interface KindInfo { kind: string; label: string; data: 'time' | 'ac'; fields: ('signal' | 'signal2' | 'from' | 'to' | 'at' | 'band' | 'low' | 'high' | 'level' | 'edge' | 'f0' | 'harmonics' | 'periods' | 'settle' | 'unit')[]; help: string }
+export interface KindInfo { kind: string; label: string; data: 'time' | 'ac'; fields: ('signal' | 'signal2' | 'from' | 'to' | 'at' | 'band' | 'low' | 'high' | 'level' | 'edge' | 'f0' | 'harmonics' | 'periods' | 'settle' | 'unit' | 'bw' | 'high_pass')[]; help: string }
 export const KINDS: KindInfo[] = [
   { kind: 'min', label: 'Minimum', data: 'time', fields: ['signal', 'from', 'to'], help: 'Lowest value in the window.' },
   { kind: 'max', label: 'Maximum', data: 'time', fields: ['signal', 'from', 'to'], help: 'Highest value in the window.' },
@@ -74,7 +78,7 @@ export const KINDS: KindInfo[] = [
   { kind: 'ripple', label: 'Ripple', data: 'time', fields: ['signal', 'from', 'to'], help: 'Peak to peak after a start time. Set From to skip the start-up.' },
   { kind: 'delay', label: 'Delay between signals', data: 'time', fields: ['signal', 'signal2', 'from', 'to', 'level', 'edge'], help: 'Time from the first signal crossing its middle level to the second signal crossing it.' },
   { kind: 'thd', label: 'THD', data: 'time', fields: ['signal', 'f0', 'harmonics', 'periods', 'settle', 'unit'], help: 'Harmonics 2 to N against the fundamental, over the last whole periods of the run. With no fundamental given it uses the frequency of the run.' },
-  { kind: 'thdn', label: 'THD+N', data: 'time', fields: ['signal', 'f0', 'periods', 'settle', 'unit'], help: 'Everything above DC but the fundamental, against the fundamental, over the last whole periods of the run.' },
+  { kind: 'thdn', label: 'THD+N', data: 'time', fields: ['signal', 'f0', 'periods', 'settle', 'bw', 'high_pass', 'unit'], help: 'Everything above DC but the fundamental, against the fundamental, over the last whole periods of the run.' },
   { kind: 'efficiency', label: 'Efficiency', data: 'time', fields: ['signal', 'signal2', 'from', 'to'], help: 'Average output power over average input power, in percent. Signal is the output power expression, Signal 2 the input power expression, for example V(OUT)*I(RL).' },
   { kind: 'gain', label: 'Gain at frequency', data: 'ac', fields: ['signal', 'at'], help: 'Gain in dB at one frequency.' },
   { kind: 'phase', label: 'Phase at frequency', data: 'ac', fields: ['signal', 'at'], help: 'Phase in degrees at one frequency.' },
@@ -514,7 +518,7 @@ let fourierWhy = 'The Fourier core is still loading.';
 export function setFourier(f: FourierFn | null, why?: string) { fourierFn = f; fourierWhy = why ?? 'The Fourier core is still loading.'; }
 
 /** One harmonic of the Fourier result and the THD / THD+N fractions: what the THD view shows beside the value. */
-export interface FourierDetail { f0: number; harmonics: { n: number; freq: number; mag: number; normMag: number }[]; thd: number; thdn: number }
+export interface FourierDetail { f0: number; from: number; to: number; band: [number, number] | null; harmonics: { n: number; freq: number; mag: number; normMag: number }[]; thd: number; thdn: number }
 
 /** The fundamental of a THD measurement: the declared f0, else the run's repeating frequency after the settling time. */
 function fundamentalOf(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>): number {
@@ -534,6 +538,7 @@ export function fourierDetail(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<
   if (h !== undefined && !(Number.isInteger(h) && h >= 1 && h <= 50)) throw new Fail(`Harmonics must be a whole number from 1 to 50, not ${h}.`);
   const p = m.periods;
   if (p !== undefined && !(Number.isInteger(p) && p >= 1)) throw new Fail(`Periods must be a whole number, at least 1, not ${p}.`);
+  const band = bandOf(m);
   const f0 = fundamentalOf(m, t, y);
   let r: any;
   try { r = fourierFn(Float64Array.from(t), Float64Array.from(y), f0, h, undefined, p, m.settle); }
@@ -542,8 +547,15 @@ export function fourierDetail(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<
   const a1 = hs.find(x => x.n === 1)?.mag ?? 0;
   if (!(a1 > 0)) throw new Fail('The fundamental is zero.');
   // THD+N: everything above DC but the fundamental, from the core's rms and dc (the same formula as the engine)
-  const thdn = Math.sqrt(Math.max(r.rms * r.rms - r.dc * r.dc - a1 * a1 / 2, 0)) / Math.sqrt(a1 * a1 / 2);
-  return { f0: r.f0, harmonics: hs.map(x => ({ n: x.n, freq: x.freq, mag: x.mag, normMag: x.norm_mag })), thd: r.thd, thdn };
+  const h1 = a1 * a1 / 2;
+  let rest = Math.max(Math.max(r.rms * r.rms - r.dc * r.dc, 0) - h1, 0);
+  if (band) {
+    const p = bandMeanSquare(t, y, r.from, r.to, band[0], band[1]);
+    if (p === null) throw new Fail('The THD+N band could not be integrated: the window holds no samples.');
+    rest = Math.max(p - (f0 >= band[0] && f0 <= band[1] ? h1 : 0), 0);
+  }
+  const thdn = Math.sqrt(rest) / Math.sqrt(h1);
+  return { f0: r.f0, from: r.from, to: r.to, band, harmonics: hs.map(x => ({ n: x.n, freq: x.freq, mag: x.mag, normMag: x.norm_mag })), thd: r.thd, thdn };
 }
 
 function distortion(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>): number {
@@ -551,4 +563,40 @@ function distortion(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>): 
   const frac = m.kind === 'thd' ? d.thd : d.thdn;
   // the engine's floor: a fraction too small to read is -200 dB, never minus infinity
   return /^db$/i.test(m.unit ?? '') ? Math.max(20 * Math.log10(frac), -200) : 100 * frac;
+}
+
+/** The THD+N band `[low, high]` hertz, or null when neither `bw` nor `high_pass` bounds it (the engine's band_of). */
+function bandOf(m: MeasureDef): [number, number] | null {
+  if (m.kind === 'thd' || (m.bw === undefined && m.high_pass === undefined)) return null;
+  const hp = m.high_pass ?? 0;
+  if (!(isFinite(hp) && hp >= 0)) throw new Fail(`The THD+N high-pass must be zero or more hertz, not ${hp}.`);
+  if (m.bw === undefined) return [hp, Infinity];
+  if (!(isFinite(m.bw) && m.bw > 0)) throw new Fail(`The THD+N bandwidth must be a positive number of hertz, not ${m.bw}.`);
+  if (hp >= m.bw) throw new Fail(`The THD+N high-pass (${hp} Hz) must be below its bandwidth (${m.bw} Hz).`);
+  return [hp, m.bw];
+}
+
+/** The window's mean square in the band `[lo, hi]` hertz: a brickwall bin sum, the trapezoid Fourier integral of the raw
+ *  samples over the core's window `[from, to]` (bins 1/span apart), as the engine's band_mean_square. */
+function bandMeanSquare(t: ArrayLike<number>, y: ArrayLike<number>, from: number, to: number, lo: number, hi: number): number | null {
+  const span = to - from;
+  if (!(span > 0) || t.length < 2 || t.length !== y.length) return null;
+  if (from < t[0] || to > t[t.length - 1] + 1e-12 * Math.abs(to)) return null;
+  const x: number[] = [from], v: number[] = [interp(t, y, from)];
+  for (let k = 0; k < t.length; k++) if (t[k] > from && t[k] < to) { x.push(t[k]); v.push(y[k]); }
+  x.push(to); v.push(interp(t, y, Math.min(to, t[t.length - 1])));
+  const df = 1 / span, k0 = Math.max(Math.ceil(lo / df), 1);
+  const k1 = Math.min(isFinite(hi) ? Math.max(Math.floor(hi / df), 0) : Infinity, Math.floor((x.length - 1) / 2));
+  let ms = 0;
+  for (let k = k0; k <= k1; k++) {
+    const th = 2 * Math.PI * k / span;
+    let re = 0, im = 0;
+    for (let j = 1; j < x.length; j++) {
+      const dx = x[j] - x[j - 1], a0 = -th * (x[j - 1] - from), a1 = -th * (x[j] - from);
+      re += dx * (v[j] * Math.cos(a1) + v[j - 1] * Math.cos(a0)) / 2;
+      im += dx * (v[j] * Math.sin(a1) + v[j - 1] * Math.sin(a0)) / 2;
+    }
+    ms += 2 * (re * re + im * im) / (span * span);
+  }
+  return isFinite(ms) ? ms : null;
 }

@@ -35,6 +35,15 @@ test('THD of a square wave and of a sine with 1 % third harmonic', { skip: !have
   const bad = evalMeasure({ name: 'b', kind: 'thd', signal: 'OUT', f0: 1e3, harmonics: 80 }, s3);
   assert.equal(bad.value, null);
   assert.match(bad.note, /Harmonics/);
+  // 1 kHz + 10 % 3rd + 20 % 25th: a 20 kHz band keeps only the 3rd (the engine's own band test)
+  const t2 = lin(100001, 0.002);
+  const tri = time(t2, t2.map(x => Math.sin(2 * Math.PI * 1e3 * x) + 0.1 * Math.sin(2 * Math.PI * 3e3 * x) + 0.2 * Math.sin(2 * Math.PI * 25e3 * x)));
+  const full = evalMeasure({ name: 'f', kind: 'thdn', signal: 'OUT', f0: 1e3, periods: 2 }, tri);
+  assert.ok(Math.abs(full.value - 100 * Math.hypot(0.1, 0.2)) < 0.02, `full ${full.value}`);
+  const inside = evalMeasure({ name: 'i', kind: 'thdn', signal: 'OUT', f0: 1e3, periods: 2, bw: 20e3 }, tri);
+  assert.ok(Math.abs(inside.value - 10) < 0.02, `20 kHz band ${inside.value} ${inside.note}`);
+  const wrong = evalMeasure({ name: 'w', kind: 'thdn', signal: 'OUT', f0: 1e3, bw: 100, high_pass: 200 }, tri);
+  assert.match(wrong.note, /below its bandwidth/);
 });
 
 test('THD before the core has loaded says so', () => {
