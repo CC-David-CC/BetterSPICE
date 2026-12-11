@@ -1224,7 +1224,7 @@ The **×** closes the panel and the traces stay. Click a math trace's name in th
 
 Each math trace gets a pane of its own. The rows are saved with the circuit and come back when it opens. A current such
 as I(RF) is only in the run when the part has a current probe: place one first, or the row says the run does not have it.
-The live scope has the same **Math** button and panel in its Scope tab; its math traces update with the scope.
+The live scope has the same **Math** button and panel in its Scope tab, and its math traces update with the scope.
 
 ## 5. Models
 
