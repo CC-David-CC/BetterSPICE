@@ -69,6 +69,7 @@ export const FUNCTIONS: FnInfo[] = [
   { name: 'db', sig: 'dB(x)', unit: 'dB', tip: '20 log10 of the magnitude, in dB' },
   { name: 'lp', sig: 'lp(x, fc)', unit: 'x', tip: 'First-order low-pass at fc hertz' },
   { name: 'fft', sig: 'FFT(x)', unit: 'dBx', tip: 'Spectrum in dB: a pane of its own with a frequency axis', fft: true },
+  { name: 'xy', sig: 'xy(a, b)', unit: 'b vs a', tip: 'b against a: a pane of its own with a on the x axis' },
   { name: 'min', sig: 'min(a, b)', unit: 'a', tip: 'The lower of two traces' },
   { name: 'max', sig: 'max(a, b)', unit: 'a', tip: 'The higher of two traces' },
   { name: 'exp', sig: 'exp(x)', unit: '', tip: 'e to the power x' },
@@ -94,6 +95,7 @@ export const TEMPLATES: Template[] = [
   { id: 'abs', label: 'Absolute value', expr: 'abs(V(OUT))', unit: 'V', tip: 'Rectified trace' },
   { id: 'rms', label: 'RMS window', expr: 'rms(V(OUT), 1m)', unit: 'V', tip: 'RMS over a sliding 1 ms window' },
   { id: 'avg', label: 'Average', expr: 'avg(V(OUT))', unit: 'V', tip: 'Average from the start of the run' },
+  { id: 'xy', label: 'XY', expr: 'xy(V(IN), V(OUT))', unit: 'V vs V', tip: 'One trace against another, in a pane of its own' },
   { id: 'db', label: 'dB', expr: 'dB(V(OUT))', unit: 'dB', tip: '20 log10 of the magnitude' },
 ];
 
@@ -190,7 +192,9 @@ function parse(toks: Tok[]): Node {
 }
 
 /* ------------------------------------------------------------ evaluate */
-export interface Val { u: Dim; v: Float64Array | number; /** a spectrum: the frequency axis of v */ f?: Float64Array; /** the unit of a spectrum, as text */ fu?: string; /** the levels of a spectrum */ y?: Float64Array }
+/** an XY curve (the engine's xy): y against x at one sample index, in sample order */
+export interface XyCurve { x: Float64Array; y: Float64Array; xUnit: string; yUnit: string; xName: string; yName: string }
+export interface Val { u: Dim; v: Float64Array | number; /** a spectrum: the frequency axis of v */ f?: Float64Array; /** the unit of a spectrum, as text */ fu?: string; /** the levels of a spectrum */ y?: Float64Array; /** an XY curve: b against a, in sample order */ xy?: XyCurve }
 const isArr = (v: Float64Array | number): v is Float64Array => typeof v !== 'number';
 const lev = (n: number, a: Val, b: Val, f: (x: number, y: number) => number): Float64Array => {
   const o = new Float64Array(n), av = a.v, bv = b.v;
@@ -212,6 +216,7 @@ export interface Result {
   /** the unit as text ('' for a plain number) */ unit: string;
   /** samples on the run's time axis (a trace), unless fft is set */ values?: Float64Array;
   /** a spectrum: bins in Hz and levels */ fft?: { f: Float64Array; y: Float64Array; unit: string };
+  /** an XY curve: a pane of its own with the first signal on the x axis */ xy?: XyCurve;
   /** the unit as dimensions */ dim?: Dim;
   /** the names of the signals it uses (the first decides its home pane in the live scope) */ uses: string[];
   /** a scalar answer (a constant expression) */ scalar?: number;
@@ -343,6 +348,15 @@ export function evaluate(src: string, env: Env): Result {
             for (let i = 1; i < n; i++) { const al = 1 - Math.exp(-(t[i] - t[i - 1]) / tau); o[i] = o[i - 1] + al * (v[i] - o[i - 1]); }
             return { u: a.u, v: o };
           }
+          case 'xy': {
+            want(2, 'two signals: xy(V(IN), V(OUT))');
+            if (!top) throw new MathError('xy can only be the whole expression, for example xy(V(IN), V(OUT))', nd.at);
+            const a = arg(0), b = arg(1), va = needArr(a, 'xy( )', nd.at), vb = needArr(b, 'xy( )', nd.at);
+            const xs = (s: Node) => (s.t === 'sig' ? s.text : 'x'), ua = unitText(a.u), ub = unitText(b.u);
+            const out = JSON.parse(waveMathJson(t, [{ name: 'V(MATHA)', unit: ua, values: va }, { name: 'V(MATHB)', unit: ub, values: vb }], 'xy(V(MATHA),V(MATHB))')) as { x: (number | null)[]; y: (number | null)[] };
+            const f = (v: number | null) => (v === null ? NaN : v);
+            return { u: {}, v: new Float64Array(0), xy: { x: Float64Array.from(out.x, f), y: Float64Array.from(out.y, f), xUnit: ua, yUnit: ub, xName: xs(nd.args[0]), yName: xs(nd.args[1]) } };
+          }
           case 'fft': {
             want(1); if (nd.args.length > 1) throw new MathError('FFT( ) takes one signal: FFT(V(OUT))', nd.at);
             if (!top) throw new MathError('FFT can only be the last step: put it around the whole expression, for example FFT(V(OUT)*2)', nd.at);
@@ -359,6 +373,7 @@ export function evaluate(src: string, env: Env): Result {
   }
   const val = ev(ast, true);
   if (val.f) return { unit: val.fu!, dim: {}, fft: { f: val.f, y: val.y!, unit: val.fu! }, uses };
+  if (val.xy) return { unit: `${val.xy.yUnit || '1'} vs ${val.xy.xUnit || '1'}`, dim: {}, xy: val.xy, uses };
   if (!isArr(val.v)) return { unit: unitText(val.u), dim: val.u, scalar: val.v, uses, values: new Float64Array(n).fill(val.v) };
   return { unit: unitText(val.u), dim: val.u, values: val.v, uses };
 }
@@ -395,7 +410,7 @@ export function suggestions(src: string, caret: number, sigs: Sig[]): { from: nu
 
 /* ------------------------------------------------------------ rows */
 export interface MathRow { id: number; n: number; expr: string; colour: string; on: boolean }
-export interface RowResult { row: MathRow; name: string; label: string; unit?: string; error?: string; values?: Float64Array; fft?: Result['fft']; uses: string[] }
+export interface RowResult { row: MathRow; name: string; label: string; unit?: string; error?: string; values?: Float64Array; fft?: Result['fft']; xy?: XyCurve; uses: string[] }
 export const rowName = (r: MathRow) => `M${r.n}`;
 /** the rows as the .bsc file keeps them (`math`), in order: M1 first */
 export const rowsToDoc = (rows: MathRow[]): BscMathRow[] => [...rows].sort((a, b) => a.n - b.n).map(r => ({ expr: r.expr, colour: r.colour, ...(r.on ? {} : { on: false }) }));
@@ -415,7 +430,7 @@ export function evalRows(rows: MathRow[], env: Env): RowResult[] {
     try {
       const r = evaluate(row.expr, { t: env.t, sigs, fft: env.fft });
       if (r.values && !r.fft) sigs.push({ name: base.name, unit: r.unit, values: r.values, dim: r.dim });
-      return { ...base, unit: r.unit, values: r.values, fft: r.fft, uses: r.uses };
+      return { ...base, unit: r.unit, values: r.values, fft: r.fft, xy: r.xy, uses: r.uses };
     } catch (e) {
       const msg = e instanceof MathError ? e.message : 'This expression cannot be worked out';
       return { ...base, error: msg };

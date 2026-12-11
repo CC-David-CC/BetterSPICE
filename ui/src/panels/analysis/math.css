@@ -54,3 +54,10 @@
 .mfft-winl button { height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-surface); background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .mfft-winl button:hover { background: var(--hover, rgba(255,255,255,.06)); }
 .mfft-winl button.hi { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+/* the XY pane: b against a, in the strip under the plot */
+.mxy { display: flex; flex-direction: column; padding: 6px 12px 4px; gap: 4px; }
+.mxy-head { display: flex; align-items: center; gap: 12px; }
+.mxy-body { flex: 1; display: flex; min-height: 0; gap: 6px; }
+.mxy-y { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--text-dim); min-width: 56px; text-align: right; }
+.mxy-plot { flex: 1; height: 100%; border: 1px solid var(--rule); }
+.mxy-x { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-dim); margin-left: 62px; }

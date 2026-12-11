@@ -8,6 +8,7 @@ import { toCss } from '@/shell/uiZoom';
 import { TEMPLATES, PALETTE, suggestions, type MathRow, type RowResult, type Sig, type Suggest } from './mathExpr';
 import { WaveView } from './WaveView';
 import { DigitsControl } from '@/shell/DigitsControl';
+import { eng } from '@/engine/format';
 import { WINDOWS } from '@/panels/scope/spectrum';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { addMathRow, setMathRow, dropMathRow, openMathRow, mathFocus, mathTyping, winOpen, winPos, templateExpr, fftOpts, type MathStore } from './mathState';
@@ -182,6 +183,39 @@ export function MathFftPane({ store, results, pane }: { store: MathStore; result
           <DigitsControl />
           <button class="sp-btn" title={`Hide pane ${pane} (switch M${r.row.n} off in the Math panel)`} aria-label={`Hide pane ${pane}`} onClick={() => setMathRow(store, r.row.id, { on: false })}><Icon name="close" size={14} /></button>
         </>} />
+    </div>
+  );
+}
+
+/** An XY math row (xy(a, b)): b against a, the points joined in sample order, in a pane of its own under the plot.
+ *  Shown when no FFT row is on (both share the strip under the plot). */
+export function MathXyPane({ store, results, pane }: { store: MathStore; results: RowResult[]; pane: number }) {
+  if (results.some(x => x.fft && x.row.on)) return null;
+  const r = results.find(x => x.xy && x.row.on);
+  if (!r || !r.xy) return null;
+  const { x, y, xUnit, yUnit, xName, yName } = r.xy;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < x.length; i++) { if (!isFinite(x[i]) || !isFinite(y[i])) continue; x0 = Math.min(x0, x[i]); x1 = Math.max(x1, x[i]); y0 = Math.min(y0, y[i]); y1 = Math.max(y1, y[i]); }
+  if (!isFinite(x0)) return null;
+  if (x1 - x0 < 1e-15) { x0 -= 1; x1 += 1; } if (y1 - y0 < 1e-15) { y0 -= 1; y1 += 1; }
+  const W = 1000, H = 300, px = (v: number) => ((v - x0) / (x1 - x0)) * W, py = (v: number) => H - ((v - y0) / (y1 - y0)) * H;
+  const step = Math.max(1, Math.floor(x.length / 6000));
+  let d = '', pen = false;
+  for (let i = 0; i < x.length; i += step) { if (!isFinite(x[i]) || !isFinite(y[i])) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${px(x[i]).toFixed(1)},${py(y[i]).toFixed(1)}`; pen = true; }
+  const chip = (
+    <TraceChip key={r.name} math={{ title: `${r.label}: click to open its row in the Math panel`, tip: `Click to edit ${r.name}`, onClick: () => openMathRow(store, r.name) }} label={r.label} color={r.row.colour}
+      title={`${r.label}: click to open its row in the Math panel`} removeTitle={`Delete ${r.name}`} onToggle={() => openMathRow(store, r.name)} onMenu={() => openMathRow(store, r.name)} onRemove={() => dropMathRow(store, r.row.id)} />
+  );
+  return (
+    <div class="mfft mxy" aria-label="XY of a math trace">
+      <div class="mxy-head"><span class="sp-name">Pane {pane}</span><div class="sp-legend">{chip}</div><span class="mfft-note">{yName} against {xName}</span></div>
+      <div class="mxy-body">
+        <div class="mxy-y"><span>{eng(y1, yUnit, 3)}</span><span>{eng(y0, yUnit, 3)}</span></div>
+        <svg class="mxy-plot" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${yName} against ${xName}`}>
+          <path d={d} fill="none" stroke={r.row.colour} stroke-width="1.5" vector-effect="non-scaling-stroke" />
+        </svg>
+      </div>
+      <div class="mxy-x"><span>{eng(x0, xUnit, 3)}</span><span>{xName}</span><span>{eng(x1, xUnit, 3)}</span></div>
     </div>
   );
 }

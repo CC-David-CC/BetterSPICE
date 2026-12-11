@@ -67,3 +67,11 @@ test('a dB trace auto-scales without its -400 dB floor points; a math trace gets
   const panes = planPanes([v('OUT'), v('IN'), v('M1', true), v('M2', true)], { split: true });
   assert.equal(panes.length, 3);
 });
+
+test('xy(a, b) is the engine curve: b against a in sample order, with both units', () => {
+  const tt = [0, 1, 2, 3], a = { name: 'V(IN)', unit: 'V', values: [0, 1, 0, -1] }, b = { name: 'V(OUT)', unit: 'V', values: [0, 2, 0, -2] };
+  const r = evaluate('xy(V(IN), V(OUT))', { t: tt, sigs: [a, b] });
+  assert.deepEqual([...r.xy.x], [0, 1, 0, -1]); assert.deepEqual([...r.xy.y], [0, 2, 0, -2]);
+  assert.equal(r.xy.xName, 'V(IN)'); assert.equal(r.unit, 'V vs V');
+  assert.throws(() => evaluate('xy(V(IN), V(OUT))*2', { t: tt, sigs: [a, b] }));
+});

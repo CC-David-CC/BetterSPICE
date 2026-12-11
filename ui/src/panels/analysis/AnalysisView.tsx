@@ -49,7 +49,7 @@ import type { AnalysisKind, BodeResult, Series, Waves } from './types';
 import { AnalysisMenu, type MenuTrace } from './AnalysisMenu';
 import { anMathStore, addMathRow, dropMathRow, openMathRow, mathOnly, fftOpts } from './mathState';
 import { evalRows, aliases, type Sig } from './mathExpr';
-import { MathButton, MathPanel, MathFftPane } from './MathPanel';
+import { MathButton, MathPanel, MathFftPane, MathXyPane } from './MathPanel';
 import { KickNotice } from './KickNotice';
 import type { Limits } from '@/panels/scope/scale-limits';
 import { applyTraceOv, planPanes, canOverlay, scaleRanges, statCols, statRows, type PanePlan, type StatCol } from './view-options';
@@ -870,7 +870,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const part = i.netsSaved === i.nets && i.partsSaved === i.parts ? 'every net and part current is in the run' : `the run saved ${i.netsSaved} of ${i.nets} nets and ${i.partsSaved} of ${i.parts} part currents. The rest read –`;
         return <div class="an-readout" role="status">Schematic, Measurements and Inspector show this run at <b>{eng(i.t, 's', 5)}</b> ({part}). <button class="linkbtn" onClick={() => { anPlayhead.value = null; }}>Back to live</button></div>;
       })()}
-      <div class={'an-body' + (listMode ? ' has-siglist' : '') + (isTran && mathRes.some(x => x.fft && x.row.on) ? ' has-mfft' : '')} onDragStart={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) anDragging.value = true; }} onDragEnd={() => { anDragging.value = false; }} onDrop={() => { anDragging.value = false; }}>
+      <div class={'an-body' + (listMode ? ' has-siglist' : '') + (isTran && mathRes.some(x => (x.fft || x.xy) && x.row.on) ? ' has-mfft' : '')} onDragStart={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) anDragging.value = true; }} onDragEnd={() => { anDragging.value = false; }} onDrop={() => { anDragging.value = false; }}>
         {!r && (analysisBusy.value
           ? (() => {
               const s = runStatus.value;
@@ -900,6 +900,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <DigitsControl />
         </>} scrub={!view.xLog && view.xUnit === 's'} />}
         {isTran && view && <MathFftPane store={anMathStore} results={mathRes} pane={paneN + 1} />}
+        {isTran && view && <MathXyPane store={anMathStore} results={mathRes} pane={paneN + 1} />}
         {listWaves && (() => {
           const w = listWaves, all0 = w.all!, onNames = pickedNames(all0, probeSigs, pick);
           const set = (names: string[]) => { allPick.value = pickList(all0, names); };
