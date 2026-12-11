@@ -112,6 +112,22 @@ export function estimatesByMeasure(rep: FmeaReportJson) {
   });
 }
 
+const csvCell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+const csvNum = (v: number | null | undefined) => (v != null && isFinite(v) ? String(+v.toPrecision(6)) : '');
+
+/** The FMEA table as plain CSV: one line per part and mode, a value and a pass/fail column per measurement (units in
+ *  the header), severity, the cascade chain and why a row has no result. */
+export function fmeaCsv(rep: FmeaReportJson): string {
+  const ms = rep.nominal;
+  const head = ['part', 'mode', 'pins', 'share', 'FIT', ...ms.flatMap(m => [`${m.name} (${m.unit})`, `${m.name} pass`]), 'severity', 'cascade', 'note'];
+  const lines = rep.rows.map(r => [
+    r.part, r.mode, r.pins.join(' '), csvNum(r.share), csvNum(rowFit(r)),
+    ...ms.flatMap(m => { const x = r.measurements.find(q => q.name === m.name); return [csvNum(x?.value), x?.pass == null ? '' : x.pass ? 'pass' : 'fail']; }),
+    sevName(r.severity), r.cascade.map(s => `${s.part} ${s.mode}`).join('; '), r.diagnostic ?? r.cascadeNote ?? '',
+  ].map(v => csvCell(String(v))).join(','));
+  return [head.map(csvCell).join(','), ...lines].join('\n') + '\n';
+}
+
 /** One measurement cell: the faulted value with its unit and pass/fail (null: no limits, not judged). */
 export function measureCell(m: FmeaMeasureJson | undefined, eng: (v: number, u: string) => string): { text: string; pass: boolean | null } {
   if (!m || m.value == null) return { text: '–', pass: m?.pass ?? null };

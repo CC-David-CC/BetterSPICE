@@ -3,8 +3,9 @@
 // The data is the engine's report JSON (failure.ts); this view only reads it.
 import { useMemo, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
+import { saveCsv } from './AnalysisView';
 import {
-  chainOf, countLine, estimate, estimatesByMeasure, filterRows, measureCell, modeText, NO_FILTER, oneIn, partsOf, pctText, rowFit, sevName,
+  chainOf, countLine, fmeaCsv, estimate, estimatesByMeasure, filterRows, measureCell, modeText, NO_FILTER, oneIn, partsOf, pctText, rowFit, sevName,
   type FailFilter, type FmeaReportJson, type FmeaRowJson,
 } from './failure';
 import './tolerance.css';
@@ -31,6 +32,7 @@ export function FailView({ rep, circuit, page: page0 = 'result', pick: pick0 }: 
         {est && <span><b>{+est.years.toFixed(1)} years</b>{est.temperature != null ? <> at <b>{est.temperature} °C</b></> : null}</span>}
         {est?.spread && <span>Rates ±<b>×{est.spread}</b></span>}
         <span class="fail-tabs" role="tablist">{PAGES.map(([k, t]) => <button key={k} role="tab" aria-selected={page === k} class={'btn2 sm' + (page === k ? ' on' : '')} onClick={() => setPage(k)}>{t}</button>)}</span>
+        <button class="btn2 sm" onClick={() => saveCsv('failure-estimate.csv', fmeaCsv(rep))}>Export CSV</button>
       </div>
 
       {page === 'result' && <>

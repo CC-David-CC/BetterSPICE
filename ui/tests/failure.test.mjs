@@ -64,3 +64,12 @@ test('one estimate per measurement: its own failing rows, scaled to the report t
   assert.ok(v.lo < v.p && v.p < v.hi);
   assert.ok(m.every(x => x.lambda <= rep.probability.lambdaFit + 1e-9));
 });
+
+test('Export CSV: one line per row, a value and pass column per measurement, quoted where needed', () => {
+  const csv = F.fmeaCsv(rep).trim().split('\n');
+  assert.equal(csv.length, rep.rows.length + 1);
+  assert.equal(csv[0], 'part,mode,pins,share,FIT,V(V LDO) (V),V(V LDO) pass,I(LED1) (A),I(LED1) pass,severity,cascade,note');
+  assert.equal(csv[2], 'D1,short,,0.6,2.4,4.62,fail,0.0122,pass,Destructive,D3 open,');
+  const q = F.fmeaCsv({ ...rep, rows: [{ ...rep.rows[0], diagnostic: 'no "pin", here' }] }).trim().split('\n')[1];
+  assert.ok(q.endsWith(',"no ""pin"", here"'));
+});
