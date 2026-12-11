@@ -11,7 +11,7 @@ use tauri_plugin_dialog::DialogExt;
 
 fn base_of(path: Option<&str>) -> (PathBuf, String) {
     let base = path.map(Path::new).and_then(Path::parent).filter(|p| p.is_absolute()).map(Path::to_path_buf).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-    (base, path.unwrap_or("").replace('\', "/"))
+    (base, path.unwrap_or("").replace('\\', "/"))
 }
 
 fn diags(d: Vec<bs_cli::diag::DiagJson>) -> Value {
@@ -53,7 +53,7 @@ pub fn write(json: &str, path: Option<&str>, target: &str, out: &Path) -> Result
         }
         t => return Err(Value::String(format!("Unknown export target `{t}`: use easyeda or kicad."))),
     }
-    Ok(out.to_string_lossy().replace('\', "/"))
+    Ok(out.to_string_lossy().replace('\\', "/"))
 }
 
 #[tauri::command]
