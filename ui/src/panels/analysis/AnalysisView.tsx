@@ -362,7 +362,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
       return { ...listWaves, series: pickedNames(listWaves.all!, probeSigs, pick).slice(0, MAX_PLOT).map(n => { const i = idx.get(n)!, s = listWaves.all![i]; return s.color ? s : { ...s, color: sigProbe.get(n)?.color ?? signalColour(i, dark) }; }) };
     }
     // waveform math (mathExpr.ts): traces worked out from the run's samples, plotted like any other signal
-    const dv = mathRes.filter(x => x.row.on && x.values).map(x => ({ name: x.name, unit: x.unit ?? '', values: x.values!, color: x.row.colour }));
+    const dv = mathRes.filter(x => x.row.on && x.values).map(x => ({ name: x.name, unit: x.unit ?? '', values: x.values!, color: x.row.colour, own: true }));
     return { ...r.waves, series: [...r.waves.series.filter(s => !mathOnly.value.includes(s.name)), ...dv, ...refTraces(references.value, r)] };
   }, [r, all, references.value, pick, dark, sigProbe, probeSigs, mathRes, mathOnly.value]);
   /** what a trace is called in the legend: its chosen name, else the pretty engine name. A Bode series keeps its |…| / ∠… wrapper. */

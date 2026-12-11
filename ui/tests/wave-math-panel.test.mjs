@@ -57,3 +57,13 @@ test('avg and dB are the engine operators; rms with one argument is the engine r
   const r = evaluate('rms(V(A))', e2); assert.ok([...r.values].every(x => Math.abs(x - 2) < 1e-12));
   const w = evaluate('rms(V(A), 1)', e2); assert.ok([...w.values].every(x => Math.abs(x - 2) < 1e-12));
 });
+
+test('a dB trace auto-scales without its -400 dB floor points; a math trace gets a pane of its own', async () => {
+  const { fitRange } = await import('../src/panels/analysis/fit.ts');
+  const { planPanes } = await import('../src/panels/analysis/view-options.ts');
+  const r = fitRange([{ unit: 'dB', values: [-400, -6, 0, -3] }], [0, 1, 2, 3], null);
+  assert.ok(r[0] > -10 && r[1] < 2, String(r));
+  const v = (name, own) => ({ name, unit: 'V', values: [0, 1], ...(own ? { own: true } : {}) });
+  const panes = planPanes([v('OUT'), v('IN'), v('M1', true), v('M2', true)], { split: true });
+  assert.equal(panes.length, 3);
+});
