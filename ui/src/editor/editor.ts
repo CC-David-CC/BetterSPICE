@@ -2176,8 +2176,10 @@ export class Editor {
     const unit = WHEEL_UNIT[key] ?? (key === 'amp' ? (part.type === 'isin' ? 'A' : 'V') : '');
     const text = engv(nv, unit);
     C.applyOps({ op: 'set', id, key, value: nv }, 'user', { merge: `wheel|${this.wheelGest!.n}|${id}.${key}`, mergeAny: true, summary: `${id}: ${text}` });
-    const pg = partGeom(parts[idx], idx), r = this.canvas.getBoundingClientRect(), s = this.scale;
-    showWheelBadge({ left: r.left + pg.box[0] * s + this.ox, top: r.top + pg.box[1] * s + this.oy, right: r.left + pg.box[2] * s + this.ox, bottom: r.top + pg.box[3] * s + this.oy }, text, series);
+    // the ring takes in the part's body and its value label (the label beside a resistor, as on the approved screen)
+    const pg = partGeom(parts[idx], idx), lb = this.ensureGeo().labels.get(id), r = this.canvas.getBoundingClientRect(), s = this.scale;
+    const w = lb ? [Math.min(pg.box[0], lb.x), Math.min(pg.box[1], lb.y), Math.max(pg.box[2], lb.x + lb.w), Math.max(pg.box[3], lb.y + lb.h)] : pg.box;
+    showWheelBadge({ left: r.left + w[0] * s + this.ox, top: r.top + w[1] * s + this.oy, right: r.left + w[2] * s + this.ox, bottom: r.top + w[3] * s + this.oy }, text, series);
     return true;
   }
 

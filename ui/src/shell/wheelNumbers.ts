@@ -61,17 +61,19 @@ export function showWheelTip(el: Element) {
   hideSoon(1600);
 }
 
-/** The tile above a part on the schematic (screen px box): the new value and its series ("270 Ω", "E12"). */
+/** The tile above a part on the schematic (screen px box of the part and its value label): the new value and its series ("270 Ω", "E12"). */
 export function showWheelBadge(box: { left: number; top: number; right: number; bottom: number }, value: string, series: string) {
   const w = layer();
+  // the ring: the part and its value label (the box given) with room round it, at least 60 px high; the tile above its middle
+  const cx = (box.left + box.right) / 2, cy = (box.top + box.bottom) / 2;
+  const rw = box.right - box.left + 20, rh = Math.max(60, box.bottom - box.top + 12), top = cy - rh / 2;
   const ring = document.createElement('div'); ring.className = 'wm-ring part';
-  Object.assign(ring.style, { left: px(box.left - 6), top: px(box.top - 6), width: px(box.right - box.left + 12), height: px(box.bottom - box.top + 12) });
+  Object.assign(ring.style, { left: px(cx - rw / 2), top: px(top), width: px(rw), height: px(rh) });
   const badge = document.createElement('div'); badge.className = 'wm-badge';
   const b = document.createElement('b'); b.textContent = value;
   badge.appendChild(b);
   if (series) { const s = document.createElement('span'); s.textContent = series; badge.appendChild(s); }
-  const cx = (box.left + box.right) / 2;
-  Object.assign(badge.style, { left: px(cx - 32), top: px(Math.max(4, box.top - 6 - 64 - 10)) });
+  Object.assign(badge.style, { left: px(cx - 32), top: px(Math.max(4, top - 64 - 14)) });
   // a value wider than the tile widens it, still centred on the part
   w.replaceChildren(ring, badge); w.dataset.for = 'part';
   const bw = badge.getBoundingClientRect().width;
