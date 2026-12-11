@@ -534,7 +534,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
             </div>
             <div class="card"><h5>Audit <span>live</span></h5>
               <ul class="se-audit">
-                {!audit.errors.length && !audit.warnings.length && <li class="ok">No drawing outside the body, no overlapping names, every pin on the grid.</li>}
+                {!audit.errors.length && !audit.warnings.length && <li class="ok">Keep drawings inside the body, names apart, pins on the grid.</li>}
                 {audit.errors.map((m, i) => <li key={'e' + i} class={tried ? 'e' : 'todo'}>{m}</li>)}
                 {audit.warnings.map((m, i) => <li key={'w' + i} class="w">{m}</li>)}
               </ul>

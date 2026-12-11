@@ -122,12 +122,12 @@ export function atWarnings(r: AttenResult): string[] {
 }
 /** why a pad cannot be built */
 export function atWhyBad(r: AttenResult): string {
-  return r.ex.lmin > 0 ? `Minimum loss between ${eng(r.z1, 'Ω')} and ${eng(r.z2, 'Ω')} is ${r.ex.lmin.toFixed(2)} dB. ${r.o.db} dB needs negative resistors. Set ${r.ex.lmin.toFixed(2)} dB or more, or use the minimum-loss L pad.`
+  return r.ex.lmin > 0 ? `Minimum loss between ${eng(r.z1, 'Ω')} and ${eng(r.z2, 'Ω')} is ${r.ex.lmin.toFixed(2)} dB. Set ${r.ex.lmin.toFixed(2)} dB or more, or use the minimum-loss L pad.`
     : r.topo === 'L' ? 'A minimum-loss L pad needs unequal port impedances. Use Pi, T or bridged T.' : 'Attenuation must be above 0 dB.';
 }
 /** the formula line under the drawing */
 export function atFormula(r: AttenResult): string {
-  return { pi: r.z1 === r.z2 ? 'R1 = R3 = Z (K + 1) / (K − 1), R2 = Z (K² − 1) / 2K' : 'R1, R2, R3 from the Z-parameters Z11, Z22, Z21 of the pad (unequal ports)', t: r.z1 === r.z2 ? 'R1 = R3 = Z (K − 1) / (K + 1), R2 = 2ZK / (K² − 1)' : 'R1 = Z11 − Z21, R2 = Z21, R3 = Z22 − Z21', bt: 'R1 = R2 = Z, R3 = Z / (K − 1), R4 = Z (K − 1)', L: 'Rseries = √(Zh (Zh − Zl)), Rshunt = Zl √(Zh / (Zh − Zl)), series arm on the high-Z side' }[r.topo];
+  return { pi: r.z1 === r.z2 ? 'R1 = R3 = Z (K + 1) / (K − 1), R2 = Z (K² − 1) / 2K' : 'R1, R2, R3 from the pad\'s Z11, Z22, Z21', t: r.z1 === r.z2 ? 'R1 = R3 = Z (K − 1) / (K + 1), R2 = 2ZK / (K² − 1)' : 'R1 = Z11 − Z21, R2 = Z21, R3 = Z22 − Z21', bt: 'R1 = R2 = Z, R3 = Z / (K − 1), R4 = Z (K − 1)', L: 'Rseries = √(Zh (Zh − Zl)), Rshunt = Zl √(Zh / (Zh − Zl)), series arm on the high-Z side' }[r.topo];
 }
 /** the gain of V(OUT) in the placed AC check: a source of Z1 into the pad, loaded with Z2 */
 export const voutGainDb = (r: AttenResult) => -(r.fw.att + db(2) + 10 * Math.log10(r.z1 / r.z2));

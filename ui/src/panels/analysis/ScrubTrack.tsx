@@ -23,7 +23,7 @@ export function ScrubTrack({ lo, hi, value, span, win, label, onChange }: {
   const w0 = win ? clamp(win[0]) : lo, w1 = win ? clamp(win[1]) : hi;
   return (
     <div ref={el} class="ws-track" role="slider" tabIndex={0} aria-label={label} aria-valuemin={lo} aria-valuemax={hi} aria-valuenow={v}
-      title="Drag to scrub: zoomed in it moves at the plot's scale. Click to jump. Arrow keys step (Shift: bigger steps)."
+      title="Drag to scrub, click to jump. Arrow keys step, Shift for bigger steps."
       onPointerDown={e => {
         const target = e.currentTarget as HTMLDivElement;
         try { target.setPointerCapture(e.pointerId); } catch { /* not an active pointer (synthetic events) */ }

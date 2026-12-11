@@ -95,5 +95,5 @@ export function tolOpsRC(r: any, ctx: CalcContext): Op[] {
 }
 export function tolOpenRC(r: any, runs = 100): CalcOpen {
   const tr = r.tr[1], m = openRC(r).measurements![0];
-  return tolOpen('tran', runs, [{ ...m, name: (r.up ? 'Rise time' : 'Fall time') + ' against the tau band', min: r6(tr * r.kmin), max: r6(tr * r.kmax) }], `Monte Carlo of R and C tolerances, ${runs} runs, against the band the calculator gives for tolerance and temperature.`);
+  return tolOpen('tran', runs, [{ ...m, name: (r.up ? 'Rise time' : 'Fall time') + ' against the tau band', min: r6(tr * r.kmin), max: r6(tr * r.kmax) }], `Monte Carlo of R and C tolerances, ${runs} runs, against the calculator's band.`);
 }

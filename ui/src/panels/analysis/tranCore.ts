@@ -18,7 +18,7 @@ export const ALL_BUDGET = 3e7;
 export class TranError extends Error {}
 
 /** A full transient the engine could not hand over (an older WASM pkg without tranArrays, past the JSON text limit). */
-export const TOO_BIG = 'The run finished, but every signal at every step is too much to hand over in one piece. Use a shorter stop time or a larger maximum step (Setup, F6).';
+export const TOO_BIG = 'The result is too large. Use a shorter stop time or a larger maximum step in Setup (F6).';
 
 /** What a run plots: the circuit's probes, then the extra (cross-probed) traces not already among them; with `only`,
  *  just the extras. No probes and no extras means nothing to plot (the view says how to add one), never every net. */
@@ -193,8 +193,8 @@ function rustTranAll(m: any, job: TranJob, json: string, map: NetMap, probes: Bs
  *  returns a promise the run waits for it (the UI-thread fallback yields there). Throws TranError with the engine's message. */
 export async function runTran(job: TranJob, tick?: (progress: number) => void | Promise<unknown>): Promise<TranOut> {
   const { stop, maxStep, start, extra, only } = job;
-  if (!(maxStep > 0)) throw new TranError('The maximum step must be greater than zero (for example 1u).');
-  if (!(stop > 0)) throw new TranError('"Simulate for" must be greater than zero (for example 200m).');
+  if (!(maxStep > 0)) throw new TranError('The maximum step must be greater than zero, such as 1u.');
+  if (!(stop > 0)) throw new TranError('"Simulate for" must be greater than zero, such as 200m.');
   if (!(start < stop)) throw new TranError('"Start saving at" must be earlier than the stop time, or nothing is kept.');
   const m = await wasmAnalysis();
   if (m) return rustTran(m, job, tick);
@@ -207,11 +207,11 @@ export async function runTran(job: TranJob, tick?: (progress: number) => void | 
   if (errs.length || !eng.runnable()) throw new TranError(errs[0]?.message ?? 'The circuit cannot be simulated. See Diagnostics.');
   // a part the JS engine has no model for is left open: the waveforms would be silently wrong
   const open = ld.find(x => x.code === 'E_MODEL' && /has no model/.test(x.message));
-  if (open) throw new TranError(`${open.message.replace(/, (it is|they are) left open\.?$/, '')}, so this transient would be wrong. The WASM engine is not loaded (ui/src/engine/wasm/pkg missing or out of date). Rebuild it with scripts/build-wasm.ps1.`);
+  if (open) throw new TranError(`${open.message.replace(/, (it is|they are) left open\.?$/, '')}, so this transient would be wrong. The WASM engine is not loaded. Rebuild it with scripts/build-wasm.ps1.`);
   const probes = plotted(d, extra, only);
   const steps = Math.ceil((stop - start) / eng.dt()) + 2;
   // the sample buffers hold at most 4 M points; running on past that would only burn time with nothing recorded
-  if (steps > 4_000_000) throw new TranError(`This run needs ${steps.toLocaleString('en-US')} steps of ${eng.dt().toPrecision(3)} s (the limit is 4,000,000). Shorten "Simulate for" or raise the maximum step.`);
+  if (steps > 4_000_000) throw new TranError(`This run needs ${steps.toLocaleString('en-US')} steps of ${eng.dt().toPrecision(3)} s, over the 4,000,000 limit. Shorten "Simulate for" or raise the maximum step.`);
   const n = Math.min(4_000_000, steps);
   const t = new Float64Array(n);
   const vals = probes.map(() => new Float64Array(n));

@@ -30,7 +30,7 @@ export function onDebugMsg(m: DbgMsg) {
     if (st) dbgStates.value = { ...dbgStates.peek(), [m.part]: st };
     if (m.stepping) dbgStepping.value = m.part;
     else if (dbgStepping.peek() === m.part || (st?.halted && dbgStepping.peek())) dbgStepping.value = null;
-    if (m.note === 'none') dbgNote.value = { part: m.part, text: 'No next statement yet: the program waits for a time, a pin or a byte. Press Step again, or Continue.' };
+    if (m.note === 'none') dbgNote.value = { part: m.part, text: 'The program is waiting for a time, a pin or a byte. Press Step again, or Continue.' };
     else if (m.note === 'error') dbgNote.value = { part: m.part, text: m.error || 'The live engine cannot debug this part.' };
     else if (st && dbgNote.peek()?.part === m.part) dbgNote.value = null;
     if (st?.halted && st.line != null) {

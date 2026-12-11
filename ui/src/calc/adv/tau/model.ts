@@ -70,11 +70,11 @@ export function tauRC(s: any): any {
   C.push(['Source resistance in τ', eng(p.rs, 'Ω'), `${pct(p.rs / real.Rt)} of R`, verdict(0.05 / Math.max(p.rs / real.Rt, 1e-9), 1, 0.4), pct(p.rs / real.Rt)]);
   C.push(['Threshold delay window', `${eng(r.th[0], 's')}–${eng(r.th[2], 's')}`, `typ ${eng(r.th[1], 's')}`, verdict(r.th[0] / r.th[2], 0.6, 0.35), `${(r.th[2] / r.th[0]).toFixed(2)}:1`]);
   r.checks = C; r.verdict = worstOf(C);
-  if (DIEL[p.diel].bias && r.cEnd < 0.9) W.push(`The ${p.pkg} X7R keeps ${pct(r.cEnd, 0)} of its capacitance at ${eng(d.v1, 'V')}, so the charge runs ${pct(1 - r.t63[1] / r.t63[0], 0)} faster than R C. A ${vFor90(p, d.v1)} V ${p.pkg} keeps 90 %. For timing use a larger case, C0G or film.`);
-  if (r.ipk > d.imax) W.push(`Peak current ${eng(r.ipk, 'A')} at t = 0 is above the ${eng(d.imax, 'A')} driver limit, so the start of the curve is current-limited. Raise R to ${eng(Math.abs(A) / d.imax, 'Ω')} or more.`);
-  if (r.bitsAt < d.bits) W.push(`${r.bitsAt.toFixed(1)} bits in ${eng(d.tav, 's')}. ${d.bits} bits need ${eng(r.tN[1], 's')} (${(r.tN[1] / tau).toFixed(1)} τ). Lower R or C, or lengthen the acquisition time.`);
-  if (r.leakErr > 1e-3) W.push(`R and the leakage resistance form a divider and the charge ends ${pct(r.leakErr, 2)} short of the step. Use a capacitor with a higher insulation resistance.`);
-  if (p.diel === 'elec') W.push('Electrolytics leak and drift with temperature and age. A time constant on one is ±20 % at best.');
+  if (DIEL[p.diel].bias && r.cEnd < 0.9) W.push(`The ${p.pkg} X7R keeps ${pct(r.cEnd, 0)} of its capacitance at ${eng(d.v1, 'V')}, so the charge runs ${pct(1 - r.t63[1] / r.t63[0], 0)} faster than R C. For timing use a larger case, C0G or film.`);
+  if (r.ipk > d.imax) W.push(`Peak current ${eng(r.ipk, 'A')} is above the ${eng(d.imax, 'A')} driver limit. Raise R to ${eng(Math.abs(A) / d.imax, 'Ω')} or more.`);
+  if (r.bitsAt < d.bits) W.push(`${r.bitsAt.toFixed(1)} bits in ${eng(d.tav, 's')}. ${d.bits} bits need ${eng(r.tN[1], 's')}, ${(r.tN[1] / tau).toFixed(1)} τ. Lower R or C, or lengthen the acquisition time.`);
+  if (r.leakErr > 1e-3) W.push(`The charge ends ${pct(r.leakErr, 2)} short of the step. Use a capacitor with a higher insulation resistance.`);
+  if (p.diel === 'elec') W.push('Electrolytics leak and drift. Their time constant is ±20 % at best.');
   return r;
 }
 
@@ -105,8 +105,8 @@ export function tauRL(s: any): any {
   C.push(['Energy into the clamp', eng(eClamp(L.clamp), 'J'), `of ½ L I² = ${eng(E, 'J')}`, 'ok', pct(eClamp(L.clamp) / E, 0)]);
   C.push(['Inductance tolerance on τ', `±${L.ltol} %`, `τ ${eng(tau * (1 - L.ltol / 100), 's')}–${eng(tau * (1 + L.ltol / 100), 's')}`, 'ok', 'OK']);
   r.checks = C; r.verdict = worstOf(C);
-  if (L.clamp === 'diode') W.push(`Diode clamp: switch at ${eng(sel.vpk, 'V')}, release ${eng(sel.tRel, 's')}. A slow release makes the contacts arc longer. A ${L.vz} V zener in series cuts the release to ${eng(offs.zener.tRel, 's')} with ${eng(offs.zener.vpk, 'V')} on the switch.`);
-  if (Ihot < I0 * L.ipick / 100 * 1.1) W.push(`At ${L.tmax} °C the copper coil resistance is ${pct(hot - 1, 0)} higher and the current drops to ${eng(Ihot, 'A')}, close to the pick-up current. Use a lower-voltage coil or a higher supply.`);
+  if (L.clamp === 'diode') W.push(`Diode clamp: switch at ${eng(sel.vpk, 'V')}, release ${eng(sel.tRel, 's')}. A ${L.vz} V zener in series cuts the release to ${eng(offs.zener.tRel, 's')} with ${eng(offs.zener.vpk, 'V')} on the switch.`);
+  if (Ihot < I0 * L.ipick / 100 * 1.1) W.push(`At ${L.tmax} °C the coil resistance is ${pct(hot - 1, 0)} higher and the current drops to ${eng(Ihot, 'A')}, close to the pick-up current. Use a lower-voltage coil or a higher supply.`);
   if (sel.vpk > L.vsw) W.push(`Switch peak ${eng(sel.vpk, 'V')} at turn-off is above the ${eng(L.vsw, 'V')} rating. Use a lower clamp voltage or a higher-rated transistor.`);
   return r;
 }

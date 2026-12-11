@@ -58,7 +58,7 @@ export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules' | 'guide
   const left = Math.round((window.screenX || 0) + (window.outerWidth || 1600) - w - 40), top = Math.round((window.screenY || 0) + 120);
   const win = window.open('about:blank', `bs-popout-${id}`, `popup,width=${w},height=${h},left=${left},top=${top}`);
   if (!win) {
-    showToast('The pop-out window could not be opened (pop-ups are blocked in this window).');
+    showToast('Could not open the pop-out window: pop-ups are blocked.');
     return null;
   }
   const d = win.document;

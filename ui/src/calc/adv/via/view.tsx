@@ -90,7 +90,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
         <Btn disabled={busy || !(r.stub > 0)} title={r.stub > 0 ? undefined : 'This via has no stub'} onClick={() => run('Place stub test', c => stubTestOps(r, c.placeAt), stubOpen(r))}>Place stub test and run AC</Btn>
         <Btn disabled={busy || sel.length === 0} title={sel.length ? undefined : 'Select a part'} onClick={() => run('Apply θ to part', () => sel.map(e => ({ op: 'set', id: e.id, key: 'rth_ja', value: +r.A0.th.toPrecision(4) }) as any), { view: 'split', live: true })}>Apply θ to part</Btn>
       </Acts>
-      <Note>Simulation column: the run results worked out the same way. Stub test: 50 Ω source and load with an open ideal line at the via.</Note>
+      <Note>Simulation column: the run results. Stub test: 50 Ω source and load with an open ideal line at the via.</Note>
     </>
   );
   const rows = chk.map(toCheck);
@@ -116,7 +116,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
       <Table head={['Term', 'Value', '']} left={[0, 2]} rows={[
         ['a: largest finished hole', mm(V.d + V.htol), 'hole + tolerance'], ['b: minimum annular ring', mm(V.ring), 'IPC-2221 0.05 mm all levels'], ['c: fabrication allowance', mm(LVL[V.lvl]), `level ${V.lvl}`],
         ['Minimum land a + 2b + c', mm(r.padMin), V.pad >= r.padMin ? 'pad above minimum' : 'pad below minimum'], ['Ring at worst wander', mm(r.ringReal), r.ringReal >= V.ring ? 'OK' : 'breaks out']]} />
-      <Note>Level A: general. B: moderate. C: high producibility. Heavy copper and boards over eight layers add to the allowance. Confirm with the fab.</Note>
+      <Note>Level A: general. B: moderate. C: high producibility. Confirm with the fab.</Note>
     </>
   );
   const sig = (

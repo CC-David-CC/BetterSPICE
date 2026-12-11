@@ -396,7 +396,7 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
   return (
     <div class="md-quick">
       <div class="md-qf">
-        <p class="muted">Type the basics from the datasheet. The model is fitted as you type, and nothing changes on the part until you press Apply.</p>
+        <p class="muted">Type the datasheet basics. Nothing changes until Apply.</p>
         {fields.map(f => (
           <label key={f.key} class="qrow">
             <span class="nm">{f.label}<small>{f.help}</small></span>
@@ -473,7 +473,7 @@ function AdvancedTab({ part }: { part: Part }) {
         <label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${defs.length} parameter${defs.length === 1 ? '' : 's'} by name, key or unit`} value={q} aria-label="Search parameters" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } }} /></label>
         <button class={'chip' + (changedOnly ? ' on' : '')} aria-pressed={changedOnly} onClick={() => setChangedOnly(!changedOnly)}>Changed from default · {nChanged}</button>
       </div>
-      <p class="md-adv-hint">Edits apply to {part.id} at once and can be undone (Ctrl+Z). Type 4k7, 10u or 1meg. Up / Down step a value, and dragging a name sideways scrubs it.</p>
+      <p class="md-adv-hint">Edits apply to {part.id} at once, Ctrl+Z undoes. Type 4k7, 10u or 1meg. Up/Down steps, drag a name to scrub.</p>
       <div class="arow hd"><span>Parameter</span><span>Value</span><span>Unit · range · default</span><span /></div>
       {groups.length === 0 && <div class="empty">No parameter matches “{q}”.</div>}
       {groups.map(([g, ds]) => (
@@ -559,7 +559,7 @@ function ModelTextTab({ part }: { part: Part }) {
   return (
     <div class="md-text" data-model-text>
       <p class="md-adv-hint">{saved
-        ? <>This part runs <b>an edited copy</b> of {name}, kept in the circuit file. Simulate{hotkeyParen('sim.simulate')} uses the copy. The vendor's file is untouched, and Undo{hotkeyParen('edit.undo')} takes an applied edit back. The live view keeps the values it fitted to the vendor model, so it does not follow edits to this text.</>
+        ? <>This part runs <b>an edited copy</b> of {name}, kept in the circuit file. Simulate{hotkeyParen('sim.simulate')} uses the copy. The vendor's file is untouched, and Undo{hotkeyParen('edit.undo')} takes an applied edit back. The live view does not follow edits to this text.</>
         : <>The vendor's text for {name}. Make a copy to change values in it: the copy is stored with the circuit and Simulate{hotkeyParen('sim.simulate')} runs it, marked as edited. The vendor's file is never changed.</>}</p>
       {draft == null
         ? <div class="md-text-start"><button class="btn2 pri" disabled={busy} onClick={load}>{busy ? 'Reading…' : 'Edit a copy of this model'}</button>{err && <p class="insp-note bad" role="alert">{err}</p>}</div>
@@ -611,7 +611,7 @@ export function ModelDialog() {
           {curTab === 'advanced' && <AdvancedTab part={part} />}
           {curTab === 'text' && <ModelTextTab part={part} />}
         </div>
-        <div class="dlg-f"><span>{curTab === 'advanced' ? 'The inspector shows the main fields of the same model, so switching loses nothing.' : 'Basic fields stay in the inspector. Every tier maps onto the same model, so switching never loses values.'}</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Done</button></div>
+        <div class="dlg-f"><span>{curTab === 'advanced' ? 'The inspector shows the main fields of the same model, so switching loses nothing.' : 'Basic fields stay in the inspector. Switching tiers keeps every value.'}</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Done</button></div>
       </div>
     </div>
   );

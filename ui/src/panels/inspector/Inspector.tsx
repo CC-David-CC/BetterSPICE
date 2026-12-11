@@ -425,7 +425,7 @@ function OtherSelection({ ids }: { ids: string[] }) {
       {module && (
         <div class="insp-note">
           <b>{module.name}</b> · {(module.pins || []).length} pin{(module.pins || []).length === 1 ? '' : 's'}: {(module.pins || []).filter(p => p.dir === 'in').length} in, {(module.pins || []).filter(p => p.dir === 'out').length} out.
-          Wire it like a part: drag from a pin, or put a net label on a pin and the same label elsewhere.
+          Wire it like a part: from a pin, or with matching net labels.
         </div>
       )}
       {module && (

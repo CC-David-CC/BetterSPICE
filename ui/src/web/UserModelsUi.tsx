@@ -68,7 +68,7 @@ export function MyModelsBody() {
         <h5><span>My models</span><em class="lvl">{entries.length.toLocaleString('en-US')}</em><span class="sn" data-models-size>{plural(files.length, 'file')} · {sizeText(used)} of {sizeText(LIMITS.totalBytes)} kept in this browser{indexedBytes.value ? ` · ${sizeText(indexedBytes.value)} indexed in place` : ''}</span></h5>
         <div class="um-meter" role="img" aria-label={`${Math.round(pct)} percent of the ${sizeText(LIMITS.totalBytes)} used`}><i style={{ width: pct + '%' }} /></div>
         {!userModelsReady.value && <div class="note">Reading the saved models…</div>}
-        {userModelsReady.value && !files.length && <div class="note" data-models-empty>Your own SPICE model files go here. Drop .lib .mod .sub .cir .inc .sp or .txt files on this section, or use Import. They stay in this browser, nothing is uploaded, and the web app never shows them to anyone else.{!canPickFolder() ? ' Your browser can pick several files at once. Folder indexing needs Chrome or Edge.' : ''}</div>}
+        {userModelsReady.value && !files.length && <div class="note" data-models-empty>Your own SPICE model files. Drop .lib .mod .sub .cir .inc .sp or .txt files here, or use Import. They stay in this browser.{!canPickFolder() ? ' Your browser can pick several files at once. Folder indexing needs Chrome or Edge.' : ''}</div>}
         {importNote.value && <div class="note" data-import-note role="status">{importNote.value}</div>}
         {folders.map(f => {
           const s = folderState.value[f.id];

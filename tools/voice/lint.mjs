@@ -150,6 +150,65 @@ const FIGURE_UNIT = new RegExp(`(?:\\{x\\}|\\d(?:\\.\\d+)?(?:e[-+]?\\d+)?)\\s*(?
 /** A quoted placeholder is a name the user typed ("{x}"), not a figure. */
 const QUOTED = /["'“‘«]$/;
 
+/* Short, concise, direct (owner, 11 Dec 2026): rules 16 to 20 of the page. They read the running text a user reads, not
+ * the labels, names, code, formulas or units. The example circuits may stay long and explanatory (owner, 11 Dec): their
+ * descriptions (examples/) and the Examples dialog (ui/src/panels/examples/) are exempt. */
+export const EXAMPLES = /(^|\/)examples\/|(^|\/)(ui\/)?src\/panels\/examples\/|(^|\/)(ui\/)?src\/shell\/samples\//;
+export const TERSE_SURFACES = ['tooltip', 'hint', 'body', 'prose', 'toast', 'error', 'diag-message', 'diag-fix', 'banner', 'empty-state'];
+/** The surfaces with the 2 sentence and 140 character budget (tooltip and toast keep their own, rules 7 and 8). */
+const BUDGET_SURFACES = ['hint', 'body', 'prose', 'error', 'diag-message', 'diag-fix', 'banner', 'empty-state'];
+/** A key, a modifier chord or a mouse gesture in brackets: (F5), (Ctrl+S), (Shift+click), (Esc), (Ctrl + wheel). */
+const KEY_IN_BRACKETS = /^(?:(?:Ctrl|Cmd|Shift|Alt|Option|Meta|Mod|⌘|⇧|⌥)\s*\+\s*)*(?:F\d{1,2}|Esc|Escape|Enter|Return|Tab|Space|Delete|Del|Backspace|Home|End|PgUp|PgDn|Page ?Up|Page ?Down|Insert|Ins|[A-Z0-9]|[-+=/\\.,[\]<>?`]|click|right[- ]click|double[- ]click|drag|wheel|scroll|Up|Down|Left|Right|[←→↑↓])$/i;
+/** A figure with its unit in brackets: (1e-12 S), (10 kΩ), ({x} V), (25 %), (−40 °C to 125 °C). */
+const FIGURE_IN_BRACKETS = new RegExp(`^(?:[-+−~≈]?\\s*(?:\\{x\\}|\\d[\\d.,]*(?:e[-+]?\\d+)?)\\s*(?:[kMGmuµnpf]?(?:${UNIT})|°C|°|dB\\w*|x|×)?(?:\\s*(?:to|-|–|…|/|,)\\s*)?)+$`);
+/** A formula term in brackets: (1 − D), (Ea / k), (ppm / ppm0). */
+const FORMULA_IN_BRACKETS = /^[\p{L}\p{N}_.{}²³]+(?:\s*[-+−*/^·×]\s*[\p{L}\p{N}_.{}²³]+)+$/u;
+/** A reading in brackets: (I = {x}), (T = 25 °C, I = 2 A). */
+const READING_IN_BRACKETS = /^[\p{L}\p{N}_.{}²³]+\s*=\s*[^,()=]+(?:,\s*[\p{L}\p{N}_.{}²³]+\s*=\s*[^,()=]+)*$/u;
+/** Brackets that hold an aside: anything with a space in it. A single token stays (a unit (V), a symbol (Rds_on), a term
+ *  once (reltol), a plural (s), a placeholder ({x})), and so do a key (F5), a figure with its unit (1e-12 S), a menu path
+ *  (View > Grid) and notation glued to a name: V(OUT), I(RL), f(x), V(+, −). */
+function bracketHits(text) {
+  const out = [];
+  // notation glued to a name first, innermost out, so (for example V(OUT)) is still an aside
+  let t = String(text), prev;
+  do { prev = t; t = t.replace(/([\p{L}\p{N}_}\]])\(([^()]*)\)/gu, (m, a) => a + '_'.repeat(m.length - a.length)); } while (t !== prev);
+  for (const m of t.matchAll(/\(([^()]*)\)|\[([^[\]]*)\]/gu)) {
+    const inner = (m[1] ?? m[2] ?? '').trim();
+    if (!/\s/.test(inner)) continue;
+    if (/[\p{L}\p{N}_}\])]$/u.test(t.slice(0, m.index))) continue;
+    if (KEY_IN_BRACKETS.test(inner) || FIGURE_IN_BRACKETS.test(inner) || READING_IN_BRACKETS.test(inner) || FORMULA_IN_BRACKETS.test(inner) || /\S > \S/.test(inner)) continue;
+    const shown = String(text).slice(m.index, m.index + m[0].length);
+    out.push({ match: shown.length > 40 ? `${shown.slice(0, 37)}...` : shown, index: m.index });
+  }
+  return out;
+}
+/** A short default or empty note is not counted by the length budget: "Empty: 90°.", "Default: 1 V.", "0: none.". */
+const NOTE = /^(?:Empty|Blank|Default|Off|None|Auto|Zero|0)\b[^.!?]{0,28}[.!?]?$/u;
+/** The text a length budget counts: markup ({key:...}, <b>) out, the leading punctuation of a fragment out, and the
+ *  short default or empty notes out. */
+export function budgetText(t) {
+  const s = String(t).replace(/<[^>]*>/g, '').replace(/\{key:[^}]*\}/g, 'K').replace(/^[\s.,;:)\]]+/, '').trim();
+  return s.split(/(?<=[.!?])\s+/).filter(p => !NOTE.test(p.trim())).join(' ').trim();
+}
+/** Over the length budget (rule 19): more than 2 sentences or 140 characters. A third sentence is fine while the whole
+ *  stays within a tooltip's 120 characters, and a tour step (ui/src/tutorial) has 3 sentences and 220 characters. */
+export function overBudget(t, where = '') {
+  const b = budgetText(t), n = sentenceCount(b), c = b.length;
+  if (!b) return null;
+  const tour = /(^|\/)(ui\/)?src\/tutorial\//.test(String(where).replace(/\\/g, '/'));
+  const over = tour ? n > 3 || c > 220 : n > 3 || c > 140 || (n === 3 && c > 120);
+  return over ? `${n} sentence${n === 1 ? '' : 's'}, ${c} chars` : null;
+}
+/** Phrases that explain how or why, or offer a fallback, instead of saying what (rule 20). Tuned on the 597 rewrites
+ *  the owner approved: a phrase here is in the old texts and not in the approved ones. */
+const EXPLAIN = /\bso that\b|\bwhich means\b|\b(?:this|that) means\b|\bin other words\b|\bthat is,|\bas before\b(?!\s+(?:you|it|the|they|we|a|an)\b)|\bon top of\b|\bby (?:itself|themselves)\b|\botherwise\b|\bor else\b|\bif you (?:want|wish|would like|'d like) to\b|\bbear in mind\b|\bin order to\b|\bthe reason\b|\b(?:this|that) is because\b|\bbecause of this\b|\bin that case\b|\bwhen this happens\b|\byou can\b|\bwhich is\b/giu;
+
+/** Code the inventory lists as text (a shader, a script line): the rules of short text do not read it. */
+export const looksCode = t => /#version\b|\b(?:uniform|varying|precision)\s+\w|\bvoid\s+\w+\s*\(|=>|\bfunction\s*\w*\s*\(|^\s*(?:const|let|var|import|export)\s/.test(String(t));
+/** Words of running text: a name or label of fewer than 4 words keeps its brackets ("Efficiency (class D)"). */
+const words = t => (String(t).match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
+
 /** A TX rule: { id, rule, surfaces (null = every surface), side ('ui' or 'rust', null = both), instead, check(text) }. */
 export const TX_RULES = [
   {
@@ -224,15 +283,48 @@ export const TX_RULES = [
         .map(m => ({ match: '{x}', index: m.index }));
     },
   },
+  {
+    // rule 16: no text in brackets (a key, a unit, a figure with its unit or one token stays)
+    id: 'TX13', rule: 16, surfaces: TERSE_SURFACES, side: null, skipWhere: EXAMPLES,
+    instead: 'no text in brackets: cut the aside or make it its own short sentence',
+    check: t => looksCode(t) || words(t) < 4 ? [] : bracketHits(t),
+  },
+  {
+    // rule 17: no e.g., i.e., for example or for instance
+    id: 'TX14', rule: 17, surfaces: TERSE_SURFACES, side: null, skipWhere: EXAMPLES,
+    instead: 'no e.g. or for example: name the one thing, or cut it',
+    check: t => [...t.matchAll(/\be\.\s?g\.|\bi\.\s?e\.|\bfor example\b|\bfor instance\b/giu)].map(m => ({ match: m[0], index: m.index })),
+  },
+  {
+    // rule 18: no semicolons (an HTML entity is not one)
+    id: 'TX15', rule: 18, surfaces: TERSE_SURFACES, side: null, skipWhere: EXAMPLES,
+    instead: 'no semicolons: a full stop, or cut the second part',
+    check: t => looksCode(t) ? [] : [...String(t).replace(/&#?\w+;/g, m => ' '.repeat(m.length)).matchAll(/;/g)].map(m => ({ match: ';', index: m.index })),
+  },
+  {
+    // rule 19: help, body, error and diagnostic text at most 2 sentences and 140 characters
+    id: 'TX16', rule: 19, surfaces: BUDGET_SURFACES, side: null, skipWhere: EXAMPLES,
+    instead: 'two sentences at most, 140 characters: what it is or what to do',
+    check: (t, { where } = {}) => { const o = looksCode(t) ? null : overBudget(t, where); return o ? [{ match: o, index: 0 }] : []; },
+  },
+  {
+    // rule 20: no over-explaining: say what, not how or why
+    id: 'TX17', rule: 20, surfaces: TERSE_SURFACES, side: null, skipWhere: EXAMPLES,
+    instead: 'say what it is or what to do: cut the how, the why and the fallback',
+    check: t => [...t.matchAll(EXPLAIN)].map(m => ({ match: m[0], index: m.index })),
+  },
 ];
 
-/** Every TX hit in one piece of app text. `surface` is the text inventory surface, `side` is 'ui' or 'rust'. */
-export function lintTx(surface, text, { side = 'ui' } = {}) {
+/** Every TX hit in one piece of app text. `surface` is the text inventory surface, `side` is 'ui' or 'rust', `where` the
+ *  file (rule 19 gives a tour step a larger budget), `ids` limits the run to those rule ids. */
+export function lintTx(surface, text, { side = 'ui', where = '', ids = null } = {}) {
   const out = [];
   for (const r of TX_RULES) {
+    if (ids && !ids.includes(r.id)) continue;
     if (r.surfaces && !r.surfaces.includes(surface)) continue;
     if (r.side && r.side !== side) continue;
-    for (const h of r.check(String(text))) out.push({ id: r.id, rule: r.rule, match: h.match, index: h.index, instead: r.instead });
+    if (r.skipWhere && r.skipWhere.test(String(where).replace(/\\/g, '/'))) continue;
+    for (const h of r.check(String(text), { where })) out.push({ id: r.id, rule: r.rule, match: h.match, index: h.index, instead: r.instead });
   }
   return out;
 }

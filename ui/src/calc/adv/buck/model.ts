@@ -253,16 +253,16 @@ export function indCheck(d: Design, r: Result) {
 /** the warnings: the fact, the number, the fix */
 export function warnings(d: Design, r: Result): string[] {
   const p = d.p, out: string[] = [];
-  if (r.tonMin < p.tonMin) out.push(`On-time at Vin max is ${eng(r.tonMin, 's')}, under the ${eng(p.tonMin, 's')} minimum of the controller. The regulator skips pulses. Lower the switching frequency to ${eng(r.C[2].D / p.tonMin * 0.9, 'Hz')} or less.`);
+  if (r.tonMin < p.tonMin) out.push(`On-time ${eng(r.tonMin, 's')} at Vin max is under the controller's ${eng(p.tonMin, 's')} minimum. Lower the frequency to ${eng(r.C[2].D / p.tonMin * 0.9, 'Hz')} or less.`);
   if (r.toffMin < p.toffMin) out.push(`Off-time ${eng(r.toffMin, 's')} at Vin min is under the ${eng(p.toffMin, 's')} minimum. Lower the switching frequency.`);
   if (d.ind.isat < r.IpkLim) out.push(`Isat ${eng(d.ind.isat, 'A')} is below the ${eng(r.IpkLim, 'A')} peak at the current limit. Use a part with Isat ≥ ${eng(r.IpkLim * 1.1, 'A')} or lower the current limit.`);
   if (p.ioutMin < r.C[2].Icrit) out.push(d.rect === 'sync'
-    ? `Below ${eng(r.C[2].Icrit, 'A')} load (the minimum is ${eng(p.ioutMin, 'A')}) the inductor current goes negative in forced PWM. The stage stays in CCM and the light-load efficiency drops. Diode emulation or PFM makes it discontinuous instead.`
-    : `Below ${eng(r.C[2].Icrit, 'A')} load the stage goes discontinuous (the minimum is ${eng(p.ioutMin, 'A')}). The duty falls and the DCM equations apply.`);
-  if (r.ripW.tot > d.cout.dvMax) out.push(`Output ripple ${eng(r.ripW.tot, 'V')} is over the ${eng(d.cout.dvMax, 'V')} limit. The capacitors keep ${pct(r.Ceff1 / d.cout.c, 0)} of their value at ${eng(p.vout, 'V')}. Add capacitance or use a higher voltage rating.`);
+    ? `Below ${eng(r.C[2].Icrit, 'A')} load the inductor current goes negative in forced PWM. Light-load efficiency drops.`
+    : `Below ${eng(r.C[2].Icrit, 'A')} load the stage goes discontinuous. The duty falls.`);
+  if (r.ripW.tot > d.cout.dvMax) out.push(`Output ripple ${eng(r.ripW.tot, 'V')} is over the ${eng(d.cout.dvMax, 'V')} limit. Add capacitance or use a higher voltage rating.`);
   // peak current mode above 50 % duty needs Se ≥ Sf / 2 (TI SNVA555, Ridley): only a warning when the slope set is short
   const seNeed = (r.B ? (p.vout - r.vins[0]) : p.vout) / r.lMinTol / 2;
-  if (d.ctl === 'pcm' && Math.max(...r.C.map(c => c.D)) > 0.5 && p.se < seNeed) out.push(`Duty goes above 50 % in peak current mode and the slope compensation ${+(p.se * 1e-6).toPrecision(3)} A/µs is under the ${+(seNeed * 1e-6).toPrecision(3)} A/µs needed against subharmonic oscillation. Raise the slope compensation or the inductance.`);
+  if (d.ctl === 'pcm' && Math.max(...r.C.map(c => c.D)) > 0.5 && p.se < seNeed) out.push(`Duty is above 50 % in peak current mode. Slope compensation ${+(p.se * 1e-6).toPrecision(3)} A/µs is under the ${+(seNeed * 1e-6).toPrecision(3)} A/µs needed. Raise it or the inductance.`);
   return out;
 }
 

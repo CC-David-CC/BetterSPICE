@@ -47,7 +47,7 @@ function LossTable({ r }: { r: ZResult }) {
     [`Roughness (${q.K.toFixed(2)}×, ${p.rmodel === 'gr' ? 'Groiss' : 'Hammerstad'})`, ((q.acr - q.ac) * L).toFixed(2), ((q.acr - q.ac) * 8.686 * 0.0254).toFixed(3), pct((q.acr - q.ac) / tot, 0)],
     ['Dielectric', (q.ad * L).toFixed(2), (q.ad * 8.686 * 0.0254).toFixed(3), pct(q.ad / tot, 0)],
     ['Total', <b>{(tot * L).toFixed(2)}</b>, (tot * 8.686 * 0.0254).toFixed(3), '100 %']]} />
-    <Note>Copper: R(f) = √(Rdc² + (K Rs / w_eff)²), αc = R / 2Z. Dielectric: αd = π f √εeff tan δeff / c. Roughness K saturates at 2 in both models. At mm-wave the Huray snowball model predicts more.</Note></>;
+    <Note>Copper: R(f) = √(Rdc² + (K Rs / w_eff)²), αc = R / 2Z. Dielectric: αd = π f √εeff tan δeff / c.</Note></>;
 }
 
 const NAMES: Record<string, string> = { micro: 'microstrip', emb: 'buried microstrip', strip: 'stripline', cpwg: 'coplanar with ground', dmicro: 'edge-coupled microstrip pair', dstrip: 'edge-coupled stripline pair' };
@@ -137,7 +137,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
   const panels = full ? <>{cRes()}{cXs}{cNote}{cChk()}{cW}{cLoss}{cEr}{cMc}{cVer}</> : (
     tab === 'design' ? <>{cRes(2)}{cXs}{cW}{cNote}{cChk()}</> :
     tab === 'loss' ? <><Card title="Loss vs frequency" span={2}>{lossPlot(r, false)}</Card><Card title={'Loss at ' + eng(p.f, 'Hz')} span={2}><LossTable r={r} /></Card></> :
-    tab === 'material' ? <><Card title="εr and tan δ vs f" span={2}>{erPlot(r, false)}</Card><Card title="Dispersion" span={2}><Note>Laminate εr is specified at one frequency, often 1 GHz or 10 GHz. εr falls with frequency and tan δ changes with it. The Djordjevic-Sarkar model gives a causal εr(f) and tan δ(f) from the entered pair. Microstrip εeff rises with frequency as the field moves into the substrate (Kirschning-Jansen dispersion). Delay and loss use the values at the signal frequency.</Note></Card></> :
+    tab === 'material' ? <><Card title="εr and tan δ vs f" span={2}>{erPlot(r, false)}</Card><Card title="Dispersion" span={2}><Note>Laminate εr is specified at one frequency. εr falls with frequency and tan δ changes with it. Delay and loss use the values at the signal frequency.</Note></Card></> :
     tab === 'tol' ? <><Card title="Monte Carlo">{histPlot(r, false)}</Card><Card title="Sensitivity"><SensTable r={r} /></Card><Card title="Checks" span={2}><Checks rows={[rows[0], rows[1]]} /></Card></> :
     <Card title="Calculator vs simulation" span={2}>{verify}</Card>
   );

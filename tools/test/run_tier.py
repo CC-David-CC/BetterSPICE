@@ -11,6 +11,8 @@
 Entries come from tools/test/tiers.json merged with tools/test/tiers.d/*.json (one file per work package).
 An entry is {id, tier, cmd, cwd, timeout_s, lane, needs, env, parse, p0, est_s, uses, doc}; see tools/test/README.md.
   tier    quick | prerelease | weekly: the lowest tier the entry runs in (tiers are cumulative). "only": [..] overrides.
+  --list  one line per entry: the tiers it runs in (from tier/only, resolved as the run resolves membership), lane,
+          est_s, uses and needs
   cmd     argv list. Placeholders: {repo} {py} {node} {bspice} {target} {run} {tmp} {id} {harness_exe} {harness_dir}
   lane    entries of one lane run one after the other, different lanes run in parallel up to --jobs
   needs   preflight requirements: bspice, wasm, harness, ngspice, repo-examples, wsl
@@ -228,10 +230,16 @@ def load_entries(only_file=None):
     return base, entries
 
 
-def entry_in_tier(e, tier):
+def entry_tiers(e):
+    """The tiers the entry runs in: `only` names them exactly, otherwise `tier` and every later tier (tiers are
+    cumulative). The run's membership test and `--list` both read this, so the printed tiers are what the run does."""
     if 'only' in e:
-        return tier in e['only']
-    return TIERS.index(tier) >= TIERS.index(e.get('tier', 'quick'))
+        return [t for t in TIERS if t in e['only']]
+    return TIERS[TIERS.index(e.get('tier', 'quick')):]
+
+
+def entry_in_tier(e, tier):
+    return tier in entry_tiers(e)
 
 
 def subst(v, ctx):
@@ -700,7 +708,8 @@ def main():
     entries = [e for e in entries if e['id'] not in skip]
     if args.list:
         for e in entries:
-            print(f'{e["id"]:34s} {e.get("tier", "quick"):10s} lane={e.get("lane", e["id"]):10s} est={e.get("est_s", "?"):>5} uses={e.get("uses", [])} needs={e.get("needs", [])}')
+            t = 'tiers=' + ','.join(entry_tiers(e))
+            print(f'{e["id"]:34s} {t:29s} lane={e.get("lane", e["id"]):10s} est={e.get("est_s", "?"):>5} uses={e.get("uses", [])} needs={e.get("needs", [])}')
         print(len(entries), 'entries in', tier)
         return 0
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')

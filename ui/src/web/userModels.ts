@@ -89,7 +89,7 @@ function tx<T>(stores: string | string[], mode: IDBTransactionMode, f: (t: IDBTr
     const q = f(t);
     t.oncomplete = () => res(q ? (q.result as T) : undefined);
     t.onerror = () => rej(t.error ?? new Error('database error'));
-    t.onabort = () => rej(t.error ?? new Error('The browser refused to store the file (is the storage full?)'));
+    t.onabort = () => rej(t.error ?? new Error('The browser refused to store the file. The storage may be full.'));
   }));
 }
 const getAll = <T>(store: string) => tx<T[]>(store, 'readonly', t => t.objectStore(store).getAll()).then(x => x ?? []);
@@ -143,16 +143,16 @@ export const sizeText = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(
 interface Read { text: string; hash: string; file: Omit<ModelFile, 'id' | 'kind' | 'added'> | null; refusal?: string }
 async function readOne(f: File): Promise<Read> {
   const none = (refusal: string): Read => ({ text: '', hash: '', file: null, refusal });
-  if (f.size > LIMITS.fileBytes) return none(`${f.name} is ${sizeText(f.size)}. Files over ${sizeText(LIMITS.fileBytes)} are not read. Split the file, or point the app at the folder it is in.`);
+  if (f.size > LIMITS.fileBytes) return none(`${f.name} is ${sizeText(f.size)}, over the ${sizeText(LIMITS.fileBytes)} limit. Split it, or open its folder instead.`);
   if (f.size === 0) return none(`${f.name} is empty.`);
   const buf = await f.arrayBuffer();
   const head = new Uint8Array(buf, 0, Math.min(4096, buf.byteLength));
   if (head.includes(0)) return none(`${f.name} is not a text file.`);
   const text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
   const r = parseModelFile(text);
-  if (r.tooMany) return none(`${f.name} holds more than ${LIMITS.models.toLocaleString('en-US')} models. Files with more are not read. Split it into smaller files.`);
+  if (r.tooMany) return none(`${f.name} holds more than ${LIMITS.models.toLocaleString('en-US')} models. Split it into smaller files.`);
   if (r.timedOut) return none(`${f.name} could not be read in ${Math.round(LIMITS.parseMs / 1000)} seconds, so it was left out. It may not be a SPICE model file.`);
-  if (!r.models.length && !r.subckts.length) return none(`${f.name} has no .MODEL or .SUBCKT card, so there is nothing to list from it.`);
+  if (!r.models.length && !r.subckts.length) return none(`${f.name} has no .MODEL or .SUBCKT card.`);
   const hash = await sha256(buf, text);
   const notes: string[] = [];
   if (r.longLines) notes.push(`${r.longLines} very long line${r.longLines === 1 ? '' : 's'} were read only in part`);
@@ -165,8 +165,8 @@ export async function importFiles(files: File[]): Promise<Outcome[]> {
   let total = storedBytes.peek();
   for (const f of files) {
     try {
-      if (!MODEL_EXT.test(f.name)) { out.push({ name: f.name, status: 'refused', message: `${f.name} is not a model file (.lib .mod .sub .cir .inc .sp .txt).`, models: 0, subckts: 0 }); continue; }
-      if (total + f.size > LIMITS.totalBytes) { out.push({ name: f.name, status: 'refused', message: `${f.name} would take the stored models over ${sizeText(LIMITS.totalBytes)}. Remove some first, or open the folder instead of copying the files.`, models: 0, subckts: 0 }); continue; }
+      if (!MODEL_EXT.test(f.name)) { out.push({ name: f.name, status: 'refused', message: `${f.name} is not a model file: .lib .mod .sub .cir .inc .sp or .txt.`, models: 0, subckts: 0 }); continue; }
+      if (total + f.size > LIMITS.totalBytes) { out.push({ name: f.name, status: 'refused', message: `${f.name} would take the stored models over ${sizeText(LIMITS.totalBytes)}. Remove some, or open the folder instead.`, models: 0, subckts: 0 }); continue; }
       const r = await readOne(f);
       if (!r.file) { out.push({ name: f.name, status: 'refused', message: r.refusal!, models: 0, subckts: 0 }); continue; }
       const id = 'f:' + r.hash;

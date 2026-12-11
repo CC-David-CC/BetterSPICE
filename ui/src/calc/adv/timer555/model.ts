@@ -88,13 +88,13 @@ export function solve555(s0: any): Solved555 {
   let P: any;
   if (H.how === 'target' && des.ok !== false) P = mono ? { mono, r: nearest(des.r, p.ser), c: cU } : { diode, ra: nearest(des.ra, p.ser), rb: nearest(des.rb, p.ser), c: cU };
   else P = mono ? { mono, r: p.r, c: p.c } : { diode, ra: p.ra, rb: p.rb, c: p.c };
-  if (H.how === 'target' && des.ok === false) W.push(des.why === 'duty' ? `Duty ${s.t.duty} % is below the 50 % minimum of RA + RB: C charges through both resistors while the output is high. Select Diode across RB, or design for ${100 - s.t.duty} % and invert the output. The parts below are the typed RA and RB.` : `The target needs phases shorter than a few propagation delays (${eng(s.chip.td, 's')}). Lower the frequency or use a faster CMOS part. The parts below are the typed values.`);
+  if (H.how === 'target' && des.ok === false) W.push(des.why === 'duty' ? `Duty ${s.t.duty} % is below the 50 % minimum of RA + RB. Select Diode across RB, or design for ${100 - s.t.duty} % and invert the output.` : `Phase shorter than a few propagation delays of ${eng(s.chip.td, 's')}. Lower the frequency or use a faster CMOS part.`);
   const N = at555(s, P);
   const vdN = p.vd + p.vdtc * (sup.tnom - 25);
   const S0 = simple555(P, sup.vnom, vdN);
   const r: any = { s, H, mono, diode, ch, P, des, N, S0, W, cUsed: cU };
   if (N.stuck) {
-    W.push(N.stuck === 'high' ? `C settles at ${eng(N.Vinf, 'V')} and never reaches the ${eng(N.Vth, 'V')} threshold: threshold-pin current plus capacitor leakage drop too much across the timing resistor. Use a smaller resistor with a larger capacitor, a CMOS 555 or a film capacitor.` : 'C never falls to the trigger level: RA is too small against the discharge switch resistance. Raise RA.');
+    W.push(N.stuck === 'high' ? `C settles at ${eng(N.Vinf, 'V')} and never reaches ${eng(N.Vth, 'V')}. Use a smaller resistor with a larger capacitor, a CMOS 555 or a film capacitor.` : 'C never falls to the trigger level. Raise RA.');
     r.dead = true; r.checks = []; r.verdict = 'bad'; return r;
   }
   r.q = N.q; r.qS = S0.q; r.simpleErr = S0.q / N.q - 1;
@@ -174,14 +174,14 @@ export function solve555(s0: any): Solved555 {
   }
   r.checks = C; r.verdict = worstOf(C);
   /* warnings: the fact, the number, the fix */
-  if (!mono && !diode && N.duty < 0.55) W.push(`Duty ${pct(N.duty)} with RA + RB. It approaches 50 % only as RA shrinks, and RA has a minimum of ${eng(r.raMin, 'Ω')}. For a square wave use the diode across RB with RA ≈ RB, or a CMOS 555 with one resistor from the output to C.`);
-  if (r.rsum > r.rmax) W.push(`${mono ? 'R' : 'RA + RB'} = ${eng(r.rsum, 'Ω')} is above the ${eng(r.rmax, 'Ω')} limit set by the ${ch.name} threshold current (up to ${eng(s.chip.ith, 'A')}). Use a larger C with smaller resistors, or a CMOS 555 (pA pin currents).`);
+  if (!mono && !diode && N.duty < 0.55) W.push(`Duty ${pct(N.duty)} with RA + RB. For a square wave use the diode across RB with RA ≈ RB, or a CMOS 555.`);
+  if (r.rsum > r.rmax) W.push(`${mono ? 'R' : 'RA + RB'} = ${eng(r.rsum, 'Ω')} is above the ${eng(r.rmax, 'Ω')} limit. Use a larger C with smaller resistors, or a CMOS 555.`);
   if (!mono && N.f > s.chip.fmax) W.push(`${eng(N.f, 'Hz')} is above the ${ch.name} limit of ${eng(s.chip.fmax, 'Hz')}. The delays add to every phase. Use the ${N.f > 1e6 ? 'LMC555 (3 MHz)' : 'TLC555 (2.1 MHz typ)'}.`);
-  if (Math.abs(r.simpleErr) > 0.02) W.push(`0.693 R C is ${sp(r.simpleErr, 1)} off here (delays ${eng(s.chip.td, 's')}, discharge switch ${eng(s.chip.ron, 'Ω')}${diode ? ', diode drop' : ''}). The results above include these.`);
-  if (diode && Math.abs(r.bud[6][1]) > 0.005) W.push(`With the diode across RB, f moves ${sp(r.bud[6][1], 1)} over the supply range and drifts with the diode drop (−2 mV/°C), because C charges toward Vcc − Vd. Use a Schottky diode, a higher supply, or a second diode in series with RB so both phases see the same drop.`);
-  if (P.c < 1e-9) W.push(`C = ${eng(P.c, 'F')} is close to the pin and board capacitance (about 5 pF${ch.name === 'TLC555' ? ', TLC555 2 pF per pin' : ''}), which adds about ${pct(5e-12 / P.c, 0)} to C. Use 1 nF or more with larger resistors.`);
-  if (p.diel === 'x7r') W.push('X7R drifts up to ±15 % over temperature and loses capacitance with DC bias, and the timing follows it. Use C0G up to about 100 nF and PP film above.');
-  if (p.diel === 'elec') W.push(`Aluminium electrolytics leak (spec ${eng(p.leak * 1e-6, 'A')}, doubling every 10 °C) and age. For long times use a film capacitor and a large R with a CMOS 555, or a counter (CD4060) dividing a shorter time.`);
+  if (Math.abs(r.simpleErr) > 0.02) W.push(`0.693 R C is ${sp(r.simpleErr, 1)} off here. Delays and the discharge switch are included.`);
+  if (diode && Math.abs(r.bud[6][1]) > 0.005) W.push(`With the diode across RB, f moves ${sp(r.bud[6][1], 1)} over the supply range and drifts with the diode drop. Use a Schottky diode or a higher supply.`);
+  if (P.c < 1e-9) W.push(`C = ${eng(P.c, 'F')} is close to the pin and board capacitance. Use 1 nF or more with larger resistors.`);
+  if (p.diel === 'x7r') W.push('X7R drifts up to ±15 % over temperature and loses capacitance with DC bias. Use C0G up to about 100 nF and PP film above.');
+  if (p.diel === 'elec') W.push(`Aluminium electrolytics leak and age. For long times use a film capacitor and a large R with a CMOS 555, or a CD4060 counter.`);
   if (r.verdict !== 'bad' && r.tj > 105) W.push(`Tj ${r.tj.toFixed(0)} °C with this load. Drive the load through a transistor.`);
   return r as Solved555;
 }

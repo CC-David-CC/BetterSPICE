@@ -21,7 +21,7 @@ function Row({ unit, value, onChange }: { unit: string; value: [number | null, n
     <label class="ctx-limit">
       <span>{label}</span>
       <input class="input" aria-label={`${label} of the ${unit} axis`} aria-invalid={bad || crossed} placeholder="auto" spellcheck={false} value={text}
-        title="A number, with m, u, k... if you like: -5, 500m, 2.5 V. Empty follows the auto scale."
+        title="A number: -5, 500m, 2.5 V. Empty: auto scale."
         onInput={e => type((e.target as HTMLInputElement).value, side)}
         onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); }} />
     </label>

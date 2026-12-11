@@ -48,9 +48,9 @@ export function rxSolve(s: any): any {
   C.push(['Q at f', Q.toFixed(1), isC ? `ESR ${eng(ESR, 'Ω')}` : `DCR ${eng(ind.dcr, 'Ω')}, Rp ${eng(ind.rp, 'Ω')}`, 'ok', Q.toFixed(0)]);
   r.checks = C; r.verdict = worstOf(C);
   if (v.f >= srf) W.push(`At ${eng(v.f, 'Hz')} the ${isC ? 'capacitor is above its self-resonance (' + eng(srf, 'Hz') + ') and acts as an inductor of ' + eng(ESL, 'H') + '. A smaller case, a smaller value or more parts in parallel (ESL / n) raise the SRF.' : 'inductor is above its self-resonance and acts as a capacitor of ' + eng(Cp, 'F') + '. Use a part with a higher SRF (smaller L, single-layer winding).'}`);
-  else if (v.f > 0.3 * srf) W.push(`At ${eng(v.f, 'Hz')} the part is ${sp(appF / nominal - 1, 0)} off its marked value because the ${isC ? 'ESL' : 'winding capacitance'} cancels part of the reactance near the SRF (${eng(srf, 'Hz')}). The ideal formula holds below ${eng(f10, 'Hz')}.`);
+  else if (v.f > 0.3 * srf) W.push(`At ${eng(v.f, 'Hz')} the part is ${sp(appF / nominal - 1, 0)} off its marked value, near the SRF ${eng(srf, 'Hz')}. The ideal formula holds below ${eng(f10, 'Hz')}.`);
   if (isC && bias < 0.8) W.push(`${eng(cap.vdc, 'V')} DC bias leaves ${pct(bias, 0)} of the ${eng(v.c, 'F')} (${cap.pkg} X7R ${cap.vr} V), ${eng(Ceff, 'F')} effective. Use a higher voltage rating or a larger case.`);
-  if (two && ar && ar.z > s.two.zt) W.push(`Anti-resonance at ${eng(ar.f, 'Hz')}: ${eng(ar.z, 'Ω')}, ${(ar.z / s.two.zt).toFixed(1)} × the target. Between the two SRFs the large capacitor is inductive and the small one capacitive. Add a middle value (10 nF), more of the same value or lower-ESL parts. Some ESR damps the peak.`);
+  if (two && ar && ar.z > s.two.zt) W.push(`Anti-resonance at ${eng(ar.f, 'Hz')}: ${eng(ar.z, 'Ω')}, ${(ar.z / s.two.zt).toFixed(1)} × the target. Add a middle value, more of the same value or lower-ESL parts.`);
   return r;
 }
 /** the band where one capacitor alone is under the target impedance, or how many in parallel reach it at the SRF */
