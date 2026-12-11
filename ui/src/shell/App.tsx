@@ -54,6 +54,7 @@ const ImportReport = lazyComponent(() => import('@/panels/import/ImportReport').
 const ExportImage = lazyComponent(() => import('@/panels/export/ExportImage').then(m => m.ExportImage));
 const ExportFaust = lazyComponent(() => import('@/panels/export/ExportFaust').then(m => m.ExportFaust));
 const ExportBom = lazyComponent(() => import('@/panels/export/ExportBom').then(m => m.ExportBom));
+const ExportSchematic = lazyComponent(() => import('@/panels/export/ExportSchematic').then(m => m.ExportSchematic));
 const ReportDialog = lazyComponent(() => import('@/panels/report/ReportDialog').then(m => m.ReportDialog));
 const CalcWindow = lazyComponent(() => import('@/calc/CalcWindow').then(m => m.CalcWindow));
 // Help > Connect Claude: the hosted web app only (ui/src/web/claude)
@@ -180,6 +181,8 @@ export function App() {
       {dialog.value === 'export' && <Modal><ExportImage /></Modal>}
       {dialog.value === 'faust' && <Modal><ExportFaust /></Modal>}
       {dialog.value === 'bom' && <Modal><ExportBom /></Modal>}
+      {dialog.value === 'easyeda' && <Modal><ExportSchematic target="easyeda" /></Modal>}
+      {dialog.value === 'kicad' && <Modal><ExportSchematic target="kicad" /></Modal>}
       {dialog.value === 'share' && <Modal><ShareDialog /></Modal>}
       {dialog.value === 'report' && <Modal><ReportDialog /></Modal>}
       {(dialog.value === 'about' || dialog.value === 'contact' || dialog.value === 'shortcuts') && <Modal key={dialog.value}><HelpDialogs /></Modal>}

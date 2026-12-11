@@ -1273,3 +1273,14 @@ table.bom td { padding: 6px 10px; border-bottom: 1px solid var(--rule); font-siz
 table.bom td.n, table.bom th.n { text-align: right; }
 table.bom td.nt { max-width: 280px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 span.bom-tog { cursor: default; }
+
+/* File > Export EasyEDA Pro project / KiCad schematic */
+.dlg.expsch { width: 700px; }
+.sch-b { padding: 0 22px 14px; display: grid; gap: 12px; }
+.sch-rows { margin: 0; align-items: center; display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px 14px; }
+.sch-rows dt { color: var(--muted); }
+.sch-rows dd { margin: 0; }
+.sch-file { display: flex; align-items: center; gap: 4px; }
+.sch-name { flex: 1; min-width: 0; height: 28px; padding: 0 8px; font: inherit; }
+.sch-ext { color: var(--muted); }
+.sch-out { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
