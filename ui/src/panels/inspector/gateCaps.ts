@@ -22,12 +22,11 @@ export function gateCapsHint(part: Part): string | null {
   const cls = classOf(part);
   if (!cls || (typeof part.p?.model === 'string' && part.p.model)) return null;
   const vdmos = part.variant === 'vdmos' || num(part.p?.vdmos) !== 0;
-  const leads = part.type === 'igbt' ? 'LG, LE, LC' : 'LG, LS, LD';
   // a part set from a rating (Set from rating, mosPresets.ts) says whose values it has
   const pr = part.type === 'nmos' ? MOS_PRESETS.find(x => Object.entries(x.p).every(([k, v]) => num(part.p?.[k]) === v)) : undefined;
-  if (pr) return `Values of the ${pr.part} (${pr.label}). Draw package inductance (${leads}) as inductors, or assign a vendor model.`;
+  if (pr) return `Values of the ${pr.part} (${pr.label}). For package inductance, draw inductors or assign a vendor model.`;
   // a part saved before the defaults (or set to 0): its gate has no charge to move
   if (!vdmos && !(num(part.p?.cgs) > 0) && !(num(part.p?.cgd) > 0))
-    return `No gate capacitance set, so the gate switches at once. New parts get the values of ${cls}. Draw package inductance (${leads}) as inductors, or assign a vendor model.`;
-  return `Capacitances typical of ${cls}. Larger parts have more. Draw package inductance (${leads}) as inductors, or assign a vendor model.`;
+    return 'No gate capacitance set: the gate switches at once. For package inductance, draw inductors or assign a vendor model.';
+  return `Capacitances typical of ${cls}. For package inductance, draw inductors or assign a vendor model.`;
 }

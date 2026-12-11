@@ -21,7 +21,7 @@ export interface ParamDef {
 }
 export interface ParamLimit { gt?: number; ge?: number; le?: number; int?: boolean }
 
-const IC_UNSET: Partial<ParamDef> = { unset: 'from the operating point', note: 'Empty: the run starts from the operating point. A value on any capacitor or inductor starts the whole circuit from the initial values instead.' };
+const IC_UNSET: Partial<ParamDef> = { unset: 'from the operating point', note: 'Empty: start from the operating point. Set on any C or L: the whole circuit starts from initial values.' };
 const P = (key: string, label: string, unit: string, def: number, extra: Partial<ParamDef> = {}): ParamDef => ({ key, label, unit, def, ...extra });
 
 export const TYPE_NAME: Record<string, string> = {
@@ -43,14 +43,14 @@ export const TYPE_SYM: Record<string, string> = {
 /** Tolerance of a value, read by the Tolerance analysis only (a normal run keeps the exact value). A resistor counts as 1 %,
  *  a capacitor 10 % and an inductor 20 % when it sets none (the engine's default_tol_pct); 0 makes a part exact. */
 const TOL = (def: number): ParamDef[] => [
-  P('tol', 'Tolerance', '%', def, { min: 0, max: 100, group: 'Tolerance', note: def ? `Used by the Tolerance analysis. Left empty it counts as ${def} %. 0 means exact.` : 'Used by the Tolerance analysis. 0 or empty means exact.' }),
+  P('tol', 'Tolerance', '%', def, { min: 0, max: 100, group: 'Tolerance', note: def ? `Used by Tolerance. Empty: ${def} %. 0: exact.` : 'Used by the Tolerance analysis. 0 or empty means exact.' }),
   { key: 'tolDist', label: 'Tolerance distribution', def: 'gauss', options: ['gauss', 'uniform'], group: 'Tolerance', note: 'Gauss: the tolerance is the 3-sigma limit. Uniform: any value inside it is equally likely.' },
 ];
 
 export const PARAMS: Record<string, ParamDef[]> = {
   // the generic IC: how many pins and where, and the title; a vendor .subckt comes with Assign model
   subckt: [
-    { key: 'pinout', label: 'Pins', def: '1:l 2:l 3:r 4:r', text: true, note: 'One entry per pin, name:side, side l, r, t or b, e.g. VCC:t GND:b IN:l OUT:r. The symbol redraws with these pins. Assign model gives the pins of a vendor .subckt.' },
+    { key: 'pinout', label: 'Pins', def: '1:l 2:l 3:r 4:r', text: true, note: 'Pins as name:side, side l, r, t or b: VCC:t GND:b. Assign model sets the pins of a vendor .subckt.' },
     { key: 'title', label: 'Title on the symbol', def: 'X', text: true },
   ],
   res: [P('r', 'Resistance', 'Ω', 1000, { main: true, min: 0.1, max: 1e7 }), ...TOL(1), ...RES_EXTRA],
@@ -69,10 +69,10 @@ export const PARAMS: Record<string, ParamDef[]> = {
   isin: [P('amp', 'Amplitude', 'A', 1e-3, { main: true }), P('freq', 'Frequency', 'Hz', 50), P('offset', 'Offset', 'A', 0), P('phase', 'Phase', '°', 0), P('delay', 'Start delay', 's', 0)],
   vcvs: [P('gain', 'Gain', 'V/V', 1, { main: true, min: -1e3, max: 1e3 })],
   vccs: [P('gm', 'Transconductance', 'S', 1e-3, { main: true })],
-  ccvs: [P('rt', 'Transresistance', 'Ω', 1000, { main: true, min: -1e6, max: 1e6, note: 'V(+, −) = transresistance × the current into s+. Wire the s+ / s− sense port in series with the branch to sense: it is a 0 V ammeter.' })],
-  cccs: [P('gain', 'Current gain', 'A/A', 1, { main: true, min: -1e3, max: 1e3, note: 'gain × the current into s+ flows into + and out of − through the source. Wire the s+ / s− sense port in series with the branch to sense: it is a 0 V ammeter.' })],
+  ccvs: [P('rt', 'Transresistance', 'Ω', 1000, { main: true, min: -1e6, max: 1e6, note: 'V(+, −) = transresistance × current into s+. Wire s+/s− in series with the sensed branch.' })],
+  cccs: [P('gain', 'Current gain', 'A/A', 1, { main: true, min: -1e3, max: 1e3, note: 'Output current = gain × current into s+. Wire s+/s− in series with the sensed branch.' })],
   // with a chemistry (variant) the voltage follows soc x cells on the chemistry curve; `v` set pins it (ext/board.rs Battery)
-  battery: [P('v', 'Fixed voltage', 'V', 3.7, { main: true, min: 0.5, max: 60, unset: 'from the chemistry curve', when: p => !!p.variant, note: 'Leave empty on a battery with a chemistry: its voltage then follows the state of charge.' }),
+  battery: [P('v', 'Fixed voltage', 'V', 3.7, { main: true, min: 0.5, max: 60, unset: 'from the chemistry curve', when: p => !!p.variant, note: 'Leave empty to follow the battery\'s state of charge.' }),
     P('v', 'Voltage', 'V', 3.7, { main: true, min: 0.5, max: 60, when: p => !p.variant }), P('soc', 'State of charge', '', 0.8, { min: 0, max: 1 }), P('cells', 'Cells in series', '', 1, { min: 1, max: 24 }),
     P('capacity_ah', 'Capacity', 'Ah', 2), P('r', 'Internal resistance', 'Ω', 0.05), P('r1', 'Polarisation resistance', 'Ω', 0.02), P('c1', 'Polarisation capacitance', 'F', 2000), ...TOL(0)],
   comparator: [P('hyst', 'Hysteresis', 'V', 0, { main: true, min: 0, max: 1 }), P('tpd', 'Propagation delay', 's', 1e-7), P('opendrain', 'Open drain', '', 0, { options: ['0', '1'] })],
@@ -85,7 +85,7 @@ export const PARAMS: Record<string, ParamDef[]> = {
 PARAMS.xfmr_wdg = XFMR_PARAMS;
 // a ground's name makes it the main ground (empty, GND, 0) or an isolated ground domain (rule 3a of SYMBOLS.md)
 PARAMS.gnd = [
-  { key: 'net', label: 'Ground name', def: '', text: true, note: 'Empty = main ground (0 V). Any other name (ISO1, PGND2) is an isolated ground: symbols with the same name are one net, tied to the main ground only through the domain’s isolation resistance and capacitance (one setting for every symbol of the domain).' },
+  { key: 'net', label: 'Ground name', def: '', text: true, note: 'Empty: main ground. Any other name, ISO1 or PGND2, is an isolated ground domain.' },
   P('r_iso', 'Isolation resistance', 'Ω', 1e9),
   P('c_iso', 'Isolation capacitance', 'F', 1e-11),
 ];
