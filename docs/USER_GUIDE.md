@@ -912,7 +912,7 @@ is in docs/DEVICES.md under Tolerance analysis keys.
 | Analysis to repeat | transient, AC sweep, DC sweep or operating point, with the settings of its own tab |
 | Method | *Monte Carlo* draws every part at random. *Worst case* sets every part to its low or high end |
 | Runs | Monte Carlo runs, 1 to 20000 (default 200) |
-| Seed | the same seed gives the same runs, here and in `bspice` (default 1) |
+| Seed | the same seed gives the same runs, here and in `bspice app tolerance` (default 1) |
 | Order corners by | worst case with more than 8 toleranced parts orders its corners by this measurement |
 
 Worst case runs every corner (2 to the power of the number of parts) up to 8 parts. With more parts it first moves one
@@ -1164,9 +1164,10 @@ bspice test designs/                        # every .bsc in the folder
 bspice test designs/buck.bsc --junit test-results.xml
 ```
 
-It takes one file or a folder. The JUnit file has one test case per measurement and per circuit. A failed case says
-what was measured and what the limit is, for example `Vout high = 5 V, limit min 6 V, max 7 V`. A circuit that does not
-simulate is one error case. Circuits with no saved measurements are skipped, and a folder where none has any is an error,
+It takes one file or a folder. The JUnit file has one testsuite per circuit and one test case per measurement; a
+circuit that does not simulate is one error case. A failed case says
+what was measured and what the limit is, for example `Vout high = 5 V, limit min 6 V, max 7 V`. Circuits with no saved
+measurements are skipped, and a folder where none has any is an error,
 so a typo in the path does not pass. Measurements pick the analysis: an AC measurement runs an AC sweep, a circuit
 with Simulate settings runs its transient, and `--analysis op|tran|ac|dc` overrides that. THD and THD+N run a
 transient; when no stop or step is saved, it is sized from the measurements, and a saved stop too short for the
@@ -1736,7 +1737,7 @@ bspice derate f.bsc --op --html derating.html
 bspice app get-report --sections tol --sections spectrum --out out.html
 ```
 
-`--sections` takes any of `summary, parts, derate, tran, ac, dc, step, tol, spectrum, diagnostics, appendix`. `--theme`
+`--sections` takes any of `summary, parts, derate, tran, ac, dc, step, tol, failure, spectrum, diagnostics, appendix`. `--theme`
 is `auto` (the default, the viewer's own colours), `dark` or `light`. `--fft` names the probe for the spectrum and
 `--window` is `hann`, `hamming`, `blackman`, `blackmanharris`, `flattop` or `rect`. The `get_report` tool takes the
 same options as `sections`, `runMissing`, `theme`, `fftProbe` and `fftWindow`, and `limit` for the derating section.
@@ -1784,7 +1785,7 @@ the update path, and the Rust and UI test suites. A skip is never counted as a p
 **Comparison with ngspice and LTspice.** The [comparison page](ROBUSTNESS.md) counts how often each simulator reads a netlist and
 runs it to the end. The same 1,061 analyses (271 verification circuits and 193 example circuits) went through BetterSPICE
 and ngspice 47 on 16 November 2026. BetterSPICE ran 1,060 to the end with its convergence rescue switched off
-(`bspice --rescue off`) and all 1,061 with it on. ngspice did not finish 8. LTspice 26.1.1 was not run again: its column
+(`--rescue off` on the `bspice op`, `tran`, `ac` and `dc` runs) and all 1,061 with it on. ngspice did not finish 8. LTspice 26.1.1 was not run again: its column
 holds the runs of 8 November 2026 for the 678 analyses whose netlist has not changed since, and it could not read 3 of them.
 The page also gives agreement within the strict point-by-point rule of `bspice verify` without its refinements (929 of
 1,052 against ngspice, 420 of 672 for LTspice), and median run times. The tool and its results are in `tools/robustness/`.
