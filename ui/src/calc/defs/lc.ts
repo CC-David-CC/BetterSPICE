@@ -39,7 +39,7 @@ function solve(s: CalcState): Solved {
       { label: 'Bandwidth (−3 dB)', value: x.bw, unit: 'Hz' },
     ],
     warnings,
-    notes: [parallel(s) ? 'The tank is fed through R, so R sets its Q (R across an ideal tank does the same).' : 'Series resonance: the output is taken across R, so the plot is a band pass that peaks at f0.'],
+    notes: [parallel(s) ? 'The tank is fed through R, so R sets its Q.' : 'Series resonance: the output is taken across R, so the plot is a band pass that peaks at f0.'],
     extra: x,
   };
 }
@@ -63,7 +63,7 @@ function placeOps(_s: CalcState, r: Solved, ctx: CalcContext): Op[] {
   return ladderOps({ source: { id: 'V1', type: 'vsin', p: { amp: 1, freq: +x.f0.toPrecision(6) } }, els: x.els }, ctx.placeAt);
 }
 const actions: CalcAction[] = [
-  { id: 'place', label: 'Place as circuit', primary: true, ops: placeOps, open: { view: 'schematic', note: 'Placed the resonant circuit (L1, C1, R1) with source V1 and probes IN and OUT.' } },
+  { id: 'place', label: 'Place as circuit', primary: true, ops: placeOps, open: { view: 'schematic', note: 'Placed the resonant circuit with source V1 and probes IN and OUT.' } },
   {
     id: 'ac', label: 'Place and run AC analysis', ops: placeOps,
     open: (_s, r) => {
@@ -93,7 +93,7 @@ const actions: CalcAction[] = [
 const def: CalcDef = {
   id: 'lc', title: 'LC resonance and Q', group: 'Circuit',
   icon: '<path d="M5 5h20M5 25h20"/><path d="M9 5v6c3 0 3 3 0 3c3 0 3 3 0 3v8"/><path d="M21 5v8M17 13h8M17 17h8M21 17v8"/>',
-  blurb: 'Tank and series resonance from L and C, the characteristic impedance, and the Q and bandwidth a resistance gives. Enter any two of L, C and f0.',
+  blurb: 'Tank and series resonance from L and C, with the Q and bandwidth a resistance gives. Enter any two of L, C and f0.',
   keywords: ['lc', 'resonance', 'resonant', 'tank', 'q', 'quality factor', 'bandwidth', 'characteristic impedance', 'z0', 'rlc', 'series', 'parallel', 'f0'],
   choices: [{ key: 'tab', label: 'Circuit', value: 'series', options: [{ value: 'series', label: 'Series' }, { value: 'parallel', label: 'Parallel tank' }] }],
   fields: [
@@ -120,7 +120,7 @@ const def: CalcDef = {
     choiceLinks: [{ simple: 'tab', adv: 'head.topo', map: { series: 'series', parallel: 'parallel' } }],
   },
   related: ['reactance', 'filter', 'tau', 'atten'],
-  source: 'Second-order resonance: textbook formulas (any circuit theory text, e.g. Hayt and Kemmerly). The plot is the response of the circuit placed by the buttons.',
+  source: 'Second-order resonance: textbook formulas. The plot is the response of the circuit placed by the buttons.',
   suggest: (sel): CalcSuggestion | null => {
     const L = sel.find(p => p.type === 'ind'), C = sel.find(p => p.type === 'cap');
     const l = +L?.p?.l, c = +C?.p?.c;

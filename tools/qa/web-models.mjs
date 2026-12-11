@@ -78,7 +78,7 @@ await sleep(2500);
 const msg = await ev(() => [...document.querySelectorAll('.toast, [role=status], [data-import-note]')].map(e => e.textContent).join(' | '));
 console.log('refusal text:', msg.slice(0, 900));
 console.log('import of the six bad files took', Date.now() - t0, 'ms');
-check(/too-big\.lib is 2\d MB. Files over 20 MB are not read/.test(msg), 'a 21 MB file is refused with its size and the limit');
+check(/too-big\.lib is 2\d MB, over the 20 MB limit/.test(msg), 'a 21 MB file is refused with its size and the limit');
 check(/too-many\.lib holds more than 2,000 models/.test(msg), 'a file of 2,100 models is refused with the limit');
 await shot('03-refusals');
 // the page still answers
@@ -161,7 +161,7 @@ await placeFromRow('AMP2', 200, 100);
 await sleep(1200);
 const diags = await ev(() => window.__bsState.S.diags.peek().filter(d => /^W_WEB_/.test(d.code)).map(d => `${d.code} ${d.parts.join(',')}: ${d.message}`));
 console.log(JSON.stringify(diags, null, 1));
-check(diags.some(d => d.startsWith('W_WEB_USERSUB') && d.includes('subcircuit from your own file') && d.includes('does not run until a later version')), 'the subcircuit part has the web-app notice in Diagnostics');
+check(diags.some(d => d.startsWith('W_WEB_USERSUB') && d.includes('subcircuit from your own file') && d.includes('does not run in the browser yet')), 'the subcircuit part has the web-app notice in Diagnostics');
 check(diags.some(d => d.startsWith('W_WEB_ENCRYPTED') && d.includes('This is an encrypted PSpice model. It only runs in the desktop app.')), 'the encrypted part has the encrypted message in Diagnostics');
 check(!(await ev(() => window.__bsState.S.diags.peek().some(d => d.code === 'E_MODEL' || d.code === 'W_NO_MODEL'))), 'no contradicting engine "Simulate runs it in ngspice" notice');
 await page.evaluate(() => { const b = [...document.querySelectorAll('button,[role=tab]')].find(x => x.textContent?.trim().startsWith('Diagnostics')); b?.click(); });

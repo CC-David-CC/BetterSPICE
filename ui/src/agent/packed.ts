@@ -45,7 +45,7 @@ export async function fetchTicketed(buf: ArrayBuffer, piece: (id: number, offset
   const id = Number(dv.getBigUint64(8, true)), total = Number(dv.getBigUint64(16, true));
   let whole: ArrayBuffer;
   try { whole = new ArrayBuffer(total); }
-  catch { throw new Error(`The result is ${(total / 1e9).toFixed(1)} GB, more than this window can hold in one piece. Run it again with Keep less, or with a shorter stop time.`); }
+  catch { throw new Error(`The result is ${(total / 1e9).toFixed(1)} GB, too large for this window. Run it again with Keep less, or a shorter stop time.`); }
   const out = new Uint8Array(whole);
   const canZ = (flags & 1) === 1 && typeof DecompressionStream === 'function' && opts.z !== false;
   // undecided: probe with a compressed piece of 1/8 of a chunk first

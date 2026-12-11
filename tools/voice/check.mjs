@@ -2,11 +2,12 @@
 // tools/voice/texts.mjs finds the text). Used by ui/tests/voice-lint.test.mjs and tools/manual/build.mjs. The bar is
 // zero hits: each function returns the hits left, as one line each.
 //   node tools/voice/check.mjs [ui|pages|rust|docs|manual|examples|website|whatsnew|codedocs|agent|installer|userdocs|refdocs|text]...
-//   node tools/voice/check.mjs text [--all] [--strict] [--update-baseline] [--inventory DIR]
+//   node tools/voice/check.mjs text [--all] [--strict] [--update-baseline] [--staged] [--inventory DIR]
 // prints the hits, exit code 1 when there are any. The `text` area is the app text rules (TX) over ui/src and the shown
 // Rust messages; it runs in report mode against tools/voice/text-baseline.json, so the hits that are there today do not
 // fail and a new one does. `--all` lists every TX hit, `--strict` fails on every TX hit, `--update-baseline` records
-// today's hits after a rewrite landed.
+// today's hits after a rewrite landed, `--staged` fails only on new hits in the files staged for a commit (the git
+// pre-commit hook runs it).
 // The examples, website, whatsnew and codedocs areas also hold prose to VOICE.md P3, no semicolon (rule id P3).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -332,9 +333,10 @@ export function textHits(opts = {}) {
   const out = [];
   for (const row of textRows(opts)) {
     if (row.dynamic) continue; // a message whose text is not in the source (the inventory writes "{x}")
-    for (const h of lintTx(row.surface, row.text, { side: row.side })) {
+    const where = row.side === 'ui' ? `ui/${row.file}` : row.file;
+    for (const h of lintTx(row.surface, row.text, { side: row.side, where })) {
       out.push({ id: h.id, rule: h.rule, match: h.match, instead: h.instead, surface: row.surface, side: row.side,
-        where: row.side === 'ui' ? `ui/${row.file}` : row.file, line: row.line, text: row.text });
+        where, line: row.line, text: row.text });
     }
   }
   return out;
@@ -393,9 +395,16 @@ function textArea(args, opt) {
     return 0;
   }
   const baseline = textBaseline();
-  const fresh = textNew(hits, baseline);
+  let fresh = textNew(hits, baseline);
   const known = baseline ? Object.values(baseline).reduce((a, b) => a + b, 0) : 0;
-  console.log(`text: ${hits.length} hit(s) by rule: ${textSummary(hits)}; baseline ${baseline ? `${known} hit(s)` : 'missing'}, ${fresh.length} new`);
+  if (args.includes('--staged')) {
+    // the git pre-commit hook: only the new hits in the files this commit holds, so another session's uncommitted text
+    // in the shared tree does not stop it
+    const r = spawnSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR'], { cwd: root, encoding: 'utf8', timeout: 15000 });
+    const staged = new Set(String(r.stdout ?? '').split('\n').map(s => s.trim()).filter(Boolean));
+    fresh = fresh.filter(h => staged.has(h.where));
+  }
+  console.log(`text: ${hits.length} hit(s) by rule: ${textSummary(hits)}; baseline ${baseline ? `${known} hit(s)` : 'missing'}, ${fresh.length} new${args.includes('--staged') ? ' in the staged files' : ''}`);
   if (args.includes('--strict') || args.includes('--all')) for (const h of hits) console.log(textLine(h));
   for (const h of fresh) if (!args.includes('--all')) console.log(`NEW ${textLine(h)}`);
   if (!baseline && hits.length) console.log('text: no baseline file: run with --update-baseline to record today\'s hits');

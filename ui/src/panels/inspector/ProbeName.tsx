@@ -17,7 +17,7 @@ export function ProbeNameField({ probe }: { probe: BscProbe }) {
     <div class="insp-field">
       <label class="insp-lab" for="f-probe-name" title={`Automatic name: ${auto}`}>Name</label>
       {/* uncontrolled: the Inspector redraws with every live frame and a controlled value would undo the typing */}
-      <input key={probe.label + '|' + cur} id="f-probe-name" class="input insp-in" defaultValue={cur} placeholder={auto} title={`Your name for this probe, shown in the scope, the Analysis view, measurements and exports. Empty: the automatic name ${auto}`}
+      <input key={probe.label + '|' + cur} id="f-probe-name" class="input insp-in" defaultValue={cur} placeholder={auto} title={`Your name for this probe. Empty: ${auto}`}
         onKeyDown={e => { const t = e.currentTarget as HTMLInputElement; if (e.key === 'Enter') t.blur(); else if (e.key === 'Escape') { t.value = cur; t.blur(); } e.stopPropagation(); }}
         onBlur={e => done(e.currentTarget as HTMLInputElement)} />
       <span class={'insp-note' + (clash ? ' bad' : '')}>{clash ? `${clash}. Pick another name to tell them apart.` : own ? `Automatic name: ${auto}` : 'Empty: the automatic name'}</span>

@@ -197,7 +197,7 @@ export class LiveCore {
 
   private failed(m: ToCore, e: unknown) {
     console.error('live engine:', e);
-    const d: Diag = { severity: 'error', code: 'E_ENGINE', message: `The live engine failed: ${e instanceof Error ? e.message : String(e)}`, fix: 'Restart the simulation; report it if it happens again.', parts: [], at: [], time: null, source: 'wasm' };
+    const d: Diag = { severity: 'error', code: 'E_ENGINE', message: `The live engine failed: ${e instanceof Error ? e.message : String(e)}`, fix: 'Restart the simulation. Report it if it happens again.', parts: [], at: [], time: null, source: 'wasm' };
     this.halted = true;
     if (m.t === 'load' || m.t === 'edit') {
       let info: CoreInfo;
@@ -967,7 +967,7 @@ export class LiveCore {
       // halt with the error rather than stopping silently (in the worker it would take the whole engine down)
       console.error('live engine:', e);
       this.halted = true;
-      this.diags.push({ severity: 'error', code: 'E_ENGINE', message: `The live engine failed: ${e instanceof Error ? e.message : String(e)}`, fix: 'Restart the simulation; report it if it happens again.', parts: [], at: [], time: null, source: 'wasm' });
+      this.diags.push({ severity: 'error', code: 'E_ENGINE', message: `The live engine failed: ${e instanceof Error ? e.message : String(e)}`, fix: 'Restart the simulation. Report it if it happens again.', parts: [], at: [], time: null, source: 'wasm' });
       try { this.postFrame(true); } catch { /* nothing left to show */ }
     }
   }

@@ -9,7 +9,7 @@ import { isAutoText } from './autoStep';
 /** A field left empty on purpose: the transient's maximum step is then Auto (chosen from the circuit). */
 const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => kind === 'tran' && key === 'maxStep' && isAutoText(text);
 
-const SOURCE_MISSING = 'Pick the input source in Setup (the circuit has no source to pick: add one first).';
+const SOURCE_MISSING = 'Pick the input source. If there is none, add one first.';
 
 /** Field values that are numbers but that the run refuses, with the reason (field key -> text). */
 /** `stepWhy`: why a parameter step's value list is refused (engineRun's stepValues), if the caller can ask. `stepAll`:
@@ -44,7 +44,7 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     if (!(v('fStop') > v('fStart'))) out.fStop = 'Must be above the start frequency.';
     if (!(v('ppd') >= 1)) out.ppd = 'A whole number of 1 or more, such as 20.';
   } else if (kind === 'noise' || kind === 'pz' || kind === 'tf') {
-    if (!(p.out ?? '').trim()) out.out = 'Name the output net, for example OUT.';
+    if (!(p.out ?? '').trim()) out.out = 'Name the output net.';
     if (!(p.source ?? '').trim()) out.source = SOURCE_MISSING;
     if (kind === 'noise') {
       if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';

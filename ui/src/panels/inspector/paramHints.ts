@@ -131,7 +131,7 @@ export function softRange(type: string, key: string): [number, number] | undefin
 /** The warning for a value outside the soft range of its field, or null (a non-number says nothing here). */
 export function rangeWarning(range: [number, number] | undefined, v: number, unit = ''): string | null {
   if (!range || !isFinite(v)) return null;
-  if (v > range[1] || v < range[0]) return `${eng(v, unit)} is far outside what a real part can be (${eng(range[0], unit)} to ${eng(range[1], unit)}). The simulation will run, but the result is not a circuit anyone can build.`;
+  if (v > range[1] || v < range[0]) return `${eng(v, unit)} is far outside a real part (${eng(range[0], unit)} to ${eng(range[1], unit)}). It simulates, but cannot be built.`;
   return null;
 }
 

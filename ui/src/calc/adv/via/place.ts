@@ -41,7 +41,7 @@ export function stubTestOps(r: ViResult, at: [number, number]): EditOp[] {
 }
 /** the operating point of the circuit the via sits in: its current against the design current, its drop against the calculator's */
 export function viaSeriesOpen(r: ViResult): CalcOpen {
-  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: seriesMeasures('Via', 'R_VIA', r.V.I, r.R), note: 'The via is in the circuit as R_VIA and L_VIA. The Measurements panel checks its current and drop against the calculator.' };
+  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: seriesMeasures('Via', 'R_VIA', r.V.I, r.R), note: 'The via is in the circuit as R_VIA and L_VIA.' };
 }
 /** the sweep of the stub test: from 100 MHz to twice the notch, at least four times the Nyquist */
 export function stubSweep(r: ViResult) { return { source: 'V1', fStart: 1e8, fStop: Math.min(5e10, Math.max(2 * r.fStub, 4 * r.fNyq)), ppd: 40 }; }

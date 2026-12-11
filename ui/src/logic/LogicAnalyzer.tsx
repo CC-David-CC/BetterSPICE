@@ -440,7 +440,7 @@ export function LogicAnalyzer(props: { class?: string }) {
         <select class="input sm" aria-label="Trigger condition" value={isPat ? '=' : tg.cond} onChange={e => { const v = (e.target as HTMLSelectElement).value; logicTrigger.value = { ...tg, cond: v === '=' ? '=0' : v }; }}>
           <option value="rise">Rising edge</option><option value="fall">Falling edge</option><option value="any">Any change</option><option value="=">Value / pattern</option>
         </select>
-        {isPat && <input class={'input sm' + (parsePattern(tg.cond.slice(1)) ? '' : ' bad')} style="width:84px" aria-label="Trigger value" title="A number (5), hex (0x1F) or a binary pattern with don't-care bits (b10x1)" value={tg.cond.slice(1)} onInput={e => { logicTrigger.value = { ...tg, cond: '=' + (e.target as HTMLInputElement).value }; }} />}
+        {isPat && <input class={'input sm' + (parsePattern(tg.cond.slice(1)) ? '' : ' bad')} style="width:84px" aria-label="Trigger value" title="Decimal 5, hex 0x1F or a bit pattern b10x1, x = don't care" value={tg.cond.slice(1)} onInput={e => { logicTrigger.value = { ...tg, cond: '=' + (e.target as HTMLInputElement).value }; }} />}
         <span class="lg-sep" />
         {chip(panel === 'channels', 'Channels', () => pickPanel('channels'), 'Names, colours, visibility and buses (H)')}
         {chip(panel === 'decoders', <>Decoders{decoderCfgs.value.length ? <b>{decoderCfgs.value.length}</b> : null}</>, () => pickPanel('decoders'), 'UART, I2C, SPI, CAN, 1-Wire, PWM and Manchester decoders (D)')}
@@ -621,7 +621,7 @@ function DecoderRow({ c, names }: { c: DecoderCfg; names: string[] }) {
       {c.kind === 'pwm' && <label class="lg-tick"><input type="checkbox" aria-label="PWM active low" checked={!!c.pwm?.activeLow} onChange={e => updateDecoder(c.id, { pwm: { ...PWM_DEFAULT, ...c.pwm, activeLow: (e.target as HTMLInputElement).checked } })} />active low</label>}
       {c.kind === 'manchester' && (() => { const k = { ...MANCHESTER_DEFAULT, ...c.manchester }; return <>
         <label class="lg-f"><span>Bit rate</span>
-          <input class="input sm" style="width:70px" aria-label="Manchester bit rate" placeholder="Auto" title="Bits per second (10k, 1M). Empty: from the shortest pulse." value={k.rate > 0 ? eng(k.rate, '', 4).replace(/[\u2009\u2060\s]/g, '') : ''}
+          <input class="input sm" style="width:70px" aria-label="Manchester bit rate" placeholder="Auto" title="Bits per second, 10k or 1M. Empty: from the shortest pulse." value={k.rate > 0 ? eng(k.rate, '', 4).replace(/[\u2009\u2060\s]/g, '') : ''}
             onChange={e => { const v = parseEng((e.target as HTMLInputElement).value.trim()); updateDecoder(c.id, { manchester: { ...k, rate: Number.isFinite(v) && v > 0 ? v : 0 } }); }} /></label>
         <label class="lg-f"><span>A 1 is</span>
           <select class="input sm" aria-label="Manchester convention" value={k.convention} onChange={e => updateDecoder(c.id, { manchester: { ...k, convention: (e.target as HTMLSelectElement).value === 'thomas' ? 'thomas' : 'ieee' } })}>
@@ -657,7 +657,7 @@ function MeasurePanel({ traces }: { traces: DigitalTrace[] }) {
           <select class="input sm" aria-label="Measure channel" value={sel} onChange={e => { measureChan.value = (e.target as HTMLSelectElement).value; }}>
             {one.map(t => <option key={t.name} value={t.name}>{chanPrefs.value[t.name]?.label || t.name}</option>)}
           </select></label>
-        <span class="lg-none">{inCur ? `between the cursors, ${eng(t1 - t0, 's', 4)}` : 'in the window shown. Click for cursor A, shift-click for B to measure between them.'}</span>
+        <span class="lg-none">{inCur ? `between the cursors, ${eng(t1 - t0, 's', 4)}` : 'in the window shown. Click for cursor A, Shift-click for B.'}</span>
       </div>
       {!tr ? <div class="lg-none">No 1-bit channel to measure.</div> : !m
         ? <div class="lg-none">No edges on {sel} in this range.</div>
@@ -724,7 +724,7 @@ function HistoryBar() {
   return (
     <div class="wave-scrub scope-scrub lg-scrub">
       <label for="logic-goto">Go to</label>
-      <input id="logic-goto" class="ws-t" spellcheck={false} placeholder="time, e.g. 65.5m" title="Type a time and press Enter: the window centres there and cursor A goes there"
+      <input id="logic-goto" class="ws-t" spellcheck={false} placeholder="time, like 65.5m" title="Type a time and press Enter to centre the window and cursor A there"
         value={text ?? (cur.a !== null ? eng(cur.a, 's', 5).replace(/\u2060/g, '') : '')}
         onInput={e => setText((e.target as HTMLInputElement).value)}
         onKeyDown={e => {
@@ -751,7 +751,7 @@ function FindBox({ decs, fmt }: { decs: Decoded[]; fmt: LogicFmt }) {
   };
   return (
     <span class="lg-find">
-      <input class="input sm" style="width:110px" aria-label="Find a decoded value" placeholder="Find 0x41, A, error" title="Find decoded frames by value (0x41, 65, b101), character or text. Enter: next, Shift+Enter: previous."
+      <input class="input sm" style="width:110px" aria-label="Find a decoded value" placeholder="Find 0x41, A, error" title="Find decoded frames by value, character or text. Enter: next, Shift+Enter: previous."
         value={q} onInput={e => { logicFind.value = (e.target as HTMLInputElement).value; }}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1); } else if (e.key === 'Escape') { logicFind.value = ''; } }} />
       <button class="chip" aria-label="Previous match" title="Previous match" disabled={!hits.length} onClick={() => go(-1)}>‹</button>
