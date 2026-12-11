@@ -20,7 +20,10 @@ const open = signal(false);
 /** THD and THD+N read the engine's Fourier core: the WASM engine's `fourier` export, set when it has loaded (the table
  *  shows "still loading" until then and redraws once it is in). */
 const fourierIn = signal(false);
-loadWasmModule().then(m => { if (typeof m.fourier === 'function') { setFourier(m.fourier); fourierIn.value = true; } }).catch(() => { /* no engine: the rows say so */ });
+loadWasmModule().then(m => {
+  if (typeof m.fourier === 'function') setFourier(m.fourier); else setFourier(null, 'This engine has no Fourier core. Update the app.');
+  fourierIn.value = true;
+}).catch(() => { setFourier(null, 'The engine did not load, so THD cannot be measured here.'); fourierIn.value = true; });
 
 export function savedMeasurements(): MeasureDef[] {
   const m = root.value.measurements as MeasureDef[] | undefined;

@@ -509,7 +509,9 @@ export const isFourierKind = (kind: string) => kind === 'thd' || kind === 'thdn'
  *  the window and the CLI give the same THD. Its result is `{ f0, harmonics: [{ n, freq, mag, ... }], thd, dc, rms }`. */
 export type FourierFn = (t: Float64Array, y: Float64Array, f0: number, harmonics?: number, grid?: number, periods?: number, settle?: number) => any;
 let fourierFn: FourierFn | null = null;
-export function setFourier(f: FourierFn | null) { fourierFn = f; }
+let fourierWhy = 'The Fourier core is still loading.';
+/** Set the core (null with a reason when the engine could not load: the rows then say why). */
+export function setFourier(f: FourierFn | null, why?: string) { fourierFn = f; fourierWhy = why ?? 'The Fourier core is still loading.'; }
 
 /** One harmonic of the Fourier result and the THD / THD+N fractions: what the THD view shows beside the value. */
 export interface FourierDetail { f0: number; harmonics: { n: number; freq: number; mag: number; normMag: number }[]; thd: number; thdn: number }
@@ -527,7 +529,7 @@ function fundamentalOf(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>
 
 /** The Fourier result of one THD measurement, or a Fail with the core's own message. */
 export function fourierDetail(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>): FourierDetail {
-  if (!fourierFn) throw new Fail('The Fourier core is still loading.');
+  if (!fourierFn) throw new Fail(fourierWhy);
   const h = m.harmonics;
   if (h !== undefined && !(Number.isInteger(h) && h >= 1 && h <= 50)) throw new Fail(`Harmonics must be a whole number from 1 to 50, not ${h}.`);
   const p = m.periods;
