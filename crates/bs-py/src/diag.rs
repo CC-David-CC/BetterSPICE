@@ -120,7 +120,7 @@ impl EngineError {
 
     /// A file that cannot be read as UTF-8 JSON text.
     pub(crate) fn file(message: String) -> EngineError {
-        EngineError::one("E_FILE", message, "Pass an existing .bsc file (paths are relative to the current directory).")
+        EngineError::one("E_FILE", message, "Pass an existing .bsc file.")
     }
 
     /// A file that cannot be written (`save`).
