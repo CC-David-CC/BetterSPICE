@@ -32,7 +32,7 @@ export function LanguagesDialog() {
               );
             })}
           </div>
-          <p class="lang-note">Language packs are JSON files you can edit in any text editor. The user manual is not part of them.</p>
+          <p class="lang-note">Language packs are JSON files you can edit in any text editor. Not the user manual.</p>
         </div>
         <div class="dlg-f">
           <button class="btn2" data-testid="lang-folder" disabled={!opener} title={opener ? 'Open the folder the packs are read from' : 'The packs folder is not set up yet'}
