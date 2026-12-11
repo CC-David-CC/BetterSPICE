@@ -582,10 +582,10 @@ pub fn to_faust(c: &Circuit, o: &FaustOpts) -> Result<FaustExport, Vec<Diag>> {
     let mut paths: Vec<Option<Sos>> = Vec::new();
     let mut notes = Vec::new();
     if o.oversample > 1 {
-        notes.push(Diag::warning(codes::W_FAUST, "Oversampling applies to the dk method only: a linear program makes no harmonics to alias.".to_string(), "Leave oversample out with the sos method."));
+        notes.push(Diag::warning(codes::W_FAUST, "Oversampling applies to the dk method only.".to_string(), "Leave oversample out with the sos method."));
     }
     if o.solver != PortSolver::Newton {
-        notes.push(Diag::warning(codes::W_FAUST, "The port solver applies to the dk method only: a linear program has no ports.".to_string(), "Leave solver out with the sos method."));
+        notes.push(Diag::warning(codes::W_FAUST, "The port solver applies to the dk method only.".to_string(), "Leave solver out with the sos method."));
     }
     for out in &outputs {
         for inp in &inputs {
@@ -631,7 +631,7 @@ pub fn to_faust(c: &Circuit, o: &FaustOpts) -> Result<FaustExport, Vec<Diag>> {
                     (s.drop_error_db * 1000.0).round() / 1000.0 + 0.0,
                     hz(fmax)
                 ),
-                "Raise fmax to keep them: the program then needs a sample rate above twice fmax.",
+                "Raise fmax to keep them.",
             ));
         }
     }
@@ -700,7 +700,7 @@ fn to_faust_dk(c: &Circuit, o: &FaustOpts, inputs: &[String], outputs: &[String]
         notes.push(
             Diag::warning(
                 codes::W_FAUST,
-                format!("{} {} kept as {} small-signal model at the operating point (no clipping, no rails).", m.linearized.join(", "), plural(n, "is", "are"), plural(n, "its", "their")),
+                format!("{} {} kept as {} small-signal model at the operating point.", m.linearized.join(", "), plural(n, "is", "are"), plural(n, "its", "their")),
                 if m.linearized.iter().any(|id| c.part(id).is_some_and(|p| p.kind == "opamp")) {
                     "Keep the signal inside their linear range, or export with opamps rails (--opamps rails) to make the op-amps clip."
                 } else {
@@ -735,7 +735,7 @@ fn to_faust_dk(c: &Circuit, o: &FaustOpts, inputs: &[String], outputs: &[String]
     if !live.is_empty() && m.nq > 0 {
         notes.push(Diag::warning(
             codes::W_FAUST,
-            "The operating point of the nonlinear parts is the one at the controls' values in the file: the program removes that DC from its outputs, so moving a control that changes the bias can shift the outputs' DC.".to_string(),
+            "Moving a control that changes the bias can shift the outputs' DC.".to_string(),
             "Put the bias network out of the controls' reach, or block the output's DC.",
         ));
     }
@@ -754,7 +754,7 @@ fn to_faust_wdf(c: &Circuit, o: &FaustOpts, inputs: &[String], outputs: &[String
         notes.push(only("The port solver", "solver"));
     }
     if !o.srs.is_empty() || o.iters > 0 {
-        notes.push(Diag::warning(codes::W_FAUST, "The wdf program runs at any sample rate and solves its diodes in closed form: it takes no sample rates and no iterations.".to_string(), "Leave sr and iters out with the wdf method."));
+        notes.push(Diag::warning(codes::W_FAUST, "The wdf program takes no sample rates and no iterations.".to_string(), "Leave sr and iters out with the wdf method."));
     }
     if !m.ignored.is_empty() {
         notes.push(Diag::warning(codes::W_FAUST, format!("The Faust model leaves out {}.", m.ignored.join("; ")), "Compare with Simulate where it matters."));
@@ -763,7 +763,7 @@ fn to_faust_wdf(c: &Circuit, o: &FaustOpts, inputs: &[String], outputs: &[String
         notes.push(Diag::warning(
             codes::W_FAUST,
             format!("{} {} read across a probe of 1e12 ohms added to the tree.", m.probes.join(", "), plural(m.probes.len(), "is", "are")),
-            "It loads the node by 1e-12 S, far below the circuit's own parts.",
+            "It loads the node by 1e-12 S.",
         ));
     }
     if !frozen.is_empty() {

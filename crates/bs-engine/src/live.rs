@@ -251,7 +251,7 @@ fn setup_note_of(c: &Circuit) -> Option<Diag> {
     Some(Diag::warning(
         "W_LIVE_SETUP",
         format!(
-            "The Setup asks for {}, which Simulate uses. The live view steps with the trapezoidal rule and a gmin of {}, so its waveforms can part from Simulate's.",
+            "Setup asks for {}, which Simulate uses. The live view uses the trapezoidal rule and gmin {}, so its waveforms can differ.",
             what.join(" and "),
             crate::diag::eng(d.gmin, "S")
         ),
