@@ -1,5 +1,6 @@
 // Result of a THD analysis (thd-result): the dB spectrum of the analysed periods with the fundamental and the harmonics
 // marked, beside it the THD and THD+N figures and every harmonic in a table. The numbers are the engine's Fourier core's.
+import { signal } from '@preact/signals';
 import { eng } from '@/shell/format';
 import { WaveView } from './WaveView';
 import { saveCsv } from './AnalysisView';
@@ -7,6 +8,9 @@ import type { AnalysisResult } from './types';
 import './tolerance.css';
 
 type ThdRes = Extract<AnalysisResult, { kind: 'thd' }>;
+type Sub = 'Spectrum' | 'Harmonics';
+/** the THD view shown (module signal: it survives a new run) */
+const sub = signal<Sub>('Spectrum');
 
 const fdb = (x: number) => (Number.isFinite(x) ? x.toFixed(1).replace('-', '−') : '–');
 const pct = (r: number) => (r >= 0.001 ? (r * 100).toFixed(r >= 0.1 ? 1 : 2) : (r * 100).toPrecision(2)) + ' %';
@@ -29,14 +33,15 @@ export function ThdView({ r }: { r: ThdRes }) {
   return (
     <div class="tol thd" aria-label="THD result">
       <div class="thd-head">
+        <div class="stabs" role="tablist" aria-label="THD views">{(['Spectrum', 'Harmonics'] as Sub[]).map(k => <button key={k} role="tab" aria-selected={k === sub.value} class={k === sub.value ? 'on' : ''} onClick={() => { sub.value = k; }}>{k}</button>)}</div>
         <span class="dim">{d.signal} · {eng(d.f0, 'Hz', 4)} · {d.periods} periods after {eng(d.settle, 's', 3)}{d.band ? ` · THD+N to ${eng(d.band[1], 'Hz', 3)}` : ''}</span>
         <span class="grow" />
         <button class="btn2 sm" onClick={() => saveCsv('thd.csv', thdCsv(r))}>Export CSV</button>
       </div>
       <div class="thd-g">
         <div class="tol-card thd-c">
-          <h3>Spectrum of {d.signal}</h3>
-          {s && <div class="fft-plot"><WaveView x={w.t} xUnit="Hz" xLog={false} panes={[{ series: [s], yRange: [Math.max(-160, hi - 130), hi + 8] }]} marks={marks} fullRange={[0, top]} readout={false} /></div>}
+          {sub.value === 'Harmonics' ? <Lines r={r} /> : <><h3>Spectrum of {d.signal}</h3>
+          {s && <div class="fft-plot"><WaveView x={w.t} xUnit="Hz" xLog={false} panes={[{ series: [s], yRange: [Math.max(-160, hi - 130), hi + 8] }]} marks={marks} fullRange={[0, top]} readout={false} /></div>}</>}
         </div>
         <div class="thd-col">
           <div class="tol-card">
@@ -53,4 +58,15 @@ export function ThdView({ r }: { r: ThdRes }) {
       </div>
     </div>
   );
+}
+
+/** Harmonics: a line per harmonic at its frequency, amplitude in volts (peak) */
+function Lines({ r }: { r: ThdRes }) {
+  const d = r.thd, top = (d.harmonics.length ? d.harmonics[d.harmonics.length - 1].freq : d.f0) + d.f0;
+  const x: number[] = [0], y: number[] = [0];
+  for (const h of d.harmonics) { x.push(h.freq, h.freq, h.freq); y.push(0, h.mag, 0); }
+  x.push(top); y.push(0);
+  const marks = d.harmonics.map(h => ({ x: h.freq, y: h.mag, label: `${h.n === 1 ? 'F' : `H${h.n}`}  ${eng(h.mag, 'V', 3)}`, kind: 'harm' as const }));
+  return <><h3>Harmonics of {d.signal}, amplitude in volts (peak)</h3>
+    <div class="fft-plot"><WaveView x={Float64Array.from(x)} xUnit="Hz" xLog={false} panes={[{ series: [{ name: `${d.signal} harmonics`, unit: 'V', values: Float64Array.from(y) }], yRange: [0, (d.harmonics[0]?.mag ?? 1) * 1.18] }]} marks={marks} fullRange={[0, top]} readout={false} /></div></>;
 }
