@@ -3,7 +3,7 @@ import { circuitEmpty, EMPTY_RUN } from '@/state/sim';
 import { hotkeyOf } from '@/shell/commands';
 import { analysisOut, popOut, dockBack } from '@/panels/scope/popout';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { openDialog, viewMode, showToast, theme } from '@/state/ui';
+import { openDialog, viewMode, showToast, theme, docTitle } from '@/state/ui';
 import * as D from '@/agent/desktop';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
@@ -17,6 +17,7 @@ import { AN_DRAG, parseDrop, selTraces, plotHot, anDragging, listHover } from '.
 import { SignalList, allPick, pickedNames, pickList, signalColour, MAX_PLOT, type SigItem } from './SignalList';
 import { probeSignalMap, probeSignalNames, type ProbedTrace } from './probeSignals';
 import { TolView } from './TolView';
+import { FailView } from './FailView';
 import { NoiseView } from './NoiseView';
 import { PzView } from './PzView';
 import { LoopView } from './LoopView';
@@ -292,7 +293,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   );
 }
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'fail', 'noise', 'pz', 'loop'];
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
   if (!popout && analysisOut.value) {
@@ -869,11 +870,12 @@ function AnalysisBody({ popout }: { popout?: number }) {
           : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r?.kind === 'tol' && <TolView r={r} />}
+        {r?.kind === 'fail' && <FailView rep={r.fmea} circuit={docTitle.value.replace(/\.bsc$/i, '')} />}
         {r?.kind === 'noise' && <NoiseView r={r} />}
         {r?.kind === 'pz' && <PzView r={r} />}
         {r?.kind === 'loop' && <LoopView r={r} />}
         {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}
-        {r && r.kind !== 'tol' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'loop' && !listMode && shown && !shown.series.length && (
+        {r && r.kind !== 'tol' && r.kind !== 'fail' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'loop' && !listMode && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.map(missingText).join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}

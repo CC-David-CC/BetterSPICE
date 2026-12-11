@@ -17,7 +17,8 @@ import { parseEng } from './format';
 import { nativeThreads, poolThreads, lastRunThreads, lastRunKind } from '@/state/threads';
 import { predictorOn } from '@/state/predictor';
 import * as D from '@/agent/desktop';
-import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
+import { wasmAvailable, loadWasmModule, needWasm, toDiags } from '@/engine/wasm';
+import type { FmeaReportJson } from '@/panels/analysis/failure';
 import { leadDiag } from '@/panels/analysis/engineError';
 import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
 import type { BscProbe } from '@/engine/types';
@@ -296,6 +297,7 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   if (kind === 'tran' && n(params.stop, 0.2) > 0 && n(params.start, 0) >= n(params.stop, 0.2)) throw new Error('"Start saving at" must be earlier than the stop time, or nothing is kept. Fix it in the setup (F6).');
   const probes = plotted(d, extra);
   if (kind === 'tol') return engineTolerance(d, params, tran, extra, probes, opts.tol);
+  if (kind === 'fail') return engineFailure(d, params, tran);
   if (kind === 'noise' || kind === 'pz') return noisePz(kind, params, d);
   if (kind === 'loop') return loopGain(params, d);
   // the native engine keeps every net and current at every step (packed.rs sends the columns as they are, gigabytes
@@ -368,6 +370,25 @@ export const setMeasureOverride = (m: MeasureDef[] | null) => { measureOverride 
 
 /** Tolerance analysis on the built-in engine (the WASM pool, like a parameter step: a circuit with vendor models runs with their
  *  fitted models). The runs of the chosen analysis come from toleranceRun.ts; the AC, DC and operating-point runs are made here. */
+/** The failure estimate: the engine's FMEA over the circuit's saved measurements, with the mission time, temperature,
+ *  cascade depth and rate spread of the setup. */
+async function engineFailure(d: Doc, p: Params, tran: Params): Promise<AnalysisResult> {
+  const t0 = performance.now();
+  const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
+  const saved = (measureOverride ?? (C.root.peek().measurements as MeasureDef[] | undefined) ?? []).filter(m => m && typeof m.name === 'string' && typeof m.kind === 'string');
+  if (!saved.length) throw new Error('The failure estimate needs a measurement with limits. Add one in Measurements, then run it again.');
+  const w = await needWasm('The failure estimate');
+  if (typeof w.fmea !== 'function') throw new Error('This build has no failure estimate engine yet. Use bspice app fmea for now.');
+  const temp = (p.temp ?? '').trim();
+  const opts = {
+    base: p.base === 'tran' ? { tran: { stop: n(tran.stop, 0.2), maxStep: n(tran.maxStep, 1e-6) } } : 'op',
+    missionHours: n(p.years, 10) * 8760, temperature: temp ? n(temp, NaN) : null,
+    maxDepth: p.cascades === 'off' ? 0 : null, rateSpread: Math.max(1, n(p.spread, 1.2)),
+  };
+  const fmea = JSON.parse(w.fmea(JSON.stringify(d), JSON.stringify(opts), JSON.stringify(saved))) as FmeaReportJson;
+  return { kind: 'fail', waves: { t: new Float64Array(0), series: [] }, fmea, elapsedMs: performance.now() - t0 };
+}
+
 async function engineTolerance(d: Doc, p: Params, tran: Params, extra: BscProbe[], probes: BscProbe[], setups?: { ac: Params; dc: Params; op: Params }): Promise<AnalysisResult> {
   const t0 = performance.now();
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };

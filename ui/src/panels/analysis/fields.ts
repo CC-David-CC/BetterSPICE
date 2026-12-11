@@ -11,7 +11,7 @@ export interface Field {
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
-  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain',
+  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', fail: 'Failure estimate', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain',
 };
 /** Label inside a sentence ("Run AC sweep", "Ran transient"): acronyms keep their case. */
 export function kindInText(k: AnalysisKind): string {
@@ -27,6 +27,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   step: 'Repeats the chosen analysis once per parameter value, so you can compare, for example, five load resistors on one plot. It can also step the circuit temperature, or run the worst-case corners of supply and temperature, each run labelled.',
   fft: 'Turns a transient result into a spectrum, showing which frequencies are present and how strong they are.',
   tol: 'Repeats an analysis with every toleranced part value drawn at random (Monte Carlo) or set to its extremes (worst case). Shows all runs at once, how a measurement spreads and how many runs meet its limits.',
+  fail: 'Estimates the chance that a measurement leaves its limits during the mission. Faults are open, short and drift, one part at a time; a part pushed past its rating fails too.',
   noise: 'Finds the electrical noise at an output over frequency: thermal noise of resistors, shot and flicker noise of diodes and transistors. Shows the noise density, what each part adds, the noise referred to the input and the total over a band.',
   pz: 'Finds the poles and zeros of the transfer function from an input source to an output node at the operating point: their frequency, damping and Q, on the s-plane and in a table.',
   loop: 'Finds the loop gain of a feedback loop (an op-amp circuit, a regulator) and how stable it is: the crossover frequency, the phase margin and the gain margin. The loop is opened at one point you mark, with no change to the circuit: two small signals are injected there and combined (double injection), which is exact even where the parts load each other.',
@@ -73,6 +74,13 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'runs', label: 'Runs', unit: '', def: '200', help: 'Monte Carlo runs, 1 to 20000. Worst case ignores it.' },
     { key: 'seed', label: 'Seed', unit: '', def: '1', help: 'The same seed gives the same runs, here and in the bspice command line.' },
     { key: 'metric', label: 'Order corners by', def: '', pick: 'measure', ph: 'empty: the first measurement', help: 'Worst case with more than 8 toleranced parts orders its corners by how much each part moves this measurement.' },
+  ],
+  fail: [
+    { key: 'base', label: 'Analysis to repeat', def: 'op', options: ['op', 'tran'], labels: { op: 'Operating point', tran: 'Transient' }, help: 'Each fault reruns this analysis and checks the circuit measurements against their limits.' },
+    { key: 'years', label: 'Mission time', unit: 'years', def: '10', help: 'How long the circuit is in use. 10 years is 87 600 h.' },
+    { key: 'temp', label: 'Temperature', unit: '°C', def: '', ph: 'Circuit temperature', help: 'Rates grow with heat. Empty: the circuit temperature.' },
+    { key: 'cascades', label: 'Cascades', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: 'A part pushed past its rating fails too, then the circuit is checked again.' },
+    { key: 'spread', label: 'Rate spread', unit: '×', def: '1.2', help: 'Each rate may be this much higher or lower. It sets the interval.' },
   ],
   noise: [
     { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The net whose noise is measured, e.g. OUT, or V(OUT,REF) for the noise between two nets.' },

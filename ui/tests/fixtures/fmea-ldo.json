@@ -1,0 +1,650 @@
+{
+ "seed": 1,
+ "maxDepth": 4,
+ "maxRuns": 4000,
+ "faultsPlanned": 13,
+ "faultsRun": 13,
+ "cascadeRuns": 2,
+ "failedRuns": 0,
+ "unsupported": 0,
+ "partsTotal": 8,
+ "partsWithData": 8,
+ "noFailureData": [],
+ "defaults": {
+  "parts": 8,
+  "part": 0,
+  "family": 0,
+  "kind": 8,
+  "none": 0
+ },
+ "noRating": [
+  "SW1",
+  "U1"
+ ],
+ "summary": {
+  "severity": {
+   "0": 2,
+   "1": 1,
+   "2": 8,
+   "3": 2,
+   "4": 0
+  },
+  "notJudged": 0,
+  "warnings": 0,
+  "unsupported": 0,
+  "failedRuns": 0
+ },
+ "nominal": [
+  {
+   "name": "V(V LDO)",
+   "value": 5.0,
+   "unit": "V"
+  },
+  {
+   "name": "I(LED1)",
+   "value": 0.0143,
+   "unit": "A"
+  }
+ ],
+ "rows": [
+  {
+   "part": "D1",
+   "kind": "x",
+   "mode": "open",
+   "pins": [],
+   "share": 0.4,
+   "rateFit": 4,
+   "source": "kind",
+   "severity": 1,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 5.0,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": true,
+     "delta": 0.0,
+     "deltaPct": 0.0,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.0143,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": true,
+     "delta": 0.0,
+     "deltaPct": 0.0,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [],
+   "cascadeNote": null
+  },
+  {
+   "part": "D1",
+   "kind": "x",
+   "mode": "short",
+   "pins": [],
+   "share": 0.6,
+   "rateFit": 4,
+   "source": "kind",
+   "severity": 3,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 4.62,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": false,
+     "delta": -0.3799999999999999,
+     "deltaPct": -7.599999999999997,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.012199999999999999,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": true,
+     "delta": -0.002100000000000001,
+     "deltaPct": -14.685314685314694,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [
+    {
+     "step": 1,
+     "part": "D3",
+     "kind": "diode",
+     "rating": "imax",
+     "value": 48,
+     "ratingValue": 1,
+     "pct": 4800.0,
+     "mode": "open"
+    }
+   ],
+   "cascadeNote": null
+  },
+  {
+   "part": "C1",
+   "kind": "x",
+   "mode": "open",
+   "pins": [],
+   "share": 0.3,
+   "rateFit": 12,
+   "source": "kind",
+   "severity": 2,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 3.1,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": false,
+     "delta": -1.9,
+     "deltaPct": -38.0,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.0054,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": false,
+     "delta": -0.0089,
+     "deltaPct": -62.23776223776224,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [],
+   "cascadeNote": null
+  },
+  {
+   "part": "C1",
+   "kind": "x",
+   "mode": "drift_low",
+   "pins": [],
+   "share": 0.4,
+   "rateFit": 12,
+   "source": "kind",
+   "severity": 0,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 5.0,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": true,
+     "delta": 0.0,
+     "deltaPct": 0.0,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.0143,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": true,
+     "delta": 0.0,
+     "deltaPct": 0.0,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [],
+   "cascadeNote": null
+  },
+  {
+   "part": "RL",
+   "kind": "x",
+   "mode": "open",
+   "pins": [],
+   "share": 0.59,
+   "rateFit": 3,
+   "source": "kind",
+   "severity": 0,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 5.0,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": true,
+     "delta": 0.0,
+     "deltaPct": 0.0,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.0143,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": true,
+     "delta": 0.0,
+     "deltaPct": 0.0,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [],
+   "cascadeNote": null
+  },
+  {
+   "part": "RL",
+   "kind": "x",
+   "mode": "short",
+   "pins": [],
+   "share": 0.05,
+   "rateFit": 3,
+   "source": "kind",
+   "severity": 3,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 0.0,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": false,
+     "delta": -5.0,
+     "deltaPct": -100.0,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.0,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": false,
+     "delta": -0.0143,
+     "deltaPct": -100.0,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [
+    {
+     "step": 1,
+     "part": "D1",
+     "kind": "diode",
+     "rating": "imax",
+     "value": 48,
+     "ratingValue": 1,
+     "pct": 4800.0,
+     "mode": "open"
+    }
+   ],
+   "cascadeNote": null
+  },
+  {
+   "part": "R2",
+   "kind": "x",
+   "mode": "open",
+   "pins": [],
+   "share": 0.59,
+   "rateFit": 2,
+   "source": "kind",
+   "severity": 2,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 5.0,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": true,
+     "delta": 0.0,
+     "deltaPct": 0.0,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.0,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": false,
+     "delta": -0.0143,
+     "deltaPct": -100.0,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [],
+   "cascadeNote": null
+  },
+  {
+   "part": "R2",
+   "kind": "x",
+   "mode": "short",
+   "pins": [],
+   "share": 0.05,
+   "rateFit": 2,
+   "source": "kind",
+   "severity": 2,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 4.91,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": true,
+     "delta": -0.08999999999999986,
+     "deltaPct": -1.7999999999999972,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.062,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": false,
+     "delta": 0.0477,
+     "deltaPct": 333.56643356643355,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [],
+   "cascadeNote": null
+  },
+  {
+   "part": "R3",
+   "kind": "x",
+   "mode": "short",
+   "pins": [],
+   "share": 0.05,
+   "rateFit": 2,
+   "source": "kind",
+   "severity": 2,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 0.0,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": false,
+     "delta": -5.0,
+     "deltaPct": -100.0,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.0,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": false,
+     "delta": -0.0143,
+     "deltaPct": -100.0,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [],
+   "cascadeNote": null
+  },
+  {
+   "part": "U1",
+   "kind": "x",
+   "mode": "stuck_hi",
+   "pins": [],
+   "share": 0.25,
+   "rateFit": 20,
+   "source": "kind",
+   "severity": 2,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 9.7,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": false,
+     "delta": 4.699999999999999,
+     "deltaPct": 93.99999999999999,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.0356,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": false,
+     "delta": 0.0213,
+     "deltaPct": 148.95104895104893,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [],
+   "cascadeNote": null
+  },
+  {
+   "part": "U1",
+   "kind": "x",
+   "mode": "stuck_lo",
+   "pins": [],
+   "share": 0.25,
+   "rateFit": 20,
+   "source": "kind",
+   "severity": 2,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 0.0,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": false,
+     "delta": -5.0,
+     "deltaPct": -100.0,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.0,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": false,
+     "delta": -0.0143,
+     "deltaPct": -100.0,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [],
+   "cascadeNote": null
+  },
+  {
+   "part": "LED1",
+   "kind": "x",
+   "mode": "open",
+   "pins": [],
+   "share": 0.6,
+   "rateFit": 5,
+   "source": "kind",
+   "severity": 2,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 5.0,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": true,
+     "delta": 0.0,
+     "deltaPct": 0.0,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.0,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": false,
+     "delta": -0.0143,
+     "deltaPct": -100.0,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [],
+   "cascadeNote": null
+  },
+  {
+   "part": "SW1",
+   "kind": "x",
+   "mode": "open",
+   "pins": [],
+   "share": 0.6,
+   "rateFit": 8,
+   "source": "kind",
+   "severity": 2,
+   "detected": null,
+   "measurements": [
+    {
+     "name": "V(V LDO)",
+     "kind": "value",
+     "nominal": 5.0,
+     "value": 0.0,
+     "unit": "V",
+     "min": 4.75,
+     "max": 5.25,
+     "pass": false,
+     "delta": -5.0,
+     "deltaPct": -100.0,
+     "detector": false
+    },
+    {
+     "name": "I(LED1)",
+     "kind": "value",
+     "nominal": 0.0143,
+     "value": 0.0,
+     "unit": "A",
+     "min": 0.01,
+     "max": 0.02,
+     "pass": false,
+     "delta": -0.0143,
+     "deltaPct": -100.0,
+     "detector": false
+    }
+   ],
+   "warnings": [],
+   "diagnostic": null,
+   "cascade": [],
+   "cascadeNote": null
+  }
+ ],
+ "probability": {
+  "missionHours": 87600,
+  "referenceC": 40,
+  "part": [],
+  "lambdaFit": 25.33,
+  "pFail": 0.002216448043452557,
+  "importance": [],
+  "system": {
+   "parts": 8,
+   "lambdaFit": 25.33,
+   "pFail": 0.002216448043452557
+  },
+  "noRate": [],
+  "temperature": 55,
+  "rateSpread": 1.2,
+  "lambdaFitLow": 21.108333333333334,
+  "lambdaFitHigh": 30.395999999999997
+ }
+}

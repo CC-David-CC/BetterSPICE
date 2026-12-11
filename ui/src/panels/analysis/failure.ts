@@ -1,0 +1,114 @@
+// Failure estimate (FMEA): the engine's report JSON (bs_engine::fmea::report_json, the `bspice app fmea --json` and MCP
+// fmea answer) read into what the Failure estimate views show: the FMEA table rows, the filters, the cascade chain of a
+// row, and the mission estimate with its interval. Pure functions, no DOM.
+
+export interface FmeaMeasureJson {
+  name: string; kind: string; unit: string;
+  nominal: number | null; value: number | null;
+  min: number | null; max: number | null;
+  pass: boolean | null;
+}
+export interface FmeaCascadeJson { step: number; part: string; kind: string; rating: string; value: number; ratingValue: number; pct: number; mode: string }
+export interface FmeaRowJson {
+  part: string; kind: string; mode: string; pins: string[];
+  share: number; rateFit: number; source: string;
+  severity: number | null;
+  measurements: FmeaMeasureJson[];
+  warnings: string[]; diagnostic: string | null;
+  cascade: FmeaCascadeJson[]; cascadeNote?: string | null;
+}
+export interface FmeaProbabilityJson {
+  missionHours: number; lambdaFit: number; pFail: number;
+  temperature?: number; rateSpread?: number; lambdaFitLow?: number; lambdaFitHigh?: number;
+  importance: { part: string; rank: number; birnbaum: number; rateShare: number }[];
+  noRate: string[];
+}
+export interface FmeaReportJson {
+  faultsPlanned: number; faultsRun: number; cascadeRuns: number; maxDepth: number;
+  partsTotal: number; partsWithData: number;
+  noFailureData: string[]; noRating: string[];
+  summary: { severity: Record<string, number>; unsupported: number; failedRuns: number };
+  nominal: { name: string; value: number | null; unit: string }[];
+  rows: FmeaRowJson[];
+  probability?: FmeaProbabilityJson;
+}
+
+/** Severity names, as the approved FMEA table shows them (3 is the destructive cascade, 4 a run that could not be judged). */
+export const SEV_NAME = ['No effect', 'Degraded', 'Fails spec', 'Destructive', 'Not judged'];
+export function sevName(s: number | null): string {
+  return s == null ? 'Does not apply' : SEV_NAME[s] ?? 'Not judged';
+}
+
+/** The row's rate in FIT: the part's rate times the mode's share. */
+export const rowFit = (r: FmeaRowJson): number => r.rateFit * r.share;
+
+/** The mode as the table reads it: "open", "short", "drift low ×0.5", a pin mode with its pins. */
+export function modeText(r: FmeaRowJson): string {
+  const m = r.mode.replace(/_/g, ' ');
+  return r.pins.length ? `${m} ${r.pins.join('-')}` : m;
+}
+
+export type FailSort = 'part' | 'rate' | 'severity';
+export interface FailFilter { part: string; severity: string; sort: FailSort }
+export const NO_FILTER: FailFilter = { part: '', severity: '', sort: 'part' };
+
+/** The rows a filter keeps, in the chosen order (part order is the report's own order). */
+export function filterRows(rows: FmeaRowJson[], f: FailFilter): FmeaRowJson[] {
+  const keep = rows.filter(r => (!f.part || r.part === f.part) && (!f.severity || String(r.severity ?? '') === f.severity));
+  if (f.sort === 'rate') return [...keep].sort((a, b) => rowFit(b) - rowFit(a));
+  if (f.sort === 'severity') return [...keep].sort((a, b) => (b.severity ?? -1) - (a.severity ?? -1));
+  return keep;
+}
+
+/** The count line over the table: modes, how many fail the spec (severity 2 and up), how many cascade. */
+export function countLine(rows: FmeaRowJson[]): string {
+  const fail = rows.filter(r => r.severity != null && r.severity >= 2 && r.severity <= 3).length;
+  const cas = rows.filter(r => r.cascade.length).length;
+  return `${rows.length} modes · ${fail} fail the spec · ${cas} ${cas === 1 ? 'cascade' : 'cascades'}`;
+}
+
+/** The parts in report order, once each (the Part filter). */
+export const partsOf = (rows: FmeaRowJson[]): string[] => [...new Set(rows.map(r => r.part))];
+
+/** Percent text with enough digits for a small chance: 12.3, 0.45, 0.012. */
+export function pctText(p: number): string {
+  const x = p * 100;
+  return x >= 1 ? x.toFixed(1) : x >= 0.1 ? x.toFixed(2) : x.toFixed(3);
+}
+/** "1 in 2 300" for a chance. */
+export function oneIn(p: number): string {
+  return p > 0 ? Math.round(1 / p).toLocaleString('en-US').replace(/,/g, ' ') : '–';
+}
+const pOf = (lam: number, hours: number) => 1 - Math.exp(-lam * 1e-9 * hours);
+
+/** The mission estimate: chance, interval from the rate spread, the drivers (counted rows by rate). Null without a
+ *  mission time in the report. */
+export function estimate(rep: FmeaReportJson) {
+  const p = rep.probability;
+  if (!p) return null;
+  const counted = rep.rows.filter(r => r.severity === 2 || r.severity === 3);
+  const lam = counted.reduce((a, r) => a + rowFit(r), 0) || 1;
+  const top = [...counted].sort((a, b) => rowFit(b) - rowFit(a)).map(r => ({ row: r, fit: rowFit(r), share: rowFit(r) / lam }));
+  const lo = p.lambdaFitLow != null ? pOf(p.lambdaFitLow, p.missionHours) : null;
+  const hi = p.lambdaFitHigh != null ? pOf(p.lambdaFitHigh, p.missionHours) : null;
+  return { p: p.pFail, lo, hi, hours: p.missionHours, years: p.missionHours / 8760, lambda: p.lambdaFit, top, temperature: p.temperature, spread: p.rateSpread };
+}
+
+/** One measurement cell: the faulted value with its unit and pass/fail (null: no limits, not judged). */
+export function measureCell(m: FmeaMeasureJson | undefined, eng: (v: number, u: string) => string): { text: string; pass: boolean | null } {
+  if (!m || m.value == null) return { text: '–', pass: m?.pass ?? null };
+  return { text: eng(m.value, m.unit), pass: m.pass };
+}
+
+/** The cascade chain of a row as steps: the first fault, then each destroyed part with the stress against its rating. */
+export function chainOf(r: FmeaRowJson, eng: (v: number, u: string) => string) {
+  const unit = (rating: string) => (/^(p|prated|pmax)/i.test(rating) ? 'W' : /^i/i.test(rating) ? 'A' : 'V');
+  const first = { part: r.part, what: r.mode === 'short' ? 'Shorted (0 Ω)' : r.mode === 'open' ? 'Open' : modeText(r), stress: '', failed: true };
+  const steps = r.cascade.map(s => ({
+    part: s.part,
+    what: `Over ${unit(s.rating) === 'W' ? 'power' : unit(s.rating) === 'A' ? 'current' : 'voltage'}, ${s.mode === 'open' ? 'opens' : 'shorts'}`,
+    stress: `${eng(s.value, unit(s.rating))} of ${eng(s.ratingValue, unit(s.rating))} · ${(s.pct / 100).toFixed(s.pct >= 1000 ? 0 : 1)} ×`,
+    failed: true,
+  }));
+  return [first, ...steps];
+}
