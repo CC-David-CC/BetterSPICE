@@ -26,6 +26,13 @@ The voice lint applies the project's writing rules to text. `lint.mjs` holds the
 | `TX10` | 13 | "Analysis pane", "Analysis panel", "Analysis window" or "Analysis plot" instead of "Analysis view", and "node" or "nodes" in the UI text where the owner chose "net" (the technical names "switch node", "switching node", "stiff node", "stiff switching node", "thermal node" and "node voltage" stay, and Rust engine messages are left to rule 12). |
 | `TX11` | 14 | "got", "was not" or "were not" in an error, toast or diagnostic message or fix. |
 | `TX12` | 15 | A `{x}` placeholder without the unit the message states elsewhere ("{x} V", "1e-12 S", "37 µs"). A quoted placeholder ("{x}") is a name and stays. The page calls this rule low value: it flags figure placeholders the inventory cannot tell from names, so the string review judges its hits. |
+| `TX13` | 16 | Text in brackets. A key (F5), a chord (Ctrl+Shift+P), a figure with its unit (1e-12 S), a reading (I = {x}), a formula term (1 − D), a menu path (View > Grid), notation glued to a name (V(OUT)) and one token (reltol) stay. A text under 4 words (a name such as "Efficiency (class D)") is left alone. |
+| `TX14` | 17 | "e.g.", "i.e.", "for example" or "for instance". |
+| `TX15` | 18 | A semicolon. An HTML entity is not one. |
+| `TX16` | 19 | Hint, body, prose, error, banner, empty-state and diagnostic text of more than 2 sentences or 140 characters. Markup and a short "Empty: x." / "Default: x." / "0: none." note do not count. A third sentence is fine while the whole stays within 120 characters. A tour step (ui/src/tutorial) has 3 sentences and 220 characters. Tooltips and toasts keep TX6. |
+| `TX17` | 20 | Over-explaining: so that, which means, this means, in other words, "that is,", as before, on top of, by itself, otherwise, or else, if you want to, in order to, the reason, this is because, in that case, you can, which is. |
+
+TX13 to TX17 read the tooltip, hint, body, prose, toast, error, banner, empty-state and diagnostic message and fix surfaces, never labels, buttons, headings or code (a shader or script line the inventory lists as prose is skipped). The example circuits may stay long and explanatory (owner, 11 Dec): their descriptions (examples/) and the Examples dialog (ui/src/panels/examples/) are exempt from TX13 to TX17. On the 597 rewrites the owner approved, TX13 to TX17 hit 61.0 % of the old texts and 3.0 % of the new ones.
 
 `node tools/voice/check.mjs text` runs them and prints one line per new hit. Rules 5, 9, 10, 11 and 12 of the page are judgement (the string review) or the extractor's job. Rules 1 and 2 are the LT rules.
 
@@ -33,9 +40,14 @@ The voice lint applies the project's writing rules to text. `lint.mjs` holds the
 
 The rewrites come after this gate, so the gate must not fail today's main. `check.mjs text` runs in report mode: the hits recorded in `text-baseline.json` do not fail and a new hit does (exit code 1, one `NEW` line each). The baseline key is the rule, the file, the surface and the whole text, so a rewritten text is a new key and a new bad string at the same place still fails.
 
-After the rewrites land, run `node tools/voice/check.mjs text --update-baseline`. The entries that no longer occur drop out, so the file shrinks to the rewrites that are still open and finally to zero. Then `--strict` can fail on every hit. `--all` lists every hit of a run (for the string review or the rewrites), `--inventory DIR` reuses the inventory of an earlier run and `--src` / `--crates` read another tree (the self test does).
+After the rewrites land, run `node tools/voice/check.mjs text --update-baseline`. The entries that no longer occur drop out, so the file shrinks to the rewrites that are still open and finally to zero. Then `--strict` can fail on every hit. `--all` lists every hit of a run (for the string review or the rewrites), `--staged` fails only on the new hits in the files staged for a commit, `--inventory DIR` reuses the inventory of an earlier run and `--src` / `--crates` read another tree (the self test does).
 
 The quick tier entry `text-gate` (`tools/test/tiers.d/t6.json`) runs `node tools/voice/check.mjs text`. `text-gate-selftest` runs the self test. The inventory run takes a few seconds warm and about 25 s cold.
+
+## When it runs
+
+- At commit: the local git hook `.git/hooks/pre-commit` (not in git) runs `node tools/voice/check.mjs text --staged` when the commit holds a file under ui/src (.ts, .tsx, .mjs) or crates/*/src (.rs). A new hit in a staged file stops the commit. Hits in files the commit does not hold never stop it, and the hook's own failures (no node, a crash, missing ui/node_modules, over 120 s) let the commit through with a warning. About 3 s.
+- At edit time: `.claude/hooks/text-guard.mjs`, a PostToolUse hook on Edit, Write and MultiEdit (registered in the git-ignored `.claude/settings.local.json`). It pulls the new strings of 4 words or more from the edit (for Write, the ones not in the committed file), runs TX2, TX3, TX6 and TX13 to TX17 through `lintTx` without the inventory, and names each string and rule in the tool result. It never blocks. About 0.2 s.
 
 ## The website area
 
