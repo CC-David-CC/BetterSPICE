@@ -3,6 +3,8 @@
 // finer, Ctrl a decade; PageUp / PageDown the next preset or a decade), as does Alt + wheel over the field. A step is
 // one in the second significant digit of the decade the value moves into (4.7k -> 4.8k, 1.0 -> 0.99; Shift: the
 // third), or the field's own linear `step`.
+import { wheelDir, wheelMode, wheelValue, type WheelMode } from './wheelStep';
+import { showWheelTip } from './wheelNumbers';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { bareUnit, eng, engNum, parseEng, TS } from './format';
 import { parseValue } from '@/editor/inline';
@@ -124,13 +126,13 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
     // commit only a real change: focusing a field and leaving it must not add an undo step
     if (parseEng(out) !== parseEng(value)) onChange(out);
   };
-  /** Up / Down / PageUp / PageDown / Alt+wheel: the new value is applied at once and stays selected for the next step */
-  const stepBy = (dir: 1 | -1, mods: { fine?: boolean; decade?: boolean; preset?: boolean; keys?: { shift: boolean; ctrl: boolean } }) => {
+  /** Up / Down / PageUp / PageDown / the wheel (Shift fine, Alt x10): the new value is applied at once and stays selected for the next step */
+  const stepBy = (dir: 1 | -1, mods: { wheel?: WheelMode; fine?: boolean; decade?: boolean; preset?: boolean; keys?: { shift: boolean; ctrl: boolean } }) => {
     const { value, unit, validate, onChange } = props.current;
     const cur = parseValue(editRef.current ?? value, unit);
     const base = isFinite(cur) ? cur : parseEng(value);
     if (!isFinite(base)) return;
-    const nv = mods.keys && nudge ? nudge(base, dir, mods.keys) : mods.preset && presets?.length ? nextPreset(base, dir, presets) ?? base : stepValue(base, dir, { step, fine: mods.fine, decade: mods.decade || (mods.preset && !presets?.length) });
+    const nv = mods.wheel ? wheelValue(base, dir, mods.wheel, step) : mods.keys && nudge ? nudge(base, dir, mods.keys) : mods.preset && presets?.length ? nextPreset(base, dir, presets) ?? base : stepValue(base, dir, { step, fine: mods.fine, decade: mods.decade || (mods.preset && !presets?.length) });
     if (nv === base || validate?.(nv)) return;
     const t = editText(String(nv), unit);
     if (editRef.current !== null) { setEdit(t); startText.current = t; selectAll.current = true; }
@@ -143,7 +145,7 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
       onFocus={e => { cancelled.current = false; selectAll.current = true; focusClick.current = true; const t = editText(value, unit); startText.current = t; setEdit(t); props.current.onEditing?.(true); (e.currentTarget as HTMLInputElement).select(); }}
       onMouseUp={e => { if (focusClick.current) { focusClick.current = false; e.preventDefault(); } }}
       onInput={e => { focusClick.current = false; setEdit((e.currentTarget as HTMLInputElement).value); }}
-      onWheel={e => { if (!e.altKey || !isFinite(parseEng(props.current.value))) return; e.preventDefault(); stepBy(e.deltaY < 0 ? 1 : -1, { fine: e.shiftKey, decade: e.ctrlKey, keys: { shift: e.shiftKey, ctrl: e.ctrlKey } }); }}
+      onWheel={e => { const dir = wheelDir(e); if (!dir || e.ctrlKey || e.metaKey || !isFinite(parseEng(props.current.value))) return; e.preventDefault(); stepBy(dir, { wheel: wheelMode(e) }); showWheelTip(e.currentTarget); }}
       onBlur={() => {
         const text = editRef.current;
         setEdit(null);
