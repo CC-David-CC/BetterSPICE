@@ -130,7 +130,7 @@ export function MathPanel({ store, sigs, results, fft }: { store: MathStore; sig
         <button class="btn2 sm" aria-haspopup="menu" title="Start a row from a template" onClick={e => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); setTpl(tpl ? null : { x: b.left, y: b.bottom + 4, doc: (e.currentTarget as Node).ownerDocument ?? document }); }}>Templates<span class="mathp-caret">▾</span></button>
         <span class="mathp-help">Signals like V(OUT) and I(RF), other math traces as M1. Functions are suggested as you type.</span>
         <span class="grow" />
-        <button class="tb" title="Close the Math panel (the math traces stay on the plot)" aria-label="Close the Math panel" onClick={() => { store.open.value = false; }}><Icon name="close" size={14} /></button>
+        <button class="tb" title="Close the Math panel. Math traces stay on the plot." aria-label="Close the Math panel" onClick={() => { store.open.value = false; }}><Icon name="close" size={14} /></button>
       </div>
       {rows.length === 0 && <div class="mathp-empty">No math traces yet. Press Add, or pick a template.</div>}
       {rows.map((row, k) => {
@@ -181,7 +181,7 @@ export function MathFftPane({ store, results, pane }: { store: MathStore; result
           <select class="input mfft-sel" aria-label="FFT unit" title="Unit" value={fftOpts.value.unit} onChange={e => { fftOpts.value = { ...fftOpts.value, unit: (e.currentTarget as HTMLSelectElement).value as 'dBV' | 'Vrms' }; }}>
             <option value="dBV">dBV</option><option value="Vrms">V rms</option></select>
           <DigitsControl />
-          <button class="sp-btn" title={`Hide pane ${pane} (switch M${r.row.n} off in the Math panel)`} aria-label={`Hide pane ${pane}`} onClick={() => setMathRow(store, r.row.id, { on: false })}><Icon name="close" size={14} /></button>
+          <button class="sp-btn" title={`Hide pane ${pane}: switches M${r.row.n} off in the Math panel`} aria-label={`Hide pane ${pane}`} onClick={() => setMathRow(store, r.row.id, { on: false })}><Icon name="close" size={14} /></button>
         </>} />
     </div>
   );

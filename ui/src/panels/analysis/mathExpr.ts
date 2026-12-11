@@ -359,7 +359,7 @@ export function evaluate(src: string, env: Env): Result {
           }
           case 'fft': {
             want(1); if (nd.args.length > 1) throw new MathError('FFT( ) takes one signal: FFT(V(OUT))', nd.at);
-            if (!top) throw new MathError('FFT can only be the last step. Put it around the whole expression: FFT(V(OUT)*2)', nd.at);
+            if (!top) throw new MathError('FFT must wrap the whole expression: FFT(V(OUT)*2)', nd.at);
             const a = arg(0), v = needArr(a, 'FFT( )', nd.at);
             if (n < 16) throw new MathError('The run is too short for an FFT', nd.at);
             const g = uniformGrid(t, v, 4096, 1 << 16), fo = env.fft ?? { window: 'hann', unit: 'dBV' }, sp = spectrumOf(g.u, g.dt, fo.window);
