@@ -40,7 +40,7 @@ export function TemplatesMenu({ at, doc, store, fft, onClose }: { at: { x: numbe
       })}
       <hr />
       <button role="menuitem" title="A row to type your own expression in" onClick={() => { addMathRow(store, ''); onClose(); }}><span />Type an expression…<span /></button>
-      <button role="menuitem" onClick={() => { store.open.value = !store.open.value; onClose(); }}><span />{store.open.value ? 'Hide the Math panel' : 'Show the Math panel'}<span /></button>
+      <button role="menuitem" onClick={() => { store.open.value = !store.open.value; onClose(); }}><span />{store.open.value ? 'Hide Math panel' : 'Show Math panel'}<span /></button>
     </div>,
     doc.body,
   );
@@ -92,7 +92,7 @@ function MathField({ row, store, sigs, focus }: { row: MathRow; store: MathStore
   };
   return (
     <div class="mathp-f">
-      <input ref={inp} class="input mathp-in" spellcheck={false} autocomplete="off" aria-label={`Expression of M${row.n}`} placeholder="for example d/dt(V(OUT))" value={row.expr}
+      <input ref={inp} class="input mathp-in" spellcheck={false} autocomplete="off" aria-label={`Expression of M${row.n}`} placeholder="d/dt(V(OUT))" value={row.expr}
         data-row={row.id}
         onInput={e => { const el = e.currentTarget as HTMLInputElement; update(el.value, el.selectionStart ?? el.value.length); }}
         onBlur={() => setTimeout(() => { if (!document.hasFocus()) return; /* the window lost focus, not the field */ setSug(null); if (mathTyping.peek() === row.id) mathTyping.value = null; }, 120)}

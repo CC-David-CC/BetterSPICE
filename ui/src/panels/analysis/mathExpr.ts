@@ -64,7 +64,7 @@ export const FUNCTIONS: FnInfo[] = [
   { name: 'abs', sig: 'abs(x)', unit: 'x', tip: 'Absolute value' },
   { name: 'sqrt', sig: 'sqrt(x)', unit: '√x', tip: 'Square root' },
   { name: 'square', sig: 'square(x)', unit: 'x²', tip: 'x times x' },
-  { name: 'rms', sig: 'rms(x, window)', unit: 'x', tip: 'RMS from the start of the run, or over a sliding window with a window given, e.g. rms(V(OUT), 1m)' },
+  { name: 'rms', sig: 'rms(x, window)', unit: 'x', tip: 'RMS from the start, or over a sliding window: rms(V(OUT), 1m)' },
   { name: 'avg', sig: 'avg(x)', unit: 'x', tip: 'Average from the start of the run' },
   { name: 'db', sig: 'dB(x)', unit: 'dB', tip: '20 log10 of the magnitude, in dB' },
   { name: 'lp', sig: 'lp(x, fc)', unit: 'x', tip: 'First-order low-pass at fc hertz' },
@@ -175,7 +175,7 @@ function parse(toks: Tok[]): Node {
           text += a.s;
         }
         next(); args.push(text);
-        if (!args[0]) throw new MathError(`${t.s.toUpperCase()}( ) needs a name, for example ${t.s.toUpperCase()}(OUT)`, t.at);
+        if (!args[0]) throw new MathError(`${t.s.toUpperCase()}( ) needs a name: ${t.s.toUpperCase()}(OUT)`, t.at);
         return { t: 'sig', fn: low.toUpperCase(), args, text: `${low.toUpperCase()}(${args.join(',').toUpperCase()})`, at: t.at };
       }
       const args: Node[] = [];
@@ -224,7 +224,7 @@ export interface Result {
 
 /** Work out one expression. Throws MathError with a message in plain words. */
 export function evaluate(src: string, env: Env): Result {
-  if (!src.trim()) throw new MathError('Type an expression, for example d/dt(V(OUT))');
+  if (!src.trim()) throw new MathError('Type an expression: d/dt(V(OUT))');
   const ast = parse(lex(src));
   const n = env.t.length;
   const t = Float64Array.from(env.t as ArrayLike<number>);
@@ -235,7 +235,7 @@ export function evaluate(src: string, env: Env): Result {
   const constNum = (x: Node, what: string): number => {
     if (x.t === 'num') return x.v;
     if (x.t === 'neg' && x.a.t === 'num') return -x.a.v;
-    throw new MathError(`${what} must be a number, for example 1m or 5k`, x.at);
+    throw new MathError(`${what} must be a number: 1m or 5k`, x.at);
   };
   const dimless = (x: Val) => !Object.keys(clean(x.u)).length;
 
@@ -253,7 +253,7 @@ export function evaluate(src: string, env: Env): Result {
             if (key === 'TIME') return { name: 'time', unit: 's', values: t };
             if (key === 'PI') return { name: 'pi', unit: '', values: [Math.PI] };
             const sug = nearest(key, [...names, ...bare.filter(b => !/^[VI]\(/.test(b))]);
-            throw new MathError(`Unknown signal ${txt}.${sug ? ` Did you mean ${sug}?` : ` Use V(name) or I(part), for example ${names[0] ?? 'V(OUT)'}.`}`, nd.at);
+            throw new MathError(`Unknown signal ${txt}.${sug ? ` Did you mean ${sug}?` : ` Use V(name) or I(part): ${names[0] ?? 'V(OUT)'}.`}`, nd.at);
           }
           const sug = nearest(key, names);
           throw new MathError(`Unknown signal ${key}.${sug ? ` Did you mean ${sug}?` : ` This run has ${names.slice(0, 4).join(', ')}${names.length > 4 ? ' ...' : ''}.`}`, nd.at);
@@ -279,7 +279,7 @@ export function evaluate(src: string, env: Env): Result {
         if (nd.op === '*') return sc ? { u: mul(a.u, b.u), v: (a.v as number) * (b.v as number) } : { u: mul(a.u, b.u), v: lev(n, a, b, (x, y) => x * y) };
         if (nd.op === '/') return sc ? { u: mul(a.u, b.u, -1), v: (a.v as number) / (b.v as number) } : { u: mul(a.u, b.u, -1), v: lev(n, a, b, (x, y) => (y === 0 ? NaN : x / y)) };
         // ^ : a constant power
-        if (isArr(b.v)) throw new MathError('The power must be a number, for example ^2', nd.at);
+        if (isArr(b.v)) throw new MathError('The power must be a number: ^2', nd.at);
         return { u: pow(a.u, b.v as number), v: lev1(a, x => Math.pow(x, b.v as number)) };
       }
       case 'call': {
@@ -326,7 +326,7 @@ export function evaluate(src: string, env: Env): Result {
             want(1, 'a signal, and a window for a sliding RMS, e.g. rms(V(OUT), 1m)');
             if (nd.args.length < 2) { const a = arg(0); return { u: a.u, v: engineOp('rms', t, needArr(a, 'rms( )', nd.at)) }; }
             const a = arg(0), v = needArr(a, 'rms( )', nd.at), win = constNum(nd.args[1], 'The window');
-            if (!(win > 0)) throw new MathError('The window must be longer than 0 s, for example 1m', nd.at);
+            if (!(win > 0)) throw new MathError('The window must be longer than 0 s.', nd.at);
             const o = new Float64Array(n), q = new Float64Array(n);
             let s = 0, j = 0;
             for (let i = 0; i < n; i++) {
@@ -350,7 +350,7 @@ export function evaluate(src: string, env: Env): Result {
           }
           case 'xy': {
             want(2, 'two signals: xy(V(IN), V(OUT))');
-            if (!top) throw new MathError('xy can only be the whole expression, for example xy(V(IN), V(OUT))', nd.at);
+            if (!top) throw new MathError('xy must be the whole expression: xy(V(IN), V(OUT))', nd.at);
             const a = arg(0), b = arg(1), va = needArr(a, 'xy( )', nd.at), vb = needArr(b, 'xy( )', nd.at);
             const xs = (s: Node) => (s.t === 'sig' ? s.text : 'x'), ua = unitText(a.u), ub = unitText(b.u);
             const out = JSON.parse(waveMathJson(t, [{ name: 'V(MATHA)', unit: ua, values: va }, { name: 'V(MATHB)', unit: ub, values: vb }], 'xy(V(MATHA),V(MATHB))')) as { x: (number | null)[]; y: (number | null)[] };
