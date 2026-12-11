@@ -106,14 +106,14 @@ test('slope compensation: L min = Vout / (2 Se) for a buck (Se ≥ Sf / 2, TI SN
   near(r.lSlope, 3.3 / (2 * 0.5e6), 1e-12);
   // a slope short of Sf / 2 above 50 % duty warns; enough slope does not
   const d = design('buck', { p: { vinMin: 6, se: 0.05e6 } });
-  assert.ok(M.warnings(d, M.solve(d)).some(w => /slope compensation/.test(w)));
+  assert.ok(M.warnings(d, M.solve(d)).some(w => /Slope compensation/.test(w)));
   const d2 = design('buck', { p: { vinMin: 6, se: 5e6 } });
-  assert.ok(!M.warnings(d2, M.solve(d2)).some(w => /slope compensation/.test(w)));
+  assert.ok(!M.warnings(d2, M.solve(d2)).some(w => /Slope compensation/.test(w)));
 });
 test('minimum on-time (TI LM5164: Vin,max = Vout / (ton,min fs)): the warning and the frequency it names', () => {
   const d = design('buck', { p: { vinMax: 16, vout: 1, fs: 2e6, tonMin: 80e-9 } }), r = M.solve(d);
   assert.ok(r.tonMin < 80e-9);
-  const w = M.warnings(d, r).find(x => /On-time at Vin max/.test(x));
+  const w = M.warnings(d, r).find(x => /On-time .* at Vin max/.test(x));
   assert.ok(w);
   // the frequency named: D(Vin max) / ton,min with 10 % margin, which is Vout / (Vin,max ton,min) for the ideal duty
   const f = r.C[2].D / 80e-9 * 0.9;
@@ -150,10 +150,10 @@ const sState = (over = {}, ch = {}, solve) => { const v = {}; for (const f of de
 test('Simple: a synchronous stage below the boundary stays in CCM with I(L) < 0, a diode stage goes DCM', () => {
   const sync = def.solve(sState({ l: 1e-7, iout: 0.1 }, {}, undefined));
   assert.equal(out(sync, 'Mode at this load').text, 'CCM, I(L) < 0');
-  assert.ok(sync.warnings.some(w => /goes negative/.test(w)) && !sync.warnings.some(w => /discontinuous mode/.test(w)));
+  assert.ok(sync.warnings.some(w => /goes negative/.test(w)) && !sync.warnings.some(w => /runs discontinuous/.test(w)));
   const dio = def.solve(sState({ l: 1e-7, iout: 0.1 }, { rect: 'diode' }, undefined));
   assert.equal(out(dio, 'Mode at this load').text, 'DCM');
-  assert.ok(dio.warnings.some(w => /discontinuous mode/.test(w)));
+  assert.ok(dio.warnings.some(w => /runs discontinuous/.test(w)));
   // the E6 value
   assert.equal(out(def.solve(sState({}, {}, 'l')), 'Inductance, E6').value, 10e-6);
 });
@@ -329,7 +329,7 @@ test('Regulator: placed with its vendor model, drawn with 0 faults; parts that c
     const pl = RP.regPlacement(d, r, q, q.vref ?? 0.8);
     if (EXE) runPlacement('reg-' + q.mpn.replace(/[^\w.-]/g, '_'), pl, false);
     placed++;
-    assert.ok(/no tested bench|PSpice|does not run/.test(pl.open.note), pl.open.note);
+    assert.ok(/[Nn]o tested bench|PSpice|does not run/.test(pl.open.note), pl.open.note);
   }
   assert.ok(placed > 10, `${placed} placed`);
   // the divider: Vout = Vref (1 + R1 / R2)

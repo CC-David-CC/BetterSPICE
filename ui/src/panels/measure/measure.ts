@@ -54,22 +54,22 @@ export const KINDS: KindInfo[] = [
   { kind: 'rms', label: 'RMS', data: 'time', fields: ['signal', 'from', 'to'], help: 'Time-weighted root mean square in the window.' },
   { kind: 'pp', label: 'Peak to peak', data: 'time', fields: ['signal', 'from', 'to'], help: 'Highest minus lowest value in the window.' },
   { kind: 'final', label: 'Final value', data: 'time', fields: ['signal', 'from', 'to'], help: 'The last value in the window.' },
-  { kind: 'at', label: 'Value at', data: 'time', fields: ['signal', 'at'], help: 'The value at one time (or swept value), interpolated.' },
+  { kind: 'at', label: 'Value at', data: 'time', fields: ['signal', 'at'], help: 'The value at one time or swept value.' },
   { kind: 'freq', label: 'Frequency', data: 'time', fields: ['signal', 'from', 'to'], help: 'Repetition rate from the rising edges through the middle level.' },
   { kind: 'duty', label: 'Duty cycle', data: 'time', fields: ['signal', 'from', 'to'], help: 'Percent of each period spent above the middle level.' },
-  { kind: 'rise', label: 'Rise time', data: 'time', fields: ['signal', 'from', 'to', 'low', 'high'], help: 'Time between the lower and upper threshold (default 10 % and 90 %) on the first rising edge.' },
+  { kind: 'rise', label: 'Rise time', data: 'time', fields: ['signal', 'from', 'to', 'low', 'high'], help: 'Time from the lower to the upper threshold on the first rising edge. Default: 10 % to 90 %.' },
   { kind: 'fall', label: 'Fall time', data: 'time', fields: ['signal', 'from', 'to', 'low', 'high'], help: 'Time between the upper and lower threshold on the first falling edge.' },
   { kind: 'overshoot', label: 'Overshoot', data: 'time', fields: ['signal', 'from', 'to'], help: 'Percent the output goes past its final value after a step. The window should hold one step.' },
-  { kind: 'settling', label: 'Settling time', data: 'time', fields: ['signal', 'from', 'to', 'band'], help: 'Time from the window start until the output stays within the band (default 2 % of the step) of its final value.' },
+  { kind: 'settling', label: 'Settling time', data: 'time', fields: ['signal', 'from', 'to', 'band'], help: 'Time until the output stays within the band of its final value. Default band: 2 % of the step.' },
   { kind: 'ripple', label: 'Ripple', data: 'time', fields: ['signal', 'from', 'to'], help: 'Peak to peak after a start time. Set From to skip the start-up.' },
   { kind: 'delay', label: 'Delay between signals', data: 'time', fields: ['signal', 'signal2', 'from', 'to', 'level', 'edge'], help: 'Time from the first signal crossing its middle level to the second signal crossing it.' },
-  { kind: 'efficiency', label: 'Efficiency', data: 'time', fields: ['signal', 'signal2', 'from', 'to'], help: 'Average output power over average input power, in percent. Signal is the output power expression, Signal 2 the input power expression, for example V(OUT)*I(RL).' },
+  { kind: 'efficiency', label: 'Efficiency', data: 'time', fields: ['signal', 'signal2', 'from', 'to'], help: 'Average output power over average input power, in percent. Signal: output power, such as V(OUT)*I(RL). Signal 2: input power.' },
   { kind: 'gain', label: 'Gain at frequency', data: 'ac', fields: ['signal', 'at'], help: 'Gain in dB at one frequency.' },
   { kind: 'phase', label: 'Phase at frequency', data: 'ac', fields: ['signal', 'at'], help: 'Phase in degrees at one frequency.' },
-  { kind: 'bw3db', label: '-3 dB frequency', data: 'ac', fields: ['signal', 'level'], help: 'First frequency where the gain is 3 dB below its first value (or below the reference gain in Level).' },
+  { kind: 'bw3db', label: '-3 dB frequency', data: 'ac', fields: ['signal', 'level'], help: 'First frequency where the gain is 3 dB below its first value or the Level reference.' },
   { kind: 'ugf', label: 'Unity-gain frequency', data: 'ac', fields: ['signal'], help: 'First frequency where the gain falls through 0 dB.' },
   { kind: 'phase_margin', label: 'Phase margin', data: 'ac', fields: ['signal'], help: 'For a loop gain: 180 degrees plus the phase at the unity-gain frequency.' },
-  { kind: 'gain_margin', label: 'Gain margin', data: 'ac', fields: ['signal'], help: 'For a loop gain: minus the gain, in dB, where the phase reaches -180 degrees (where it reaches -180 degrees several times, the point nearest 0 dB, as MATLAB and python-control margin()).' },
+  { kind: 'gain_margin', label: 'Gain margin', data: 'ac', fields: ['signal'], help: 'For a loop gain: minus the gain, in dB, where the phase reaches -180 degrees.' },
 ];
 const KIND_DATA = new Map(KINDS.map(k => [k.kind, k.data]));
 
@@ -329,7 +329,7 @@ function timeValue(m: MeasureDef, t: ArrayLike<number>, sigs: Sig[]): number {
     case 'overshoot': case 'settling': {
       if (y.length < 2) throw new Fail('The window holds fewer than two points.');
       const [ini, fin, clean] = stepLevels(y);
-      if (!clean) throw new Fail('The window holds no single step: start it before the edge and end it after the output has settled.');
+      if (!clean) throw new Fail('No single step in the window. Start it before the edge, end it after the output settles.');
       if (kind === 'overshoot') {
         const step = fin - ini, peak = step > 0 ? mx - fin : fin - mn;
         return 100 * Math.max(peak, 0) / Math.abs(step);

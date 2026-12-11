@@ -56,6 +56,6 @@ export function startUpdateWatch() {
   // a deploy replaced the files this tab still points at: say so instead of failing
   window.addEventListener('vite:preloadError', e => {
     e.preventDefault();
-    if (shown !== 'preload') { shown = 'preload'; notice('A part of BetterSPICE could not be loaded: a new version may have been published. Reload to continue.'); }
+    if (shown !== 'preload') { shown = 'preload'; notice('Part of BetterSPICE could not load, maybe a new version is out. Reload to continue.'); }
   });
 }

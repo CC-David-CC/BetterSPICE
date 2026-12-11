@@ -67,7 +67,7 @@ function mcPlot(r: LedResult, fill: boolean) {
   return <><Legend items={[['#FF6B00', `${s.length} random builds`], ['#3B82F6', 'worst-case corners', true], ['#22C55E', '99.7 % of builds', true]]} />
     <Plot fill={fill} o={{ series: [], bars, xl: 'LED current', yl: 'share (%)', fx: v => eng(v, 'A', (b - a) / b < 0.1 ? 3 : 2), fy: v => String(+v.toPrecision(2)), y0fix: 0, xr: [a, b],
       vl: [{ x: r.mn.I, c: '#3B82F6', t: `min ${eng(r.mn.I, 'A', 3)}` }, { x: r.mx.I, c: '#3B82F6', t: `max ${eng(r.mx.I, 'A', 3)}` }, { x: r.mc.lo, c: '#22C55E', t: eng(r.mc.lo, 'A', 3), dy: 28 }, { x: r.mc.hi, c: '#22C55E', t: eng(r.mc.hi, 'A', 3), dy: 28 }] }} />
-    {!fill && <Note>Supply and ambient uniform over their ranges, Vf normal inside the bin (bin = ±3σ), tolerances ±3σ. The corners combine all limits at once.</Note>}</>;
+    {!fill && <Note>Supply and ambient uniform over their ranges. Vf normal, the bin is ±3σ. Tolerances ±3σ. Corners combine all limits.</Note>}</>;
 }
 function Strings({ r, full }: { r: LedResult; full: boolean }) {
   const L = r.L, s = r.str;
@@ -85,7 +85,7 @@ function Strings({ r, full }: { r: LedResult; full: boolean }) {
         hl: [{ y: L.ifMax, c: '#EF4444', t: 'abs. max' }], pts: marks.map(m => ({ x: m.x, y: m.y, c: m.c })) }} />
       <Table head={['Sharing', 'Per string', 'Shared']} left={[0]} rows={[['Worst bins (all min vs all max)', pct(s.imbEach, 0), pct(s.imbShared, 0)], [`Random bins, 3σ of ${L.n} LEDs`, pct(s.imbStat, 0), pct(s.imbStatSh, 0)], ['Highest string current, hot', eng(Math.max(...s.eachHot), 'A'), eng(Math.max(...s.sharedHot), 'A')]]} />
       {L.driver !== 'res' && <Note>With a {L.driver === 'sink' ? 'current sink' : 'regulator'} per string, the strings share within its tolerance (±{L.driver === 'sink' ? L.vtol + L.stol : L.ccrTol} %). A shared driver leaves the sharing to Vf alone, worse than the shared resistor below.</Note>}
-      <Note>A shared resistor ({eng(s.rsh, 'Ω')}) sets only the total. The lowest-Vf string takes more current, heats, its Vf drops and its current rises further. Use one resistor or sink per string.</Note>
+      <Note>A shared resistor ({eng(s.rsh, 'Ω')}) sets only the total. The lowest-Vf string heats, its Vf drops and its current rises further. Use one resistor or sink per string.</Note>
     </>
   );
 }
@@ -205,7 +205,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
   const verify = (
     <>
       <div class="adv-parts-corner"><Sub>Corner</Sub><Pills small value={String(ci)} options={r.C.map((c: any, i: number) => [String(i), c.name] as [string, string])} onChange={v => set({ corner: +v })} /></div>
-      <VerifyTable rows={ledVerify(r, ci)} full={full} extra={<Note>Placed circuit: LED part with vf {eng(L.vfTyp, 'V')} at if_test {eng(L.ift, 'A')}, vf_tol {eng((L.vfMax - L.vfMin) / 2, 'V')} for the bin, rth_ja {L.rth} K/W and tamb per corner. The LED model takes its temperature law from EG and XTI. With the silicon default of 1.11 eV its Vf rises with temperature, so the calculator writes eg = {ledEg(r).toFixed(2)} eV for the datasheet {eng(L.tc, 'V')}/°C. Engine 0.8.1 sets this band gap by itself, an older engine needs the written eg. Simulation column: the engine's temperature law solved for the placed circuit.</Note>} />
+      <VerifyTable rows={ledVerify(r, ci)} full={full} extra={<Note>Placed circuit: LED part with vf {eng(L.vfTyp, 'V')} at if_test {eng(L.ift, 'A')}, vf_tol {eng((L.vfMax - L.vfMin) / 2, 'V')} for the bin, rth_ja {L.rth} K/W and tamb per corner. The silicon default of 1.11 eV makes Vf rise with temperature, so the calculator writes eg = {ledEg(r).toFixed(2)} eV for the datasheet {eng(L.tc, 'V')}/°C. Engine 0.8.1 sets this band gap by itself. Simulation column: the engine's temperature law solved for the placed circuit.</Note>} />
       {acts}
     </>
   );

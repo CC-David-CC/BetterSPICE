@@ -44,7 +44,7 @@ function SizeTable({ r }: { r: WResult }) {
     rows.push([awgName(n), n3(a * 1e6, 3), n3(RHO / a * 1e3, 4), <span class={s.okA ? 'ok' : 'bad'}>{eng(s.a, 'A')}</span>, degC(s.T2), <span class={s.okD ? 'ok' : 'bad'}>{pct(s.d, 2)}</span>, <Icon st={s.ok ? 'ok' : 'bad'} />]);
   }
   return <><Table head={['AWG', 'mm²', 'Ω/km 20 °C', 'Ampacity', 'Runs at', 'Drop', '']} rows={rows} hl={hl} />
-    <Note>Solid sizes with the selected insulation, wall, ambient and bundle. Ampacity from the heat balance.</Note></>;
+    <Note>Solid sizes for the selected insulation, wall, ambient and bundle.</Note></>;
 }
 
 export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
@@ -124,7 +124,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
     tab === 'heat' ? <><Card title="Conductor temperature vs current">{tempPlot(r, false)}</Card><Card title="Sizes"><SizeTable r={r} /></Card></> :
     tab === 'drop' ? <><Card title="Voltage drop vs length">{dropPlot(r, false)}</Card><Card title="Sizes"><SizeTable r={r} /></Card></> :
     tab === 'ac' ? <><Card title="Skin effect" span={2}>{acPlot(r, false)}</Card><Card title="Skin depth" span={2}><Table head={['Item', 'Value']} left={[0]} rows={[['Skin depth at ' + eng(W.f, 'Hz'), um(skinDepth(W.f))], ['Radius / skin depth', n3(r.x, 3)], ['Rac / Rdc', `${r.rac.toFixed(3)}×`], ['Strand for litz (≤ 2δ)', `≤ ${um(2 * skinDepth(W.f))}, ≈ ${awgName(Math.ceil(awgOfA(Math.PI * skinDepth(W.f) ** 2)))} AWG`]]} /></Card></> :
-    tab === 'fault' ? <><Card title="Fault time vs current" span={2}>{faultPlot(r, false)}</Card><Card title="Fault checks" span={2}><Checks rows={[rows[3], rows[4]]} /><Note>Insulation: I² t = k² S², k = {n3(r.kIns, 3)} from {degC(r.Tc)} to {r.ins.sc} °C (IEC 60949). Melting: same equation with 1083 °C (Onderdonk). Preece: a bare wire in free air melts at {eng(r.preece, 'A')} in steady state.</Note></Card></> :
+    tab === 'fault' ? <><Card title="Fault time vs current" span={2}>{faultPlot(r, false)}</Card><Card title="Fault checks" span={2}><Checks rows={[rows[3], rows[4]]} /><Note>Insulation: I² t = k² S², k = {n3(r.kIns, 3)} from {degC(r.Tc)} to {r.ins.sc} °C, IEC 60949. Melting: the same equation with 1083 °C, Onderdonk. Preece: a bare wire in free air melts at {eng(r.preece, 'A')} in steady state.</Note></Card></> :
     <Card title="Calculator vs simulation" span={2}>{verify}</Card>
   );
   return (

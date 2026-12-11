@@ -23,9 +23,9 @@ if (process.env.CALC_ONE) {
     const note = (what, e) => problems.add(`${what} ${JSON.stringify(cc)} ${f}=${String(x)} solve=${solve}: ${e?.message ?? e}`);
     let r; try { r = d.solve(s); } catch (e) { note('solve', e); continue; }
     if (!r || !Array.isArray(r.outputs)) { note('solve result', 'no outputs'); continue; }
-    // the guard turns an exception into the warning "These values give no result (message)": for finite numbers that is a bug to look at
+    // the guard turns an exception into the warning "These values give no result: message.": for finite numbers that is a bug to look at
     const finite = typeof x === 'number' && Number.isFinite(x) || !f;
-    if (finite && /^These values give no result \((?!no outputs)/.test(r.warnings?.[0] ?? '')) note('threw inside', r.warnings[0].slice(0, 90));
+    if (finite && /^These values give no result: (?!no outputs)/.test(r.warnings?.[0] ?? '')) note('threw inside', r.warnings[0].slice(0, 90));
     try { d.formulas?.(s); } catch (e) { note('formulas', e); }
     try { d.visuals?.(s, r); } catch (e) { note('visuals', e); }
     for (const ctx of ctxs) for (const a of d.actions ?? []) {

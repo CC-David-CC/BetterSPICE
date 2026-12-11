@@ -127,20 +127,20 @@ function solve(s: CalcState): Solved {
   const Lp = r.z0 * Math.sqrt(r.eeff) / C0, Cp = Math.sqrt(r.eeff) / (C0 * r.z0);
   const u = v.w / v.h;
   if (k === 'micro' || k === 'dmicro' || k === 'emb') {
-    if (u < 0.01 || u > 100) warnings.push('Width over height is outside 0.01 to 100, where the Hammerstad-Jensen formula is documented.');
-    if (v.t / v.h > 0.2) warnings.push('The copper is thick against the dielectric (t / h over 0.2), the thickness correction loses accuracy.');
+    if (u < 0.01 || u > 100) warnings.push('Width over height is outside the 0.01 to 100 range of the formula.');
+    if (v.t / v.h > 0.2) warnings.push('Thick copper, t / h over 0.2. The thickness correction loses accuracy.');
     if (v.er > 128) warnings.push('εr over 128 is outside the formula.');
   } else {
     const b = 2 * v.h + v.t;
     if (v.t / b > 0.25) warnings.push('t / b over 0.25 is outside the stripline formula.');
-    if (v.w / (b - v.t) < 0.1) warnings.push('A very narrow stripline (w / (b - t) under 0.1) is at the edge of the formula.');
+    if (v.w / (b - v.t) < 0.1) warnings.push('Stripline w / (b - t) under 0.1 is at the edge of the formula.');
   }
   if (isDiff(k)) {
     const sh = k === 'dmicro' ? v.s / v.h : v.s / (2 * v.h + v.t);
-    if (sh > 4) warnings.push('The pair is so far apart that it is nearly two single lines, the coupling formula is least reliable there.');
-    warnings.push('Estimate within a few percent: the pair uses the Kirschning-Jansen (microstrip) and Cohn (stripline) coupled-line model of the engine tline_diff part. Check a tight design with a field solver.');
+    if (sh > 4) warnings.push('The pair is nearly two single lines. The coupling formula is least reliable there.');
+    warnings.push('Estimate within a few percent. Check a tight design with a field solver.');
   }
-  if (k === 'emb') warnings.push('Estimate: the buried microstrip cover correction blends the surface value into the fully covered one with an exponential in the cover thickness (IPC-2141 form), it is not a closed-form solution.');
+  if (k === 'emb') warnings.push('Estimate. It blends the surface value into the fully covered one.');
   if (k === 'emb' && v.h2 < 0.2 * v.h) warnings.push('A thin cover behaves almost like a surface trace, solder mask is not a full dielectric cover.');
   if (wt == null && s.solve !== 'w') wt = null;
   const delayMm = tpd * 1e-3 * 1e12, delayIn = tpd * IN * 1e12;
@@ -245,7 +245,7 @@ const def: CalcDef = {
   title: 'Trace impedance',
   group: 'PCB',
   icon: '<path d="M3 24h24"/><path d="M3 9h24" stroke-dasharray="2 2"/><rect x="11" y="13" width="8" height="3"/><path d="M15 16v8"/>',
-  blurb: 'Characteristic impedance, effective permittivity and delay of microstrip, buried microstrip, stripline and edge-coupled differential pairs, with the width for a target impedance.',
+  blurb: 'Impedance, effective permittivity and delay of microstrip, buried microstrip, stripline and differential pairs, or the width for a target impedance.',
   keywords: ['impedance', 'microstrip', 'stripline', 'differential', 'z0', 'delay', 'transmission line', 'controlled impedance', 'pcb', 'width', 'tline', 'hammerstad'],
   choices: [
     { key: 'type', label: 'Structure', value: 'micro', options: [
@@ -332,7 +332,7 @@ const def: CalcDef = {
     choiceLinks: [{ simple: 'type', adv: 'type' }],
   },
   related: ['trace', 'via', 'wire'],
-  source: 'Microstrip: E. Hammerstad and O. Jensen, "Accurate models for microstrip computer-aided design", IEEE MTT-S 1980, with the thickness correction, as in Brian Wadell, Transmission Line Design Handbook (1991), 3.2. Stripline: Cohn (1955) thick strip formula and Wheeler (1978) round wire form, Wadell chapter 4. Buried microstrip: the cover blend uses the exp(-1.55 h2 / h) form of IPC-2141 (Controlled Impedance Circuit Boards and High Speed Logic Design). Differential: Kirschning and Jansen (IEEE MTT-32, 1984) coupled microstrip and Cohn (1955) coupled stripline, as in the engine tline_diff part. The line test places the ideal tline part with the Z0 and delay found here.',
+  source: 'Microstrip: Hammerstad and Jensen 1980, Wadell Transmission Line Design Handbook 1991. Stripline: Cohn 1955 and Wheeler 1978. Buried microstrip: IPC-2141 cover blend. Differential: Kirschning and Jansen 1984 and Cohn 1955. The line test places the ideal tline part with this Z0 and delay.',
 };
 register(def);
 export default def;

@@ -31,7 +31,7 @@ async function runTool(tool: string, rawArgs: unknown): Promise<McpResult> {
   try { args = cleanArgs(tool, rawArgs); } catch (e: any) { return errorResult(e.message); }
   // Claude may open a few new tabs in one session, not hundreds (each is kept in memory and restored later)
   if (TAB_OPEN_TOOLS.includes(tool) && args.newTab !== false) {
-    if (opened >= MAX_NEW_TABS) return errorResult(`Claude may open at most ${MAX_NEW_TABS} new tabs in one session. Close some, or go on in the current tab (newTab: false).`);
+    if (opened >= MAX_NEW_TABS) return errorResult(`Claude may open at most ${MAX_NEW_TABS} new tabs in one session. Close some, or pass newTab: false.`);
     opened++;
   }
   if (tool === 'list_examples') {
@@ -59,7 +59,7 @@ export function startPairing() {
     if (m.t === 'code') set({ phase: 'waiting', code: String(m.code), ttl: Number(m.ttl) || 600, since: Date.now() });
     else if (m.t === 'claim') { claimId = String(m.id); set({ phase: 'asking', from: String(m.from || 'Claude'), mismatch: m.mismatch === true }); openDialog('claude'); }
     else if (m.t === 'claim-over') { claimId = ''; if (['asking', 'allowed'].includes(link.peek().phase)) set({ phase: 'waiting', from: '' }); }
-    else if (m.t === 'paired') { set({ phase: 'live', since: Date.now(), calls: 0, last: '' }); showToast('Claude is connected to this circuit. You can disconnect at any time in Help > Connect Claude.', 6000); }
+    else if (m.t === 'paired') { set({ phase: 'live', since: Date.now(), calls: 0, last: '' }); showToast('Claude is connected. Disconnect in Help > Connect Claude.', 6000); }
     else if (m.t === 'ended') { gen++; set({ phase: 'ended', reason: String(m.reason || 'The connection ended.') }); }
     else if (m.t === 'call' && link.peek().phase === 'live') {
       const id = m.id, tool = String(m.tool), my = gen;

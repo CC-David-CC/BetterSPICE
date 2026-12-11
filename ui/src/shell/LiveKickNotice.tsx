@@ -8,7 +8,7 @@ export function LiveKickNotice() {
   return (
     <div class="lq-banner lk-banner" role="status" aria-live="polite" data-testid="live-kick-offer">
       <b>{o.words}</b>
-      <span>The live view sits still, so this oscillator waits for noise. Kick it puts a few microvolts on one input, as noise would start the real circuit.</span>
+      <span>This oscillator is waiting for noise. Kick starts it.</span>
       <button class="mini-btn pri" data-testid="live-kick-it" onClick={acceptLiveKick}>Kick it</button>
       <button class="mini-btn" data-testid="live-kick-always" onClick={alwaysLiveKick}>Always kick oscillators</button>
       <button class="mini-btn" onClick={dismissLiveKick}>Not now</button>

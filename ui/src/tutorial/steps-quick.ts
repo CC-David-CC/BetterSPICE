@@ -55,7 +55,7 @@ export const QUICK: Step[] = [
   },
   {
     id: 'q-wire-out', title: 'Close the loop',
-    body: 'One more wire, from the resistor to the capacitor. Once the loop is closed the wires take colour and dots start to move: the circuit was running all along and now has something to run.',
+    body: 'One more wire, from the resistor to the capacitor. Once the loop closes, the wires take colour and the dots move.',
     targets: [{ sel: 'main.canvas', pad: 0, live: true }], anchor: { sel: 'main.canvas' }, side: 'r',
     enter: () => { ensureWireIn(); wiresAtEnter = C.doc.peek().wires.length; },
     tryIt: {
@@ -82,7 +82,7 @@ export const QUICK: Step[] = [
   },
   {
     id: 'q-run', title: 'Run it and read the scope',
-    body: '<b>Run</b> starts and pauses the live simulation ({key:sim.toggle}). <b>Timebase</b> sets how fast simulated time passes, and {key:sim.speed1000} to {key:sim.speed1} pick a speed. The scope draws what your probes see, as it happens.',
+    body: '<b>Run</b> {key:sim.toggle} starts and pauses the live simulation. <b>Timebase</b> sets how fast simulated time passes, and {key:sim.speed1000} to {key:sim.speed1} pick a speed. The scope draws what your probes see.',
     targets: [{ sel: 'button.run', up: 1, pad: 3, live: true }, { sel: '.speedgrp[aria-label="Simulation speed"]', pad: 3, live: true }, { sel: '.dock-body', up: 1, pad: 0 }], side: 'b', anchor: { sel: 'button.run' },
     enter: () => { ensureProbes(); openPane('dock'); S.pause(); },
     tryIt: {
@@ -106,7 +106,7 @@ export const QUICK: Step[] = [
   },
   {
     id: 'q-help', title: 'Come back any time',
-    body: 'Both tours live under <b>Help</b>. <b>Quick intro</b> is this two-minute one. <b>Full tour</b> goes through every part of the app and remembers the chapter you reached. The command palette finds them too: {key:palette}, then type <b>tour</b>.',
+    body: 'Both tours are under <b>Help</b>. <b>Full tour</b> covers every part of the app and remembers where you stopped. Or press {key:palette} and type <b>tour</b>.',
     targets: [{ sel: '.drop[aria-label="Help"]', pad: 4 }, { sel: '.mbtn[data-menu="Help"]', pad: 2 }], side: 'b', anchor: { sel: '.mbtn[data-menu="Help"]' },
     allow: { menu: 'Help' },
     enter: () => { openMenu.value = 'Help'; },

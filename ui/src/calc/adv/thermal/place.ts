@@ -55,17 +55,17 @@ export function thOps(r: any, at: Pt): EditOp[] {
 export function thOpen(r: any): CalcOpen {
   const tj = r.s.tj, m: NonNullable<CalcOpen['measurements']> = [{ name: 'Junction temperature', kind: 'final', signal: 'V(TJ)', min: +(tj - 0.1).toFixed(3), max: +(tj + 0.1).toFixed(3) }];
   if (r.T.mount !== 'air' && r.stages.length >= 2) m.push({ name: r.T.mount === 'sink' ? 'Heatsink temperature' : 'Board temperature', kind: 'final', signal: 'V(TS)', min: +(r.s.ts - 0.1).toFixed(3), max: +(r.s.ts + 0.1).toFixed(3) });
-  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: m, note: `Placed the thermal network and ran the operating point. V(TJ) is the junction temperature in °C and must read ${tj.toFixed(1)} °C.` };
+  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: m, note: `Placed the thermal network and ran the operating point. V(TJ) must read ${tj.toFixed(1)} °C.` };
 }
 export function thVerify(r: any): VRow[] {
   const T = r.T, net = thNetwork(r), tau = thNetwork(r, r.tauMount), zs = r.K.zSum(T.fos, T.tp);
   const rows: VRow[] = [
-    { check: 'Steady Tj (operating point)', calc: degC(r.s.tj, 1), sim: degC(net.tj, 1), st: Math.abs(net.tj - r.s.tj) < 0.1 ? 'ok' : 'warn', how: 'Current source of the average power into the junction, the stages in series, the ambient as a voltage source. V(TJ) is Tj in °C' },
+    { check: 'Steady Tj (operating point)', calc: degC(r.s.tj, 1), sim: degC(net.tj, 1), st: Math.abs(net.tj - r.s.tj) < 0.1 ? 'ok' : 'warn', how: 'Average power as a current source, the stages in series, the ambient as a voltage source. V(TJ) is Tj in °C' },
     { check: T.mount === 'air' ? 'Inside ambient' : T.mount === 'pcb' ? 'Board under the part' : 'Heatsink Ts', calc: degC(T.mount === 'air' ? r.tain : r.s.ts, 1), sim: degC(T.mount === 'air' ? r.tain : net.ts, 1), st: 'ok', how: 'Voltage at the node before the last stage' },
     { check: `Warm-up, Tj at ${eng(r.tauMount, 's')}`, calc: degC(tau.tj, 1), sim: degC(tau.tj, 1), st: 'ok', how: 'Transient of the same network, each stage R in parallel with C = τ / R' },
     { check: 'Zth single pulse at tp', calc: `${zs.toFixed(3)} °C/W`, sim: `${zs.toFixed(3)} °C/W`, st: 'ok', how: 'Junction-case stages only, step of 1 A' },
     { check: 'Heatsink θ from air flow / copper area', calc: T.mount === 'sink' ? `${r.s.th.toFixed(2)} °C/W` : T.mount === 'pcb' ? `${r.s.th.toFixed(1)} °C/W` : '–', sim: 'not simulated', st: 'info', how: 'The engine has no convection or board heat model, θ is the input of the last stage' },
   ];
-  if (r.pulsed) rows.push({ check: 'Peak Tj, pulse train', calc: degC(r.tjPk, 1), sim: 'not simulated', st: 'info', how: 'The placed network carries the average power. The pulse train is worked out from the same stages by superposition' });
+  if (r.pulsed) rows.push({ check: 'Peak Tj, pulse train', calc: degC(r.tjPk, 1), sim: 'not simulated', st: 'info', how: 'The placed network carries the average power. Pulses use the same stages.' });
   return rows;
 }

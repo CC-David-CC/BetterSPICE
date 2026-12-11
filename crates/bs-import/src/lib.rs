@@ -310,21 +310,81 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
     )])
 }
 
-/// An archive of an LTspice project: the root schematic is the .asc no other .asc uses as a block symbol (same stem as an
-/// .asy), else the one with the shortest path, else the first by name. Several roots: the first is imported and the others
-/// are listed in a warning; `schematic` names one (file or stem). The .asy, .lib, .inc and .sub files come from the archive.
+/// The stem of a file name without its extension, lower-case: `dir/Stage.asc` -> `stage`.
+fn file_stem_lc(name: &str) -> String {
+    let b = name.rsplit('/').next().unwrap_or(name);
+    b.rsplit_once('.').map(|x| x.0).unwrap_or(b).to_ascii_lowercase()
+}
+
+/// Names of the symbols a schematic places (`SYMBOL name x y ...`), base name without the folder, lower-case.
+fn ltspice_placed_symbols(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let mut t = line.split_whitespace();
+        if t.next() != Some("SYMBOL") {
+            continue;
+        }
+        if let Some(n) = t.next() {
+            out.push(file_stem_lc(n));
+        }
+    }
+    out
+}
+
+/// The root `.asc` files of an LTspice archive, best first: the sheets no other sheet places as a hierarchical block.
+/// A placement is a block when the archive's `.asy` of that name is `SymbolType BLOCK`, or when a sheet of that name is
+/// in the archive and no `.asy` of that name is (LTspice cannot draw the symbol, and the sheet is still not a top
+/// sheet). Best first: a sheet that places a block (a top sheet instantiates sheets), then a sheet without a BLOCK
+/// symbol of its own, then the shallowest, then the first by name.
+fn ltspice_roots(ascs: &[String], mem: &MemFiles) -> Vec<String> {
+    let mut block_syms: HashSet<String> = HashSet::new();
+    let mut any_sym: HashSet<String> = HashSet::new();
+    for (k, v) in &mem.files {
+        if ext_of(k) != "asy" {
+            continue;
+        }
+        let stem = file_stem_lc(k);
+        any_sym.insert(stem.clone());
+        if ltspice::parse_asy(&ltspice::decode(v)).block {
+            block_syms.insert(stem);
+        }
+    }
+    let sheets: HashSet<String> = ascs.iter().map(|a| file_stem_lc(a)).collect();
+    let is_block = |n: &str| block_syms.contains(n) || (sheets.contains(n) && !any_sym.contains(n));
+    let mut used: HashSet<String> = HashSet::new();
+    let mut places_block: HashMap<String, bool> = HashMap::new();
+    for a in ascs {
+        let own = file_stem_lc(a);
+        let mut places = false;
+        if let Some(b) = mem.files.get(a) {
+            for s in ltspice_placed_symbols(&ltspice::decode(b)) {
+                if s != own && is_block(&s) {
+                    used.insert(s);
+                    places = true;
+                }
+            }
+        }
+        places_block.insert(a.clone(), places);
+    }
+    let mut roots: Vec<String> = ascs.iter().filter(|a| !used.contains(&file_stem_lc(a))).cloned().collect();
+    if roots.is_empty() {
+        // a cycle: every sheet is placed by another one, so no top sheet exists; the import names the loop
+        roots = ascs.to_vec();
+    }
+    roots.sort_by_cached_key(|a| (!places_block.get(a).copied().unwrap_or(false), block_syms.contains(&file_stem_lc(a)), a.matches('/').count(), a.to_ascii_lowercase()));
+    roots
+}
+
+/// An archive of an LTspice project: the root schematic is the .asc no other .asc places as a hierarchical block (a
+/// symbol whose `.asy` is `SymbolType BLOCK`, or a sheet name with no `.asy`); several roots: the best one is imported
+/// and the others are listed in a warning; `schematic` names one (file or stem). The .asy, .lib, .inc and .sub files
+/// come from the archive.
 fn read_ltspice_zip(name: &str, ascs: &[String], mem: &MemFiles, schematic: Option<&str>) -> Result<ir::Ir, Vec<Diag>> {
     let stem_of = |r: &str| {
         let b = r.rsplit('/').next().unwrap_or(r);
         b.get(..b.len().saturating_sub(4)).unwrap_or(b).to_string()
     };
-    // stems used as block symbols: every .asy of the archive names one
-    let asy_stems: std::collections::BTreeSet<String> = mem.files.keys().filter(|k| k.to_ascii_lowercase().ends_with(".asy")).map(|k| stem_of(k).to_ascii_lowercase()).collect();
-    let mut roots: Vec<String> = ascs.iter().filter(|a| !asy_stems.contains(&stem_of(a).to_ascii_lowercase())).cloned().collect();
-    if roots.is_empty() {
-        roots = ascs.to_vec();
-    }
-    roots.sort_by(|a, b| (a.matches('/').count(), a.to_ascii_lowercase()).cmp(&(b.matches('/').count(), b.to_ascii_lowercase())));
+    let roots = ltspice_roots(ascs, mem);
     let root = match schematic {
         Some(want) => {
             let w = want.trim_end_matches(".asc").trim_end_matches(".ASC");

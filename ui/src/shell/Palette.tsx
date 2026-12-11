@@ -9,7 +9,7 @@ import { showToast } from '@/state/ui';
 function whyNot(id: string): string {
   if (id === 'edit.undo') return 'Nothing to undo.';
   if (id === 'edit.redo') return 'Nothing to redo.';
-  if (id === 'edit.paste') return 'Nothing to paste: copy or cut parts first.';
+  if (id === 'edit.paste') return 'Nothing to paste.';
   if (/^edit\.|^part\.|^scope\.addSelection/.test(id)) return 'Select a part first.';
   return 'Not available now.';
 }

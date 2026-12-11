@@ -183,6 +183,47 @@ fn stepdrv_full_steps() {
     assert!(close(ia(2.8e-3), -r, 2e-2) && close(ib(2.8e-3), r, 2e-2), "{} {}", ia(2.8e-3), ib(2.8e-3));
 }
 
+/// Half-step mode (MS1 = 1, MS2 = MS3 = 0): each STEP edge moves the electrical angle 45 degrees, so the two
+/// phase currents pass through the eight states of a two-phase motor, starting from the full-step home state at
+/// 45 degrees: (0.707, 0.707), (0, 1), (-0.707, 0.707), (-1, 0), (-0.707, -0.707), (0, -1), (0.707, -0.707),
+/// (1, 0). DIR low runs the same cycle the other way. The currents are the target `ilim cos` and `ilim sin`
+/// (the lock at a half step is what tells half-step mode from full step, which gives 90 degrees per edge).
+#[test]
+fn stepdrv_half_steps() {
+    const N: usize = 8;
+    // electrical angle after `k` steps from the 45 deg home state, DIR high (+) or low (-)
+    let want = |k: usize, dir_up: bool| {
+        let th = std::f64::consts::PI / 4.0 + if dir_up { 1.0 } else { -1.0 } * k as f64 * std::f64::consts::PI / 4.0;
+        (th.cos(), th.sin())
+    };
+    for dir_up in [true, false] {
+        let c = net_var(
+            &[
+                ("VM", "vdc", &["vm", "0"], r#"{"v":12}"#),
+                ("VD", "vdc", &["vdd", "0"], r#"{"v":3.3}"#),
+                ("VS", "vpulse", &["step", "0"], r#"{"v1":0,"v2":3.3,"delay":1e-3,"rise":1e-7,"fall":1e-7,"width":1e-4,"period":2e-3}"#),
+                ("U1", "stepdrv", &["0", "vdd", "0", "0", "vdd", "vdd", "step", if dir_up { "vdd" } else { "0" }, "vm", "0", "a1", "b1", "a2", "b2", "vdd", ""], "{}"),
+                ("L1", "ind", &["a1", "m1"], r#"{"l":3e-3}"#),
+                ("R1", "res", &["m1", "b1"], r#"{"r":2.8}"#),
+                ("L2", "ind", &["a2", "m2"], r#"{"l":3e-3}"#),
+                ("R2", "res", &["m2", "b2"], r#"{"r":2.8}"#),
+            ],
+            &[("U1", "a4988")],
+        );
+        // the home state runs up to the first STEP rise at 1 ms, state k from the edge before it to the next;
+        // sample 0.3 ms before the next rising edge
+        let w = analysis::tran(&c, 1.0e-3 + N as f64 * 2e-3, 5e-6).unwrap();
+        let ia = |t: f64| wave_at(&w, "I(L1)", t);
+        let ib = |t: f64| wave_at(&w, "I(L2)", t);
+        for k in 0..N {
+            let t = 1.0e-3 + 2.0e-3 * k as f64 - 0.3e-3;
+            let (ca, cb) = want(k, dir_up);
+            assert!(close(ia(t), ca, 1e-2), "DIR {} state {k}: I(L1) {} A, want {ca}", if dir_up { "high" } else { "low" }, ia(t));
+            assert!(close(ib(t), cb, 1e-2), "DIR {} state {k}: I(L2) {} A, want {cb}", if dir_up { "high" } else { "low" }, ib(t));
+        }
+    }
+}
+
 #[test]
 fn offline_switch_current_and_feedback() {
     // FB below vfb: the switch passes ilim / 2 (averaged) from D to S into the load; above: off

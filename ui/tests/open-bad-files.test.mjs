@@ -62,12 +62,12 @@ test('the reason of an empty import is the warning text of the importer, never [
   const n = C.docs.peek().length;
   const empty = { bsc: 1, name: 'w', parts: [], wires: [], labels: [], probes: [] };
   const w = [{ severity: 'warning', code: 'W_NO_ELEMENTS', message: 'No elements found in the netlist.', fix: 'Check the file.' }];
-  assert.throws(() => I.finishImport('words.cir', { doc: empty, report: { warnings: w } }), e => /nothing to import/.test(e.message) && /No elements found/.test(e.message) && !/object Object/.test(e.message));
+  assert.throws(() => I.finishImport('words.cir', { doc: empty, report: { warnings: w } }), e => /has no parts or wires/.test(e.message) && /No elements found/.test(e.message) && !/object Object/.test(e.message));
   assert.throws(() => I.finishImport('old.cir', { doc: empty, report: { warnings: ['plain text'] } }), /plain text/);
   assert.equal(C.docs.peek().length, n);
 });
 test('an import that found nothing says so and opens no tab', () => {
   const n = C.docs.peek().length;
-  assert.throws(() => I.finishImport('junk.asc', { doc: { bsc: 1, name: 'junk', parts: [], wires: [], labels: [], probes: [] }, report: {} }), /junk\.asc.*nothing/i);
+  assert.throws(() => I.finishImport('junk.asc', { doc: { bsc: 1, name: 'junk', parts: [], wires: [], labels: [], probes: [] }, report: {} }), /junk\.asc has no parts or wires/i);
   assert.equal(C.docs.peek().length, n);
 });

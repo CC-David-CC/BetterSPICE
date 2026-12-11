@@ -73,7 +73,7 @@ export default function View(p: AdvViewProps) {
     const tot = r.share.reduce((x: number, y: [string, number]) => x + y[1], 0);
     return <><Tiles cols={3} items={[{ k: 'Unloaded Q', v: r.Qu.toFixed(0), s: `parts only, ${r.par ? `Rp ${eng(r.Rp, 'Ω')}` : `R ${eng(r.RL + r.RC, 'Ω')}`}`, accent: true }, { k: 'Loaded Q', v: r.QL.toFixed(1), s: `BW ${eng(r.bw, 'Hz')}`, accent: true }, { k: 'Q needed', v: (r.f0 / a.ckt.bw).toFixed(1), s: `for ${eng(a.ckt.bw, 'Hz')}` }]} />
       <Sub>Share of 1/Q</Sub><Budget scale={1} rows={r.share.map(([n, x]: [string, number]) => [n, x / tot, `${(x / tot * 100).toFixed(0)} %`])} />
-      <Note>{r.par ? 'Parallel: each loss is a conductance across the tank. Series losses of L and C count as R / X0².' : 'Series: the resistances add in the loop.'}</Note></>;
+      <Note>{r.par ? 'Parallel: each loss is a conductance across the tank.' : 'Series: the resistances add in the loop.'}</Note></>;
   };
   const Parts = () => {
     const ql1 = r.QL / (1 - 10 ** (-1 / 20)), ser = r.which === 'c' ? 'E24' : 'E12', vals = r.which ? neighbours(r.exact, ser, 2) : [];
@@ -86,7 +86,7 @@ export default function View(p: AdvViewProps) {
         rows={vals.map(v => { const M = lcModel(a, r.which === 'l' ? v : r.L, r.which === 'c' ? v : r.C); return [eng(v, r.which === 'c' ? 'F' : 'H'), eng(M.f0, 'Hz'), sp(M.f0 / a.v.f - 1, 2)]; })} /></div>}</>;
   };
   const Stress = () => <><Tiles cols={3} items={[{ k: r.par ? 'Tank voltage' : 'Capacitor voltage', v: `${eng(r.vC, 'V')} pk`, s: r.par ? `drive ${eng(a.ckt.vs, 'V')} through Rs` : `Q × ${eng(a.ckt.vs, 'V')}`, accent: true }, { k: 'Inductor current', v: `${eng(r.iL / Math.SQRT2, 'A')} rms`, s: r.par ? 'circulating, Q × line' : 'loop current' }, { k: 'Stored energy', v: eng(0.5 * r.C * r.vC ** 2, 'J'), s: '½ C V²' }]} />
-    <Note>{r.par ? 'The current circulating between L and C is Q times the source current. Size the inductor for the circulating current.' : 'At resonance the voltage across L and C is Q times the drive. A 1 V drive can put tens of volts on the capacitor.'}</Note></>;
+    <Note>{r.par ? 'The current circulating between L and C is Q times the source current. Size the inductor for it.' : 'At resonance the voltage across L and C is Q times the drive.'}</Note></>;
   const Forms = () => <Table head={['', 'Value', 'Rule']} left={[0, 2]} rows={[['f0 ideal', eng(r.f0ideal, 'Hz'), '1 / 2π√(LC)'], ['C of L (from SRF)', eng(r.Cp, 'F'), '1 / (L (2π SRF)²)'], ['R_L at f0', eng(r.RL, 'Ω'), 'X0 / Q, ≥ DCR'], ['R_C at f0', eng(r.RC, 'Ω'), 'DF / (ω C)'], ['Q_u', r.Qu.toFixed(0), 'X0 / (R_L + R_C)'], ['Q_L', r.QL.toFixed(1), r.par ? '(Rp ∥ Rs ∥ RL) / X0' : 'X0 / ΣR'], ['IL', `${r.IL.toFixed(2)} dB`, '−20 log(1 − Q_L / Q_u)']]} />;
   const applyOps = (): Op[] => { const l = ctx.selection.find(x => x.type === 'ind'), c = ctx.selection.find(x => x.type === 'cap'), o: Op[] = []; if (l) o.push({ op: 'set', id: l.id, key: 'l', value: r.L }); if (c) o.push({ op: 'set', id: c.id, key: 'c', value: r.C }); return o; };
   const hasSel = ctx.selection.some(x => x.type === 'ind' || x.type === 'cap');
@@ -95,7 +95,7 @@ export default function View(p: AdvViewProps) {
   const Verify = () => <>
     <VerifyTable rows={[{ name: 'Gain at f0', calc: `${g0.toFixed(2)} dB`, range: `${(g0 - 0.3).toFixed(2)} to ${(g0 + 0.3).toFixed(2)} dB` }, { name: 'Resonance (gain peak)', calc: eng(r.f0, 'Hz'), range: 'AC sweep around f0' }, { name: '−3 dB bandwidth', calc: eng(r.bw, 'Hz'), range: 'read from the AC plot' }, { name: 'f0 spread', calc: `±${eng(r.spread, 'Hz')}`, range: 'yield inside the −3 dB band' }]} />
     {acts}
-    <Note>The placed circuit has the source with {eng(a.ckt.rs, 'Ω')}, the {r.par ? 'tank' : 'series L C'} and the {eng(a.ckt.rl, 'Ω')} load. The inductor carries dcr set to R_ac at f0 and srf (the engine derives cp). The capacitor carries esr from DF and esl. {r.par ? 'The stray is a separate capacitor.' : 'The stray is added to C.'} The engine inductor has a fixed series R, so the skirts far from f0 differ slightly.</Note></>;
+    <Note>The placed circuit has the source with {eng(a.ckt.rs, 'Ω')}, the {r.par ? 'tank' : 'series L C'} and the {eng(a.ckt.rl, 'Ω')} load. The inductor carries dcr set to R_ac at f0 and srf. The capacitor carries esr from DF and esl. {r.par ? 'The stray is a separate capacitor.' : 'The stray is added to C.'} The engine inductor has a fixed series R, so the skirts far from f0 differ slightly.</Note></>;
   const checks = rows(r.checks);
   const pickSt = (re: RegExp) => { const c = r.checks.filter((x: any) => re.test(x[0])); return c.some((x: any) => x[3] === 'bad') ? 'bad' : c.some((x: any) => x[3] === 'warn') ? 'warn' : 'ok'; };
   const tabs = [{ id: 'tank', label: 'Design', status: r.W.length ? 'warn' : 'ok' }, { id: 'q', label: 'Q and bandwidth', status: pickSt(/Insertion|Bandwidth|spread/) }, { id: 'parts', label: 'Parts and stress', status: pickSt(/SRF|voltage|current|dielectric/) }, { id: 'verify', label: 'Verify in simulation' }] as any;
