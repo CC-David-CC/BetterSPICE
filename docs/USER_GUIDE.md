@@ -1136,6 +1136,40 @@ The header shows the mission time, the temperature and the rate spread, three vi
   rating, ending with the measurements and the severity. **Other cascades** lists the rest. A part with no rating
   never fails this way, so the estimate is then a lower bound.
 
+### The Derating tab
+
+The Derating tab checks every rated part against its ratings: voltage, current and power. The header shows the
+limit (80 % of each rating by default), the run it reads (a transient with its stop time and step, or the operating
+point only), how many rated stresses and parts there are, and **Export CSV**.
+
+- **Every rated stress, the heaviest first**: one row per part and rating, with the worst value, the rated value,
+  the percent of the rating, a bar against the rating and the state. The line on each bar is the limit. The state is
+  **Within**, **Above limit** (above the limit, under the rating) or **Beyond rating**.
+- **Count**: how many stresses are beyond rating, above the limit, and within.
+- **Likely to smoke first**: the parts beyond their rating, the worst first, with what is over.
+- **No rating to check**: parts that have no rating, so they are not checked.
+
+The HTML report has the same check as its **Derating and smoke** section: every rated part as a percent of its
+rating, with PASS, DERATE or SMOKE, and the parts with no rating.
+
+### The Transfer function (.tf) tab
+
+Pick **Transfer function** in the analysis setup for the DC gain from an input source to an output at the operating
+point.
+
+Setup:
+- **Output node**: the output, for example OUT, or V(OUT,REF) for a difference between two nodes.
+- **Input source**: V1 by default. A voltage source gives a voltage gain, a current source a transresistance.
+
+The result shows the output and the source, then three cards:
+- **Gain**: the output per volt of the source, with the gain in dB. A negative gain notes that the output is
+  turned over. With a current source the card is **Transresistance**, in ohms.
+- **Input resistance**: the resistance the source sees. When the source drives an input that draws no current
+  (an op-amp input, for example), it shows **∞**.
+- **Output resistance**: the resistance at the output node.
+
+**All values** lists the same numbers in a table with their units.
+
 ### Temperature sweep and corners
 
 Analog and power circuits are checked over temperature: offset, gain, dropout and bandwidth at cold, room and hot. The
