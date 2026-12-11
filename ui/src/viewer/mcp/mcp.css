@@ -1,0 +1,17 @@
+/* The MCP App page: a bar, the schematic, the plot under it. Sized for a chat panel; full screen fills the host. */
+html, body, #app { margin: 0; background: var(--bg); }
+.mv { display: grid; grid-template-rows: 34px 340px; grid-template-columns: minmax(0, 1fr); height: auto; color: var(--text); font-family: var(--font-sans); }
+.mv.has-plot { grid-template-rows: 34px 300px 300px; }
+.mv.full { height: 100vh; grid-template-rows: 34px minmax(0, 1fr); }
+.mv.full.has-plot { grid-template-rows: 34px minmax(0, 1fr) minmax(0, 1fr); }
+.mv-bar { display: flex; align-items: center; gap: 10px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--rule); background: var(--surface); min-width: 0; }
+.mv-bar .grow { flex: 1; }
+.mv-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mv-kind { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.mv-sch { position: relative; min-height: 0; overflow: hidden; }
+.mv-plot { position: relative; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
+.mv-plot > * { flex: 1; min-height: 0; }
+.mv-more { flex: none; padding: 2px 10px; font-size: 11px; color: var(--muted); }
+.mv-values { position: absolute; right: 8px; top: 8px; max-height: calc(100% - 16px); overflow: auto; background: var(--surface); border: 1px solid var(--rule); padding: 4px 0; font-size: 12px; z-index: 4; }
+.mv-values > div { display: flex; justify-content: space-between; gap: 16px; padding: 2px 10px; }
+.mv-values b { font-weight: 500; }
