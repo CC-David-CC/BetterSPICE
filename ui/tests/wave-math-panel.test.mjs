@@ -34,3 +34,26 @@ test('V x A is power in W', () => {
 test('an unknown signal says what the run has', () => {
   assert.throws(() => evaluate('V(OUTT)', env), /V\(OUT\)/);
 });
+
+const { rowsToDoc, rowsFromDoc } = await import('../src/panels/analysis/mathExpr.ts');
+
+test('math rows round-trip through the .bsc file; a file without them loads none', () => {
+  const rows = [
+    { id: 7, n: 1, expr: 'd/dt(V(OUT))', colour: 'var(--tr3)', on: true },
+    { id: 9, n: 2, expr: 'V(OUT)*I(RF)', colour: 'var(--tr4)', on: false },
+  ];
+  const doc = JSON.parse(JSON.stringify({ bsc: 1, name: 'x', math: rowsToDoc(rows) }));
+  assert.deepEqual(doc.math, [{ expr: 'd/dt(V(OUT))', colour: 'var(--tr3)' }, { expr: 'V(OUT)*I(RF)', colour: 'var(--tr4)', on: false }]);
+  const back = rowsFromDoc(doc.math, 1);
+  assert.deepEqual(back.map(r => [r.n, r.expr, r.colour, r.on]), rows.map(r => [r.n, r.expr, r.colour, r.on]));
+  assert.deepEqual(rowsFromDoc(undefined), []);
+  assert.deepEqual(rowsFromDoc({ bad: 1 }), []);
+});
+
+test('avg and dB are the engine operators; rms with one argument is the engine running RMS', () => {
+  const tt = [0, 1, 2, 4], c = { name: 'V(A)', unit: 'V', values: [2, 2, 2, 2] }, e2 = { t: tt, sigs: [c] };
+  const av = evaluate('avg(V(A))', e2); assert.deepEqual([...av.values], [2, 2, 2, 2]); assert.equal(av.unit, 'V');
+  const db = evaluate('dB(V(A))', e2); assert.ok(Math.abs(db.values[0] - 20 * Math.log10(2)) < 1e-12); assert.equal(db.unit, 'dB');
+  const r = evaluate('rms(V(A))', e2); assert.ok([...r.values].every(x => Math.abs(x - 2) < 1e-12));
+  const w = evaluate('rms(V(A), 1)', e2); assert.ok([...w.values].every(x => Math.abs(x - 2) < 1e-12));
+});

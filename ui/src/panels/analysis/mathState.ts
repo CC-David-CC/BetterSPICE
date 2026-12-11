@@ -1,7 +1,8 @@
 // Waveform math: the rows of the Math panel. The Analysis plot and the live scope each keep their
-// own list (M1, M2 ...), the same panel and the same expressions work in both. The rows are not saved with the circuit yet.
-import { signal, type Signal } from '@preact/signals';
-import { PALETTE, TEMPLATES, rowName, type MathRow } from './mathExpr';
+// own list (M1, M2 ...), the same panel and the same expressions work in both. The Transient plot's rows are saved with the circuit (the .bsc `math` list).
+import { signal, effect, type Signal } from '@preact/signals';
+import { root } from '@/state/circuit';
+import { PALETTE, TEMPLATES, rowName, rowsToDoc, rowsFromDoc, type MathRow } from './mathExpr';
 
 export interface MathStore { live: boolean; rows: Signal<MathRow[]>; open: Signal<boolean> }
 export const anMathStore: MathStore = { live: false, rows: signal<MathRow[]>([]), open: signal(false) };
@@ -42,3 +43,19 @@ export function templateExpr(id: string, trace?: string): string {
   const t = TEMPLATES.find(x => x.id === id)!;
   return trace ? t.expr.replace(/V\(OUT\)/g, trace) : t.expr;
 }
+
+// the Transient plot's rows live in the open circuit's `math` list: a circuit opened with one gets its rows, a row
+// added, edited or dropped is written back into the document (so Save keeps it; a file without the list loads as before)
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
+effect(() => {
+  const d = root.value;
+  if (same(d.math, rowsToDoc(anMathStore.rows.peek()))) return;
+  const rows = rowsFromDoc(d.math, nextId);
+  nextId += rows.length;
+  anMathStore.rows.value = rows;
+});
+effect(() => {
+  const m = rowsToDoc(anMathStore.rows.value), d = root.peek();
+  if (same(d.math, m)) return;
+  if (m.length) d.math = m; else delete d.math;
+});

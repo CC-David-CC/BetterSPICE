@@ -4,11 +4,13 @@
 // Pure functions, no DOM: the Math panel, the plot and the live scope all read them.
 import { uniformGrid, spectrumOf, displayLevels } from '@/panels/scope/spectrum';
 import { waveMathJson } from '@/engine/js/wavemath';
+import type { BscMathRow } from '@/engine/types';
 
-/** d/dt as the engine works it out (the second-order three-point derivative on the run's real, non-uniform steps). */
-function engineDdt(t: ArrayLike<number>, v: ArrayLike<number>): Float64Array {
-  if (t.length < 2) return new Float64Array(t.length);
-  const out = JSON.parse(waveMathJson(t, [{ name: 'V(MATHARG)', unit: 'V', values: v }], 'ddt(V(MATHARG))')) as { y: (number | null)[] };
+/** an operator of the engine (engine/js/wavemath.ts) on one series: ddt (second order on the run's uneven steps),
+ *  avg and rms (running, from the first sample), db (20 log10 |x|, -400 dB floor) */
+function engineOp(op: 'ddt' | 'avg' | 'rms' | 'db', t: ArrayLike<number>, v: ArrayLike<number>): Float64Array {
+  if (t.length < 2) return op === 'db' ? Float64Array.from(v as ArrayLike<number>, x => (Math.abs(x) > 1e-20 ? 20 * Math.log10(Math.abs(x)) : -400)) : op === 'ddt' ? new Float64Array(t.length) : Float64Array.from(v as ArrayLike<number>, x => (op === 'rms' ? Math.abs(x) : x));
+  const out = JSON.parse(waveMathJson(t, [{ name: 'V(MATHARG)', unit: 'V', values: v }], `${op}(V(MATHARG))`)) as { y: (number | null)[] };
   return Float64Array.from(out.y, y => (y === null ? NaN : y));
 }
 
@@ -62,7 +64,9 @@ export const FUNCTIONS: FnInfo[] = [
   { name: 'abs', sig: 'abs(x)', unit: 'x', tip: 'Absolute value' },
   { name: 'sqrt', sig: 'sqrt(x)', unit: '√x', tip: 'Square root' },
   { name: 'square', sig: 'square(x)', unit: 'x²', tip: 'x times x' },
-  { name: 'rms', sig: 'rms(x, window)', unit: 'x', tip: 'RMS over a sliding window, e.g. rms(V(OUT), 1m)' },
+  { name: 'rms', sig: 'rms(x, window)', unit: 'x', tip: 'RMS from the start of the run, or over a sliding window with a window given, e.g. rms(V(OUT), 1m)' },
+  { name: 'avg', sig: 'avg(x)', unit: 'x', tip: 'Average from the start of the run' },
+  { name: 'db', sig: 'dB(x)', unit: 'dB', tip: '20 log10 of the magnitude, in dB' },
   { name: 'lp', sig: 'lp(x, fc)', unit: 'x', tip: 'First-order low-pass at fc hertz' },
   { name: 'fft', sig: 'FFT(x)', unit: 'dBx', tip: 'Spectrum in dB: a pane of its own with a frequency axis', fft: true },
   { name: 'min', sig: 'min(a, b)', unit: 'a', tip: 'The lower of two traces' },
@@ -75,7 +79,6 @@ export const FUNCTIONS: FnInfo[] = [
   { name: 'cos', sig: 'cos(x)', unit: '', tip: 'Cosine, x in radians' },
   { name: 'hp', sig: 'hp(x, fc)', unit: 'x', tip: 'High-pass filter', later: true },
   { name: 'bp', sig: 'bp(x, f1, f2)', unit: 'x', tip: 'Band-pass filter', later: true },
-  { name: 'avg', sig: 'avg(x, window)', unit: 'x', tip: 'Moving average', later: true },
   { name: 'env', sig: 'env(x)', unit: 'x', tip: 'Envelope', later: true },
 ];
 
@@ -90,6 +93,8 @@ export const TEMPLATES: Template[] = [
   { id: 'lp', label: 'Low-pass', expr: 'lp(V(OUT), 5k)', unit: 'V', tip: 'First-order low-pass at 5 kHz' },
   { id: 'abs', label: 'Absolute value', expr: 'abs(V(OUT))', unit: 'V', tip: 'Rectified trace' },
   { id: 'rms', label: 'RMS window', expr: 'rms(V(OUT), 1m)', unit: 'V', tip: 'RMS over a sliding 1 ms window' },
+  { id: 'avg', label: 'Average', expr: 'avg(V(OUT))', unit: 'V', tip: 'Average from the start of the run' },
+  { id: 'db', label: 'dB', expr: 'dB(V(OUT))', unit: 'dB', tip: '20 log10 of the magnitude' },
 ];
 
 /* ------------------------------------------------------------ tokens and parse */
@@ -288,7 +293,7 @@ export function evaluate(src: string, env: Env): Result {
           case 'd/dt': {
             want(1); if (nd.args.length > 1) throw new MathError('d/dt( ) takes one signal: d/dt(V(OUT))', nd.at);
             const a = arg(0), v = needArr(a, 'd/dt( )', nd.at);
-            return { u: mul(a.u, { s: 1 }, -1), v: engineDdt(t, v) };
+            return { u: mul(a.u, { s: 1 }, -1), v: engineOp('ddt', t, v) };
           }
           case 'integ': {
             want(1);
@@ -313,7 +318,8 @@ export function evaluate(src: string, env: Env): Result {
             return { u: dimless(a) ? b.u : a.u, v: lev(n, a, b, fn === 'min' ? Math.min : Math.max) };
           }
           case 'rms': {
-            want(2, 'a signal and a window, e.g. rms(V(OUT), 1m)');
+            want(1, 'a signal, and a window for a sliding RMS, e.g. rms(V(OUT), 1m)');
+            if (nd.args.length < 2) { const a = arg(0); return { u: a.u, v: engineOp('rms', t, needArr(a, 'rms( )', nd.at)) }; }
             const a = arg(0), v = needArr(a, 'rms( )', nd.at), win = constNum(nd.args[1], 'The window');
             if (!(win > 0)) throw new MathError('The window must be longer than 0 s, for example 1m', nd.at);
             const o = new Float64Array(n), q = new Float64Array(n);
@@ -321,11 +327,13 @@ export function evaluate(src: string, env: Env): Result {
             for (let i = 0; i < n; i++) {
               q[i] = i ? v[i] * v[i] * (t[i] - t[i - 1]) : 0; s += q[i];
               while (j < i && t[i] - t[j] > win) { j++; s -= q[j]; }
-              const w = Math.min(win, t[i] - t[0]);
+              const w = t[i] - t[j]; // the span the sum covers (a step longer than the window is not divided by the window)
               o[i] = w > 0 ? Math.sqrt(Math.max(0, s) / w) : Math.abs(v[i]);
             }
             return { u: a.u, v: o };
           }
+          case 'avg': { want(1); const a = arg(0); return { u: a.u, v: engineOp('avg', t, needArr(a, 'avg( )', nd.at)) }; }
+          case 'db': { want(1); const a = arg(0); return { u: { dB: 1 }, v: engineOp('db', t, needArr(a, 'dB( )', nd.at)) }; }
           case 'lp': {
             want(2, 'a signal and a corner frequency, e.g. lp(V(OUT), 5k)');
             const a = arg(0), v = needArr(a, 'lp( )', nd.at), fc = constNum(nd.args[1], 'The corner frequency');
@@ -389,6 +397,13 @@ export function suggestions(src: string, caret: number, sigs: Sig[]): { from: nu
 export interface MathRow { id: number; n: number; expr: string; colour: string; on: boolean }
 export interface RowResult { row: MathRow; name: string; label: string; unit?: string; error?: string; values?: Float64Array; fft?: Result['fft']; uses: string[] }
 export const rowName = (r: MathRow) => `M${r.n}`;
+/** the rows as the .bsc file keeps them (`math`), in order: M1 first */
+export const rowsToDoc = (rows: MathRow[]): BscMathRow[] => [...rows].sort((a, b) => a.n - b.n).map(r => ({ expr: r.expr, colour: r.colour, ...(r.on ? {} : { on: false }) }));
+/** the rows of a .bsc file's `math` (absent or not a list: none); ids from `firstId` up */
+export function rowsFromDoc(m: unknown, firstId = 1): MathRow[] {
+  if (!Array.isArray(m)) return [];
+  return m.filter(x => x && typeof x.expr === 'string').map((x, k) => ({ id: firstId + k, n: k + 1, expr: x.expr as string, colour: typeof x.colour === 'string' ? x.colour : PALETTE[k % PALETTE.length], on: x.on !== false }));
+}
 export const rowLabel = (r: MathRow) => `M${r.n} = ${r.expr.trim()}`;
 export const PALETTE = ['var(--tr3)', 'var(--tr4)', 'var(--tr5)', 'var(--tr6)', 'var(--tr1)', 'var(--tr2)'];
 
