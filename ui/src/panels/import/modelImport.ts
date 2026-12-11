@@ -37,12 +37,15 @@ export async function openModelImport(files: File[], to: string | null = null) {
 }
 
 /** Write the read part to My parts through the app's own user library (the list updates at once). Returns its item id. */
-export async function saveModelImport(roles: string[] | null = null, typed: Record<string, string> = {}): Promise<{ ok: true; name: string; id: string } | { ok: false; diags: Diag[] }> {
+export async function saveModelImport(roles: string[] | null = null, typed: Record<string, string> = {}, builtin = false): Promise<{ ok: true; name: string; id: string } | { ok: false; diags: Diag[] }> {
   const o = pending.peek()?.outcome;
   if (!o?.part) return { ok: false, diags: [{ severity: 'Error', code: 'E_IMPORT_MODEL_NONE', message: 'No model is open.' }] };
   try {
     const { saveUserPart } = await import('@/editor/userlib');
-    const it = await saveUserPart(withDatasheet(roles ? withPinRoles(o.part, roles) : o.part, o.summary?.type ?? '', typed));
+    const part = withDatasheet(roles ? withPinRoles(o.part, roles) : o.part, o.summary?.type ?? '', typed);
+    // the built-in symbol: the part without the maker's drawing
+    if (builtin) delete part.symbol;
+    const it = await saveUserPart(part);
     return { ok: true, name: it.name, id: it.id };
   } catch (e) { return { ok: false, diags: asDiags(e) }; }
 }

@@ -53,6 +53,8 @@ export function ImportModel() {
   const [editPins, setEditPins] = useState(false);
   const [roles, setRoles] = useState<string[] | null>(null);
   const [dsOpen, setDsOpen] = useState(false);
+  const [editSym, setEditSym] = useState(false);
+  const [builtin, setBuiltin] = useState(false);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const backdrop = (body: preact.ComponentChildren) => <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>{body}</div>;
   if (!p) return null;
@@ -63,6 +65,8 @@ export function ImportModel() {
   const names = (p.outcome.summary?.pins ?? []).map((x: any) => String(x.name).toUpperCase()) as string[];
   const shown = roles ?? names;
   if (roles) c.rows[0] = ['Pins', roles.join('  '), 'set by you'];
+  const makerSym = c.symbolFromFile;
+  if (builtin) { c.rows[2] = ['Symbol', 'Built-in', 'chosen by you']; c.symbolFromFile = false; }
   const elec = p.outcome.part?.electrical ?? {};
   const ds = (DS_FIELDS[c.device] ?? []).map(([label, key, slot, unit]) => {
     const v = elec[key]?.[slot];
@@ -73,7 +77,7 @@ export function ImportModel() {
   if (twice) c.notes = [{ lvl: 'warn', text: `${twice} is set on two nodes. Give each pin one node.` }, ...c.notes];
   const add = async (place: boolean, to: string | null = null) => {
     setSaving(true); setErr(null);
-    const r = await saveModelImport(roles, typed);
+    const r = await saveModelImport(roles, typed, builtin);
     setSaving(false);
     if (!r.ok) { setErr(r.diags); return; }
     const what = to ? await useForPart(r.id, to) : place ? `${r.name} added; click to place it` : `${r.name} added to My parts`;
@@ -92,7 +96,10 @@ export function ImportModel() {
           <div class="mi-right">
             <div class="mi-title"><b>{c.name}</b><span>{c.type} · {c.maker}</span></div>
             <dl class="mi-rows">{c.rows.map(([k, v, s]) => <Fragment key={k}><dt>{k}</dt><dd><b>{v}</b>{s && <span> · {s}</span>}
-              {k === 'Pins' && names.length > 1 && <button class="mi-ed" onClick={() => setEditPins(!editPins)}>{editPins ? 'Done' : 'Edit'}</button>}</dd>
+              {k === 'Pins' && names.length > 1 && <button class="mi-ed" onClick={() => setEditPins(!editPins)}>{editPins ? 'Done' : 'Edit'}</button>}
+              {k === 'Symbol' && makerSym && <button class="mi-ed" onClick={() => setEditSym(!editSym)}>{editSym ? 'Done' : 'Edit'}</button>}</dd>
+              {k === 'Symbol' && editSym && <div class="mi-edit"><label>Symbol<select value={builtin ? 'builtin' : 'file'} onChange={e => setBuiltin((e.currentTarget as HTMLSelectElement).value === 'builtin')}>
+                <option value="file">From the maker's file</option><option value="builtin">Built-in</option></select></label></div>}
               {k === 'Pins' && editPins && <div class="mi-edit">{shown.map((n, i) => <label key={i}>Node {i + 1}<select value={n} onChange={e => { const r = [...shown]; r[i] = (e.currentTarget as HTMLSelectElement).value; setRoles(r); }}>{names.map(x => <option key={x} value={x}>{x}</option>)}</select></label>)}
                 <span class="muted">set them to the datasheet's pinout</span></div>}</Fragment>)}</dl>
             {c.live.length > 0 && <div class="mi-live"><span class="mi-lt">Live view values, from the model card</span>
