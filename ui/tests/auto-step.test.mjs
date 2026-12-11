@@ -214,7 +214,7 @@ test('a run in ngspice (vendor models in the desktop app): only the source limit
   const rc = [part('V1', 'vdc', { v: 1 }, [1, 0]), part('R', 'res', { r: 1e4 }, [1, 2]), part('C1', 'cap', { c: 1e-9 }, [2, 0])];
   const b = autoMaxStep(rc, 2e-3, { ngspice: true });
   assert.equal(b.kind, 'stop');
-  assert.match(b.reason, /ngspice takes smaller steps/);
+  assert.match(b.reason, /ngspice steps finer where vendor models need it/);
   // a long run: never coarser than the 0.3.8 app's 1 us (stop / 1000 would be 2 ms)
   const c = autoMaxStep(rc, 2, { ngspice: true });
   assert.equal(c.value, 1e-6);
