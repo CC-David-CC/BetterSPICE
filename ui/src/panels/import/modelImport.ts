@@ -24,7 +24,7 @@ const asDiags = (e: unknown): Diag[] => Array.isArray(e) ? e as Diag[] : [{ seve
 /** Read the files and open the card. `to` is the part id when it comes from Assign model. */
 export async function openModelImport(files: File[], to: string | null = null) {
   if (!files.length) return;
-  if (!isDesktop()) { showToast('Model files are read by the desktop app. In the browser use File > Import model files.', 6000, { kind: 'warn' }); return; }
+  if (!isDesktop()) { showToast('In the browser, use File > Import model files.', 6000, { kind: 'warn' }); return; }
   const pile = files.map(f => ({ name: f.name, size: f.size }));
   pending.value = { files, pile, outcome: null, refused: null, to, busy: true };
   openDialog('modelimport');
@@ -57,10 +57,10 @@ export async function useForPart(itemId: string, to: string): Promise<string> {
   const C = await import('@/state/circuit');
   const it = U.userParts.peek().find(x => x.id === itemId);
   const part = C.partById(to);
-  if (!it || !part) return `${to} is no longer in the circuit; the part is in My parts`;
+  if (!it || !part) return `Saved in My parts: ${to} is no longer in the circuit`;
   const d = U.itemDraft(it);
   const np = B.draftPart(d);
-  if (np.type !== part.type) return `${d.name} added to My parts; not assigned, ${to} is another part type`;
+  if (np.type !== part.type) return `${d.name} added to My parts, not assigned: ${to} is another part type`;
   const symPins = (d.symPins ?? []).map(x => Array.isArray(x) ? x[0] : x);
   C.assignModel(to, String(np.p?.model ?? d.ref), { variant: np.variant, params: np.p, ...(d.symbol ? { symbol: { doc: d.symbol, symPins } } : {}) });
   return `${d.name} assigned to ${to}`;

@@ -318,7 +318,7 @@ function LibraryTab({ part }: { part: Part }) {
     <div class={'md-lib' + (comparing ? ' cmp-on' : '')}>
       <div class="md-list">
         <div class="md-srow"><label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${all.length.toLocaleString('en-US')} compatible model${all.length === 1 ? '' : 's'}`} value={q} aria-label="Search compatible models" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
-          <button class="btn2" title="A maker's SPICE model file (.lib, .mod, .sub, .cir or a .zip), with its .asy symbol if you have it" onClick={() => pickModelFiles(part.id)}>Add model file…</button></div>
+          <button class="btn2" title="A SPICE model file or a .zip, with its .asy symbol if you have it" onClick={() => pickModelFiles(part.id)}>Add model file…</button></div>
         <div class="chips">
           <button class={'chip' + (!mfr && !mine ? ' on' : '')} onClick={() => { setMfr(null); setMine(false); }}>Any maker</button>
           <button class={'chip mine' + (mine ? ' on' : '')} title="Models you added from a file" onClick={() => setMine(!mine)}>My models</button>

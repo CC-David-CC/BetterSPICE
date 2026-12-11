@@ -76,13 +76,13 @@ export function ImportModel() {
   });
   const filled = ds.filter(f => f.from || (typed[f.key] ?? '').trim()).length;
   const twice = shown.find((n, i) => shown.indexOf(n) !== i);
-  if (twice) c.notes = [{ lvl: 'warn', text: `${twice} is set on two nodes. Give each pin one node.` }, ...c.notes];
+  if (twice) c.notes = [{ lvl: 'warn', text: `${twice} is picked twice. Pick each pin once.` }, ...c.notes];
   const add = async (place: boolean, to: string | null = null) => {
     setSaving(true); setErr(null);
     const r = await saveModelImport(roles, typed, builtin);
     setSaving(false);
     if (!r.ok) { setErr(r.diags); return; }
-    const what = to ? await useForPart(r.id, to) : place ? `${r.name} added; click to place it` : `${r.name} added to My parts`;
+    const what = to ? await useForPart(r.id, to) : place ? `${r.name} added. Click to place it.` : `${r.name} added to My parts`;
     showToast(what, 3000, { kind: 'ok' }); logActivity('user', what); closeDialog();
     if (place) { const { placeUserPart } = await import('@/editor/userlib'); placeUserPart(r.id); }
   };
@@ -104,7 +104,7 @@ export function ImportModel() {
               {k === 'Model' && showText && <pre class="mi-text" aria-label="Model text">{modelText}</pre>}
               {k === 'Symbol' && editSym && <div class="mi-edit"><label>Symbol<select value={builtin ? 'builtin' : 'file'} onChange={e => setBuiltin((e.currentTarget as HTMLSelectElement).value === 'builtin')}>
                 <option value="file">From the maker's file</option><option value="builtin">Built-in</option></select></label></div>}
-              {k === 'Pins' && editPins && <div class="mi-edit">{shown.map((n, i) => <label key={i}>Node {i + 1}<select value={n} onChange={e => { const r = [...shown]; r[i] = (e.currentTarget as HTMLSelectElement).value; setRoles(r); }}>{names.map(x => <option key={x} value={x}>{x}</option>)}</select></label>)}
+              {k === 'Pins' && editPins && <div class="mi-edit">{shown.map((n, i) => <label key={i}>Pin {i + 1}<select value={n} onChange={e => { const r = [...shown]; r[i] = (e.currentTarget as HTMLSelectElement).value; setRoles(r); }}>{names.map(x => <option key={x} value={x}>{x}</option>)}</select></label>)}
                 <span class="muted">Set them to the datasheet's pinout</span></div>}</Fragment>)}</dl>
             {c.live.length > 0 && <div class="mi-live"><span class="mi-lt">Live view values, from the model card</span>
               <div class="mi-chips">{c.live.map(([k, v]) => <span key={k} class="mi-c"><span>{k}</span><b>{v}</b></span>)}</div>
@@ -122,9 +122,9 @@ export function ImportModel() {
       <div class="dlg-f">
         <span>Saved in My parts, under {c.shelf}.</span><span class="grow" />
         <button class="btn2" onClick={closeDialog}>Cancel</button>
-        <button class={'btn2' + (p.to ? '' : ' pri')} disabled={saving || !!twice} onClick={() => add(false)}>{saving ? 'Adding…' : 'Add to My parts'}</button>
+        <button class={'btn2' + (p.to ? '' : ' pri')} disabled={saving || !!twice} title="Add to My parts" onClick={() => add(false)}>{saving ? 'Adding…' : 'Add part'}</button>
         {p.to
-          ? <button class="btn2 pri" disabled={saving || !!twice} onClick={() => add(false, p.to)}>Add and use for {p.to}</button>
+          ? <button class="btn2 pri" disabled={saving || !!twice} title={`Add to My parts and use for ${p.to}`} onClick={() => add(false, p.to)}>Use for {p.to}</button>
           : <button class="btn2" disabled={saving || !!twice} onClick={() => add(true)}>Add and place</button>}
       </div>
     </div>
