@@ -13,7 +13,7 @@ Integration tests for `bs-import`. Tests that need LTspice or a folder of the us
 | `fuzz_matcher.rs` | Random symbols go through netlist, matcher, emit and check without panic, hang or non-finite number. |
 | `hostile.rs` | Small crafted hostile files are refused or imported in proportion to their size, and never panic. |
 | `import_text_hx3.rs` | What the importer says it reads (file types, messages) matches what it reads. |
-| `layout_time.rs` | The medium `tools/netlist-golden` SPICE decks draw byte for byte as before (whole-document hashes) and import within a release-build time budget; the biggest deck keeps its best routing attempt and stops retrying after the first attempt that does not improve (all ignored; the weekly tier runs them on a release build). |
+| `layout_time.rs` | The medium `tools/netlist-golden` SPICE decks draw byte for byte as before (whole-document hashes) and import within a release-build time budget; the biggest deck is drawn in a single routing attempt and reports that attempt's failed nets (all ignored; the weekly tier runs them on a release build). |
 | `ltspice.rs` | LTspice `.asc` import against LTspice example schematics (skipped without LTspice), plus zip import, carried include models and hierarchical blocks against a hand-written reference netlist (no LTspice needed). |
 | `modelsym.rs` | A library model takes its LTspice symbol from an `.asy` (hand-written LT5400 fixture) with the pins at the `.asy` positions; a wrong pin count or name gives none. |
 | `ltspice_std_hx3.rs` | Ordinary `.asc` files import with the built-in standard symbol table, without LTspice. |

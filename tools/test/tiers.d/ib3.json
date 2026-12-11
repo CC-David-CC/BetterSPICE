@@ -58,7 +58,7 @@
       "lane": "cargo-ignored",
       "parse": "cargo",
       "est_s": 420,
-      "doc": "The eight medium tools/netlist-golden SPICE decks (12-17 KB, 89-260 parts) draw byte for byte as before: a whole-document FNV-1a hash over the emitted document is the drawing contract for these decks, the same way the four pinned GOLD hashes are for the synthetic chains. The same run checks the import reports no errors and no merged nets and that the import stays within the time budget of the file; it also draws the biggest netlist deck (52 KB, 528 parts) and checks that its retry loop stops after the first attempt that does not improve, keeps the best attempt, and never keeps more failed nets than attempt 0. A release build, because the budget is wall clock. #[ignore]d for their run time, so cargo-quick never ran them."
+      "doc": "The eight medium tools/netlist-golden SPICE decks (12-17 KB, 89-260 parts) draw byte for byte as before: a whole-document FNV-1a hash over the emitted document is the drawing contract for these decks, the same way the four pinned GOLD hashes are for the synthetic chains. The same run checks the import reports no errors and no merged nets and that the import stays within the time budget of the file; it also draws the biggest netlist deck (52 KB, 528 parts) and checks that it is drawn in a single routing attempt and that the failed nets in its drawing are that attempt's. A release build, because the budget is wall clock. #[ignore]d for their run time, so cargo-quick never ran them."
     }
   ]
 }

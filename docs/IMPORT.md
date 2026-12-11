@@ -68,9 +68,9 @@ with the reason.
 - Wires come from a maze router on the grid: a wire leaves a pin along the pin's direction, never enters a part body
   (with one unit of clearance), never runs along or bends on another net's wire, never touches another net's pin,
   and crosses other wires only straight through. Each grounded pin gets its own ground symbol, as close below it as
-  there is room. A net that finds no path gets a pair of net labels. The sheet is spread out and routed again while
-  the wider sheet leaves fewer nets unrouted; the attempt with the fewest unrouted nets is kept, and a warning names
-  the nets still without a wire.
+  there is room. A net that finds no path gets a pair of net labels, and a warning names the nets still without a wire.
+  A netlist deck is routed once; a Multisim design whose symbols still overlap after the pull-apart is drawn again on
+  a wider sheet.
 - Nets with a name in the source (not a bare node number) get a label.
 
 ## Multisim

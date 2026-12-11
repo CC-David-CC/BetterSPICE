@@ -7,8 +7,8 @@
 //!
 //! Wires come from a maze router on the grid: a wire leaves a pin along the pin's direction, never enters a part body,
 //! never runs along or bends on another net's wire, never touches another net's pin, and crosses other wires only
-//! straight through. A net that finds no path at the chosen spacing makes the whole sheet spread out and route again,
-//! while a wider sheet leaves fewer nets unrouted; the attempt with the fewest unrouted nets is kept.
+//! straight through. A net that finds no path gets a pair of net labels; a netlist sheet is routed once, and a hinted
+//! (Multisim) sheet whose parts still overlap after the pull-apart is drawn again on a wider sheet.
 //! The output is the neutral schematic ([`Ir`]) the KiCad and EasyEDA readers produce, so the rest of the pipeline
 //! (matching by the `BS.*` fields, emission, the import check, the report) is shared.
 
@@ -98,15 +98,14 @@ pub struct Drawn {
     pub flags_down: Vec<(i32, i32)>,
 }
 
-/// How the sheet-spreading retry loop of [`draw`] went: the failed-net count of every routing attempt it made, and the
-/// attempt whose drawing is kept.
+/// How the drawing went: the failed-net count of each routing attempt, and the attempt whose drawing is kept.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Attempts {
     /// Failed nets per attempt, in attempt order: the nets with a pin that found no free path. A placement overlap also
     /// ranks an attempt down, but it is not a failed net and is not counted here.
     pub failed: Vec<usize>,
-    /// The attempt whose drawing is emitted: the earliest attempt with the fewest failed nets (a placement overlap ranks
-    /// with the failed nets). It is attempt 0 on every measured netlist deck that leaves nets unrouted.
+    /// The attempt whose drawing is emitted. It is attempt 0 unless a hinted (Multisim) placement still had overlapping
+    /// bodies and a wider sheet fixed that.
     pub emitted: usize,
 }
 
@@ -283,23 +282,19 @@ fn new_pl(np: &NPart) -> Option<Pl> {
 
 // ------------------------------------------------------------------------------------------------ the drawing
 
-/// Routing attempts at most. Each retry spreads the sheet wider (1.35x, then 1.25x), which only pays while the wider
-/// sheet leaves fewer nets unrouted; the measured netlist decks leave more on every retry, so one non-improving retry
-/// ends the loop and the attempt with the fewest unrouted nets is kept.
+/// Routing attempts at most. A netlist sheet is drawn once; a hinted (Multisim) placement whose bodies still overlap
+/// after the pull-apart is drawn again on a wider sheet (1.35x, then 1.25x), because the wider sheet can give the
+/// bodies room and any placement without overlap outranks one with it.
 const MAX_ATTEMPTS: usize = 6;
 
-/// Failed-net counts in a row that may fail to improve on the best attempt before the retry loop stops. One: on the
-/// measured netlist decks a retry never left fewer nets unrouted, and a wider sheet only made the capped routes slower.
-const STOP_AFTER_NON_IMPROVEMENTS: usize = 1;
-
-/// Draw the circuit as a schematic. [`draw_with_attempts`] also reports how the retry loop went.
+/// Draw the circuit as a schematic. [`draw_with_attempts`] also reports how the drawing attempts went.
 pub fn draw(c: &Circuit) -> (Drawn, Vec<Diag>) {
     let (drawn, diags, _) = draw_with_attempts(c);
     (drawn, diags)
 }
 
-/// Draw the circuit as a schematic, and report the sheet-spreading retry loop: how many routing attempts were made, the
-/// failed nets of each, and which attempt's drawing is returned (see [`Attempts`]).
+/// Draw the circuit as a schematic, and report the routing attempts: their failed nets and the attempt kept (see
+/// [`Attempts`]).
 pub fn draw_with_attempts(c: &Circuit) -> (Drawn, Vec<Diag>, Attempts) {
     let mut diags = Vec::new();
     // parts we can draw
@@ -335,8 +330,8 @@ pub fn draw_with_attempts(c: &Circuit) -> (Drawn, Vec<Diag>, Attempts) {
     let use_hints = hinted * 2 >= parts.len().max(1) && hinted > 0;
     let mut spread = 1.0f64;
     let mut best: Option<(usize, Routed, Vec<(usize, Pl)>)> = None;
+    let mut best_overlaps = false;
     let mut attempt_state = Attempts::default();
-    let mut non_improvements = 0usize;
     for attempt in 0..MAX_ATTEMPTS {
         let mut placed = parts.clone();
         // parts still overlapping after the pull-apart count as a failure: the sheet spreads out
@@ -347,17 +342,16 @@ pub fn draw_with_attempts(c: &Circuit) -> (Drawn, Vec<Diag>, Attempts) {
             place_flow(c, &mut placed, &keys, &nets, spread);
         }
         let r = route_all(&placed, &keys, &nets, &flag_nets);
-        let fails = r.failed.len() + if overlap { 1000 } else { 0 };
         attempt_state.failed.push(r.failed.len());
-        let better = best.as_ref().is_none_or(|b| fails < b.0);
-        if better {
+        let fails = r.failed.len() + if overlap { 1000 } else { 0 };
+        if best.as_ref().is_none_or(|b| fails < b.0) {
             best = Some((fails, r, placed));
+            best_overlaps = overlap;
             attempt_state.emitted = attempt;
-            non_improvements = 0;
-        } else {
-            non_improvements += 1;
         }
-        if fails == 0 || non_improvements >= STOP_AFTER_NON_IMPROVEMENTS {
+        // Stop after the first attempt unless the kept placement still has overlapping bodies: a wider sheet can give
+        // them room. Measured on the netlist goldens and the importer tests, a retry never left fewer nets unrouted.
+        if fails == 0 || !best_overlaps {
             break;
         }
         spread *= if attempt == 0 { 1.35 } else { 1.25 };
@@ -1097,10 +1091,12 @@ struct Scratch {
     prev: Vec<u32>,
 }
 
-/// State count above which the per-route hash maps are kept instead of the dense arrays. The three arrays are
-/// 12 bytes per state, so 4 M states is 48 MB; a folded layout of thousands of parts can be tens of thousands of
-/// points on a side, and its rectangle does not fit (the hash map path runs the same search with the same result).
-const DENSE_MAX_STATES: usize = 4_000_000;
+/// State count above which the per-route hash maps are kept instead of the dense arrays. One state is 12 bytes (a u32
+/// visit stamp, an i32 distance and a u32 previous state), so 12 M states is a hard ceiling of 144 MB of scratch; a
+/// folded layout of thousands of parts can be tens of thousands of points on a side, and its rectangle does not fit
+/// (the hash map path runs the same search with the same result). The measured netlist decks have attempt rectangles of
+/// 2.0-5.0 M states (24-60 MB); 12 M keeps them on the dense arrays and leaves the fallback for the folded layouts.
+const DENSE_MAX_STATES: usize = 12_000_000;
 
 impl Scratch {
     /// Prepare the arrays for one route over `g`; false when the grid rectangle is too large for them.
