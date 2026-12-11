@@ -70,8 +70,8 @@ function fail(d: WaveMathDiag[]): never {
 
 function tooDeep(): never {
   fail(param(
-    `The expression is more than ${MAX_DEPTH} levels deep: brackets, unary minuses, operators and calls share the limit.`,
-    'Simplify it: fewer brackets, unary minuses or operators, or one ddt, integ, avg, rms or db per plot.',
+    `The expression is more than ${MAX_DEPTH} levels deep.`,
+    'Simplify it, or use one ddt, integ, avg, rms or db per plot.',
   ));
 }
 
@@ -160,10 +160,10 @@ function parse(src: string): Expr {
     if (root.t === 'xy') {
       fail(param(
         'xy needs a signal: a curve of two numbers is not a waveform.',
-        'Write xy(V(A),V(B)) with two signals of the run (one operand may be a number, a constant axis).',
+        'Write xy(V(A),V(B)) with two signals of the run.',
       ));
     }
-    fail(param('The expression is a number, not a waveform.', 'Use a signal name (V(OUT)) or an expression such as 2*V(OUT).'));
+    fail(param('The expression is a number, not a waveform.', 'Use a signal name like V(OUT), or an expression like 2*V(OUT).'));
   }
   return { src: trimmed, root };
 }
@@ -451,7 +451,7 @@ function checkLen(name: string, got: number, want: number): void {
   if (got === want) return;
   fail(param(
     `The signal "${name}" has ${got} values but the run has ${want} samples.`,
-    'Use a signal of this run (the result was recorded with one value per sample).',
+    'Use a signal of this run.',
   ));
 }
 
@@ -529,7 +529,7 @@ function resolveRun(ctx: Ctx, text: string): Resolved {
   const hint = have.length === 0 ? 'The result has no signals.' : `The result has ${have.join(', ')}.`;
   fail(param(
     `There is no signal "${asked}" in this result.`,
-    `Name one of the result's signals (V(OUT), I(R1)), a net (OUT), or a difference (V(OUT,REF)). ${hint}`,
+    `Name a signal like V(OUT) or I(R1), a net like OUT, or a difference like V(OUT,REF). ${hint}`,
   ));
 }
 
@@ -565,7 +565,7 @@ function unitBin(op: BinOp, a: string, b: string): string {
   if (op === 'add' || op === 'sub') {
     if (a.length === 0) return b;
     if (b.length === 0 || a === b) return a;
-    fail(param(`Cannot add or subtract ${a} and ${b}.`, 'Add signals of the same kind (V with V, A with A).'));
+    fail(param(`Cannot add or subtract ${a} and ${b}.`, 'Add signals of the same kind: V with V, A with A.'));
   }
   if (op === 'mul') {
     if (a.length === 0) return b;
@@ -633,16 +633,16 @@ function evalNode(n: Node, ctx: Ctx): Val {
       if (y.length !== nn) {
         fail(param(
           `${n.f} needs one value per sample: it has ${y.length} values on ${nn} samples.`,
-          'Use a signal of this run (the result was recorded with one value per sample).',
+          'Use a signal of this run.',
         ));
       }
       if (nn < 2) {
-        fail(param(`${n.f} needs at least 2 samples; this result has ${nn}.`, 'Run a longer transient (a derivative or an integral needs two samples).'));
+        fail(param(`${n.f} needs at least 2 samples; this result has ${nn}.`, 'Run a longer transient.'));
       }
       for (let k = 1; k < nn; k++) {
         if (!(x[k] > x[k - 1])) {
           fail(param(
-            "The run's x axis does not strictly increase, so the steps are not real sample intervals.",
+            "The run's x axis does not strictly increase.",
             'Use a transient whose samples increase in time.',
           ));
         }

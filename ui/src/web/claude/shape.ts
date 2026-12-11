@@ -21,7 +21,7 @@ export function toMcpResult(tool: string, r: { result?: Json; error?: { message?
   const v = r.result ?? null;
   if (tool === 'screenshot' && v && typeof v.png === 'string') {
     const b64 = v.png.includes('base64,') ? v.png.split('base64,')[1] : v.png;
-    if (b64.length > MAX_IMAGE_B64) return errorResult(`The screenshot is too large to send (${Math.round(b64.length / 1024)} kB). Zoom in on a part of the circuit with view_focus and try again.`);
+    if (b64.length > MAX_IMAGE_B64) return errorResult(`The screenshot is too large to send: ${Math.round(b64.length / 1024)} kB. Zoom in with view_focus and try again.`);
     return { content: [{ type: 'image', data: b64, mimeType: 'image/png' }, text('screenshot (web app)')] };
   }
   let s = JSON.stringify(v);
@@ -30,7 +30,7 @@ export function toMcpResult(tool: string, r: { result?: Json; error?: { message?
   if (Array.isArray(v)) {
     let lo = 0, hi = v.length;
     while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (JSON.stringify(v.slice(0, mid)).length <= MAX_TEXT) lo = mid; else hi = mid - 1; }
-    return { content: [text(JSON.stringify(v.slice(0, lo))), text(`Showing the first ${lo} of ${v.length} items (the full list is too large for one result). Narrow it with the filters of the tool or page with offset and limit.`)] };
+    return { content: [text(JSON.stringify(v.slice(0, lo))), text(`Showing the first ${lo} of ${v.length} items. Narrow it with the tool's filters, or page with offset and limit.`)] };
   }
   const size = s.length;
   return { content: [text(JSON.stringify({ truncated: true, bytes: size, note: `The ${tool} result is ${size} characters, more than one result holds. partial is its first part. Use get_waveform with maxPoints, from and to, or narrower arguments.`, partial: s.slice(0, MAX_TEXT - 1000) }))] };
@@ -85,7 +85,7 @@ export function cleanArgs(tool: string, args: unknown): Json {
   const a: Json = { ...(args as Json) };
   delete a.author;
   const bad = ARG_REFUSED[tool];
-  if (bad && a[bad] !== undefined) throw new Error(`${tool}: this is the web app, which has no files to read. Do not pass \`${bad}\`: give the circuit as \`json\`.`);
+  if (bad && a[bad] !== undefined) throw new Error(`${tool}: the web app has no files. Pass the circuit as \`json\`, not \`${bad}\`.`);
   let size = 0;
   try { size = JSON.stringify(a).length; } catch { throw new Error('The tool arguments are not JSON.'); }
   if (size > LIMITS.requestJson) throw new Error(`The arguments are ${Math.round(size / 1000)} kB. The web app takes at most ${Math.round(LIMITS.requestJson / 1000)} kB in one call.`);

@@ -69,7 +69,7 @@ function solve(s: CalcState): Solved {
   } else {
     outputs.push({ label: 'Rolloff', value: 20 * d.els.length, unit: '', text: `${20 * d.els.length} dB/dec` });
     outputs.push({ label: 'Load', value: d.rl, unit: 'Ω' });
-    if (s.c.apx === 'cheb') notes.push(`The cutoff of a Chebyshev filter is the edge of its 0.5 dB ripple band. Measured from the gain at ${d.low ? 'DC' : 'high frequency'}, the gain is 3 dB down at ${eng(d.f3, 'Hz')}.`);
+    if (s.c.apx === 'cheb') notes.push(`A Chebyshev cutoff is the edge of the 0.5 dB ripple band. The gain is 3 dB down at ${eng(d.f3, 'Hz')}.`);
     if (d.els.length % 2 === 0 && s.c.apx === 'cheb') notes.push(`An even-order Chebyshev filter needs a load of ${eng(d.rl, 'Ω')} for the response shown.`);
     if ((s.c.e ?? 'exact') !== 'exact') notes.push(`With ${s.c.e} values the −3 dB point moves ${((d.f3 / (s.c.apx === 'cheb' ? find3dbExact(s) : d.fc) - 1) * 100).toFixed(1)} % from the exact design.`);
   }
@@ -111,7 +111,6 @@ function formulas(s: CalcState) {
 }
 
 /* ---------- actions ---------- */
-const names = (d: FilterDesign) => d.els.map(e => e.id).join(', ');
 function placeOps(_s: CalcState, r: Solved, ctx: CalcContext): Op[] {
   const d: FilterDesign = r.extra;
   return ladderOps({ source: { id: 'V1', type: 'vsin', p: { amp: 1, freq: +d.fc.toPrecision(6) } }, rs: d.ladder ? d.rs : undefined, els: d.els, rl: d.ladder ? d.rl : undefined }, ctx.placeAt);
@@ -154,7 +153,7 @@ function targets(r: Solved | null, ctx: CalcContext, s: CalcState): { id: string
 }
 
 const actions: CalcAction[] = [
-  { id: 'place', label: 'Place as circuit', primary: true, ops: placeOps, open: (_s, r) => ({ view: 'schematic', note: `Placed the filter (${names(r.extra)}) with source V1 and probes IN and OUT.` }) },
+  { id: 'place', label: 'Place as circuit', primary: true, ops: placeOps, open: (_s, r) => ({ view: 'schematic', note: `Placed the filter with source V1 and probes IN and OUT.` }) },
   {
     id: 'ac', label: 'Place and run AC analysis', ops: placeOps,
     open: (_s, r) => {
@@ -163,7 +162,7 @@ const actions: CalcAction[] = [
         view: 'split',
         analysis: { kind: 'ac', args: acSweep(d) },
         measurements: filterMeasurements(d),
-        note: `Placed the filter (${names(d)}) with source V1 and probes IN and OUT, then ran the AC analysis. The −3 dB point is checked against the calculator.`,
+        note: `Placed the filter with source V1 and probes IN and OUT, then ran the AC analysis. The −3 dB point is checked against the calculator.`,
       };
     },
   },
@@ -179,7 +178,7 @@ const ty = (k: string, x: number) => (x === def.fields.find(f => f.key === k)?.v
 const def: CalcDef = {
   id: 'filter', title: 'Low pass / high pass filter', group: 'Circuit',
   icon: '<path d="M3 6h9c4 0 6 10 15 10" /><path d="M3 4v22h26" /><path d="M14 4v22" stroke-dasharray="2 2"/>',
-  blurb: 'Pick the type and the parts, enter any two values and the third follows. Ladder filters (Pi, T) are designed from the cutoff and the line impedance. The plot is the response of the values shown, worked out the way the AC analysis does it.',
+  blurb: 'Pick the type and the parts, enter any two values and the third follows. Ladder filters are designed from the cutoff and the line impedance.',
   keywords: ['filter', 'low pass', 'high pass', 'lowpass', 'highpass', 'rc', 'rl', 'lc', 'butterworth', 'chebyshev', 'cutoff', 'corner', 'bode', '-3 db', 'pi', 't', 'ladder'],
   choices: [
     { key: 'tab', label: 'Pass', value: 'low', options: [{ value: 'low', label: 'Low pass' }, { value: 'high', label: 'High pass' }] },
@@ -199,7 +198,7 @@ const def: CalcDef = {
   solveDefault: 'f',
   solve, formulas, visuals, actions,
   related: ['reactance', 'tau', 'atten', 'divider', 'lc'],
-  source: 'RC and RL: first-order sections into an open output. Ladders: prototype values of Matthaei, Young and Jones (1964), between a source and a load of the line impedance. The plot and the −3 dB point come from the parts as placed.',
+  source: 'RC and RL: first-order sections into an open output. Ladders: prototype values between a source and a load of the line impedance.',
   advanced: {
     load: () => import('../adv/filter/view'),
     defaults: () => advDefaults(),

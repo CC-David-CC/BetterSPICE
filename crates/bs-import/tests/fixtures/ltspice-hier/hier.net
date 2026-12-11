@@ -1,0 +1,16 @@
+* top.asc
+V1 IN 0 10
+X1 IN OUT stage
+R1 OUT 0 2k
+R3 MID 0 1k
+.subckt stage IN OUT
+R1 IN MID 1k
+X5 MID OUT leaf
+R2 OUT 0 1k
+.ends stage
+.subckt leaf A B
+R1 A B 2k
+.ends leaf
+.op
+.backanno
+.end

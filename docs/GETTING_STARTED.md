@@ -107,18 +107,27 @@ $b = "target\release\bspice.exe"
 | Transient | `& $b tran examples\basics\led-current-limit.bsc --stop 1m --max-step 10u --out waves.csv` |
 | AC sweep | `& $b ac examples\filters\active-high-pass.bsc --fstart 10 --fstop 1meg --out ac.csv` |
 | DC sweep | `& $b dc <file.bsc> --source V1 --start 0 --stop 5 --step 0.05` |
+| Noise, poles and zeros, loop gain | `& $b noise <file.bsc> --output OUT`, `& $b pz <file.bsc> --output OUT`, `& $b loopgain <file.bsc> --at U1.in-` |
+| Transfer function, DC sensitivity, Fourier | `& $b tf <file.bsc> --source V1 --output OUT`, `& $b sens <file.bsc> --output OUT --out csv`, `& $b four <file.bsc> --freq 1k` |
 | Schematic picture | `& $b render <file.bsc> --png out.png` |
 | HTML report | `& $b report <file.bsc> --html report.html` |
+| Derating and smoke report | `& $b derate <file.bsc> --limit 80 --html derating.html` |
+| Design checks for CI | `& $b test designs/ --junit test-results.xml` |
+| Bill of materials | `& $b bom <file.bsc> --format csv --out bom.csv` |
 | ngspice netlist | `& $b export-spice <file.bsc> -o out.cir` |
+| EasyEDA Pro and KiCad export | `& $b export-easyeda <file.bsc> -o board.epro2`, `& $b export-kicad <file.bsc> -o board.kicad_sch` |
+| Faust program and its check | `& $b export-faust <file.bsc> -o f.dsp`, `& $b verify-faust examples\audio` |
 | Run a netlist in ngspice | `& $b ngspice out.cir [--analysis ".tran 1u 1m"] [--out csv]` (exit 1 when the netlist has no analysis card) |
 | Engine vs ngspice | `& $b verify verification\circuits --html verification\report.html` (`--grid union\|ngspice`, `--all`, `--failures`) |
 | Vendor models / approximate blocks | `& $b verify-vendor [--models <KiCad-Spice-Library>]`, `& $b verify-approx [--json out.json]`, `& $b verify-status` |
+| Vendor model pipeline | `& $b models info LM358`, `& $b models import board.zip --out board.bspart`, `& $b models validate --kind opamp` |
 | Transmission line calculator | `& $b tline-calc microstrip w=3m h=1.6m er=4.5` or `& $b tline-calc <file.bsc> --part T1` |
 | Import KiCad / EasyEDA Pro | `& $b import "C:\path\board.kicad_sch" --out board.bsc --report report.json` |
 | Parts | `& $b parts list`, `& $b parts show 1N4148`, `& $b parts new --template ldo -o my.bspart` |
 | MCP server | `& $b mcp` |
 | Drive the open window from the shell | `& $b app status`, `& $b app add-part res --at 10,0`, `& $b app help` (section 7) |
 | Browser relay for agents | `& $b serve [--port 47800]` |
+| Usage and version | `& $b help`, `& $b version` |
 
 Numbers take SI suffixes (`10m`, `1u`, `4.7k`, `1meg`). Exit codes: 0 OK, 1 diagnostics with errors, 2 usage error.
 A value that is not a number (`--stop abc`, `--scale 0`, `--port 99999`) or an unknown option (`--stp`) is an error,

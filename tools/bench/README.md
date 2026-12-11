@@ -40,6 +40,21 @@ from `BSPICE_NGSPICE`.
 The script stops with exit code 2, and records no time for the circuit it was on, when a build runs (or free RAM falls below the limit); times
 already measured are kept in the JSON. Exit code 1 means a circuit failed.
 
+## Reference series
+
+The quiet-window series behind the load-once change, on the development PC (Windows 11, Ryzen 9 5900X, one warm-up
+and six timed runs, medians). The ngspice times are the run-only medians of the earlier session.
+
+| deck | `bspice op`, own engine (ms) | `bspice ngspice`, exported deck (ms) |
+|---|---:|---:|
+| chain-5000 | 48.3 | 82.7 |
+| chain-20000 | 177.1 | 234.3 |
+| ladder-10000 | 151.9 | 180.1 |
+| mesh-64 | 242.7 | 373.2 |
+
+The script measures both sides again on the machine it runs on, and the JSON keeps the machine, the load and every
+sample, so a row of this table is a sanity check of the setup, not a budget.
+
 ## What the numbers mean
 
 - `native_median_ms`: `bspice op|tran|ac <file.bsc> --out result.json`, the circuit as drawn, own engine. For a circuit

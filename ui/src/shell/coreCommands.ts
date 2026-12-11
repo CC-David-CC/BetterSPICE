@@ -7,7 +7,7 @@ import { IS_WEB_APP } from '@/web/mode';
 import { lastSave } from '@/web/support';
 /** The desktop window itself (not the app in a browser tab, which reaches the same app through browser.rs). */
 const inWindow = () => isDesktop() && !isBrowserMode();
-const UPDATE_HINT = 'Updates install from the BetterSPICE window (in a browser tab the app keeps running underneath).';
+const UPDATE_HINT = 'Updates install from the BetterSPICE window.';
 import { currentSpeed, setCurrentSpeed, energyView, energyAverage, setEnergyAverage } from '@/editor/signals';
 import { fitCurrentSpeed } from './currentSpeed';
 import { bandOn, bandEvery, toggleBand, setBandEvery } from '@/state/band';
@@ -159,7 +159,7 @@ function escape() {
 async function openInBrowser() {
   try {
     await (await import('@/agent/desktop')).tauriInvoke('browser_open');
-    showToast('Opening BetterSPICE in your web browser (http://127.0.0.1:47810). It keeps running until its last tab has been closed for a minute and a half.', 8000);
+    showToast('Opening BetterSPICE in your web browser. It stops 90 s after its last tab closes.', 8000);
   } catch (e) {
     showToast(`Could not open BetterSPICE in the browser: ${e}`, 8000);
   }
@@ -202,14 +202,14 @@ export function registerCoreCommands() {
     { id: 'edit.delete', label: 'Delete', hotkey: 'Del / Backspace', scope: 'editor', menuPath: 'Edit/Delete', group: 1, enabled: hasSel, run: () => editor.deleteSelection() },
     { id: 'edit.duplicate', label: 'Duplicate', hotkey: 'Ctrl+D', scope: 'editor', menuPath: 'Edit/Duplicate', group: 1, enabled: hasSel, run: () => { C.duplicateSelection(); } },
     { id: 'part.bypass', label: 'Bypass part (leave it out of the simulation) or put it back', hotkey: 'Ctrl+Shift+D', menuPath: 'Edit/Bypass part', group: 4, disabledHint: 'Select a part first: it stays in the drawing and leaves the simulation.', enabled: () => bypassTargets().length > 0, run: () => { toggleBypass(); }, checked: () => { const t = bypassTargets(); return t.length > 0 && t.every(p => !!bypassOf(p)); } },
-    { id: 'part.pin', label: "Pin live values (a card on the schematic with the part's live values) or unpin them", hotkey: 'O', scope: 'editor', menuPath: 'Edit/Pin live values', group: 4, disabledHint: 'Select a part first, or hold the mouse over one: its live values open as a card on the schematic.', enabled: () => pinTargets().length > 0, run: () => { togglePins(pinTargets().map(p => p.id)); }, checked: () => { const t = pinTargets(); return t.length > 0 && t.every(p => !!cardOf(p)); } },
+    { id: 'part.pin', label: "Pin or unpin live values", hotkey: 'O', scope: 'editor', menuPath: 'Edit/Pin live values', group: 4, disabledHint: 'Select a part first, or hold the mouse over one: its live values open as a card on the schematic.', enabled: () => pinTargets().length > 0, run: () => { togglePins(pinTargets().map(p => p.id)); }, checked: () => { const t = pinTargets(); return t.length > 0 && t.every(p => !!cardOf(p)); } },
     { id: 'part.bypassShort', label: 'Bypass part as a short (a wire between its two pins)', menuPath: 'Edit/Bypass part as a short', group: 4, disabledHint: 'Select two-pin parts first (a resistor, capacitor, inductor, diode...).', enabled: () => { const t = bypassTargets(); return t.length > 0 && t.every(canShort); }, run: () => { setBypass(bypassTargets().map(p => p.id), 'short'); } },
     { id: 'part.unbypass', label: 'Put part back in the circuit (end its bypass)', menuPath: 'Edit/Put part back in the circuit', group: 4, disabledHint: 'Select a bypassed part first.', enabled: () => bypassTargets().some(p => !!bypassOf(p)), run: () => { setBypass(bypassTargets().filter(p => !!bypassOf(p)).map(p => p.id), null); } },
     { id: 'edit.subcircuit', label: 'Create module from selection…', hotkey: 'Ctrl+G', menuPath: 'Edit/Subcircuit', group: 4, enabled: hasSel, disabledHint: 'Select the parts for the module first (drag a box around them).', run: () => { openModuleDialog(); } },
     { id: 'view.modules', label: 'Modules', hotkey: 'Alt+8', menuPath: 'View/Modules', group: 2, run: () => { toDock(); dockExtra.value = 'modules'; } },
     { id: 'edit.selectAll', label: 'Select all', hotkey: 'Ctrl+A', scope: 'editor', menuPath: 'Edit/Select all', group: 2, run: () => { selection.value = elementIds(doc.value, false); } },
     { id: 'part.assignModel', label: 'Assign model…', hotkey: 'Ctrl+M', menuPath: 'Edit/Assign model', group: 4, disabledHint: 'Select a part first, then assign its model (or double-click the part).', enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'library'); } },
-    { id: 'part.movePins', label: 'Move pins (edit symbol)…', menuPath: 'Edit/Move pins', group: 4, disabledHint: 'Select one part first: its symbol opens in the symbol editor, where its pins drag to new places.', enabled: () => selection.value.length === 1 && doc.value.parts.some(p => p.id === selection.value[0] && !['gnd', 'wireseg', 'label'].includes(p.type)), run: () => { void editPartSymbol(selection.value[0]); } },
+    { id: 'part.movePins', label: 'Move pins (edit symbol)…', menuPath: 'Edit/Move pins', group: 4, disabledHint: 'Select one part to edit its symbol.', enabled: () => selection.value.length === 1 && doc.value.parts.some(p => p.id === selection.value[0] && !['gnd', 'wireseg', 'label'].includes(p.type)), run: () => { void editPartSymbol(selection.value[0]); } },
     { id: 'part.builtinSymbol', label: 'Use the built-in symbol', menuPath: 'Edit/Use built-in symbol', group: 4, disabledHint: 'Select a part that has a symbol of its own (from Move pins).', enabled: () => selection.value.length === 1 && doc.value.parts.some(p => p.id === selection.value[0] && typeof (p as any).symbol === 'string'), run: () => { resetPartSymbol(selection.value[0]); } },
     { id: 'part.quickModel', label: 'Quick model from datasheet…', hotkey: 'Ctrl+Shift+M', menuPath: 'Edit/Quick model', group: 4, disabledHint: 'Select a part first, then fit a quick model from its datasheet.', enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'quick'); } },
     // Space turns the selection, the part being placed and the part being dragged (a tap: hold Space and drag pans, the editor tells them apart)
@@ -255,7 +255,7 @@ export function registerCoreCommands() {
     { id: 'view.openBrowser', label: 'Open in browser', menuPath: 'View/Open in browser', group: 10, enabled: inWindow, disabledHint: 'This tab is BetterSPICE in your browser already.', run: () => { void openInBrowser(); } },
     { id: 'view.vcolor', label: 'Voltage colours', hotkey: 'Ctrl+Shift+K', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design', enabled: () => liveLook.value === 'classic', disabledHint: 'Voltage colours belong to the Classic live look (View > Live look).' },
     { id: 'view.look.classic', label: 'Live look: Classic (voltage colours scaled to the circuit, even dots)', menuPath: 'View/Live look/Classic', group: 3, run: () => pickLiveLook('classic'), checked: () => liveLook.value === 'classic' },
-    { id: 'view.look.new', label: 'Live look: New (one voltage scale from 1 mV to 1 kV, dots sized by current)', menuPath: 'View/Live look/New', group: 3, run: () => pickLiveLook('new'), checked: () => liveLook.value === 'new' },
+    { id: 'view.look.new', label: 'Live look: New, one scale from 1 mV to 1 kV', menuPath: 'View/Live look/New', group: 3, run: () => pickLiveLook('new'), checked: () => liveLook.value === 'new' },
     { id: 'view.vlegend', label: 'Voltage legend', menuPath: 'View/Voltage legend', group: 3, run: () => { voltLegend.value = !voltLegend.value; }, checked: () => voltLegend.value, enabled: () => liveLook.value === 'new', disabledHint: 'The voltage legend belongs to the New live look (View > Live look).' },
     { id: 'view.opOnSchematic', label: 'Schematic operating point', menuPath: 'View/Operating point on the schematic', group: 3, checked: () => opOnSchematic.value,
       run: () => { opOnSchematic.value = !opOnSchematic.value; if (opOnSchematic.value && !opNow.peek()) showToast(`Run an operating point${hotkeyParen('analysis.op')} to see its values on the schematic.`, 4000); } },
@@ -268,7 +268,7 @@ export function registerCoreCommands() {
     { id: 'tool.busEntry', label: 'Bus entry', hotkey: 'Shift+E', scope: 'editor', menuPath: 'Place/Bus entry', group: 0, run: () => C.startBusEntry('ne'), checked: () => activeTool.value === 'busEntry' },
     { id: 'tool.label', label: 'Net label', hotkey: 'N', scope: 'editor', menuPath: 'Place/Net label', group: 0, run: () => { activeTool.value = 'label'; C.setTool('label', ''); }, checked: () => activeTool.value === 'label' },
     { id: 'tool.global', label: 'Global label', hotkey: 'Shift+N', scope: 'editor', menuPath: 'Place/Global label', group: 0, run: () => C.startGlobal('') },
-    { id: 'tool.port', label: 'Sheet port', hotkey: 'Alt+P', menuPath: 'Place/Port', group: 0, run: () => { C.startPort(''); if (!C.sheetPath.peek().length) showToast('Sheet ports connect a child sheet to its parent. On the top sheet a net label or global label does that job.', 6000); } },
+    { id: 'tool.port', label: 'Sheet port', hotkey: 'Alt+P', menuPath: 'Place/Port', group: 0, run: () => { C.startPort(''); if (!C.sheetPath.peek().length) showToast('Sheet ports connect a child sheet to its parent.', 6000); } },
     { id: 'tool.power', label: 'Power flag', hotkey: 'Shift+G', scope: 'editor', menuPath: 'Place/Power flag', group: 0, run: () => C.startPower('VCC', 'bar') },
     { id: 'tool.gnd', label: 'Ground', hotkey: 'G', scope: 'editor', menuPath: 'Place/Ground', group: 0, run: place('gnd') },
     { id: 'tool.probe', label: 'Probe', hotkey: 'P', scope: 'editor', menuPath: 'Place/Probe', group: 0, run: () => { C.probeMeter.value = false; tool('probe')(); }, checked: () => activeTool.value === 'probe' && !C.probeMeter.value },

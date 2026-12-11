@@ -74,7 +74,7 @@ export default function View(p: AdvViewProps) {
     b: <Group key="b" title="Board and load capacitors"><F3>{F('b.cs', 'Stray', 'pF', 1e-12)}{F('b.csu', 'Stray unsure', '±pF', 1e-12)}{F('b.ctol', 'Cap tol.', '±%')}{F('b.c1', 'C1', 'pF', 1e-12, sug ? { solved: true, show: r.c1 } : {})}{F('b.c2', 'C2', 'pF', 1e-12, sug ? { solved: true, show: r.c2 } : {})}</F3>
       <Sub>Series</Sub><Pills small value={a.b.ser} options={[['E12', 'E12'], ['E24', 'E24']]} onChange={pick('b.ser')} /></Group>,
     o: <Group key="o" title="Oscillator"><F3>{F('o.gm', 'Amplifier gm', khz ? 'µA/V' : 'mA/V', khz ? 1e-6 : 1e-3)}{F('o.rext', 'Rext', 'Ω')}{F('o.vpp', 'Vpp at XIN', 'V')}</F3>
-      <Note>gm from the MCU datasheet (oscillator transconductance, or 5 × its Gm_crit_max). Vpp measured at XIN with a low-capacitance probe.</Note></Group>,
+      <Note>gm from the MCU datasheet, or 5 × its Gm_crit_max. Vpp at XIN, low-capacitance probe.</Note></Group>,
     need: <Group key="need" title="Accuracy target"><Pills small value={a.o.need} options={[['uart', 'UART 2 %'], ['usbfs', 'USB FS'], ['eth', 'Ethernet'], ['ble', 'BLE'], ['rtc', 'RTC 20 ppm']]} onChange={v => set({ 'o.need': v, 'o.req': NEED[v] })} />
       <div class="adv-tm-pad" /><F3>{F('o.req', 'Target', '±ppm')}{F('o.tmin', 'T min', '°C')}{F('o.tmax', 'T max', '°C')}</F3></Group>,
   };
@@ -104,7 +104,7 @@ export default function View(p: AdvViewProps) {
   };
   const Bud = () => {
     const rs: [string, number, string, boolean?][] = [...r.bud.map(([n, v]: [string, number]) => [n, v, `±${v.toFixed(1)} ppm`] as [string, number, string]), ['Worst case (sum)', r.total, `±${r.total.toFixed(1)} ppm`, true], ['Root sum of squares', r.rss, `±${r.rss.toFixed(1)} ppm`, true], ['Target', a.o.req, `±${a.o.req} ppm`, true]];
-    return <><Budget rows={rs} scale={Math.max(r.total, a.o.req)} /><Note>{r.khz ? `A ppm is 0.0864 s/day, so ±${r.total.toFixed(0)} ppm is ±${(r.total * 0.0864).toFixed(1)} s/day or ±${(r.total * 2.592).toFixed(0)} s/month. ` : ''}Aging grows with the log of time: first-year value × (1 + log10 years), an approximation. A 10-year figure from the datasheet replaces it.</Note></>;
+    return <><Budget rows={rs} scale={Math.max(r.total, a.o.req)} /><Note>{r.khz ? `A ppm is 0.0864 s/day, so ±${r.total.toFixed(0)} ppm is ±${(r.total * 0.0864).toFixed(1)} s/day or ±${(r.total * 2.592).toFixed(0)} s/month. ` : ''}Aging grows with the log of time: first-year value × (1 + log10 years). A 10-year datasheet figure replaces it.</Note></>;
   };
   const applyOps = (): Op[] => { const o: Op[] = []; for (const q of ctx.selection) { if (q.type === 'cap') o.push({ op: 'set', id: q.id, key: 'c', value: r.c1 }); else if (q.type === 'xtal') o.push({ op: 'set', id: q.id, key: 'cl', value: a.x.cl }); } return o; };
   const hasSel = ctx.selection.some(x => x.type === 'cap' || x.type === 'xtal');
@@ -113,7 +113,7 @@ export default function View(p: AdvViewProps) {
   const Verify = () => <>
     <VerifyTable rows={[{ name: 'Load error (loop resonance)', calc: `${ppm(r.err0)}, ${eng(fosc, 'Hz', 7)}`, range: 'loop phase within ±6° at the calculated frequency' }, { name: 'Negative resistance at f', calc: eng(-r.rn, 'Ω'), range: 'Vittoz curve, not simulated' }, { name: 'Start-up (noise to full amplitude)', calc: eng(r.tStart, 's'), range: 'estimate, not simulated' }, { name: 'Frequency spread', calc: `${ppm(r.lo, 0)} / ${ppm(r.hi, 0)}`, range: 'calculator only, no frequency-of-zero-phase measurement' }]} />
     {acts}
-    <Note>The placed circuit has the xtal (freq, cl, esr, c0, cm), C1 and C2 with each pin stray added (2 Cs), and the AC source in the loop through the ground. At the frequency of the crystal with its load the loop current is in phase with the drive, which is the load error the calculator gives. Equal C1 and C2 match the CL formula exactly. The amplifier, the start-up and the drive level are not simulated here.</Note></>;
+    <Note>The placed circuit has the xtal, C1 and C2 with each pin stray added, and the AC source in the loop. At the loaded frequency the loop current is in phase with the drive, which gives the load error. The amplifier, start-up and drive level are not simulated.</Note></>;
   const checks = rows(r.checks);
   const pickSt = (re: RegExp) => { const c = r.checks.filter((x: any) => re.test(x[0])); return c.some((x: any) => x[3] === 'bad') ? 'bad' : c.some((x: any) => x[3] === 'warn') ? 'warn' : 'ok'; };
   const tabs = [{ id: 'caps', label: 'Load capacitors', status: pickSt(/Load|stray/) }, { id: 'osc', label: 'Oscillator margin and drive', status: pickSt(/margin|Negative|Best|Drive/) }, { id: 'budget', label: 'Frequency budget', status: pickSt(/budget/) }, { id: 'verify', label: 'Verify in simulation' }] as any;

@@ -387,7 +387,7 @@ class Em {
       if (['HIGH', 'LOW', 'INPUT', 'OUTPUT', 'INPUT_PULLUP', 'INPUT_PULLDOWN', 'RISING', 'FALLING', 'CHANGE'].includes(a[0].s)) errAt(a[0], `${a[0].s} is a level or a mode, not a pin. The pin comes first: ${what}(PIN, ...)`);
       return a[0].s;
     }
-    return errAt(a[0] ?? at, `${what} takes a pin name first, e.g. ${what}(LED, ...)`);
+    return errAt(a[0] ?? at, `${what} takes a pin name first: ${what}(LED, ...)`);
   }
   pinInfo(n: string) { return this.pins.find(p => p.name === n); }
   rx(toks: T[]): T[] {
@@ -425,7 +425,7 @@ class Em {
           if (close === null) errAt(t, `${t.s}( has no closing )`);
           const inner = toks.slice(k + 2, close! - 1), rawArgs = splitArgs(inner), name = t.s;
           if (['digitalRead', 'volts', 'duty', 'analogRead'].includes(name)) {
-            if (rawArgs.length !== 1) errAt(t, `${name} takes one pin, e.g. ${name}(PIN)`);
+            if (rawArgs.length !== 1) errAt(t, `${name} takes one pin: ${name}(PIN)`);
             const p = this.pinArg(rawArgs[0], name, t);
             out.push(synId(p, t));
             if (name === 'analogRead') out.push(syn('.', t), synId('counts', t));

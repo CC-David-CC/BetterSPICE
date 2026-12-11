@@ -122,34 +122,34 @@ const IGBT: ParamDef[] = [
 /* ------------------------------------------------------------ curves of the analog ICs */
 const VT_CURVE: CurveSpec = {
   title: 'Output voltage against temperature', x: { label: 'Temperature', unit: '°C' }, y: { label: 'Voltage', unit: 'V' },
-  hint: 'The datasheet curve of the output voltage over temperature (the bow of a bandgap). The voltage is scaled by the curve at the device temperature over the curve at the model temperature, on top of the coefficients above.',
+  hint: 'Datasheet curve of output voltage over temperature.',
   example: '-40 2.4985\n25 2.5000\n85 2.4990\n125 2.4970',
 };
 const TPD_OD_CURVE: CurveSpec = {
   title: 'Propagation delay against overdrive', x: { label: 'Overdrive', unit: 'V', log: true }, y: { label: 'Delay', unit: 's', log: true },
-  hint: 'The datasheet curve of how long the output waits after the input crosses, for each input overdrive (how far past the switching point the input is). Held flat beyond the first and last point. Empty: no delay, only the transition times above.',
+  hint: 'Datasheet output delay for each input overdrive. Empty: no delay.',
   example: '1m 800n\n5m 300n\n20m 150n\n100m 100n',
 };
 
 const railed = (p: Part) => p.variant !== '3pin';
 const OPAMP: ParamDef[] = [
-  P('gain', 'Open-loop gain', 'V/V', 1e5, { group: 'Dynamics', note: 'DC gain of the amplifier. The datasheet large-signal voltage gain (100 dB is 1e5).' }), P('gbw', 'Gain-bandwidth', 'Hz', 1e6, { main: true, min: 1e3, max: 1e9, group: 'Dynamics' }),
+  P('gain', 'Open-loop gain', 'V/V', 1e5, { group: 'Dynamics', note: 'DC gain. 100 dB is 1e5.' }), P('gbw', 'Gain-bandwidth', 'Hz', 1e6, { main: true, min: 1e3, max: 1e9, group: 'Dynamics' }),
   P('slew', 'Slew rate', 'V/s', 1e6, { group: 'Dynamics', note: '1 V/µs is 1e6 V/s.' }),
-  P('pm', 'Phase margin', '°', 90, { group: 'Dynamics', unset: 'single pole (90°)', min: 1, max: 90, note: 'The datasheet phase margin of a unity-gain follower with no load. A value below 90 adds the second pole that gives it, so the amplifier then rings with a capacitive load and can oscillate. Empty: one pole, 90°.' }),
+  P('pm', 'Phase margin', '°', 90, { group: 'Dynamics', unset: 'single pole (90°)', min: 1, max: 90, note: 'Datasheet phase margin at unity gain, no load. Below 90° the amp can ring with a capacitive load. Empty: 90°.' }),
   P('vos', 'Offset', 'V', 0, { group: 'Offset and bias' }),
   P('vos_tc', 'Offset drift', 'µV/°C', 0, { group: 'Offset and bias', note: 'How the offset moves with temperature, from the model temperature to the device temperature.' }),
   P('temp', 'Device temperature', '°C', 25, { group: 'Offset and bias' }), P('tnom', 'Model temperature', '°C', 25, { group: 'Offset and bias', note: 'The temperature the offset is given at.' }),
-  P('ib', 'Input bias current', 'A', 0, { group: 'Offset and bias', note: 'Current into each input (out of it for a negative value). 0: none.' }), P('ios', 'Input offset current', 'A', 0, { group: 'Offset and bias', note: 'Difference between the two bias currents: the + input takes the bias plus half of it, the − input the bias minus half.' }),
+  P('ib', 'Input bias current', 'A', 0, { group: 'Offset and bias', note: 'Current into each input (out of it for a negative value). 0: none.' }), P('ios', 'Input offset current', 'A', 0, { group: 'Offset and bias', note: 'Difference between the two input bias currents.' }),
   P('cmrr_db', 'Common-mode rejection', 'dB', 100, { group: 'Rejection', unset: 'ideal', min: 0, max: 200, note: 'An input common-mode change from mid-supply shifts the offset by this ratio. Empty: ideal.' }),
   P('psrr_db', 'Supply rejection', 'dB', 100, { group: 'Rejection', unset: 'ideal', min: 0, max: 200, when: railed, note: 'A change of the supply voltage from the value below shifts the offset by this ratio. Empty: ideal.' }),
   P('vs_nom', 'Supply the offset is given at', 'V', 5, { group: 'Rejection', when: railed, note: 'Used with the supply rejection.' }),
-  P('rail', 'Rail headroom', 'V', 0, { group: 'Output', note: 'How far the output stays from each supply, and 0 for rail-to-rail. The 3-pin op-amp runs on internal ±15 V rails.' }),
+  P('rail', 'Rail headroom', 'V', 0, { group: 'Output', note: 'Headroom to each supply rail, 0 for rail-to-rail. 3-pin op-amps run on ±15 V.' }),
   P('rail_hi', 'Headroom to the + rail', 'V', 0, { group: 'Output', unset: 'same as Rail headroom', note: 'The datasheet output swing to the positive rail at the load it is given for. Empty: Rail headroom.' }),
   P('rail_lo', 'Headroom to the − rail', 'V', 0, { group: 'Output', unset: 'same as Rail headroom', note: 'The datasheet output swing to the negative rail. Empty: Rail headroom.' }),
   P('rout', 'Output resistance', 'Ω', 50, { group: 'Output' }),
   P('isc', 'Output short-circuit current', 'A', Infinity, { group: 'Output', unset: 'no limit', note: 'The most current the output sources or sinks. Empty: no limit.' }),
-  P('icmr_hi', 'Input range below the + rail', 'V', 1.5, { group: 'Input', unset: 'rail to rail', note: 'How far below the positive rail the inputs may go before the gain falls (1.5 V for a part that has an input range of V+ − 1.5 V). Empty: rail-to-rail input.' }),
-  P('icmr_lo', 'Input range above the − rail', 'V', 0, { group: 'Input', unset: 'rail to rail', note: 'How far above the negative rail the inputs may go (a negative value: below it). Empty: rail-to-rail input.' }),
+  P('icmr_hi', 'Input range below the + rail', 'V', 1.5, { group: 'Input', unset: 'rail to rail', note: 'How far below V+ the inputs can go. Empty: rail-to-rail.' }),
+  P('icmr_lo', 'Input range above the − rail', 'V', 0, { group: 'Input', unset: 'rail to rail', note: 'How far above V− the inputs can go. Negative: below it. Empty: rail-to-rail.' }),
   P('cin', 'Input capacitance', 'F', 0, { group: 'Input', note: 'Capacitance of each input to the negative supply.' }),
   P('iq', 'Supply current', 'A', 1e-3, { when: variantNot('3pin'), group: 'Supply' }),
   P('en', 'Voltage noise', 'nV/√Hz', 0, { group: 'Noise', note: 'White input voltage noise density, used by the Noise analysis. 0: noiseless.' }),
@@ -160,7 +160,7 @@ const COMPARATOR: ParamDef[] = [
   P('hyst', 'Hysteresis', 'V', 0, { main: true, min: 0, max: 1, group: 'Input' }), P('vos', 'Input offset', 'V', 0, { group: 'Input' }),
   P('vos_tc', 'Offset drift', 'µV/°C', 0, { group: 'Input' }), P('temp', 'Device temperature', '°C', 25, { group: 'Input' }), P('tnom', 'Model temperature', '°C', 25, { group: 'Input' }),
   P('ib', 'Input bias current', 'A', 0, { group: 'Input' }),
-  P('tpd', 'Rising output transition time', 's', 1e-7, { group: 'Output', note: 'How long the output takes to rise once the inputs cross (the datasheet propagation delay, with a 100 mV step and 5 mV overdrive).' }),
+  P('tpd', 'Rising output transition time', 's', 1e-7, { group: 'Output', note: 'Datasheet propagation delay.' }),
   P('tpd_f', 'Falling output transition time', 's', 1e-7, { group: 'Output', note: 'The same for the falling output. Default: the rising time.' }),
   { key: 'opendrain', label: 'Open drain', def: 0, options: ['0', '1'], group: 'Output' }, P('rout', 'Output resistance', 'Ω', 10, { group: 'Output' }),
   { key: 'tpd_od', label: TPD_OD_CURVE.title, def: '', curve: TPD_OD_CURVE, group: 'Output', note: 'Empty: no delay.' },
@@ -178,10 +178,10 @@ const REG: ParamDef[] = [
   P('mult', 'Output / input', '', -1, { when: kindIn('chargepump', 'inverter', 'doubler'), note: '−1: inverter (out = −in), 2: doubler.' }),
   P('vdo', 'Dropout', 'V', 0.3, { when: kindIn('ldo', 'ref'), unset: 'none', note: 'A reference with a dropout set needs this much input above the output. Empty on a reference: none.' }), P('psrr_db', 'PSRR', 'dB', 60, { when: kindIn('ldo') }),
   P('eff', 'Efficiency', '', 0.9, { when: (p: Part) => !kindIn('ldo', 'ref')(p) }), P('fsw', 'Switching frequency', 'Hz', 5e5, { when: kindIn(...SWITCHER) }),
-  P('ripple', 'Output ripple (peak, averaged)', 'V', 0.02, { when: kindIn(...SWITCHER), note: 'This block is averaged: the ripple is this set triangle, whatever the inductor, the output capacitor and the load of the real converter would give (often ten times more). It shows the ripple of the datasheet or your design, not a simulated one.' }),
+  P('ripple', 'Output ripple (peak, averaged)', 'V', 0.02, { when: kindIn(...SWITCHER), note: 'Averaged block: the ripple is this set triangle, not simulated.' }),
   P('rout', 'Output resistance', 'Ω', 0.05), P('ilim', 'Current limit', 'A', 1), P('iq', 'Quiescent current', 'A', 1e-3),
   P('tau', 'Response time', 's', 2e-5), P('uvlo', 'Turn-on input voltage', 'V', 1),
-  P('lnr', 'Line regulation', 'mV/V', 0, { when: (p: Part) => !kindIn('chargepump', 'inverter', 'doubler')(p), group: 'Accuracy', note: 'How much the output moves per volt of input around the input below (a datasheet line regulation of 0.5 mV/V). 0: none.' }),
+  P('lnr', 'Line regulation', 'mV/V', 0, { when: (p: Part) => !kindIn('chargepump', 'inverter', 'doubler')(p), group: 'Accuracy', note: 'Line regulation: output change per volt of input. 0: none.' }),
   P('vin_nom', 'Input the output is given at', 'V', 5, { when: (p: Part) => !kindIn('chargepump', 'inverter', 'doubler')(p), group: 'Accuracy', note: 'Used with the line regulation. Default: the output voltage plus the dropout plus 1 V.' }),
   P('tc', 'Temperature coefficient', 'ppm/°C', 0, { when: (p: Part) => !kindIn('chargepump', 'inverter', 'doubler')(p), group: 'Temperature', note: 'Drift of the output voltage with temperature, around the model temperature. 0: none.' }),
   P('tc2', 'Temperature curvature', 'ppm/°C²', 0, { when: (p: Part) => !kindIn('chargepump', 'inverter', 'doubler')(p), group: 'Temperature' }),
@@ -189,8 +189,8 @@ const REG: ParamDef[] = [
   P('en', 'Output noise', 'nV/√Hz', 0, { group: 'Noise', note: 'White output voltage noise density, used by the Noise analysis. 0: noiseless.' }),
   P('en_fc', 'Noise corner frequency', 'Hz', 0, { group: 'Noise' }),
   P('tss', 'Soft-start time', 's', 0, { group: 'Start-up', note: 'After the input comes up, the output target ramps from 0 over this time. 0: no soft start.' }),
-  P('ifold', 'Foldback current', 'A', 0, { group: 'Protection', unset: 'no foldback', note: 'As the output falls, the current limit falls from the limit above and reaches this value at 0 V. Empty: a constant limit.' }),
-  P('fu', 'Loop unity-gain frequency', 'Hz', Infinity, { when: kindIn('ldo', 'ref'), group: 'Stability', unset: 'ideal output', note: 'Turns on the regulator loop for the output capacitor: an error amplifier driving a pass device. With it set, the output capacitor and its ESR decide whether the output rings or oscillates, as the datasheet stable-ESR window says. Empty: the output is a plain source behind the output resistance.' }),
+  P('ifold', 'Foldback current', 'A', 0, { group: 'Protection', unset: 'no foldback', note: 'Foldback: the current limit at 0 V output. Empty: constant limit.' }),
+  P('fu', 'Loop unity-gain frequency', 'Hz', Infinity, { when: kindIn('ldo', 'ref'), group: 'Stability', unset: 'ideal output', note: 'Turns on the regulator loop, so the output capacitor and ESR decide stability. Empty: a plain source.' }),
   P('rol', 'Open-loop output resistance', 'Ω', 100, { when: kindIn('ldo', 'ref'), group: 'Stability', note: 'The pass device resistance before the loop reduces it to the output resistance.' }),
   P('fp2', 'Second pole', 'Hz', 1e7, { when: (p: Part) => kindIn('ldo', 'ref')(p) && p.p?.fu !== undefined, group: 'Stability', note: 'The second pole of the loop. Default 10 times the unity-gain frequency.' }),
   // the isolated DC/DC: GND1 (input return) and GND2 (output return) are joined only by this barrier (devices/ics.rs Reg)
@@ -200,7 +200,7 @@ const REG: ParamDef[] = [
 
 const INL_CURVE: CurveSpec = {
   title: 'INL against code', x: { label: 'Code', unit: '', scale: 100 }, y: { label: 'Error', unit: 'LSB' },
-  hint: 'The datasheet INL plot: the error in LSB at each code, as a fraction of full scale (0 to 100 %). The transfer adds it to the ideal code, the same on every run. DNL follows as the step between neighbouring codes.',
+  hint: 'Datasheet INL plot: error in LSB per code. DNL follows from it.',
   example: '0 0\n25 0.6\n50 1\n75 0.5\n100 0',
 };
 /** static errors shared by the ADC and the DAC */
@@ -209,7 +209,7 @@ const CONVERTER_ERRORS: ParamDef[] = [
   P('gain_err', 'Gain error', '%', 0, { group: 'Static errors', note: 'The full-scale error: the transfer slope is 1 plus this. 0: none.' }),
   P('inl', 'INL (peak bow)', 'LSB', 0, { group: 'Static errors', note: 'The integral nonlinearity as a bow with this peak at mid-scale. 0: none.' }),
   { key: 'inl_curve', label: INL_CURVE.title, def: '', curve: INL_CURVE, group: 'Static errors', note: 'Empty: only the bow above.' },
-  P('dnl', 'DNL (peak)', 'LSB', 0, { group: 'Static errors', note: 'A fixed pseudo-random error of at most half this on every code, so a step between two codes is off by at most this. The same on every run.' }),
+  P('dnl', 'DNL (peak)', 'LSB', 0, { group: 'Static errors', note: 'Fixed random error per code, at most half this. Same every run.' }),
 ];
 
 /* ------------------------------------------------------------ voltage reference (devices/ics.rs Vref): series (out, gnd) and shunt (cathode, anode, ref) */
@@ -217,31 +217,31 @@ const shunt = (p: Part) => p.variant === 'shunt';
 const series = (p: Part) => !shunt(p);
 const VREF: ParamDef[] = [
   P('v', 'Voltage', 'V', 2.5, { main: true, min: 0.5, max: 10, note: 'Series: the output with no load at the reference temperature. Shunt: the voltage between the ref and anode pins that it regulates to.' }),
-  P('tol', 'Initial accuracy', '%', 0, { min: 0, max: 100, group: 'Accuracy', note: 'The datasheet initial accuracy, used by the Tolerance analysis (the part is a different value in each run). 0 or empty: exact. A normal run keeps the voltage above.' }),
+  P('tol', 'Initial accuracy', '%', 0, { min: 0, max: 100, group: 'Accuracy', note: 'Datasheet initial accuracy, used by Tolerance. 0: exact.' }),
   { key: 'tolDist', label: 'Accuracy distribution', def: 'gauss', options: ['gauss', 'uniform'], group: 'Accuracy', note: 'Gauss: the accuracy is the 3-sigma limit. Uniform: any value inside it is equally likely.' },
   P('rout', 'Output resistance', 'Ω', 0.1, { when: series, group: 'Load', note: 'The load regulation: the output falls by this much per amp drawn (a datasheet load regulation of 100 µV/mA is 0.1 Ω).' }),
-  P('zka', 'Dynamic impedance', 'Ω', 0.02, { when: shunt, group: 'Load', unset: '0.02 Ω', note: 'How much the cathode voltage moves per amp of cathode current once regulating (|Zka| in the datasheet, 0.2 Ω for a TL431). It is the reciprocal of the error amplifier gain.' }),
+  P('zka', 'Dynamic impedance', 'Ω', 0.02, { when: shunt, group: 'Load', unset: '0.02 Ω', note: 'Datasheet |Zka|: cathode voltage change per amp. 0.2 Ω for a TL431.' }),
   P('ilim', 'Current limit', 'A', Infinity, { group: 'Load', unset: 'no limit', note: 'Series: the most current the output sources or sinks. Shunt: the most cathode current. Empty: no limit.' }),
-  P('vkmin', 'Minimum cathode-anode voltage', 'V', 1, { when: shunt, group: 'Load', note: 'Below this voltage across the cathode and anode the part stops regulating (about the reference voltage for a real part, and the default is the loose 1 V).' }),
-  P('ikmin', 'Minimum cathode current', 'A', 1e-5, { when: shunt, group: 'Load', note: 'The cathode current where regulation is complete (1 mA for a TL431, 60 µA for a TLV431). Below it the error amplifier loses gain and the ref pin must rise above the set voltage to keep any current flowing, so the part drops out of regulation.' }),
+  P('vkmin', 'Minimum cathode-anode voltage', 'V', 1, { when: shunt, group: 'Load', note: 'Lowest cathode-anode voltage that still regulates. Default 1 V.' }),
+  P('ikmin', 'Minimum cathode current', 'A', 1e-5, { when: shunt, group: 'Load', note: 'Lowest cathode current that still regulates: 1 mA for a TL431, 60 µA for a TLV431.' }),
   P('iref', 'Ref pin current', 'A', 0, { when: shunt, group: 'Load', note: 'Current into the ref pin (2 µA for a TL431). It is drawn by the divider that sets the output.' }),
   P('tc', 'Temperature coefficient', 'ppm/°C', 0, { group: 'Temperature', note: 'Datasheet temperature drift of the voltage, around the model temperature. 0: none.' }),
   P('tc2', 'Temperature curvature', 'ppm/°C²', 0, { group: 'Temperature', note: 'Second-order drift (the bow of the voltage against temperature). 0: none.' }),
   P('temp', 'Device temperature', '°C', 25, { group: 'Temperature' }), P('tnom', 'Model temperature', '°C', 25, { group: 'Temperature', aliases: ['tref'], note: 'The temperature the voltage is given at.' }),
   P('en', 'Output noise', 'nV/√Hz', 0, { group: 'Noise', note: 'White voltage noise density of the reference, used by the Noise analysis. 0: noiseless.' }),
   P('en_fc', 'Noise corner frequency', 'Hz', 0, { group: 'Noise', note: 'Where the 1/f noise equals the white noise above. 0: no 1/f noise.' }),
-  P('fu', 'Loop unity-gain frequency', 'Hz', Infinity, { when: series, group: 'Stability', unset: 'ideal output', note: 'Turns on the reference loop (an error amplifier driving an output stage). With it set, a capacitor on the output rings or oscillates for some values and ESR, as the datasheet stable-capacitor range says. Empty: an ideal source behind the output resistance.' }),
-  P('rol', 'Open-loop output resistance', 'Ω', 100, { when: series, group: 'Stability', note: 'The output stage resistance before the loop reduces it to the output resistance above. Larger means more loop gain and an earlier unstable capacitor.' }),
-  P('fgm', 'Gain-stage pole', 'Hz', Infinity, { when: shunt, group: 'Stability', unset: 'ideal gain stage', note: 'Turns on the shunt loop dynamics: the error amplifier is a first pole here and a second pole below. With a capacitor on the cathode the part then rings or oscillates for some capacitor and cathode current values. Empty: an ideal gain stage.' }),
+  P('fu', 'Loop unity-gain frequency', 'Hz', Infinity, { when: series, group: 'Stability', unset: 'ideal output', note: 'Turns on the reference loop, so an output capacitor can ring. Empty: an ideal source.' }),
+  P('rol', 'Open-loop output resistance', 'Ω', 100, { when: series, group: 'Stability', note: 'Output stage resistance before the loop. Larger: more gain, less stable.' }),
+  P('fgm', 'Gain-stage pole', 'Hz', Infinity, { when: shunt, group: 'Stability', unset: 'ideal gain stage', note: 'Turns on the shunt loop, so a cathode capacitor can ring. Empty: ideal.' }),
   { key: 'vt_curve', label: VT_CURVE.title, def: '', curve: VT_CURVE, group: 'Temperature', note: 'Empty: only the coefficients above.' },
-  P('fp2', 'Second pole', 'Hz', 1e7, { when: (p: Part) => (series(p) && p.p?.fu !== undefined) || (shunt(p) && p.p?.fgm !== undefined), group: 'Stability', note: 'The second pole of the loop. Default 10 times the unity-gain frequency (a series part) or 10 MHz (a shunt part).' }),
+  P('fp2', 'Second pole', 'Hz', 1e7, { when: (p: Part) => (series(p) && p.p?.fu !== undefined) || (shunt(p) && p.p?.fgm !== undefined), group: 'Stability', note: 'Second loop pole. Default: 10 × the unity-gain frequency, 10 MHz for shunt parts.' }),
 ];
 
 /* ------------------------------------------------------------ logic (devices/logic.rs) */
 const LOGIC: ParamDef[] = [
   P('vdd', 'Supply', 'V', 5, { main: true, min: 1, max: 15 }), P('tpd', 'Propagation delay', 's', 1e-8, { note: 'Used for both directions unless the two below are set.' }), P('rout', 'Output resistance', 'Ω', 50),
   P('tplh', 'Low-to-high delay', 's', 1e-8, { group: 'Timing', note: 'Datasheet tPLH. Default: the propagation delay.' }), P('tphl', 'High-to-low delay', 's', 1e-8, { group: 'Timing', note: 'Datasheet tPHL. Default: the propagation delay.' }),
-  P('vil', 'Input low threshold', 'V', 2.5, { group: 'Levels', unset: 'half the supply', note: 'An input below this reads low. Set either threshold and an input between the two keeps its last value (hysteresis). Empty: both are half the supply.' }),
+  P('vil', 'Input low threshold', 'V', 2.5, { group: 'Levels', unset: 'half the supply', note: 'Low input threshold. Set both thresholds for hysteresis. Empty: half the supply.' }),
   P('vih', 'Input high threshold', 'V', 2.5, { group: 'Levels', unset: 'half the supply', note: 'An input above this reads high.' }),
   P('vol', 'Output low level', 'V', 0, { group: 'Levels', unset: '0 V', note: 'The output low voltage (VOL) at the load the datasheet gives it for. Empty: 0 V.' }),
   P('voh', 'Output high level', 'V', 5, { group: 'Levels', unset: 'the supply', note: 'The output high voltage (VOH). Empty: the supply.' }),
@@ -277,13 +277,13 @@ const fuseBlows = variantIs('veryfast', 'fast', 'slow', 'breaker');
 const fuseHot = variantIs('thermal', 'thermostat');
 const FUSE: ParamDef[] = [
   P('irated', 'Rated current', 'A', 1, { main: true, min: 0.05, max: 100, when: (p: Part) => !fuseLegacy(p) && !fuseHot(p) }),
-  P('itrip', 'Trip current', 'A', 1, { min: 0.01, max: 100, when: (p: Part) => !fuseHot(p), note: 'Very fast / fast / slow / breaker: the least current that ever blows it (minimum fusing current, default 1.6 × rated very fast, 1.9 × fast and slow, 1.3 × breaker). A plain fuse opens at once above it.' }),
+  P('itrip', 'Trip current', 'A', 1, { min: 0.01, max: 100, when: (p: Part) => !fuseHot(p), note: 'Minimum fusing current. Default: 1.6 × rating very fast, 1.9 × fast and slow, 1.3 × breaker.' }),
   P('i2t', 'Melting I²t', 'A²s', 0.7, { when: fuseBlows }), P('imag', 'Instant trip current', 'A', 10, { when: variantIs('breaker') }),
   P('r', 'Cold resistance', 'Ω', 0.1), P('r_hot', 'Hot / cold resistance', '', 4, { when: (p: Part) => !fuseLegacy(p) }), P('vrated', 'Rated voltage', 'V', 250, { when: (p: Part) => !fuseLegacy(p) }),
   P('t_open', 'Opening temperature', '°C', 98, { when: fuseHot }), P('t_close', 'Closing temperature', '°C', 83, { when: variantIs('thermostat') }), P('t_amb', 'Ambient temperature', '°C', 25, { when: fuseHot }),
   P('rth', 'Thermal resistance', '°C/W', 50, { when: variantIs('thermostat') }), P('tau_th', 'Thermal time constant', 's', 10, { when: variantIs('thermostat') }),
   P('k_body', 'Body share of the heat path', '', 0, { when: fuseBlows, min: 0, max: 0.95, note: 'Time-lag fuses: the slow body (end caps, glass) the element warms. 0 = one thermal node. Default 0.3 slow, 0 otherwise.' }),
-  P('tau_body', 'Body time constant', 's', 200, { when: fuseBlows }), P('ibreak', 'Breaking capacity', 'A', Infinity, { when: fuseBlows, unset: 'no check', note: 'Datasheet interrupting rating (35 A for a glass 5x20 at 250 V AC). Warns when the fault current at the blow is higher. Empty: no check.' }),
+  P('tau_body', 'Body time constant', 's', 200, { when: fuseBlows }), P('ibreak', 'Breaking capacity', 'A', Infinity, { when: fuseBlows, unset: 'no check', note: 'Datasheet interrupting rating. Warns when the fault current is higher. Empty: no check.' }),
   P('t_arc', 'Arcing time', 's', 0, { when: fuseBlows, note: 'Time the current takes to fall once the element melts (clearing I²t = melting + arcing). 0: 1 µs.' }),
   P('roff', 'Open resistance', 'Ω', 1e9), { key: 'blown', label: 'Starts blown', def: 0, options: YES_NO },
 ];

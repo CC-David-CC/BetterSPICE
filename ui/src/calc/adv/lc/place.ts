@@ -40,5 +40,5 @@ export function tolOpsLC(r: any, ctx: CalcContext): Op[] {
 }
 export function tolOpenLC(r: any, runs = 100): CalcOpen {
   const g = 20 * Math.log10(r.peak);
-  return tolOpen('ac', runs, [{ name: 'Gain at the nominal f0 (inside the -3 dB band)', kind: 'gain', signal: 'V(OUT)', args: { at: r6(r.f0) }, min: r6(g - 3.0103), max: r6(g + 1) }], `Monte Carlo of L and C, ${runs} runs. The yield is the share of boards whose f0 stays inside the −3 dB band.`);
+  return tolOpen('ac', runs, [{ name: 'Gain at the nominal f0 (inside the -3 dB band)', kind: 'gain', signal: 'V(OUT)', args: { at: r6(r.f0) }, min: r6(g - 3.0103), max: r6(g + 1) }], `Monte Carlo of L and C, ${runs} runs. Yield: boards whose f0 stays in the −3 dB band.`);
 }

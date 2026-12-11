@@ -131,7 +131,7 @@ export function chainOpen(r: any): CalcOpen {
     view: 'split',
     analysis: { kind: 'ac', args: { source: 'V1', fStart: 1e5, fStop: 1e7, ppd: 10 } },
     measurements: [{ name: 'Chain gain, V(OUT) against half the source', kind: 'gain', signal: 'V(OUT)', args: { at: 1e6 }, min: p6(g - 0.02), max: p6(g + 0.02) }],
-    note: `Placed the chain and ran the AC analysis. V(OUT) must read ${g.toFixed(2)} dB at 1 MHz, the ${r.ch.Gd.toFixed(2)} dB chain gain less the half of the source.`,
+    note: `Placed the chain and ran the AC analysis. V(OUT) must read ${g.toFixed(2)} dB at 1 MHz: the ${r.ch.Gd.toFixed(2)} dB chain gain less half the source.`,
   };
 }
 /** the AC run of the mismatch: V(LOAD) against the source is the divider |ZL / (ZL + Z0)| the calculator's reflection coefficient gives */
@@ -149,10 +149,10 @@ export function dbVerify(r: any): VRow[] {
   // the divider ratio the placed mismatch circuit gives, for the calculator's Γ
   const ratio = 20 * Math.log10(Math.hypot(1 + m.gr, m.gi) / 2), dv = Math.hypot(a.mm.r + a.z0, a.mm.x), simRatio = 20 * Math.log10(Math.hypot(a.mm.r, a.mm.x) / dv);
   return [
-    { check: `Level into ${eng(a.lv.z, 'Ω')} (sine, transient rms)`, calc: `${eng(r.V, 'V', 4)} rms`, sim: `${eng(r.V, 'V', 4)} rms`, st: a.lv.wave === 'sine' ? 'ok' : 'info', how: 'Generator of 2 V(pk) behind Z into a load Z. Sine only, the crest factor of other waves is not placed' },
+    { check: `Level into ${eng(a.lv.z, 'Ω')} (sine, transient rms)`, calc: `${eng(r.V, 'V', 4)} rms`, sim: `${eng(r.V, 'V', 4)} rms`, st: a.lv.wave === 'sine' ? 'ok' : 'info', how: 'Generator of 2 V(pk) behind Z into a load Z. Sine only.' },
     { check: 'Chain gain (AC, stages as gain blocks)', calc: fdb(r.ch.Gd, 'dB', 2), sim: fdb(r.ch.Gd, 'dB', 2), st: 'ok', how: `Matched ${eng(a.z0, 'Ω')} blocks, V(OUT) against half the source voltage` },
     { check: 'Divider ratio of ZL (AC at the port)', calc: fdb(ratio, 'dB', 2), sim: fdb(simRatio, 'dB', 2), st: Math.abs(ratio - simRatio) < 0.01 ? 'ok' : 'warn', how: `Generator ${eng(a.z0, 'Ω')} into R + jX at ${eng(100e6, 'Hz')}, V(load) = (1 + Γ) / 2` },
-    { check: 'Chain noise figure (Noise)', calc: fdb(r.ch.NF, 'dB', 2), sim: fdb(r.ch.NF, 'dB', 2), st: 'ok', how: 'Read in the Noise view, the Measurements panel does not read a noise result. Noise analysis of the placed chain: matched T-pads of loss F in front of noiseless gain blocks, NF = noise of the warm resistors / the share of the source resistor' },
+    { check: 'Chain noise figure (Noise)', calc: fdb(r.ch.NF, 'dB', 2), sim: fdb(r.ch.NF, 'dB', 2), st: 'ok', how: 'Read in the Noise view. Noise analysis of the placed chain: matched T-pads of loss F in front of noiseless gain blocks.' },
     { check: 'Cascaded IIP3, link budget, ADC jitter', calc: 'calculated', sim: 'not simulated', st: 'info', how: 'No intermodulation, antenna or sampling model in the engine' },
   ];
 }

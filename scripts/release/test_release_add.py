@@ -10,8 +10,9 @@ OLD = ['app.json.sig', 'app.json', 'SHA256SUMS.txt', 'pkg.exe']
 LOCAL = hashlib.sha256(b'local bytes').hexdigest()
 
 
-def run(fail_on, remote_digest='sha256:' + LOCAL, signed=None):
-    """Run cmd_add against a recorder. fail_on: (method, name-suffix) that answers HTTP 502, or None."""
+def run(fail_on, remote_digest='sha256:' + LOCAL, signed=None, remote_size=1):
+    """Run cmd_add against a recorder. fail_on: (method, name-suffix) that answers HTTP 502, or None.
+    remote_size: the size the release listing gives pkg.exe; the local manifest entry says 1."""
     log = []
 
     def fake_call(method, url, tok, data=None, ctype='application/json', timeout=120, size=None):
@@ -28,7 +29,7 @@ def run(fail_on, remote_digest='sha256:' + LOCAL, signed=None):
     R.write_latest = lambda *a, **k: None
     R.call = fake_call
     R.write_token = lambda: 't'
-    R.releases = lambda tok: [{'tag_name': R.TAG + '1.0.0', 'id': 7, 'assets': [dict({'name': n, 'id': i, 'size': 1, 'url': 'http://x/' + n}, **({'digest': remote_digest} if n == 'pkg.exe' and remote_digest else {})) for i, n in enumerate(OLD)]}]
+    R.releases = lambda tok: [{'tag_name': R.TAG + '1.0.0', 'id': 7, 'assets': [dict({'name': n, 'id': i, 'size': remote_size if n == 'pkg.exe' else 1, 'url': 'http://x/' + n}, **({'digest': remote_digest} if n == 'pkg.exe' and remote_digest else {})) for i, n in enumerate(OLD)]}]
     R.manifest = lambda *a, **k: {'packages': [{'asset': 'pkg.exe', 'size': 1, 'sha256': LOCAL}]}
     R.check_no_token = lambda *a: None
     R.sign = lambda bs, mpath: (signed.append(open(mpath, 'rb').read()) if signed is not None else None) or 'sig'
@@ -58,6 +59,22 @@ class ReleaseAdd(unittest.TestCase):
         log, code, _ = run(None, signed=signed)
         self.assertIsNone(code)
         self.assertEqual(json.loads(signed[0])['packages'][0]['sha256'], LOCAL)
+
+    def test_same_name_asset_with_another_size_is_not_replaced(self):
+        """pkg.exe is on the release and its size alone says the bytes differ: refused, nothing uploaded, nothing signed."""
+        signed = []
+        log, code, left = run(None, remote_digest='sha256:' + hashlib.sha256(b'other bytes').hexdigest(), signed=signed, remote_size=2)
+        self.assertIn('other bytes', code or '')
+        self.assertEqual(signed, [], 'nothing is signed')
+        self.assertFalse([c for c in log if c[0] in ('POST', 'DELETE', 'PATCH')], log)
+        self.assertFalse(left, 'no signing folder was made')
+
+    def test_a_same_name_asset_with_the_local_bytes_is_not_uploaded_again(self):
+        """The release already holds pkg.exe with the local bytes: add signs it and sends no upload for that name."""
+        signed = []
+        log, code, _ = run(None, signed=signed)
+        self.assertIsNone(code)
+        self.assertEqual([c for c in log if c[0] == 'POST' and c[1] == 'pkg.exe'], [])
 
     def test_no_digest_from_the_api_downloads_and_hashes(self):
         import io
@@ -102,6 +119,57 @@ class ReleaseAdd(unittest.TestCase):
         self.assertIn('HTTP 502', code)
         self.assertTrue(left, 'the local copies are kept')
         self.assertEqual([c[0] for c in log].count('POST'), 3 + 0, 'every new file was uploaded before the swap began')
+
+
+class RemoteBytes(unittest.TestCase):
+    """The second half of the guard: every sha256 the new app.json would carry is checked against the bytes on the release."""
+
+    def test_a_kept_package_whose_release_bytes_differ_is_not_signed(self):
+        keep = {'asset': 'kept-Windows-Patch.exe', 'platform': 'windows-x64', 'kind': 'patch', 'min_from': '0.1.0', 'size': 10,
+                'sha256': hashlib.sha256(b'x' * 10).hexdigest()}
+        fresh = {'asset': 'new-Linux-deb-Patch', 'platform': 'linux-deb-x86_64', 'kind': 'patch', 'min_from': '0.1.0', 'size': 3,
+                 'sha256': hashlib.sha256(b'new').hexdigest()}
+        assets = [
+            {'name': keep['asset'], 'id': 1, 'size': keep['size'], 'url': 'u', 'digest': 'sha256:' + hashlib.sha256(b'other!').hexdigest()},
+            {'name': 'app.json', 'id': 2, 'size': 1, 'url': 'u'},
+            {'name': 'SHA256SUMS.txt', 'id': 3, 'size': 1, 'url': 'u'},
+        ]
+        old = {'packages': [keep]}
+        sums = f"{keep['sha256']}  {keep['asset']}\n"
+        signed, sent = [], []
+
+        def fake_call(method, url, tok, data=None, ctype='application/json', timeout=120, size=None):
+            name = url.split('name=')[-1] if 'name=' in url else url.rsplit('/', 1)[-1]
+            sent.append((method, name))
+            return {'id': 9, 'size': len(data) if isinstance(data, (bytes, bytearray)) else 0, 'state': 'uploaded'}
+
+        def releases(tok):
+            up = [{'name': fresh['asset'], 'id': 4, 'size': fresh['size'], 'url': 'u', 'digest': 'sha256:' + fresh['sha256']}]
+            return [{'tag_name': R.TAG + '1.2.0', 'id': 7, 'assets': assets + (up if any(m == 'POST' and n == fresh['asset'] for m, n in sent) else [])}]
+
+        saved = (R.call, R.write_token, R.releases, R.manifest, R.check_no_token, R.sign, R.write_latest, R.fetch_asset)
+        R.call = fake_call
+        R.write_token = lambda: 't'
+        R.releases = releases
+        R.manifest = lambda *a, **k: {'version': '1.2.0', 'packages': [fresh]}
+        R.check_no_token = lambda *a: None
+        R.sign = lambda bs, mpath: (signed.append(open(mpath, 'rb').read()) or 'sig')
+        R.write_latest = lambda *a, **k: None
+        R.fetch_asset = lambda tok, asset: json.dumps(old) if asset['name'] == 'app.json' else sums
+        d = tempfile.mkdtemp()
+        open(os.path.join(d, fresh['asset']), 'wb').write(b'new')
+        code = None
+        try:
+            R.cmd_add(types.SimpleNamespace(version='1.2.0', commit='abcdef012345', dir=d, notes_file=None, notes='n', min_from='0.1.0', bs_patch='x'))
+        except SystemExit as e:
+            code = str(e)
+        finally:
+            R.call, R.write_token, R.releases, R.manifest, R.check_no_token, R.sign, R.write_latest, R.fetch_asset = saved
+        self.assertIn('app.json would not match the download', code or '')
+        self.assertEqual(signed, [], 'nothing is signed')
+        self.assertFalse([c for c in sent if c[0] in ('DELETE', 'PATCH')], sent)
+        self.assertFalse([c for c in sent if c[1].endswith('.new')], sent)
+        self.assertFalse(os.path.exists(os.path.join(d, '.publish')), 'no signing folder was made')
 
 
 def pk(name, size=10):

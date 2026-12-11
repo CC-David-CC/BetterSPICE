@@ -183,7 +183,7 @@ class Thyristor extends Dev {
     if (p.type === 'triac') {
       const q = str(p, 'quadrants');
       if (q !== undefined && (q === '' || ![...q].every(ch => ch >= '1' && ch <= '4'))) {
-        this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (triac) parameter quadrants = ${q} must list the trigger quadrants, e.g. 123 or 1234.`, fix: `Set ${this.id} quadrants to digits 1 to 4.` }];
+        this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (triac) parameter quadrants = ${q} must list the trigger quadrants, like 123 or 1234.`, fix: `Set ${this.id} quadrants to digits 1 to 4.` }];
         this.ok = false; this.open = true; return;
       }
     }

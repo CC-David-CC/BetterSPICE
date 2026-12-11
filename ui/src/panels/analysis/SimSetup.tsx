@@ -109,8 +109,8 @@ export function SimSetup() {
                   {f.pick && f.pick !== 'param' && <button class="btn2 sm setup-pick" title={`Pick on the schematic: click ${f.pick === 'source' ? 'a source' : f.pick === 'node' ? 'a net' : f.pick === 'break' ? 'a wire of the loop' : 'a probed net or part'}`} aria-label={`Pick ${f.label} on the schematic`} onClick={() => startPick(kind, f.key, f.pick as 'source' | 'node' | 'probe' | 'break')}><Icon name="probe" size={14} /></button>}
                   {f.unit && <span class="unit">{unitOf(f.unit)}</span>}
                 </div>
-                <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg.</b> : refused[f.key] ? <b class="badtxt">{refused[f.key]}</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
-                  : f.pick && f.pick !== 'node' && f.pick !== 'break' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === v.trim().toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `; pick one from the list (${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''})` : ''}.</b>
+                <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use values like 200m, 1u, 10k, 1Meg.</b> : refused[f.key] ? <b class="badtxt">{refused[f.key]}</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
+                  : f.pick && f.pick !== 'node' && f.pick !== 'break' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === v.trim().toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `. Pick one: ${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''}` : ''}.</b>
                   : isStep && auto ? <AutoWords on={autoOn} reason={auto.reason} value={auto.value} />
                   : f.key === 'from' && fftLate ? <b class="badtxt">Past the first half of the transient (stop {eng(tStop, 's')}): the FFT uses data from {eng(tStop / 2, 's')}.</b> : f.help}</span>
               </div>
@@ -156,7 +156,7 @@ function TempRow({ stepped }: { stepped: boolean }) {
         <span class="unit">°C</span>
       </div>
       <span class="setup-exp">{bad ? <b class="badtxt">A temperature from -273 to 1000 °C, or empty for the part defaults.</b>
-        : `Every analysis and the live view run at it: diodes, transistors, resistors with a tempco, references and thermistors follow it. Empty: each part's own default, 27 °C for diodes and transistors, 25 °C for references and regulators.${stepped ? ' The runs of this step set their own temperatures.' : ''}`}</span>
+        : `Every analysis and the live view run at this temperature. Empty: each part's default, 27 °C for diodes and transistors, 25 °C for references and regulators.${stepped ? ' The runs of this step set their own temperatures.' : ''}`}</span>
     </div>
   );
 }
@@ -173,7 +173,7 @@ function PredictorRow() {
           <option value="on">On (faster, not exact)</option>
         </select>
       </div>
-      <span class="setup-exp" title={predictorDetail()}>{on ? `${predictorNote()}.` : 'Off: every step starts from the last solution, as always. On: a step starts from a point extrapolated from the last two, which is faster but changes the results slightly.'} Your choice for every circuit.</span>
+      <span class="setup-exp" title={predictorDetail()}>{on ? `${predictorNote()}.` : 'Off: exact results. On: each step starts from an extrapolated point, faster but slightly different.'} Your choice for every circuit.</span>
     </div>
   );
 }

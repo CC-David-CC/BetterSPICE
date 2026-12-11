@@ -13,7 +13,7 @@ await pick('Simple'); await sleep(300); await pick('Low pass'); await pick('LC P
 const txt = () => ev(() => document.querySelector('.calc-main').innerText);
 let t = await txt();
 check(/−3 dB from the DC gain/i.test(t), 'Simple low pass: the -3 dB tile says it is measured from the DC gain');
-check(/Measured from the gain at DC, the gain is 3 dB down at/.test(t), 'Simple Chebyshev note names the DC reference');
+check(/The gain is 3 dB down at/.test(t), 'Simple Chebyshev note gives the 3 dB point');
 await pick('High pass'); await sleep(400);
 check(/−3 dB from passband gain/i.test(await txt()), 'Simple high pass: from the passband gain');
 await pick('Advanced'); await sleep(1200); await pick('Chebyshev'); await sleep(400); await pick('High pass'); await sleep(400);

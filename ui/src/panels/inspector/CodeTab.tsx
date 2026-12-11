@@ -468,7 +468,7 @@ export function CodeTab({ part }: { part: Part }) {
               {CHEAT.map(([a, m, b]) => <tr key={a}><td><code>{a}</code></td><td><code>{m}</code></td><td><code>{b}</code></td></tr>)}
             </tbody>
           </table>
-          <p>Pins are the names in your code: <code>pin VOUT = PA0 analog 12bit</code> names the chip pin PA0 for the code and draws VOUT next to it. On a preset chip you can also write the board names (D13, A0). A pin gets its role from how you use it or from <code>pin</code> and <code>pinMode</code>.</p>
+          <p>Pins are the names in your code: <code>pin VOUT = PA0 analog 12bit</code> names chip pin PA0 in code and shows VOUT beside it. Preset chips also take board names, D13 or A0. A pin gets its role from how you use it or from <code>pin</code> and <code>pinMode</code>.</p>
           <p>Numbers take units: 10ms, 100us, 25kHz, 3.3V, 4k7, 50%. A bare number in <code>delay</code> is milliseconds. Comments start with // or #. <code>fn</code> helpers are copied in place at each call.</p>
           <details>
             <summary>Line style</summary>

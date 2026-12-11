@@ -11,7 +11,7 @@ project references are carried over.
 | EasyEDA Pro V2 | `.epro` (zip: `project.json`, `SHEET/*/*.esch`, `SYMBOL/*.esym`) | `easyeda.rs` |
 | EasyEDA Pro local project | `.eprj`, `.eprj2` (V3) (SQLite; pages and symbols are base64+gzip JSON lines) | `easyeda.rs` + `sqlite.rs` (pure Rust, read-only) |
 | EasyEDA / JLCEDA Pro V3 | `.epro2` (zip: `project2.json`, `.epru` append-only logs) | `easyeda_v3.rs` (replays the log, then shares the V2 reader) |
-| LTspice IV, XVII, 24-26 | `.asc` (UTF-8, Latin-1 or UTF-16) | `ltspice.rs` |
+| LTspice IV, XVII, 24-26 | `.asc` (UTF-8, Latin-1 or UTF-16), or a `.zip` of the project folder | `ltspice.rs` |
 | Altium Designer | `.SchDoc` (binary or ASCII), `.PrjPcb` with its sheets next to it, or a `.zip` of the project folder | `altium.rs` + `cfb.rs` (compound-document reader, pure Rust) |
 | Multisim 11, 12, 13, 14 (NI Circuit Design Suite) | `.ms11` .. `.ms14` (compressed Electronics Workbench XML), or the same XML uncompressed | `multisim.rs` + `dcl.rs`, drawn by `layout.rs` |
 | SPICE netlist (ngspice, Multisim's exported netlist, LTspice `.net`, PSpice-style decks) | `.cir`, `.net`, `.sp`, `.spi`, `.spice`, `.ckt`, `.cki` | `spice.rs`, drawn by `layout.rs` |
@@ -72,7 +72,11 @@ with the reason.
   there is room. A net that finds no path gets a pair of net labels, and a warning names the nets still without a wire.
   A netlist deck is routed once; a Multisim design whose symbols still overlap after the pull-apart is drawn again on
   a wider sheet. The router keeps its search state in dense arrays, 12 bytes a state up to 12 M states (144 MB), and
-  falls back to hash maps above that. Both searches pop the same states and find the same wires.
+  falls back to hash maps above that. Both searches pop the same states and find the same wires. The dense state
+  arrays made four of the medium netlists in `tools/netlist-golden` import 2.34x to 2.63x faster, and the raised
+  state cap with the single attempt took the four heaviest decks from 78-251 s to 33-50 s: counters-and-registers
+  119.2 s to 49.8 s, gate-level-logic 78.3 s to 32.9 s, filters 171.3 s to 35.4 s, discrete-data-converters 251.2 s
+  to 40.9 s.
 - Nets with a name in the source (not a bare node number) get a label.
 
 ## Multisim
@@ -195,6 +199,14 @@ in the files (see the agent report for the table); two of them are in `tests/fix
 - **Orientation:** R0, R90, R180 and R270 rotate clockwise; M0, M90, M180 and M270 rotate first and then mirror
   left to right.
 - **Nets:** `FLAG name` joins every flag of that name, and `0` is ground. A `Misc\jumper` joins its two pins.
+- **Hierarchical blocks:** a symbol whose `.asy` is `SymbolType BLOCK` and whose `.asc` is next to the top sheet (or in
+  the imported `.zip`) becomes a sub-sheet. Its `IOPIN` ports join the block's pins by name, blocks inside it are read
+  the same way, and its other flags stay local to the sheet (`0` and `$G_` names are global). The parts of a block are
+  named `<ref>_<block path>` (`R1_X1`, `R1_X1_X5`). A block that uses its own sheet, directly or through another
+  block, or whose sheet is missing, stays a box with a warning.
+- **A `.zip` project:** the root is the `.asc` no other `.asc` places as a hierarchical block. The other `.asc` files
+  are read as sheets, and `--schematic` imports one on its own by file name or stem. If several `.asc` files place no
+  block, the one that places blocks (a top sheet) is imported and the others are listed in a warning.
 - **Drawing:** the source wires are kept point for point.
   - Two-pin parts use BetterSPICE's symbols, which stretch to the source pin distance.
   - Multi-pin parts (transistors, op-amps, vendor ICs) take their LTspice drawing as a symbol of their own (`symbols` in
@@ -225,7 +237,6 @@ in the files (see the agent report for the table); two of them are in `tests/fix
     device, so the report says it cannot be simulated outside LTspice.
   - Only the model-less `opamp` / `opamp2` symbols become the built-in op-amp.
 - **Not imported yet:**
-  - Hierarchical blocks are placed as boxes.
   - LTspice's digital A-devices (gates, flip-flops) are placed as boxes.
 - **Checked against a reference:** LTspice's own netlist of `astable.asc`, run in ngspice with the same 2N3904 card,
   and the imported circuit exported and run the same way give the same 907.1 Hz / 886.1 Hz and 4.903 V peak to peak.
@@ -236,6 +247,9 @@ in the files (see the agent report for the table); two of them are in `tests/fix
 - **Checked:** all 61 schematics of LTspice's `examples/Educational` give the same pin-to-net membership as
   LTspice's own netlist (`cargo test -p bs-import --test ltspice`, with the netlists in
   `D:/BetterSPICE-temp/ltimport/ex` or `BSPICE_LTSPICE_NETS`).
+- **Checked, hierarchy:** the two-level fixture (`tests/fixtures/ltspice-hier`) gives the same pin-to-net membership as
+  its reference netlist `hier.net` in LTspice's netlist format, from the folder and from a flat `.zip`. The `.zip`
+  project fixture gives the same membership as LTspice 26.1's own netlist of `top.asc` (`top.net`).
 
 ## How to run it
 

@@ -217,7 +217,7 @@ function CornerTable({ d, r }: { d: Design; r: Result }) {
   const worst: Record<string, number> = { 'Peak I(L)': r.Cmin.indexOf(r.wPk), 'Ripple I(L)': r.Cmin.indexOf(r.wRip), 'On-time': r.C.findIndex(c => c.ton === r.tonMin) };
   return <>
     <Table head={[`At full load, L −${d.ind.tol} %`, ...r.vins.map((v, i) => `${CORNER[i]} ${eng(v, 'V')}`)]} left={[0]} rows={rows.map(([n, f]) => [n, ...r.Cmin.map((c, i) => <span class={worst[n] === i ? 'adv-buck-w' : ''}>{f(c)}</span>)])} />
-    <Note>Orange marks the corner that sets each value. Peak current sets Isat. Ripple sets L and the output capacitor. On-time is checked against the controller.</Note>
+    <Note>Orange marks the corner that sets each value.</Note>
   </>;
 }
 function WavePlot({ d, r, fill, h }: { d: Design; r: Result; fill?: boolean; h?: number }) {
@@ -315,7 +315,7 @@ function TopLib({ d, r, libs, pick, onOpen }: { d: Design; r: Result; libs: Libs
     <Table head={['Part', 'I 30 % hot', 'L at limit', 'Loss', '']} left={[0]} hl={rows.findIndex(x => x.q.id === d.ind.part)}
       rows={rows.map(x => [<span class="adv-buck-pn">{x.q.mpn}<span class="sub">{x.q.vendor} {x.q.fam}, {x.q.sz.map(v => (isFinite(v) ? v : '?')).join('×')} mm</span></span>, eng(x.i30hot, 'A'), pct(x.Llim, 0), eng(x.r!.Pind, 'W'), <Icon st={x.fail ? 'bad' : x.warn ? 'warn' : 'ok'} />])} />
     <Acts><Btn pri onClick={onOpen}>Open the library picker</Btn></Acts>
-    <Note>Each row is the whole design run with that part: its own L(I) curve, tolerance, DCR and rating. Ranked for {M.PRIO[pk.prio ?? 'bal'].t.toLowerCase()}.</Note>
+    <Note>Each row runs the design with that part. Ranked for {M.PRIO[pk.prio ?? 'bal'].t.toLowerCase()}.</Note>
   </>;
 }
 function Verify({ d, r, corner, setCorner, onPlace, onCorners, onApply, canApply }: { d: Design; r: Result; corner: 0 | 1 | 2; setCorner: (c: number) => void; onPlace: () => void; onCorners: () => void; onApply: () => void; canApply: boolean }) {
@@ -331,7 +331,7 @@ function Verify({ d, r, corner, setCorner, onPlace, onCorners, onApply, canApply
     <div class="adv-buck-row"><Sub>Corner</Sub><Pills small value={String(corner)} options={CORNER.map((n, i) => [String(i), `${n} ${eng(r.vins[i], 'V')}`] as [string, string])} onChange={v => setCorner(+v)} /></div>
     <Table head={['Check', 'Calculator', 'Measurement passes at']} left={[0]} rows={rows} />
     <Acts><Btn pri onClick={onPlace}>Place circuit and run</Btn><Btn onClick={onCorners} title={`The stage at Vin ${r.vins.map(v => eng(v, 'V')).join(', ')}, one under the other, one transient, twelve measurements`}>Run three corners</Btn><Btn disabled={!canApply} onClick={onApply} title={canApply ? '' : 'Select an inductor or a capacitor in the schematic first'}>Apply to selected L and C</Btn></Acts>
-    {ind.src === 'lib' && ind.mpn ? <Note>Inductor {ind.mpn} from the model library, placed as the fitted inductor: its L, DCR and the L(I) curve as an lisat table, so the live view runs it too.</Note> : null}
+    {ind.src === 'lib' && ind.mpn ? <Note>Inductor {ind.mpn} from the model library, placed as the fitted inductor. The live view runs it too.</Note> : null}
     <Note>The placed circuit has ideal switches with Ron = Rds(on){pl.sync ? '' : ' and a Schottky diode'}, the inductor with DCR {eng(pl.ind.dcr, 'Ω')} and its saturation, the output bank as one capacitor of {eng(pl.cap.c, 'F')} with ESR {eng(pl.cap.esr, 'Ω')} and its DC-bias curve, and the load {eng(pl.rload, 'Ω')}. The duty {pct(pl.d)} gives {eng(pl.vout, 'V')} with the conduction drops.{pl.ind.isat ? ` A typed Isat becomes the simulator's 50 % point: × ${(1 / Math.sqrt(ind.satDef / 100 / (1 - ind.satDef / 100))).toFixed(2)} for a ${ind.satDef} % drop.` : ''} The measurements check the calculator in the Measurements panel after the run.</Note>
     <Note>The capacitor ESL is left out of the placed circuit: the ESL spike {eng(r.rip(r.B ? r.wPk : r.wRip).dVesl, 'V')} is in the ripple figure of the Capacitors tab.{!pl.sync ? ' The diode drop at the load current sets the output mean, so its limits are wider.' : ''}</Note>
   </>;

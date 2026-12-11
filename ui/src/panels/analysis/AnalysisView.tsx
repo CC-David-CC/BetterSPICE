@@ -89,7 +89,7 @@ function EngineErrorBox({ message }: { message: string }) {
           <b>Simulation stopped at the memory limit:</b> <span class="an-err-title">{mem.message}</span>
           <p><i>Try:</i> a shorter stop time or a larger maximum step (Setup, F6), or Keep less: {probes
             ? `the ${probes} probed signal${probes > 1 ? 's keep' : ' keeps'} every step and the other signals are left out.`
-            : 'it keeps the probed signals at every step, and this circuit has no probe yet. Add one (P) on the signals you need.'}</p>
+            : 'it keeps only probed signals, and this circuit has none. Add a probe (P) on the signals you need.'}</p>
         </div>
         <div class="an-err-btns">
           {probes > 0 && <button class="btn2 sm pri" onClick={() => void keepLessRun()} data-testid="run-memory-keep-less">Keep less and run again</button>}
@@ -187,7 +187,7 @@ export function exportPlotPng(host: Element | null, kind: string) {
   const cv = host?.querySelector<HTMLCanvasElement>('canvas[aria-label="Waveform plot"]');
   if (!cv) { showToast('Nothing to export: run an analysis first.'); return; }
   // a plot squeezed to no width or height: drawImage of it would throw
-  if (cv.width < 1 || cv.height < 1) { showToast('Nothing to export: the plot has no room. Make the Analysis pane larger and try again.'); return; }
+  if (cv.width < 1 || cv.height < 1) { showToast('Plot too small to export. Make the Analysis pane larger.'); return; }
   const names = [...(host!.querySelectorAll('.wave-legend .lg:not(.off)') as NodeListOf<HTMLElement>)].map(e => ({ text: e.textContent ?? '', colour: getComputedStyle(e.querySelector('i')!).backgroundColor }));
   const dpr = cv.width / Math.max(1, cv.clientWidth);
   const out = document.createElement('canvas');
@@ -274,14 +274,14 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   const shown = (x: { value: number; unit: string }) => (Math.abs(x.value) < (top[x.unit] ?? 0) * 1e-9 ? 0 : x.value);
   const copy = () => {
     const text = ['Quantity\tValue\tUnit', ...hit.map(x => `${prettyName(x.name)}\t${x.value}\t${x.unit}`)].join('\n');
-    navigator.clipboard?.writeText(text).then(() => showToast(`Copied ${hit.length.toLocaleString('en-US')} rows (tab-separated, pastes into a spreadsheet)`), () => showToast('Could not copy to the clipboard.'));
+    navigator.clipboard?.writeText(text).then(() => showToast(`Copied ${hit.length.toLocaleString('en-US')} rows, ready to paste into a spreadsheet`), () => showToast('Could not copy to the clipboard.'));
   };
   return (
     <div class="op-wrap">
       {note && <div class="op-more op-note" role="note">{note}</div>}
       <div class="op-tools">
         {rows.length > 12 && <input class="op-filter" type="search" placeholder={`Filter ${rows.length.toLocaleString('en-US')} values (net, part)`} aria-label="Filter the operating point" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} />}
-        <button class="btn2 sm" title="Copy the rows shown (all of them, filtered) as a tab-separated table" onClick={copy}>Copy as table</button>
+        <button class="btn2 sm" title="Copy all filtered rows as a table" onClick={copy}>Copy as table</button>
         <OpOnSchematicToggle />
       </div>
       <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
@@ -438,7 +438,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
     const m = / · ([^ .]+)\.(\S+) = (\S+)$/.exec(name);
     if (!m) return null;
     const part = root.value.parts.find(p => p.id === m[1]), now = partNum(part?.p?.[m[2]], NaN, part?.type, m[2]); // (a text "10k" is 10000, as the engine reads it)
-    return now === Number(m[3]) ? null : `The FFT analysis runs the circuit as it is (${m[1]}.${m[2]} = ${part?.p?.[m[2]] ?? '?'}). Set ${m[1]}.${m[2]} to ${m[3]} first for the spectrum of this trace`;
+    return now === Number(m[3]) ? null : `FFT runs the circuit as it is, ${m[1]}.${m[2]} = ${part?.p?.[m[2]] ?? '?'}. Set ${m[1]}.${m[2]} to ${m[3]} first for this trace's spectrum`;
   };
   const canFft = (name: string) => !!r && ((r.kind === 'tran' && r.waves.series.some(s => s.name === name)) || (r.kind === 'step' && probeNames.has(fftBase(name)) && !stepOff(name)));
   // the panes of the transient plot: which pane each trace is in, and the arrangement as it is now (the automatic layout's
@@ -557,7 +557,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
     const name = labelOf(x.name), v = ph !== null && view ? interpAt(view.x, x.values, ph) : NaN;
     return [x, <TraceChip key={x.name} label={name} color={colourOf.get(x.name) ?? ov.colour[x.name] ?? `var(--tr${(k % 6) + 1})`} off={ov.hidden.includes(x.name)}
       value={isFinite(v) ? readVal(v, x.unit, 4) : undefined}
-      title={`${name}${autoHint(x.name)}: click to hide or show, right-click for options (remove, colour, rename${isTran ? ', move to a pane' : ''})${isTran ? '; drag onto a pane to move it' : ''}`} removeTitle={`Take ${name} off the plot`}
+      title={`${name}${autoHint(x.name)}: click to hide or show, right-click for options${isTran ? ', drag onto a pane to move it' : ''}`} removeTitle={`Take ${name} off the plot`}
       drag={isTran ? { type: AN_DRAG, data: x.name } : undefined}
       onToggle={() => menuActions.toggleHidden(x.name)} onRemove={() => menuActions.remove(x.name)}
       onRename={doc.peek().probes.some(p => p.label === x.name) ? (e => renameProbeInline(((e.target as Node).ownerDocument ?? document).body, e.clientX, e.clientY, x.name)) : undefined}
@@ -658,7 +658,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
       <div class="sp-legend">{mine ?? <span class="sp-seg-l">{chipSeries.filter(x => headPaneOf(x) === k).length} traces</span>}</div>
       {k === 0 && notesEl}
       <DigitsControl />
-      {paneN > 1 && <button class="sp-btn" title={`Remove pane ${k + 1} (its traces join the pane ${k === 0 ? 'below' : 'above'})`} aria-label={`Remove pane ${k + 1}`} onClick={() => paneActions.removePane?.(k)}><Icon name="close" size={14} /></button>}
+      {paneN > 1 && <button class="sp-btn" title={`Remove pane ${k + 1}, its traces join pane ${k === 0 ? 'below' : 'above'}`} aria-label={`Remove pane ${k + 1}`} onClick={() => paneActions.removePane?.(k)}><Icon name="close" size={14} /></button>}
     </>;
   } : undefined;
   return (
@@ -710,20 +710,20 @@ function AnalysisBody({ popout }: { popout?: number }) {
         return (
           <div class="an-notice" role="alertdialog" aria-label="Before this run" data-testid="pre-run">
             {n.lowerBound
-              ? <div data-testid="pre-run-lower-bound"><b>At least {fmtDuration(n.seconds)}</b>: at least {Math.round(n.steps).toLocaleString('en-US')} steps of {step}. ngspice adds a step at every switching edge, so a switching circuit makes many more. The run says where it is heading once it starts.</div>
+              ? <div data-testid="pre-run-lower-bound"><b>At least {fmtDuration(n.seconds)}</b>: at least {Math.round(n.steps).toLocaleString('en-US')} steps of {step}. A switching circuit makes many more. The run updates this once it starts.</div>
               : n.ratio !== undefined
                 ? <div data-testid="pre-run-measured"><b>{n.ratioFinal ? 'About' : 'At least about'} {fmtDuration(n.seconds)}</b>: {n.ratioFinal ? 'about' : 'at least about'} {fmtCount(n.steps)} points{n.ratio >= 1.5 ? ` (${Math.round(n.ratio)} times the stop time over the ${step} step)` : ''}{n.ratioFinal
                   ? ', as the last ngspice run of this circuit made.'
-                  : ': the last ngspice run of this circuit was heading for that many when it stopped. The start of a run makes fewer points, so it can be more.'}</div>
+                  : ': from the last ngspice run, which stopped early. It can be more.'}</div>
                 : <div><b>{n.measured ? 'About' : 'Up to about'} {fmtDuration(n.seconds)}</b>: {Math.round(n.steps).toLocaleString('en-US')} steps of {step}{n.measured ? ', at the speed of the last run' : ''}.</div>}
             {n.why && <div class="dock-meta" data-testid="pre-run-why">Auto step: {n.why.replace(/⁠/g, '')}.</div>}
             <div>Data: {n.signals} signals x {Math.round(n.steps).toLocaleString('en-US')} steps = {n.lowerBound ? 'at least ' : ''}{fmtBytes(n.allBytes)}.{' '}
               {n.slice != null && !n.desktop
-                ? `Too much for the browser engine. All signals keep the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))}). The probes keep every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}). The desktop app keeps every step.`
+                ? `Too much for the browser engine. Probes keep every step, other signals only the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')}. The desktop app keeps every step.`
                 : 'Every signal is kept at every step.'}</div>
             {n.slice != null && n.desktop && n.memFree != null && n.allBytes * MEM_FACTOR > n.memFree && (
               <div class="dock-meta" data-testid="pre-run-memory">This needs about {fmtBytes(n.allBytes * MEM_FACTOR)} of memory while the result comes in, and about {fmtBytes(n.memFree)} is free now. {noProbeNg
-                ? 'Keep less keeps the probed signals, and this circuit has no probe yet. Add one (P) on each signal you need.'
+                ? 'Keep less needs a probe. Add one (P) on each signal you need.'
                 : `Keep less needs ${fmtBytes((n.ngspice ? 0 : Math.min(n.allBytes, ALL_BUDGET * 8)) + n.steps * Math.max(1, n.probes) * 8)}.`}</div>
             )}
             {o && <div class="dock-meta">Faster: Gear with a {eng(o.maxStep, 's').replace(/⁠/g, '')} step. {o.saves} {o.drawbacks.join(' ')}</div>}
@@ -732,7 +732,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
               {n.slice != null && n.desktop && !noProbeNg && <button class="btn2 sm" onClick={thinPreRun} data-testid="pre-run-thin"
                 title={n.ngspice
                   ? `The ${n.probes} probed signal${n.probes > 1 ? 's' : ''} at every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}), the other signals left out`
-                  : `The probes at every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}), every other signal as the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))})`}>Keep less</button>}
+                  : `Probes at every step, ${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}. Other signals as the lowest and highest of every ${eng(n.slice, 's').replace(/⁠/g, '')}, ${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))}.`}>Keep less</button>}
               {o && <button class="btn2 sm" onClick={fasterPreRun}>Gear, {eng(o.maxStep, 's').replace(/⁠/g, '')}</button>}
               <button class="btn2 sm" onClick={cancelPreRun}>Cancel</button>
             </div>
@@ -748,8 +748,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
             <div><b>{t.head}</b></div>
             <div class="dock-meta">{t.detail}</div>
             <div class="dock-meta">{w.probes
-              ? `Keep less stops this run and runs it again with the ${w.probes} probed signal${w.probes > 1 ? 's' : ''} at every step and the other signals left out.`
-              : 'To keep less, add a probe (P) on each signal you need: Keep less keeps the probed signals at every step and leaves the others out.'}</div>
+              ? `Keep less stops and runs again with only the ${w.probes} probed signal${w.probes > 1 ? 's' : ''}.`
+              : 'To keep less, add a probe (P) on each signal you need.'}</div>
             <div class="an-notice-btns">
               {w.probes > 0 && !w.over && <button class="btn2 sm pri" onClick={() => void keepLessRun()} data-testid="run-memory-keep-less">Stop and keep less</button>}
               {!w.over && <button class="btn2 sm" onClick={keepGoingRun} data-testid="run-memory-keep-going">Keep going</button>}
@@ -764,10 +764,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-notice" role="status" aria-live="polite" data-testid="run-notice">
             <div><b>This run is estimated to take {n.lowerBound || !n.early ? 'at least ' : 'about '}{fmtDuration(n.seconds)}.</b>{' '}
               <span class="dock-meta">{!n.early ? 'The stop time over the maximum step, at the speed measured for this circuit.'
-                : n.lowerBound ? 'Projected from the speed of the last seconds. The run is slowing down as it goes, so it can take longer. This figure follows the run.'
-                  : 'Projected from the speed of the last seconds. This figure follows the run.'}</span></div>
+                : n.lowerBound ? 'From the recent speed, updated as it runs. The run is slowing, so it can take longer.'
+                  : 'From the recent speed, updated as it runs.'}</span></div>
             <div>
-              {o ? `A faster choice: Gear with a maximum step of ${eng(o.maxStep, 's').replace(/⁠/g, '')}. ${o.saves} It costs this:` : 'The setup already uses a damped method, so a larger maximum step or a looser tolerance is the only way to speed it up.'}
+              {o ? `A faster choice: Gear with a maximum step of ${eng(o.maxStep, 's').replace(/⁠/g, '')}. ${o.saves} It costs this:` : 'The setup is already damped. To speed it up: a larger maximum step or a looser tolerance.'}
             </div>
             {o && <ul class="an-drawbacks">{o.drawbacks.map(d => <li key={d}>{d}</li>)}</ul>}
             <div class="an-notice-btns">
@@ -782,10 +782,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
-        {isTran && <button class="tb" title={all ? 'All signals plots every net and part: turn it off (Probes only) to choose traces' : 'Add or remove traces on the plot: nets and parts'} aria-label="Add or remove traces" aria-haspopup="menu" disabled={!canPick}
+        {isTran && <button class="tb" title={all ? 'All signals plots every net and part. Turn it off to choose traces.' : 'Add or remove traces on the plot: nets and parts'} aria-label="Add or remove traces" aria-haspopup="menu" disabled={!canPick}
           onClick={e => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); setPicker(picker ? null : { x: b.left, y: b.bottom + 4, doc: (e.currentTarget as Node).ownerDocument ?? document }); }}><Icon name="plus" /></button>}
-        {viewMode.value === 'split' && <button class="tb" title="Add a probe (probe tool, P): its trace joins the plot after a run" aria-label="Add a probe" onClick={() => setTool('probe')}><Icon name="probe" /></button>}
-        <button class="btn2 sm" title="Keep this result as a reference (up to 5): later runs draw it dashed, with the difference in the readout" disabled={!r || !['tran', 'dc', 'ac'].includes(r.kind) || analysisBusy.value} onClick={keepReference}>Keep as reference</button>
+        {viewMode.value === 'split' && <button class="tb" title="Add a probe (P): its trace joins the plot after a run" aria-label="Add a probe" onClick={() => setTool('probe')}><Icon name="probe" /></button>}
+        <button class="btn2 sm" title="Keep as a reference, up to 5: later runs draw it dashed and show the difference" disabled={!r || !['tran', 'dc', 'ac'].includes(r.kind) || analysisBusy.value} onClick={keepReference}>Keep as reference</button>
         {[...references.value].sort((a, b) => a.name.localeCompare(b.name)).map(ref => (
           <span key={ref.name} class={'an-ref' + (ref.on ? ' on' : '')}>
             <button class="an-ref-tog" aria-pressed={ref.on} title={`${ref.name}: ${ref.label}. Click to ${ref.on ? 'hide' : 'show'} it on the plot`} onClick={() => toggleReference(ref.name)}>
@@ -797,11 +797,11 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!view} onClick={() => zoomBy(-1)}><Icon name="zout" /></button>
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => { anCursors.value = !cursors; }}><Icon name="cursor" /></button>
         <button class={'tb' + (split ? ' on' : '')} title={custom ? 'A pane that holds volts and amps: one row per unit' : 'One pane per unit'} aria-label="One pane per unit" aria-pressed={split} onClick={() => { anSplit.value = !split; }}><Icon name="pane" /></button>
-        <button class={'tb wide-tb keep-label' + (fitY ? ' on' : '')} title="Zoomed in time: fit the vertical axis to the traces in view, as the live scope does. Off keeps the axis of the whole run. Turning it on also drops a vertical box zoom." aria-label="Fit Y to view" aria-pressed={fitY} disabled={!view} onClick={() => setFitY(!fitY)}>Fit Y</button>
+        <button class={'tb wide-tb keep-label' + (fitY ? ' on' : '')} title="When zoomed: fit the vertical axis to the traces in view. Off: the axis of the whole run." aria-label="Fit Y to view" aria-pressed={fitY} disabled={!view} onClick={() => setFitY(!fitY)}>Fit Y</button>
         <button class="tb" title="Fit" aria-label="Fit" onClick={resetZoom}><Icon name="fit" /></button>
         <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={(!view && r?.kind !== 'op') || !!live} onClick={r?.kind === 'op' ? exportOpCsv : exportCsv}><Icon name="download" /></button>
         <button class="tb wide-tb" title="Save the plot as a PNG image" aria-label="Export PNG" disabled={!view || !!live} onClick={exportPng}>PNG</button>
-        <button class={'btn2 sm' + (all ? ' on' : '')} aria-pressed={all} disabled={!canAll && !all} title={all ? 'Plot only the probes again' : 'Plot every node voltage and current of the run (off: only the probes)'}
+        <button class={'btn2 sm' + (all ? ' on' : '')} aria-pressed={all} disabled={!canAll && !all} title={all ? 'Plot only the probes again' : 'Plot every node voltage and current of the run. Off: only the probes.'}
           onClick={() => setShowAll(!all)}>{all ? 'Probes only' : `All signals${allCount ? ` (${allCount})` : ''}`}</button>
         {overlayable && !stackedEff && (
           <span class="sp-seg" role="radiogroup" aria-label="Currents">
@@ -823,7 +823,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
             {ns.retired.length > 0 && <>Retired model on {ns.retired.join(', ')}</>}
           </span>;
         })()}
-        {live && <span class="chip an-live" role="status" data-testid="live-run" title="The plot shows the run so far, thinned to the lowest and highest value of each slice of time. The full result replaces it when the run ends.">
+        {live && <span class="chip an-live" role="status" data-testid="live-run" title="The run so far, thinned. The full result replaces it when the run ends.">
           In progress · {eng(live.live.upTo, 's').replace(/\u2060/g, '')} of {eng(live.live.stop, 's').replace(/\u2060/g, '')}</span>}
         {r && !live && (() => {
           // which run the plot shows (this tab's own), and whether the circuit changed since
@@ -878,7 +878,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.map(missingText).join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
         {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} viewKey={viewKey} zoomCmd={zoom} fitY={fitY} yResetKey={anFitYNow.value} onRangeChange={setVis} rangeLag={stats || scaleMode === 'fixed' || scaleMode === 'manual' ? 0 : 120} onContextMenu={(e, hot) => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, ...(hot ? { only: hot } : {}) })} legend={!tranHeads} paneHead={paneHead} newPane={tranHeads ? { armed: dragging, next: paneN + 1, onDrop: d => dropNames(d, paneN) } : undefined} linked legendItems={listMode && !legendItems ? <></> : legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, data) => dropNames(data, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined}
-          paneClose={i => { if (!isTran || paneN < 2) return null; const k = view.paneOf ? view.paneOf[i] : i; if (k === undefined || (i > 0 && (view.paneOf ? view.paneOf[i - 1] : i - 1) === k)) return null; return `Remove pane ${k + 1} (its traces join the pane ${k === 0 ? 'below' : 'above'})`; }}
+          paneClose={i => { if (!isTran || paneN < 2) return null; const k = view.paneOf ? view.paneOf[i] : i; if (k === undefined || (i > 0 && (view.paneOf ? view.paneOf[i - 1] : i - 1) === k)) return null; return `Remove pane ${k + 1}, its traces join pane ${k === 0 ? 'below' : 'above'}`; }}
           onPaneClose={isTran ? (i => paneActions.removePane?.(view.paneOf ? view.paneOf[i] ?? i : i)) : undefined} legendExtra={<>
           {notesEl}
           {/* the readout digits, beside the trace values they set (the toolbar row has no room left at 1600 px) */}
@@ -894,7 +894,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {view && (scaleMode !== 'auto' || !fitY) && (
           <div class="scope-flags an-flags">{scaleMode === 'max' && <span>Max</span>}{scaleMode === 'fixed' && <span>Fixed</span>}{scaleMode === 'manual' && <span>Manual</span>}{scaleMode === 'auto' && !fitY && <span>Fit Y off</span>}</div>
         )}
-        {view?.empty && <div class="wave-empty" style={{ pointerEvents: 'none' }} role="status">Every trace is hidden or removed: right-click the plot, Traces, to bring them back.</div>}
+        {view?.empty && <div class="wave-empty" style={{ pointerEvents: 'none' }} role="status">All traces hidden or removed. Right-click the plot &gt; Traces to bring them back.</div>}
         {statTable && statTable.rows.length > 0 && (
           <table class={'scope-stats an-stats' + (cursors ? ' with-read' : '')} aria-label="Statistics of the visible window">
             <thead><tr><th />{statTable.cols.map(c => <th key={c}>{STAT_HEAD[c]}</th>)}</tr></thead>

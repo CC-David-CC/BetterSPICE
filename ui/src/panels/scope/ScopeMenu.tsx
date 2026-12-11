@@ -181,8 +181,8 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
         <button onClick={act(() => set({ stats: !o.stats }))}>{ck(o.stats)}Show stats (max, min, RMS, freq, duty)<span /></button>
         <button onClick={act(() => { scopeCursors.value = !scopeCursors.peek(); })}>{ck(scopeCursors.value)}Cursors<span /></button>
         <button onClick={act(() => set({ hold: !o.hold }))}>{ck(o.hold)}Hold picture<span /></button>
-        <button role="menuitemcheckbox" aria-checked={bandOn.value} title="Shade the band each trace can take with the parts at the ends of their tolerance, from corner engines beside the live view" onClick={act(toggleBand)}>{ck(bandOn.value)}Tolerance band<span /></button>
-        <button role="menuitemcheckbox" aria-checked={bandEvery.value} disabled={!bandOn.value} title="Every corner of the toleranced parts (2 to the power of their number) on every free engine of this computer. Off: at most 8 engines, else the 2 extreme corners" onClick={act(() => setBandEvery(!bandEvery.peek()))}>{ck(bandEvery.value)}Tolerance band: every corner<span /></button>
+        <button role="menuitemcheckbox" aria-checked={bandOn.value} title="Shade the range each trace can take over the parts' tolerances" onClick={act(toggleBand)}>{ck(bandOn.value)}Tolerance band<span /></button>
+        <button role="menuitemcheckbox" aria-checked={bandEvery.value} disabled={!bandOn.value} title="Every tolerance corner, on every free engine. Off: at most 8 engines, else the 2 extreme corners." onClick={act(() => setBandEvery(!bandEvery.peek()))}>{ck(bandEvery.value)}Tolerance band: every corner<span /></button>
       </>)}
       {group('scopes', 'Panes and windows', () => <>
         {list.length > 1 && <button onClick={act(() => { const n = addScope(); if (home) sendScope(n, home); moveTrace(list[list.length - 1].name, n); })}><span />Move {list[list.length - 1].name} to a new pane<span /></button>}
@@ -194,7 +194,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
           <button key={p.id} onClick={act(() => sendScope(scope, p.id))}><span />Move pane {scope + 1} to scope window {k + 1}<span /></button>
         ))}
         {home === 0 && scopesShown.value > 1 && <button onClick={act(() => popOut('scopes', Array.from({ length: scopesShown.peek() }, (_, k) => k).filter(k => homeOf(k) === 0)))}><span />Pop all panes out into one window<span /></button>}
-        {home === 0 && <button onClick={act(() => popOut('dock'))}><span />Pop the whole dock out (scopes, Bode, FFT...)<span /></button>}
+        {home === 0 && <button onClick={act(() => popOut('dock'))}><span />Pop the whole dock out<span /></button>}
       </>)}
       <hr />
       <button onClick={act(exportCsv)} disabled={!list.length || !x.length}><span />Export CSV<span /></button>

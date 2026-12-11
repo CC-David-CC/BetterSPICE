@@ -50,9 +50,9 @@ export function setPlotDrawing(m: PlotDrawing) {
 
 if (typeof window !== 'undefined') {
   const item = (id: PlotDrawing, label: string, menu: string) => register('view.plotDrawing.' + id, label, undefined, () => setPlotDrawing(id), 'View/Plot drawing/' + menu, { group: 3.5, checked: () => plotDrawing.value === id });
-  item('auto', 'Plot drawing: automatic (the graphics card when it is a hardware one, else the processor)', 'Automatic');
+  item('auto', 'Plot drawing: automatic', 'Automatic');
   item('gpu', 'Plot drawing: graphics card (WebGL2)', 'Graphics card');
-  item('cpu', 'Plot drawing: processor (compatible, slower with many traces)', 'Processor');
+  item('cpu', 'Plot drawing: processor', 'Processor');
 }
 
 // ---------- shaders ----------

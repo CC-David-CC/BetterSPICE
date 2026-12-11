@@ -106,23 +106,23 @@ export default function View(p: AdvViewProps) {
   const stageTable = <>
     <Table head={['#', 'Section', 'f0', 'Q', 'K', 'Parts: f0 / Q', 'GBW need', 'Peak']} rows={r.st.map((s, i) => [i + 1, STAGE_NAME[s.type], eng(s.f0, 'Hz'), s.ord === 2 ? s.q.toFixed(3) : '–', s.k.toPrecision(3), `${eng(s.act.f0, 'Hz')} / ${s.ord === 2 ? s.act.q.toFixed(3) : '–'}`,
       <span class={o.gbw < r.gbwNeed[i] ? 'warn' : ''}>{eng(r.gbwNeed[i], 'Hz', 2)}</span>, `${Math.max(0, db(r.cumPeak[i] / Math.max(Math.abs(stK(r, i)), 1e-9))).toFixed(1)} dB`])} />
-    <Note>Sections run in rising Q, so a high-Q peak sees a signal already filtered. GBW need: lowest GBW that keeps the section within 0.2 dB of its ideal response from f0/10 to 2·f0, from the nodal model.</Note>
+    <Note>Sections run in rising Q. GBW need: the lowest GBW that keeps a section within 0.2 dB of ideal from f0/10 to 2·f0.</Note>
   </>;
   const sensTable = <>
     <Table head={['#', 'f0 spread', 'Q spread', 'Largest |S(Q)|', 'S(f0)']} rows={r.st.map((s, i) => {
       const big = r.sens[i].reduce((a, b) => (Math.abs(b.sq) > Math.abs(a.sq) ? b : a), { sq: 0, key: '–', sf: 0 });
       return [i + 1, `${sgn(r.spread[i].f0[0] * 100, 1)} / ${sgn(r.spread[i].f0[1] * 100, 1, ' %')}`, s.ord === 2 ? `${sgn(r.spread[i].q[0] * 100, 1)} / ${sgn(r.spread[i].q[1] * 100, 1, ' %')}` : '–', s.ord === 2 ? `${big.sq.toFixed(2)} (${big.key})` : '–', (-0.5).toFixed(2)];
     })} />
-    <Note>S(Q, x) = (ΔQ/Q) / (Δx/x). Unity-gain Sallen-Key and MFB keep |S| ≤ 1. A Q spread well above the part tolerance calls for 1 % capacitors.</Note>
+    <Note>S(Q, x) = (ΔQ/Q) / (Δx/x). Unity-gain Sallen-Key and MFB keep |S| ≤ 1. Use 1 % capacitors for a wide Q spread.</Note>
   </>;
   const ordersTable = <>
     <Table head={['Response', `Order for ${o.astop} dB`, `At order ${r.n}`]} hl={r.orders.findIndex(x => x.k === o.apx)} rows={r.orders.map(x => [x.t, x.n, `${x.aNow.toFixed(1)} dB`])} />
-    <Note>Attenuation at {eng(o.fstop, 'Hz')} ({(o.pass === 'low' ? o.fstop / o.fc : o.fc / o.fstop).toFixed(2)} × fc) from the prototype poles. Bessel gives a flat delay and under 1 % overshoot at the cost of attenuation.</Note>
+    <Note>Attenuation at {eng(o.fstop, 'Hz')} ({(o.pass === 'low' ? o.fstop / o.fc : o.fc / o.fstop).toFixed(2)} × fc) from the prototype poles. Bessel gives flat delay and under 1 % overshoot but less attenuation.</Note>
   </>;
   const copyBom = () => { try { void navigator.clipboard?.writeText([...r.st.map((s, i) => `${i + 1}. ${STAGE_NAME[s.type]}: ${COMP_ORDER.filter(k => k in s.comps).map(k => `${k} ${eng(s.comps[k]!, k[0] === 'R' ? 'Ω' : 'F', 3)}`).join(', ')}`), `Op-amps × ${r.st.length}: GBW ≥ ${eng(gmax, 'Hz')}, SR ≥ ${eng(r.srNeed * 1.5, 'V/s')}`].join('\n')); } catch { /* no clipboard */ } };
   const bom = <>
     <Spec rows={[...r.st.map((s, i) => ({ k: `${i + 1}. ${STAGE_NAME[s.type]}`, v: <>{COMP_ORDER.filter(k => k in s.comps).map((k, j) => <>{j ? ' · ' : ''}{k} <b>{eng(s.comps[k]!, k[0] === 'R' ? 'Ω' : 'F', k[0] === 'R' ? 3 : 2)}</b></>)}</> })),
-      { k: 'Resistors', v: `${o.rser}, ±${o.rtol} %, thin film` }, { k: 'Capacitors', v: `${o.cser}, ±${o.ctol} %, C0G / NP0 (or film)` },
+      { k: 'Resistors', v: `${o.rser}, ±${o.rtol} %, thin film` }, { k: 'Capacitors', v: `${o.cser}, ±${o.ctol} %, C0G / NP0 or film` },
       { k: `Op-amps × ${r.st.length}`, v: <>GBW ≥ <b>{eng(gmax, 'Hz')}</b>, SR ≥ <b>{eng(r.srNeed * 1.5, 'V/s')}</b></> }]} />
     <Acts><Btn onClick={copyBom}>Copy BOM</Btn></Acts>
   </>;
@@ -139,7 +139,7 @@ export default function View(p: AdvViewProps) {
       [r.low ? '−3 dB spread' : 'Gain at −3 dB, spread', `±${(f3spread(r) * 100).toFixed(1)} %`, `Monte Carlo: 200 AC runs, tol ${o.rtol} % on every R, ${o.ctol} % on every C`, 'inside the calculator band'],
     ]} />
     <Acts><Btn pri onClick={() => place('ac')}>Place and run AC</Btn><Btn onClick={() => place('step')}>Place and run step</Btn><Btn onClick={() => place('tol')}>Place and run Monte Carlo</Btn><Btn onClick={() => place('plain')}>Place circuit</Btn></Acts>
-    <Note>The placed chain uses an op-amp with this GBW, Aol and Ro. The calculator's values with the op-amp come from one nodal analysis of the whole chain, so each section loads the one before it. The AC run gives the blue dashed curve. The step run uses a 1 V step through the same chain. The Monte Carlo repeats the AC run with the setup it stores in the AC tab. The group delay and the sensitivities stay calculator-only.</Note>
+    <Note>The placed chain uses an op-amp with this GBW, Aol and Ro. The values with the op-amp come from one nodal analysis of the whole chain. The AC run gives the blue dashed curve. The step run uses a 1 V step. Monte Carlo repeats the AC run. Group delay and sensitivities stay in the calculator.</Note>
   </>;
 
   let panels: any;

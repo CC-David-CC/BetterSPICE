@@ -31,13 +31,13 @@ function solve(s: CalcState): Solved {
   const { p, ta, rjc, rcs, tjmax } = s.v;
   if (s.solve === 'rsa') v.rsa = rsaFor(p, ta, tjmax, rjc, rcs);
   const rsa = v.rsa;
-  if (s.solve === 'rsa' && rsa <= 0) warnings.push(`θJC and θCS alone give Tj ${fmt(ta + p * (rjc + rcs), '°C')} at ${fmt(p, 'W')}. No heatsink holds ${tjmax} °C. Lower the power, the ambient or the resistances.`);
+  if (s.solve === 'rsa' && rsa <= 0) warnings.push(`θJC and θCS alone give Tj ${fmt(ta + p * (rjc + rcs), '°C')} at ${fmt(p, 'W')}. No heatsink holds ${tjmax} °C. Lower the power, ambient or resistances.`);
   const t = ladder(p, ta, rjc, rcs, Math.max(rsa, 0));
   const pMax = powerFor(ta, tjmax, rjc, rcs, Math.max(rsa, 0));
   if (s.solve !== 'rsa' && t.tj > tjmax) warnings.push(`Tj ${+t.tj.toFixed(1)} °C is above the ${tjmax} °C limit. Use θSA ≤ ${+rsaFor(p, ta, tjmax, rjc, rcs).toFixed(2)} °C/W or lower the power.`);
-  else if (s.solve !== 'rsa' && t.tj > tjmax - 15) warnings.push('Tj is within 15 °C of the limit. Keep margin for hot days and for θ rising with age.');
+  else if (s.solve !== 'rsa' && t.tj > tjmax - 15) warnings.push('Tj is within 15 °C of the limit.');
   if (t.ts > 90) warnings.push('Heatsink above 90 °C, hot enough to burn skin and to heat nearby parts.');
-  if (rcs > 2) warnings.push('θCS above 2 °C/W points to a poor interface. Check the pad or paste and the mounting torque.');
+  if (rcs > 2) warnings.push('θCS above 2 °C/W is a poor interface. Check the pad, paste and torque.');
   const outputs: Solved['outputs'] = [
     s.solve === 'rsa' ? { label: 'Heatsink needed', value: rsa, unit: '°C/W', accent: true } : { label: 'Junction Tj', value: t.tj, unit: '°C', accent: true },
     ...(s.solve === 'rsa' ? [{ label: 'Junction Tj', value: t.tj, unit: '°C' }] : []),
@@ -71,7 +71,7 @@ function visuals(_s: CalcState, r: Solved): Visual[] {
 const def: CalcDef = {
   id: 'thermal', title: 'Heatsink and junction', group: 'Parts',
   icon: '<path d="M13 4h4v14a5 5 0 1 1-4 0z"/><path d="M21 8h4M21 12h3"/>',
-  blurb: 'Junction, case and heatsink temperatures from the power, the thermal resistances and the ambient, or the heatsink needed for a junction limit.',
+  blurb: 'Junction, case and heatsink temperatures, or the heatsink needed for a junction limit.',
   keywords: ['thermal', 'heatsink', 'junction', 'temperature', 'theta', 'rth', 'dissipation', 'derating', 'tj', 'power'],
   fields: [
     { key: 'p', label: 'Power dissipated', unit: 'W', value: 5, min: 1e-6, from: 'part:P', note: 'Or take it from the selected part while the live view runs.' },
@@ -108,6 +108,6 @@ const def: CalcDef = {
     links: [{ simple: 'p', adv: 'p' }, { simple: 'ta', adv: 'ta' }, { simple: 'tjmax', adv: 'tjDes' }, { simple: 'rsa', adv: 'r75' }, { simple: 'rjc', adv: 'rjc' }, { simple: 'rcs', adv: 'rcsT' }],
   },
   related: ['led', 'buck', 'opamp'],
-  source: 'Series thermal resistance model (JEDEC JESD51-1 and semiconductor thermal application notes such as TI SPRA953): the resistances add, temperature rise is power times resistance.',
+  source: 'Series thermal resistance model: the resistances add, temperature rise is power times resistance.',
 };
 register(def);

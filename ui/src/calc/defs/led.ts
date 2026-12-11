@@ -88,7 +88,7 @@ function solve(s: CalcState): Solved {
   else if (pR > 0.125) warnings.push(`Resistor ${fmt(pR, 'W')}. A 1/8 W part runs hot, use 1/4 W or larger.`);
   if (iAct > 0.03) warnings.push(`Current ${fmt(iAct, 'A')} is above the 20 to 30 mA of an indicator LED. Check the LED's absolute maximum current.`);
   if (rExact > 0 && s.solve !== 'i' && Math.abs(iAct / iT - 1) > 0.1) warnings.push(`Nearest ${series} value gives ${fmt(iAct, 'A')}, ${Math.round(Math.abs(iAct / iT - 1) * 100)} % off target. Use E96 or two resistors in series.`);
-  if (cnt * vfT > vs * 0.9 && rExact > 0) warnings.push('The LEDs drop over 90 % of the supply, so the current follows the supply and Vf closely. A current source holds it steadier.');
+  if (cnt * vfT > vs * 0.9 && rExact > 0) warnings.push('The LEDs drop over 90 % of the supply. A current source holds the current steadier.');
   const designing = s.solve !== 'i';
   const outputs = [
     designing ? { label: 'Standard value', value: rStd, unit: 'Ω', accent: true } : { label: 'LED current', value: iAct, unit: 'A', accent: true },
@@ -150,7 +150,7 @@ function placeOps(s: CalcState, r: Solved, ctx: CalcContext): Op[] {
 const def: CalcDef = {
   id: 'led', title: 'LED resistor', group: 'Parts',
   icon: '<path d="M5 15h6M19 15h6"/><path d="M11 9l8 6-8 6z"/><path d="M19 9v12"/><path d="M15 6l3-4M19 7l3-4"/>',
-  blurb: 'Series resistor for a supply, an LED or a string of LEDs and the current you want, with the nearest standard value and what it dissipates.',
+  blurb: 'Series resistor for a supply, LED string and current, with the nearest standard value and its power.',
   keywords: ['led', 'resistor', 'series', 'forward voltage', 'current limit', 'indicator', 'diode', 'e24', 'e12'],
   choices: [
     { key: 'color', label: 'LED colour', value: 'red', options: ['red', 'orange', 'yellow', 'green', 'blue', 'white', 'uv', 'ir'].map(x => ({ value: x, label: x })) },
@@ -161,8 +161,8 @@ const def: CalcDef = {
     { key: 'vf', label: 'LED forward voltage', unit: 'V', value: 2.0, min: 0.5, max: 10, from: 'part:vf', note: 'At the LED test current below. Red about 2, green 2.1, blue and white 3.2.' },
     { key: 'ift', label: 'LED test current', unit: 'A', units: [['mA', 1e-3], ['A', 1]], value: 0.02, min: 1e-5, max: 5, from: 'part:if_test', note: 'The current the datasheet gives the forward voltage at.' },
     { key: 'count', label: 'LEDs in series', unit: '', value: 1, min: 1, max: 20 },
-    { key: 'i', label: 'LED current', unit: 'A', units: [['mA', 1e-3], ['A', 1]], value: 0.01, min: 1e-6, max: 5, solvable: true, note: 'The current you want, or the current a given resistor gives when this field is solved.' },
-    { key: 'r', label: 'Resistor', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3]], value: 330, min: 0.01, solvable: true, note: 'Solved to the nearest standard value, or the resistor you have when the current is solved.' },
+    { key: 'i', label: 'LED current', unit: 'A', units: [['mA', 1e-3], ['A', 1]], value: 0.01, min: 1e-6, max: 5, solvable: true, note: 'The wanted current, or the current the resistor gives when solved.' },
+    { key: 'r', label: 'Resistor', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3]], value: 330, min: 0.01, solvable: true, note: 'The nearest standard value, or the resistor you have when the current is solved.' },
   ],
   solveDefault: 'r',
   solve,
@@ -172,7 +172,7 @@ const def: CalcDef = {
       { lhs: 'Vf(I)', num: 'n · Vt · ln(I / IS + 1) + I · Rs' },
       { lhs: 'P(R)', num: 'I² · R' },
       { lhs: 'P(LED)', num: 'Vf · I' },
-      { text: 'Vf is taken at the working current from the datasheet value at the test current, with the LED model of the simulator.' },
+      { text: 'Vf at the working current, from the datasheet value at the test current.' },
     ],
   }),
   visuals,
@@ -190,6 +190,6 @@ const def: CalcDef = {
     choiceLinks: [{ simple: 'color', adv: 'color' }, { simple: 'series', adv: 'series' }],
   },
   related: ['timer555', 'opamp', 'thermal'],
-  source: 'Ohm\'s law across the series resistor. LED forward voltage by the Shockley equation fitted to the datasheet Vf at the test current, as the BetterSPICE LED part does (docs/DEVICES.md). Standard values from IEC 60063.',
+  source: 'Ohm\'s law across the series resistor. LED Vf by the Shockley equation fitted to the datasheet. Standard values from IEC 60063.',
 };
 register(def);

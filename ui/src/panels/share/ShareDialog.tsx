@@ -24,7 +24,7 @@ export async function exportHtmlWithToast() {
     showToast('Building the interactive HTML file…', 1500);
     const r = await exportInteractiveHtml();
     if (!r) return;
-    showToast(`Exported ${r.name.split(/[\\/]/).pop()} (${(r.bytes / 1e6).toFixed(1)} MB). Open it in any browser, no install needed.`, 6000, { kind: 'ok' });
+    showToast(`Exported ${r.name.split(/[\\/]/).pop()}, ${(r.bytes / 1e6).toFixed(1)} MB. Opens in any browser.`, 6000, { kind: 'ok' });
     logActivity('user', `Exported interactive HTML ${r.name}`);
   } catch (e) {
     showToast(e instanceof TemplateMissing ? e.message : `Interactive HTML export failed: ${(e as Error).message}`, 9000, { kind: 'error' });
@@ -61,7 +61,7 @@ function MyLinks({ onGone }: { onGone: (id: string) => void }) {
   return (
     <details class="share-mine" data-testid="my-links">
       <summary>Your short links ({list.length})</summary>
-      <p class="muted">Links made in this browser. A deleted link stops opening for everyone who has it. Each link is kept for a year. Clearing this site's data in the browser forgets the list, and the links then stay until they expire.</p>
+      <p class="muted">Links made in this browser. Each is kept for a year. A deleted link stops working for everyone.</p>
       <ul>
         {list.map(l => (
           <li key={l.id} data-link={l.id}>
@@ -142,11 +142,11 @@ export function ShareDialog() {
         <div class="dlg-h"><h2>Share link</h2><span class="x">Esc to close</span></div>
         <div class="share-b">
           {IS_WEB_APP
-            ? <p>Anyone who opens the link sees this circuit running in the full app. {webShort ? 'A short link keeps a copy of the circuit on the BetterSPICE server so the link stays short. Anyone who has the link can open it.' : 'Nothing is uploaded: the circuit is inside the link.'}</p>
-            : <p>Anyone who opens the link sees this circuit running in their browser, with sliders. Nothing is uploaded: the circuit is inside the link.</p>}
+            ? <p>Anyone who opens the link sees this circuit running in the full app. {webShort ? 'A short link stores a copy of the circuit on the BetterSPICE server. Anyone with the link can open it.' : 'Nothing is uploaded: the circuit is inside the link.'}</p>
+            : <p>Anyone with the link sees this circuit running, with sliders. Nothing is uploaded.</p>}
           {waiting && <p class="muted">Making the short link…</p>}
-          {IS_WEB_APP && short === '' && !gone && <p class="share-note">The short link could not be made: {shortErr} This is the long link instead: the circuit is inside it and nothing is uploaded.</p>}
-          {IS_WEB_APP && gone && <p class="share-note">The short link is deleted. This is the long link instead: the circuit is inside it and nothing is uploaded.</p>}
+          {IS_WEB_APP && short === '' && !gone && <p class="share-note">The short link could not be made: {shortErr} Here is the long link instead. Nothing is uploaded.</p>}
+          {IS_WEB_APP && gone && <p class="share-note">The short link is deleted. Here is the long link. Nothing is uploaded.</p>}
           {err && <p class="share-note bad">The link could not be made: {err}</p>}
           {canShow && info && <>
             <label for="share-link">Link</label>
@@ -154,16 +154,16 @@ export function ShareDialog() {
               <input id="share-link" ref={field} readOnly value={shownLink} onFocus={e => (e.currentTarget as HTMLInputElement).select()} />
               <button class="btn2 pri" onClick={async () => { const ok = await copyText(shownLink, field.current); setCopied(ok); showToast(ok ? 'Link copied' : 'Copy failed: select the link and press Ctrl+C'); }}>Copy link</button>
             </div>
-            <p class="muted" id="share-state">{copied === true ? 'Copied to the clipboard. ' : copied === false ? 'Could not copy by itself: select the link and press Ctrl+C. ' : ''}{n(shownLink.length)} characters{webShort || info.compressed ? '' : ', not compressed (this window cannot compress)'}.</p>
-            {!webShort && info.size === 'long' && <p class="share-note">This link is longer than {n(LINK_SHORT)} characters. Some chat apps and forums cut long links. If the reader sees an error, send the interactive HTML file instead.</p>}
+            <p class="muted" id="share-state">{copied === true ? 'Copied to the clipboard. ' : copied === false ? 'Could not copy by itself: select the link and press Ctrl+C. ' : ''}{n(shownLink.length)} characters{webShort || info.compressed ? '' : ', not compressed'}.</p>
+            {!webShort && info.size === 'long' && <p class="share-note">This link is longer than {n(LINK_SHORT)} characters. Some apps cut long links. If so, send the interactive HTML file.</p>}
           </>}
           {info && !waiting && !webShort && info.size === 'toobig' && <>
             <p class="share-note bad">This circuit is too big for a link: it needs {n(info.length)} characters and the limit is {n(LINK_MAX)}. Two other ways to share it:</p>
-            <p><b>Interactive HTML</b>: one file anyone can open in a browser. Attach it to a post or an email.</p>
-            <p><b>The .bsc file</b>: the viewer opens it with Open file, and the full app opens it too. Put it on any web host and a link of the form viewer-address#u=file-address opens it in the viewer.</p>
+            <p><b>Interactive HTML</b>: one file that opens in any browser.</p>
+            <p><b>The .bsc file</b>: opens in the viewer and the full app. On a web host, viewer-address#u=file-address opens it in the viewer.</p>
           </>}
-          {info?.vendor && info.vendor.names.length > 0 && <p class="share-note">{info.vendor.names.length} part{info.vendor.names.length === 1 ? '' : 's'} use vendor models the viewer does not carry ({info.vendor.names.slice(0, 4).join(', ')}{info.vendor.names.length > 4 ? ', …' : ''}). In the viewer they run as generic devices, or not at all, so results near them are approximate.</p>}
-          {IS_WEB_APP && userModelParts(C.doc.peek().parts).length > 0 && <p class="share-note" data-share-user-models>{userModelParts(C.doc.peek().parts).length} part{userModelParts(C.doc.peek().parts).length === 1 ? '' : 's'} came from your own model files. Their parameter values are in the link, so whoever opens it can read them. The model files themselves are not in the link.</p>}
+          {info?.vendor && info.vendor.names.length > 0 && <p class="share-note">{info.vendor.names.length} part{info.vendor.names.length === 1 ? '' : 's'} use vendor models the viewer does not carry ({info.vendor.names.slice(0, 4).join(', ')}{info.vendor.names.length > 4 ? ', …' : ''}). The viewer runs them as generic parts or not at all.</p>}
+          {IS_WEB_APP && userModelParts(C.doc.peek().parts).length > 0 && <p class="share-note" data-share-user-models>{userModelParts(C.doc.peek().parts).length} part{userModelParts(C.doc.peek().parts).length === 1 ? '' : 's'} came from your own model files. Their parameter values are in the link, readable by anyone who opens it.</p>}
           {miss.length > 0 && <p class="share-note bad">{miss.length === 1 ? 'The sheet' : 'These sheets'} {miss.slice(0, 3).join(', ')} {miss.length === 1 ? 'is a file that was never opened' : 'are files that were never opened'}, so the link does not hold {miss.length === 1 ? 'it' : 'them'}. Open {miss.length === 1 ? 'it' : 'them'} first.</p>}
           {webShort && <p class="muted">Prefer that nothing is uploaded? <button class="btn2 sm" onClick={() => { setUseLong(true); setCopied(null); }}>Use the long link</button></p>}
           {IS_WEB_APP && <MyLinks onGone={id => {
@@ -175,7 +175,7 @@ export function ShareDialog() {
           <div class="share-row">
             <input id="share-base" defaultValue={custom ? base : ''} placeholder={DEFAULT_VIEWER_URL} spellcheck={false} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); setBaseUrl((e.currentTarget as HTMLInputElement).value); } }} onBlur={e => { const v = (e.currentTarget as HTMLInputElement).value; if (normalizeViewerUrl(v) !== (custom ? base : '')) setBaseUrl(v); }} />
           </div>
-          <p class="muted">Empty means the viewer on bspicesim.com. To use your own copy, type where it is hosted (the ui/dist-viewer folder on any static web host). The links made here start with this address.</p></>}
+          <p class="muted">Empty: the viewer on bspicesim.com. Or type the address of your own hosted copy.</p></>}
         </div>
         <div class="dlg-f">
           <button class="btn2" onClick={saveBsc}>Save .bsc</button>
