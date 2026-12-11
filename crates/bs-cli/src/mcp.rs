@@ -912,7 +912,7 @@ impl Last {
     }
 
     /// The numbers of a column: a marker's, or a plain array's (null = NaN).
-    fn col<'a>(&'a self, x: Option<&'a Value>) -> std::borrow::Cow<'a, [f64]> {
+    pub(crate) fn col<'a>(&'a self, x: Option<&'a Value>) -> std::borrow::Cow<'a, [f64]> {
         if let Some(k) = x.and_then(bs_cols::marker_of) {
             return std::borrow::Cow::Borrowed(self.cols.get(k).map(|c| c.as_slice()).unwrap_or_default());
         }
@@ -2985,6 +2985,8 @@ pub struct Session {
     /// (never an earlier `initialize` or request), as the revision requires.
     request_caps: ElicitCaps,
     input_responses: Option<Map<String, Value>>,
+    /// MCP Apps (mcp_apps.rs): the client declared `io.modelcontextprotocol/ui`. The latest declaration wins.
+    apps: bool,
 }
 
 #[cfg(test)]
@@ -3011,6 +3013,7 @@ impl Session {
             modern_request: false,
             request_caps: ElicitCaps::default(),
             input_responses: None,
+            apps: false,
         }
     }
 
@@ -3045,6 +3048,45 @@ impl Session {
     /// per-request `_meta[".../clientCapabilities"]`, replaces it (a session that mixes eras keeps the latest).
     fn set_client_caps(&mut self, caps: &Value) {
         self.caps = ElicitCaps { form: elicitation_form(caps) };
+        self.apps = crate::mcp_apps::declared(caps);
+    }
+
+    /// The MCP Apps view is on for this client (its declaration, or BSPICE_MCP_APPS).
+    pub(crate) fn apps_on(&self) -> bool {
+        crate::mcp_apps::on(self.apps)
+    }
+
+    /// The view data of a linked tool's result (mcp_apps.rs): the open circuit, and after `simulate` the plot of the run
+    /// or its operating point. Built from the session's own state, so a failure here never fails the tool.
+    fn view_for(&mut self, name: &str, v: &Value, mode: &str) -> Value {
+        use crate::mcp_apps as ma;
+        let circuit = if mode == "app" { self.doc_now() } else { self.headless.doc.clone() };
+        let (mut plot, mut values) = (None, None);
+        if name == "simulate" {
+            if mode == "app" {
+                let analysis = v.get("analysis").and_then(Value::as_str).unwrap_or("").to_string();
+                let names: Vec<String> = v.get("signals").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+                let more = names.len().saturating_sub(8);
+                let mut waves = Vec::new();
+                if let Some(app) = self.app() {
+                    for n in names.iter().take(8) {
+                        if let Ok(w) = app.call("get_waveform", json!({"name": n, "maxPoints": 2000}), Duration::from_secs(30)) {
+                            waves.push(w);
+                        }
+                    }
+                }
+                plot = ma::plot_from_waveforms(&analysis, &waves, more);
+                if plot.is_none() {
+                    values = ma::values_from_answer(v);
+                }
+            } else if let Some(last) = &self.headless.last {
+                plot = ma::plot_of(last, circuit.as_ref());
+                if plot.is_none() {
+                    values = ma::values_of(last);
+                }
+            }
+        }
+        ma::payload(name, mode, circuit, plot, values)
     }
 
     /// Write one JSON-RPC message (a reply or a notification). Dropped when the session has no writer.
@@ -5145,7 +5187,7 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
     let result: Result<Value, hub::RpcError> = match method {
         "server/discover" => Ok(json!({
             "supportedVersions": [MODERN],
-            "capabilities": server_capabilities(true),
+            "capabilities": server_capabilities(true, srv.apps_on()),
             "instructions": instructions()
         })),
         "initialize" => {
@@ -5166,14 +5208,15 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
             }
             Ok(json!({
                 "protocolVersion": pv,
-                "capabilities": server_capabilities(false),
+                "capabilities": server_capabilities(false, srv.apps_on()),
                 "serverInfo": {"name": "bspice", "title": "BetterSPICE", "version": env!("CARGO_PKG_VERSION")},
                 "instructions": instructions()
             }))
         }
         "notifications/initialized" | "initialized" | "notifications/cancelled" => return None,
         "ping" => Ok(json!({})),
-        "tools/list" => Ok(json!({"tools": tools()})),
+        // MCP Apps: a client that declared the extension sees the page linked on the tools that show a circuit
+        "tools/list" => Ok(json!({"tools": if srv.apps_on() { crate::mcp_apps::link_tools(tools()) } else { tools() }})),
         "tools/call" => {
             // M2b: the retry's answers travel in `params.inputResponses` (modern era). Validate the member before
             // anything runs, then scope the era, this request's capabilities and the answers to this one call; a
@@ -5197,11 +5240,19 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
         },
         "tasks/cancel" => task_cancel(srv, &params),
         // the skill files (crates/bs-cli/skills), as resources for every client and through the Skills extension
-        "resources/list" => Ok(crate::mcp_skills::resources()),
+        "resources/list" => {
+            let mut r = crate::mcp_skills::resources();
+            if srv.apps_on() {
+                if let Some(a) = r["resources"].as_array_mut() {
+                    a.insert(0, crate::mcp_apps::resource());
+                }
+            }
+            Ok(r)
+        }
         "resources/templates/list" => Ok(json!({"resourceTemplates": []})),
         "resources/read" => {
             let u = uri_param();
-            crate::mcp_skills::read(&u).ok_or_else(|| hub::RpcError::new(hub::E_PARAMS, format!("Unknown resource `{u}`. resources/list names them.")))
+            crate::mcp_apps::read(&u).or_else(|| crate::mcp_skills::read(&u)).ok_or_else(|| hub::RpcError::new(hub::E_PARAMS, format!("Unknown resource `{u}`. resources/list names them.")))
         }
         "skills/list" => Ok(crate::mcp_skills::list()),
         "skills/get" => {
@@ -5242,7 +5293,15 @@ fn tools_call(srv: &mut Session, params: &Value) -> Result<Value, hub::RpcError>
         };
     }
     match srv.call_tool(&name, &args) {
-        Ok((v, mode)) => Ok(tool_ok_result(&name, &v, mode, srv.app_problem.as_deref(), has_upload(&args) && mode == "headless" && srv.app_connected())),
+        Ok((v, mode)) => {
+            let mut r = tool_ok_result(&name, &v, mode, srv.app_problem.as_deref(), has_upload(&args) && mode == "headless" && srv.app_connected());
+            // MCP Apps: the page's data rides in `_meta`, which the model does not read; other clients get none
+            if srv.apps_on() && crate::mcp_apps::linked(&name) {
+                let view = srv.view_for(&name, &v, mode);
+                crate::mcp_apps::attach(&mut r, view);
+            }
+            Ok(r)
+        }
         Err(e) if e.code == E_INPUT_REQUIRED => Ok(input_required_result(e.data)),
         // M2b: a modern request that needed a question it did not declare the capability for is MissingRequiredClient
         // Capability, a JSON-RPC error (the old era keeps its isError refusal plus the note).
@@ -5266,10 +5325,16 @@ pub const SKILLS_EXTENSION: &str = "io.modelcontextprotocol/skills";
 /// What the server offers: tools, the task capability, the skill files as resources, and the Skills extension (no
 /// directory reads). With BSPICE_MCP_SKILLS=0 (mcp_skills::enabled) neither the extension nor the resources. The `tasks`
 /// object is the same in both protocol eras (M1), and deliberately has no `list`.
-fn server_capabilities(modern: bool) -> Value {
+///
+/// MCP Apps (`apps`, a client that declared `io.modelcontextprotocol/ui`): the page is a resource, so `resources` is
+/// offered even with the skill switched off.
+fn server_capabilities(modern: bool, apps: bool) -> Value {
     let tools = if modern { json!({}) } else { json!({"listChanged": false}) };
     let tasks = tasks_capability();
     if !crate::mcp_skills::enabled() {
+        if apps {
+            return json!({"tools": tools, "tasks": tasks, "resources": {}});
+        }
         return json!({"tools": tools, "tasks": tasks});
     }
     json!({"tools": tools, "tasks": tasks, "resources": {}, "extensions": {SKILLS_EXTENSION: {}}})
@@ -6279,6 +6344,97 @@ mod platform_tests {
                 assert!(d["drawingJustified"].as_array().is_some_and(|j| j.iter().any(|x| x["rule"] == rule && x["reason"] == "the user asked for a net-label drawing")), "{rule}: {}", d["drawingJustified"]);
             }
         }
+    }
+
+    /// M4 MCP Apps: a client that declares io.modelcontextprotocol/ui gets the page linked on the circuit tools, the
+    /// `ui://` resource and the view data in `_meta`; a client that does not gets none of it, its answers unchanged.
+    #[test]
+    fn mcp_apps_only_for_a_client_that_declares_the_extension() {
+        use crate::mcp_apps as ma;
+        if ma::env_mode().is_some() {
+            return; // BSPICE_MCP_APPS set for the whole run decides by itself
+        }
+        let ui_caps = json!({"extensions": {ma::EXTENSION: {"mimeTypes": [ma::MIME]}}});
+        let init = |caps: Value| json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": caps, "clientInfo": {"name": "x"}}});
+        let req = |id: i64, method: &str, params: Value| json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        let doc: Value = serde_json::from_str(include_str!("../tests/fixtures/rc.bsc")).unwrap();
+        let open = json!({"name": "open_circuit", "arguments": {"json": doc}});
+        let tran = json!({"name": "simulate", "arguments": {"analysis": "tran", "stop": "5m", "maxStep": "10u"}});
+        let op = json!({"name": "simulate", "arguments": {"analysis": "op"}});
+
+        // without the extension: today's answers
+        let mut plain = Server::new("t".into(), 1);
+        let i = handle(&mut plain, &init(json!({}))).unwrap()["result"].clone();
+        let tl = handle(&mut plain, &req(2, "tools/list", json!({}))).unwrap()["result"]["tools"].clone();
+        assert!(tl.as_array().unwrap().iter().all(|t| t.get("_meta").is_none()), "no tool _meta");
+        let rl = handle(&mut plain, &req(3, "resources/list", json!({}))).unwrap()["result"]["resources"].clone();
+        assert!(rl.as_array().unwrap().iter().all(|r| r["uri"] != ma::URI));
+        let o = handle(&mut plain, &req(4, "tools/call", open.clone())).unwrap()["result"].clone();
+        let s = handle(&mut plain, &req(5, "tools/call", tran.clone())).unwrap()["result"].clone();
+        assert!(o.get("_meta").is_none() && s.get("_meta").is_none() && s.get("structuredContent").is_none(), "{o}");
+        assert_eq!(i["capabilities"], server_capabilities(false, false));
+
+        // with it
+        let mut ui = Server::new("t".into(), 1);
+        let i = handle(&mut ui, &init(ui_caps.clone())).unwrap()["result"].clone();
+        assert!(i["capabilities"]["resources"].is_object());
+        let tl = handle(&mut ui, &req(2, "tools/list", json!({}))).unwrap()["result"]["tools"].clone();
+        let meta = |n: &str| tl.as_array().unwrap().iter().find(|t| t["name"] == n).unwrap().get("_meta").cloned();
+        for n in ma::LINKED {
+            assert_eq!(meta(n), Some(json!({"ui": {"resourceUri": ma::URI}, "ui/resourceUri": ma::URI})), "{n}");
+        }
+        for n in ["add_part", "add_wire", "set_param", "get_waveform", "screenshot"] {
+            assert_eq!(meta(n), None, "{n}");
+        }
+        let rl = handle(&mut ui, &req(3, "resources/list", json!({}))).unwrap()["result"]["resources"].clone();
+        assert_eq!(rl[0]["uri"], ma::URI);
+        assert_eq!(rl[0]["mimeType"], ma::MIME);
+        assert!(rl.as_array().unwrap().iter().any(|r| r["uri"].as_str().unwrap().starts_with("skill://")), "the skill stays");
+        let rr = handle(&mut ui, &req(4, "resources/read", json!({"uri": ma::URI}))).unwrap()["result"]["contents"][0].clone();
+        assert_eq!((rr["uri"].as_str(), rr["mimeType"].as_str()), (Some(ma::URI), Some(ma::MIME)));
+        assert_eq!(rr["text"].as_str().map(str::len), Some(ma::PAGE.len()));
+        assert_eq!(rr["_meta"]["ui"]["csp"], json!({"connectDomains": [], "resourceDomains": []}));
+        let bad = handle(&mut ui, &req(5, "resources/read", json!({"uri": "ui://betterspice/nope"}))).unwrap();
+        assert_eq!(bad["error"]["code"], json!(-32602));
+
+        let o = handle(&mut ui, &req(6, "tools/call", open)).unwrap()["result"].clone();
+        let v = &o["_meta"][ma::META_KEY];
+        assert_eq!((v["v"].as_i64(), v["tool"].as_str()), (Some(1), Some("open_circuit")));
+        assert_eq!(v["circuit"]["parts"].as_array().map(Vec::len), doc["parts"].as_array().map(Vec::len));
+        assert!(v["plot"].is_null() && v["values"].is_null());
+        // the model's text is the same as without the extension
+        let s = handle(&mut ui, &req(7, "tools/call", tran)).unwrap()["result"].clone();
+        assert_eq!(s["content"], {
+            let mut p2 = Server::new("t".into(), 1);
+            handle(&mut p2, &init(json!({})));
+            handle(&mut p2, &req(4, "tools/call", json!({"name": "open_circuit", "arguments": {"json": doc}})));
+            handle(&mut p2, &req(5, "tools/call", json!({"name": "simulate", "arguments": {"analysis": "tran", "stop": "5m", "maxStep": "10u"}}))).unwrap()["result"]["content"].clone()
+        });
+        let p = &s["_meta"][ma::META_KEY]["plot"];
+        assert_eq!(p["analysis"], "tran");
+        assert_eq!(p["xUnit"], "s");
+        let n = p["x"].as_array().unwrap().len();
+        assert!(n > 10 && n <= 6000, "{n}");
+        assert!(!p["series"].as_array().unwrap().is_empty());
+        for sr in p["series"].as_array().unwrap() {
+            assert_eq!(sr["y"].as_array().unwrap().len(), n, "{}", sr["name"]);
+        }
+        assert!(s["_meta"][ma::META_KEY]["circuit"].is_object());
+        let o = handle(&mut ui, &req(8, "tools/call", op)).unwrap()["result"].clone();
+        let vals = o["_meta"][ma::META_KEY]["values"].as_array().cloned().unwrap_or_default();
+        assert!(vals.iter().any(|r| r["name"].as_str().is_some_and(|x| x.starts_with("V(")) && r["value"].is_number()), "{vals:?}");
+        // a single-part edit carries no view
+        let a = handle(&mut ui, &req(9, "tools/call", json!({"name": "set_param", "arguments": {"id": "R1", "key": "r", "value": 2000}}))).unwrap()["result"].clone();
+        assert!(a.get("_meta").is_none(), "{a}");
+
+        // the modern era reads the declaration on each request
+        let mut m = Server::new("t".into(), 1);
+        let mut with = modern(1, "tools/list", json!({}));
+        with["params"]["_meta"]["io.modelcontextprotocol/clientCapabilities"] = ui_caps;
+        let t1 = handle(&mut m, &with).unwrap()["result"]["tools"].clone();
+        let t2 = handle(&mut m, &modern(2, "tools/list", json!({}))).unwrap()["result"]["tools"].clone();
+        assert!(t1.as_array().unwrap().iter().any(|t| t["name"] == "simulate" && t["_meta"]["ui"]["resourceUri"] == ma::URI));
+        assert!(t2.as_array().unwrap().iter().all(|t| t.get("_meta").is_none()));
     }
 
     /// BSPICE_MCP_SKILLS=0 (the bench's "noskill" arm): no extension, no skill files, the instructions do not name the

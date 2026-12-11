@@ -12,7 +12,8 @@ import { Icon, Wordmark } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { themeId } from '@/state/ui';
 import * as C from '@/state/circuit';
-import { viewFit } from '@/state/circuit';
+import { viewFit, view as sheetView, viewport } from '@/state/circuit';
+import { G } from '@/editor/geometry';
 import { HostBridge, type HostContext, type ToolResult } from './bridge';
 import { payloadOf, panesOf, kindLabel, type ViewPayload } from './view';
 
@@ -21,6 +22,8 @@ export const status = signal<'waiting' | 'ready' | 'empty' | 'error'>('waiting')
 export const errorText = signal('');
 const fullscreen = signal(false);
 let bridge: HostBridge | null = null;
+/** The host takes no message before ui/notifications/initialized. */
+let connected = false;
 
 const plotData = computed(() => { const p = view.value?.plot; return p && p.x.length > 1 && p.series.length ? panesOf(p) : null; });
 
@@ -34,10 +37,25 @@ export function show(r: ToolResult) {
   }
   if (p.circuit) {
     C.openDoc(p.circuit, null);
-    requestAnimationFrame(() => requestAnimationFrame(() => viewFit()));
+    const d = p.circuit;
+    requestAnimationFrame(() => requestAnimationFrame(() => fitParts(d)));
+    setTimeout(() => fitParts(d), 400);
   }
   view.value = p.circuit || !view.peek() ? p : { ...p, circuit: view.peek()!.circuit };
   status.value = 'ready';
+}
+
+/** A chat panel is small: the view opens on the parts and wires, not on the whole sheet with its notes. Fit shows all. */
+function fitParts(d: object) {
+  const vp = viewport.peek();
+  const doc = d as { parts?: { pins?: number[][] }[]; wires?: number[][] };
+  const xs: number[] = [], ys: number[] = [];
+  for (const p of doc.parts ?? []) for (const q of p.pins ?? []) { xs.push(q[0]); ys.push(q[1]); }
+  for (const w of doc.wires ?? []) { xs.push(w[0], w[2]); ys.push(w[1], w[3]); }
+  if (!vp.w || !vp.h || xs.length < 2) { viewFit(); return; }
+  const x0 = Math.min(...xs) - 3, x1 = Math.max(...xs) + 3, y0 = Math.min(...ys) - 3, y1 = Math.max(...ys) + 3;
+  const zoom = Math.min(1.6, (vp.w - 24) / Math.max(4, x1 - x0) / G, (vp.h - 24) / Math.max(4, y1 - y0) / G);
+  sheetView.value = { zoom, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
 }
 
 function applyContext(c: HostContext) {
@@ -49,7 +67,7 @@ function applyContext(c: HostContext) {
 export function connect() {
   bridge = new HostBridge({ onResult: show, onContext: applyContext });
   if (window.parent === window) return;
-  bridge.connect().then(applyContext).catch(e => { errorText.value = String(e?.message ?? e); });
+  bridge.connect().then(c => { connected = true; applyContext(c); window.dispatchEvent(new Event('resize')); }).catch(e => { errorText.value = String(e?.message ?? e); });
 }
 
 function Values() {
@@ -86,7 +104,7 @@ function Bar() {
       <button class="tb" title="Fit" aria-label="Fit" onClick={viewFit}><Icon name="fit" /></button>
       <button class="tb" title={fullscreen.value ? 'Inline' : 'Full screen'} aria-label={fullscreen.value ? 'Inline' : 'Full screen'}
         onClick={() => { void bridge?.requestDisplayMode(fullscreen.value ? 'inline' : 'fullscreen').then(r => { fullscreen.value = (r as { mode?: string })?.mode === 'fullscreen'; }).catch(() => {}); }}>
-        <Icon name="pane" />
+        <Icon name={fullscreen.value ? 'dockin' : 'popout'} />
       </button>
     </header>
   );
@@ -98,9 +116,11 @@ export function McpApp() {
     const el = root.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     let last = 0;
-    const ro = new ResizeObserver(() => { const h = Math.ceil(el.getBoundingClientRect().height); if (h !== last) { last = h; bridge?.sizeChanged(Math.ceil(el.getBoundingClientRect().width), h); } });
+    const send = () => { const r = el.getBoundingClientRect(), h = Math.ceil(r.height); if (connected && h !== last) { last = h; bridge?.sizeChanged(Math.ceil(r.width), h); } };
+    const ro = new ResizeObserver(send);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('resize', send);
+    return () => { ro.disconnect(); window.removeEventListener('resize', send); };
   }, []);
   const st = status.value;
   const hasPlot = !!plotData.value;
