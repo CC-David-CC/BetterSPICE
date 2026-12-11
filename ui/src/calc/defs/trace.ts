@@ -122,9 +122,9 @@ function solve(s: CalcState): Solved {
   const area = wMil * thMil;
   const warnings: string[] = [];
   const notes: string[] = [];
-  if (is2152(s) && (s.c.plane === 'adj' || Math.abs((s.v.tb ?? 1.6e-3) - 1.6e-3) > 1e-9)) notes.push('Estimate: the board thickness and the plane distance change the rise by factors fitted to the IPC-2152 modifier charts by a third party. They agree with the Brooks and Adam plane simulation within about 10 %. Check a tight design with a thermal model.');
+  if (is2152(s) && (s.c.plane === 'adj' || Math.abs((s.v.tb ?? 1.6e-3) - 1.6e-3) > 1e-9)) notes.push('Estimate within about 10 %. Check a tight design with a thermal model.');
   if (!is2152(s)) {
-    if (v.I > 35) warnings.push('IPC-2221 charts stop at 35 A. Above that the formula is an extrapolation, check with a thermal model.');
+    if (v.I > 35) warnings.push('IPC-2221 charts stop at 35 A. Above that is an extrapolation. Check with a thermal model.');
     if (wMil > 400) warnings.push('IPC-2221 charts stop at 400 mil (10.2 mm) wide. Use a polygon or several traces in parallel.');
     if (dT < 10 || dT > 100) warnings.push('IPC-2221 charts cover 10 to 100 °C of rise. The result outside is an extrapolation.');
     if (area < 1 || area > 250) warnings.push('IPC-2221 charts cover a cross section of 1 to 250 mil². The result is outside it.');
@@ -133,7 +133,7 @@ function solve(s: CalcState): Solved {
     if (wMil < 5 || wMil > 400) warnings.push('The IPC-2152 fit is documented for traces of about 5 to 400 mil wide.');
     if (v.I > 25) warnings.push('The IPC-2152 data was measured up to about 25 A.');
   }
-  if (Ttr > 105) warnings.push(`The trace runs at ${num(Ttr, 3)} °C. FR-4 glass transition is about 130 to 170 °C, keep margin and mind nearby parts.`);
+  if (Ttr > 105) warnings.push(`The trace runs at ${num(Ttr, 3)} °C. FR-4 glass transition is 130 to 170 °C. Keep margin.`);
   if (v.w < 0.075e-3) warnings.push('A trace under 3 mil is limited by the fabricator, not by the current.');
   const outputs: Output[] = [
     { label: 'Width', value: wMm, unit: 'mm', accent: mode === 'w', digits: 3, text: `${num(wMm, 3)} mm` },
@@ -230,7 +230,7 @@ const def: CalcDef = {
   title: 'Trace current and width',
   group: 'PCB',
   icon: '<path d="M3 24h24"/><rect x="9" y="17" width="12" height="4"/><path d="M9 12h12M9 10v4M21 10v4"/>',
-  blurb: 'Width of a copper trace for a current and a temperature rise (IPC-2221 or IPC-2152), with its resistance, voltage drop and heat over the length.',
+  blurb: 'Copper trace width for a current and temperature rise by IPC-2221 or IPC-2152, with resistance, drop and heat.',
   keywords: ['trace', 'track', 'width', 'current', 'ipc-2221', 'ipc-2152', 'copper', 'pcb', 'temperature rise', 'ampacity', 'resistance', 'drop'],
   choices: [
     { key: 'method', label: 'Method', options: [{ value: 'ipc2221', label: 'IPC-2221' }, { value: 'ipc2152', label: 'IPC-2152' }], value: 'ipc2221' },
@@ -304,7 +304,7 @@ const def: CalcDef = {
     choiceLinks: [{ simple: 'layer', adv: 'layer' }, { simple: 'oz', adv: 'oz', map: { '0.5': '0.5', '1': '1', '2': '2', '3': '3', '4': '3' } }, { simple: 'plane', adv: 'plane', map: { none: 'no', adj: 'yes' } }],
   },
   related: ['via', 'impedance', 'wire', 'thermal'],
-  source: 'IPC-2221 (generic standard on printed board design, section 6.2 and chart 6-4, the I = k dT^0.44 A^0.725 fit). IPC-2152 (Standard for determining current-carrying capacity in printed board design, 2009): the baseline curves are charts, this uses the Brooks and Adam closed-form fit of them ("Trace Currents and Temperatures Revisited", 2015). The board thickness and plane distance factors are the IPC-2152 section 5 modifier charts as fitted by NinjaCalc. Copper: 1 oz = 1.378 mil, ρ = 1.724e-8 Ω m, 0.393 % per K.',
+  source: 'IPC-2221 section 6.2 and chart 6-4. IPC-2152, 2009: the baseline curves are charts, this uses the Brooks and Adam closed-form fit, 2015. Board thickness and plane distance factors are the IPC-2152 section 5 modifier charts as fitted by NinjaCalc. Copper: 1 oz = 1.378 mil, ρ = 1.724e-8 Ω m, 0.393 % per K.',
 };
 register(def);
 export default def;

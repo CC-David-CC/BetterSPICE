@@ -54,22 +54,22 @@ export function solveDivider(unknown: Unknown, k: Known, rl = Infinity): Solutio
     if (key === unknown) continue;
     const x = k[key];
     if (!Number.isFinite(x)) return bad(`The ${NAME[key]} is not a number.`);
-    if (x < 0) return bad(`The ${NAME[key]} cannot be negative. Keep the supply positive and swap the resistors if the polarity is the other way.`);
+    if (x < 0) return bad(`The ${NAME[key]} cannot be negative. Keep the supply positive.`);
     if ((key === 'r1' || key === 'r2') && x === 0) return bad(`${NAME[key]} cannot be zero: a resistor of zero ohms is a wire.`);
   }
   if (!(rl > 0)) return bad('The load has to be above zero ohms.');
   const { vs, r1, r2, vo } = k;
   if (unknown !== 'vs' && !(vs > 0)) return bad('The input voltage has to be above zero.');
   if (unknown === 'vo') return { ok: true, vs, r1, r2, vo: vs * par(r2, rl) / (r1 + par(r2, rl)) };
-  if (!(vo > 0)) return bad(unknown === 'vs' ? 'The output voltage has to be above zero to work the input out from it.' : 'The output voltage has to be above zero to work a resistor out from it. At zero volts R2 would have to be a short.');
+  if (!(vo > 0)) return bad(unknown === 'vs' ? 'The output voltage has to be above zero to work the input out from it.' : 'The output voltage must be above zero.');
   if (unknown === 'vs') { const q = par(r2, rl); return { ok: true, vs: vo * (r1 + q) / q, r1, r2, vo }; }
-  if (vo > vs) return bad(`Vout (${eng(vo, 'V')}) is above Vs (${eng(vs, 'V')}). A divider only gives an output below its input.`);
-  if (vo === vs) return bad('Vout equals Vs. That needs R1 at zero ohms (a wire) or R2 open, so there is no divider to size.');
+  if (vo > vs) return bad(`Vout ${eng(vo, 'V')} is above Vs ${eng(vs, 'V')}. The output must be below the input.`);
+  if (vo === vs) return bad('Vout equals Vs. That needs R1 at zero ohms or R2 open.');
   if (unknown === 'r1') return { ok: true, vs, r1: par(r2, rl) * (vs / vo - 1), r2, vo };
   // R2: the bottom resistance R2' = R1 Vout / (Vs - Vout), then the load taken out of it
   const q = r1 * vo / (vs - vo);
   if (!isFinite(rl)) return { ok: true, vs, r1, r2: q, vo };
-  if (!(q < rl)) return bad(`With R1 = ${eng(r1, 'Ω')} and a load of ${eng(rl, 'Ω')} the output cannot reach ${eng(vo, 'V')}. The most it gives is ${eng(vs * rl / (r1 + rl), 'V')} with R2 open. Raise the load, lower R1 or ask for a lower output.`);
+  if (!(q < rl)) return bad(`With R1 = ${eng(r1, 'Ω')} and a load of ${eng(rl, 'Ω')} the output cannot reach ${eng(vo, 'V')}. The most it gives is ${eng(vs * rl / (r1 + rl), 'V')}. Raise the load, lower R1 or ask for less.`);
   return { ok: true, vs, r1, r2: q * rl / (rl - q), vo };
 }
 
@@ -89,7 +89,7 @@ const hasLoad = (s: CalcState) => s.c.load === 'yes';
 const isPick = (s: CalcState) => s.c.mode === 'pick';
 const isSolve = (s: CalcState) => !isPick(s);
 const LOADNOTE = 'The load is in parallel with R2.';
-const heavy = (rl: number, total: number) => `The load of ${eng(rl, 'Ω')} is close to the divider resistance (${eng(total, 'Ω')}), so the output moves with it. A lower total resistance or a buffer keeps it steady.`;
+const heavy = (rl: number, total: number) => `The load ${eng(rl, 'Ω')} is close to the divider resistance ${eng(total, 'Ω')}, so the output moves with it. Lower the resistance or add a buffer.`;
 
 function solvePick(s: CalcState): Solved {
   const rl = hasLoad(s) ? s.v.rl : Infinity;
@@ -141,7 +141,7 @@ function solveFree(s: CalcState): Solved {
   return {
     v: { ...s.v, vs: sol.vs, r1: sol.r1, r2: sol.r2, vo: f.vo },
     outputs, warnings,
-    notes: [...(unknown === 'r1' || unknown === 'r2' ? [`The ${unknown === 'r1' ? 'R1' : 'R2'} worked out is not a standard value. The nearest E24 values are ${around(sol[unknown], 'E24').map(x => eng(x, 'Ω')).join(' and ')}, the nearest E96 ${around(sol[unknown], 'E96').map(x => eng(x, 'Ω')).join(' and ')}. Pick from a series finds the best pair.`] : []), `Press SOLVE on the value to work out and fill in the other three. The output resistance is R1 in parallel with R2, the resistance a load on the output sees.${hasLoad(s) ? ' ' + LOADNOTE : ''}`],
+    notes: [...(unknown === 'r1' || unknown === 'r2' ? [`The ${unknown === 'r1' ? 'R1' : 'R2'} is not a standard value. Nearest E24: ${around(sol[unknown], 'E24').map(x => eng(x, 'Ω')).join(' and ')}. Nearest E96: ${around(sol[unknown], 'E96').map(x => eng(x, 'Ω')).join(' and ')}.`] : []), `Press SOLVE on the value to find. The output resistance is R1 in parallel with R2.${hasLoad(s) ? ' ' + LOADNOTE : ''}`],
     extra: { mode: 'solve', unknown, pairs: [], best, rl, vs: sol.vs },
   };
 }
@@ -174,7 +174,7 @@ function placeOps(_s: CalcState, r: Solved, ctx: CalcContext): Op[] {
 const actions: CalcAction[] = [
   {
     id: 'live', label: 'Place and run live', primary: true, ops: placeOps, when: has,
-    open: (_s, r) => ({ view: 'schematic', live: true, note: `Placed the divider (${eng(r.extra.best.r1, 'Ω')} over ${eng(r.extra.best.r2, 'Ω')}) with OUT probed. The live view shows ${eng(r.extra.best.vout, 'V', 4)} on OUT.` }),
+    open: (_s, r) => ({ view: 'schematic', live: true, note: `Placed the divider with OUT probed. The live view shows ${eng(r.extra.best.vout, 'V', 4)} on OUT.` }),
   },
   {
     id: 'op', label: 'Place and check the operating point', ops: placeOps, when: has,
@@ -196,7 +196,7 @@ const ty = (k: string, x: number) => (x === def.fields.find(f => f.key === k)?.v
 const def: CalcDef = {
   id: 'divider', title: 'Voltage divider', group: 'Circuit',
   icon: '<path d="M15 2v6M15 22v6"/><rect x="12" y="8" width="6" height="5"/><rect x="12" y="17" width="6" height="5"/><path d="M18 15h9"/>',
-  blurb: 'Fill in any three of the supply, R1, R2 and the output and work out the fourth, with the current, the power in each resistor and the output resistance. Or pick the best standard resistor pair for an output, ranked by the error it gives. A load on the output can be included.',
+  blurb: 'Fill in any three of the supply, R1, R2 and the output to get the fourth. Or pick the best standard resistor pair for an output, with an optional load.',
   keywords: ['divider', 'voltage divider', 'resistor divider', 'ratio', 'feedback', 'e12', 'e24', 'e96', 'potential divider', 'scaling', 'vout', 'output voltage', 'r1', 'r2'],
   choices: [
     { key: 'mode', label: 'Mode', value: 'solve', options: [{ value: 'solve', label: 'Solve for any value' }, { value: 'pick', label: 'Pick from a series' }] },
@@ -225,7 +225,7 @@ const def: CalcDef = {
     return { title: 'Divider', items: [own, ...(s.solve === 'r2' && loaded ? [{ lhs: 'R<sub>2</sub>', num: `R<sub>2</sub>′ R<sub>L</sub>`, den: `R<sub>L</sub> − R<sub>2</sub>′` }] : tail), { lhs: 'I', num: 'V<sub>s</sub>', den: `R<sub>1</sub> + ${q}` }, { lhs: 'R<sub>out</sub>', num: 'R<sub>1</sub> R<sub>2</sub>', den: 'R<sub>1</sub> + R<sub>2</sub>' }] };
   },
   related: ['atten', 'filter', 'tau'],
-  source: 'Standard values from IEC 60063. Every pair is worked out again with the load, so the error is what the circuit gives.',
+  source: 'Standard values from IEC 60063. Errors include the load.',
   advanced: {
     load: () => import('../adv/divider/view'),
     defaults: () => advDefaults(),

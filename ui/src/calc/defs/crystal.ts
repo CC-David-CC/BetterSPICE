@@ -35,7 +35,7 @@ function solve(s: CalcState): Solved {
   if (s.solve === 'cl') v.cl = loadCap(s.v.c1, s.v.c1, cstray); else v.c1 = loadCapsFor(s.v.cl, cstray);
   const cl = v.cl;
   const c1 = v.c1;
-  if (c1 <= 0) warnings.push('The stray capacitance is as large as the load capacitance, so no positive capacitor gives the wanted CL. Check the crystal CL and the board stray value (2 to 5 pF is usual).');
+  if (c1 <= 0) warnings.push('Stray capacitance is as large as the load capacitance. Check the crystal CL and the board stray.');
   const c1s = c1 > 0 ? stdNear(c1) : 0;
   const clAct = c1s > 0 ? loadCap(c1s, c1s, cstray) : NaN;
   const pull = pullability(cm, c0, cl);
@@ -44,11 +44,11 @@ function solve(s: CalcState): Solved {
   const errPpm = cm / 2 * (1 / (c0 + clAct) - 1 / (c0 + cl)) * 1e6;
   const df = freq * ppm * 1e-6;
   const gm = gmCrit(esr, freq, c0, cl);
-  if (c1 > 0 && c1 < 5e-12) warnings.push('Load capacitors under about 5 pF are dominated by the pin and trace capacitance. Treat the result as a starting point and measure the stray capacitance.');
+  if (c1 > 0 && c1 < 5e-12) warnings.push('Load capacitors under about 5 pF are dominated by pin and trace capacitance. Measure the stray.');
   if (Math.abs(errPpm) > 10) warnings.push(`The standard E12 capacitor puts the crystal ${+Math.abs(errPpm).toFixed(1)} ppm ${errPpm < 0 ? 'below' : 'above'} its marked frequency. Use two capacitors in parallel or tune on the board.`);
   if (cl > 0 && cl < 6e-12) warnings.push('Crystals with a CL under 6 pF are very sensitive to stray capacitance.');
-  if (gmAmp / gm < 5) warnings.push(`The amplifier gm of ${+(gmAmp * 1e3).toPrecision(3)} mA/V gives a gain margin of ${+(gmAmp / gm).toPrecision(2)}, below the 5 that AN2867 asks for. Use a crystal with a lower ESR or CL, or an amplifier with at least ${+(gm * 5e3).toPrecision(3)} mA/V.`);
-  if (cl > 32e-12) warnings.push('A CL above 32 pF is unusual and makes start-up harder because the amplifier needs more gain.');
+  if (gmAmp / gm < 5) warnings.push(`Amplifier gm ${+(gmAmp * 1e3).toPrecision(3)} mA/V gives gain margin ${+(gmAmp / gm).toPrecision(2)}, below 5. Use a crystal with a lower ESR or CL, or an amplifier with at least ${+(gm * 5e3).toPrecision(3)} mA/V.`);
+  if (cl > 32e-12) warnings.push('A CL above 32 pF is unusual and makes start-up harder.');
   const outputs: Solved['outputs'] = [
     { label: s.solve === 'cl' ? 'Load capacitance CL' : 'C1 = C2', value: s.solve === 'cl' ? cl : c1, unit: 'F', accent: true },
     ...(s.solve === 'cl' ? [] : [{ label: 'Nearest E12', value: c1s, unit: 'F' }, { label: 'CL with it', value: clAct, unit: 'F' }, { label: 'Error with it', value: errPpm, unit: 'ppm', digits: 3 }]),
@@ -92,7 +92,7 @@ const def: CalcDef = {
     { key: 'c0', label: 'Shunt capacitance C0', unit: 'F', units: [['pF', 1e-12]], value: 3e-12, min: 1e-13, from: 'part:c0' },
     { key: 'cm', label: 'Motional capacitance C1 of the crystal', unit: 'F', units: [['fF', 1e-15]], value: 7e-15, min: 1e-16, from: 'part:cm' },
     { key: 'esr', label: 'ESR', unit: 'Ω', value: 40, min: 1, from: 'part:esr' },
-    { key: 'gm', label: 'Amplifier gm', unit: 'A/V', units: [['µA/V', 1e-6], ['mA/V', 1e-3]], value: 5e-3, min: 1e-7, note: 'From the MCU datasheet. The gain margin is gm over gm critical and must be 5 or more.' },
+    { key: 'gm', label: 'Amplifier gm', unit: 'A/V', units: [['µA/V', 1e-6], ['mA/V', 1e-3]], value: 5e-3, min: 1e-7, note: 'From the MCU datasheet. Gain margin is gm over gm critical, at least 5.' },
   ],
   solveDefault: 'c1',
   solve,
@@ -130,6 +130,6 @@ const def: CalcDef = {
     ],
   },
   related: ['timer555', 'led', 'thermal'],
-  source: 'Crystal makers\' application notes (Abracon, NXP AN2867, Epson): CL = C1 C2 / (C1 + C2) + Cstray, pulling from the motional capacitance, critical transconductance 4 ESR (2 pi f)^2 (C0 + CL)^2.',
+  source: 'Crystal makers\' application notes: Abracon, NXP AN2867, Epson.',
 };
 register(def);
