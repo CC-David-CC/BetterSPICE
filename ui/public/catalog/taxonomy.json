@@ -325,7 +325,7 @@
      "lcsc": [],
      "level": "behavioural",
      "status": "engine",
-     "note": "a plain length of wire: resistance and self-inductance from length, size (mm², AWG or diameter), material and temperature"
+     "note": "a plain length of wire: resistance and self-inductance"
     },
     {
      "id": "transformer",
@@ -554,7 +554,7 @@
      "lcsc": [],
      "level": "exact",
      "status": "engine",
-     "note": "an isolated ground has its own name (ISO1, ...) and is a separate ground domain"
+     "note": "an isolated ground has its own name and is a separate ground domain"
     }
    ]
   },
@@ -1579,7 +1579,7 @@
      ],
      "level": "behavioural",
      "status": "spec",
-     "note": "energy metering, PoE, RMS-to-DC, fan / thermal controllers: placeholder"
+     "note": "energy metering, PoE, RMS-to-DC, fan and thermal controllers: placeholder"
     }
    ]
   },
@@ -2485,7 +2485,7 @@
      ],
      "level": "exact",
      "status": "spec",
-     "note": "placeholder; discrete emitters use led"
+     "note": "placeholder, discrete emitters use led"
     }
    ]
   },
@@ -4461,7 +4461,7 @@
      "lcsc": [],
      "level": "exact",
      "status": "spec",
-     "note": "Z0, delay and losses from the length and cross section; the inspector shows the computed impedance"
+     "note": "Z0, delay and losses from length and cross section"
     },
     {
      "id": "diffpairs",
@@ -4963,7 +4963,7 @@
   {
    "id": "measure",
    "label": "Measurement",
-   "summary": "probes and net labels (no physics)",
+   "summary": "probes and net labels",
    "subcategories": [
     {
      "id": "probe",
