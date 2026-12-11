@@ -31,6 +31,7 @@ Tests of the `bspice` program and the `bs_cli` library. Tests that compare with 
 | `model_import_mcp.rs` | The MCP `import_model` tool through a real `bspice mcp` child: the tool schema, `paths`, an uploaded zip and an uploaded `.lib`, the `-32010` refusal with `data.diags`, and `save` / `replace`. |
 | `probe_colour_headless.rs` | A probe added headless gets the first free trace colour and removing a probe recolours no other. |
 | `temp_sweep.rs` | The circuit temperature against ngspice and the `--temp` and `--corners` options. |
+| `vendor_budget.rs` | The accurate (vendor-model) deck build stays linear in the number of parts: a generated 2 000-stage vendor board's `.op` through `bspice op` keeps all 4 000 nodes, 4 000 currents and 2 000 vendor instances and finishes under 4 s in a release build. `#[ignore]`d for its run time, so cargo-quick never runs it; the weekly tier entry `vendor-board-2000-op-budget` does. |
 | `task_cancel_owners.rs` | `tasks/cancel` stops a task's own runs and no other task's for `tolerance`, `temp_sweep`, `get_report` and `verify_circuit`, the batches they spread over their own threads included: two tasks of one tool work, one is cancelled and its worker logs that its work ended within the stated bound while the other finishes with its own result, through a real `bspice mcp` child. |
 
 ## Folders

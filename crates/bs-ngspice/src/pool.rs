@@ -610,6 +610,7 @@ mod tests {
                 NgSeries { name: "I(V1)".into(), raw: "v1#branch".into(), unit: "A".into(), values: vec![1.0, 2.0, 3.0], imag: None },
             ],
             warnings: vec!["warning: x".into()],
+            ..Default::default()
         };
         let (meta, bin) = encode(&Ok(w.clone()));
         let back = decode(&serde_json::from_str(&meta.to_string()).unwrap(), &mut bin.as_slice()).unwrap().unwrap();

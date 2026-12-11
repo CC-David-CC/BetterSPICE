@@ -166,6 +166,12 @@ pub fn spice_id(c: &Circuit, id: &str) -> String {
 
 /// Like `to_spice`, with `AC 1` on the source `ac_source` (for `.ac`).
 pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
+    to_spice_ac_ids(c, ac_source).0
+}
+
+/// [`to_spice_ac`], with the id each part went under in the deck ([`spice_ids`]) from the same export pass: the accurate
+/// run's `.save` filter needs exactly this mapping and would otherwise export the circuit a second time.
+pub fn to_spice_ac_ids(c: &Circuit, ac_source: Option<&str>) -> (String, Vec<String>) {
     let mut out = String::new();
     let title = if c.file.name.is_empty() { "BetterSPICE export".to_string() } else { comment_text(&c.file.name) };
     out.push_str(&format!("* {title}\n* exported by bs-engine for ngspice\n"));
@@ -182,12 +188,13 @@ pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
     }
     let mut models = String::new();
     let names = spice_net_names(c);
-    for (p, id) in c.parts.iter().zip(spice_ids(c)) {
+    let ids = spice_ids(c);
+    for (p, id) in c.parts.iter().zip(&ids) {
         let ac = ac_source == Some(p.id.as_str());
-        if id == p.id {
+        if *id == p.id {
             part_lines(&names, p, &mut out, &mut models, ac);
         } else {
-            part_lines(&names, &Part { id, ..p.clone() }, &mut out, &mut models, ac);
+            part_lines(&names, &Part { id: id.clone(), ..p.clone() }, &mut out, &mut models, ac);
         }
     }
     logic::open_input_ties(c, &names, &mut out);
@@ -195,7 +202,7 @@ pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
     if ctemp.is_some() {
         out = noise_gens_at_27(&out);
     }
-    out
+    (out, ids)
 }
 
 /// The 1 kohm resistors of [`sp_noise_gen`] stand for a datasheet noise density, which does not follow the circuit

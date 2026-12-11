@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "vendor-board-2000-op-budget",
+      "only": ["weekly"],
+      "cmd": ["cargo", "test", "--release", "-p", "bs-cli", "--test", "vendor_budget", "--", "--ignored", "--nocapture"],
+      "timeout_s": 1800,
+      "lane": "cargo-ignored",
+      "needs": ["ngspice"],
+      "parse": "cargo",
+      "est_s": 300,
+      "doc": "The accurate (vendor-model) deck build is linear in the parts: a generated 2 000-stage vendor board's `.op` through `bspice op` must keep all 4 000 nodes, 4 000 currents and 2 000 vendor instances and finish under 4 s in a release build. On the base tree it took about 9 s, 6.34 s of it rebuilding the whole net-name vector for every pin. #[ignore]d for its run time, so cargo-workspace never runs it; this weekly, release-profile entry does."
+    }
+  ]
+}

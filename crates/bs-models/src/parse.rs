@@ -1128,7 +1128,7 @@ fn looks_like_file(s: &str) -> bool {
 }
 
 /// A model or subcircuit of a [`Library`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DefRef {
     Model(usize),
     Subckt(usize),

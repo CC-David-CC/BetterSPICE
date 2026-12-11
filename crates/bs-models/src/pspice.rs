@@ -886,21 +886,31 @@ struct VPart {
 /// Vendor parts of `c` whose model is Cadence-encrypted (by part id), resolved against `base_dir`. Parts whose
 /// model cannot be found are left to the normal path, which reports them.
 pub fn encrypted_parts(c: &Circuit, base_dir: &Path) -> Vec<String> {
-    let mut cat = None;
+    let resolved = crate::accurate::resolve_vendor_parts(c, base_dir);
+    encrypted_parts_resolved(c, &resolved)
+}
+
+/// [`encrypted_parts`] from the resolve pass the run already did.
+pub(crate) fn encrypted_parts_resolved(c: &Circuit, resolved: &crate::accurate::ResolvedVendor) -> Vec<String> {
     let mut libs: HashMap<PathBuf, Library> = HashMap::new();
+    // one read per model file: the marker test read the whole file once per part, which for a 1 MB vendor
+    // library at 2 000 instances was 2 GB of reads
+    let mut marked: HashMap<PathBuf, bool> = HashMap::new();
     let mut out = vec![];
-    for p in &c.parts {
+    for (i, p) in c.parts.iter().enumerate() {
         if !crate::accurate::has_vendor_model(p) {
             continue;
         }
-        let Ok((path, model)) = crate::accurate::resolve_part(p, base_dir, &mut cat) else { continue };
+        let Some(Ok((path, model))) = resolved.get(i).and_then(|r| r.as_ref()) else { continue };
         // cheap first test: a file without the plain-text marker has no Cadence-encrypted block (no parse needed;
         // every vendor-model Simulate passes here)
-        let marked = std::fs::read(&path).map(|b| b.windows(7).any(|w| w.eq_ignore_ascii_case(b"$CDNENC"))).unwrap_or(false);
-        if !marked {
+        let is_marked = *marked
+            .entry(path.clone())
+            .or_insert_with(|| std::fs::read(path).map(|b| b.windows(7).any(|w| w.eq_ignore_ascii_case(b"$CDNENC"))).unwrap_or(false));
+        if !is_marked {
             continue;
         }
-        if def_encryption(&mut libs, &path, &model, p).is_some_and(|m| is_cdnenc(&m)) {
+        if def_encryption(&mut libs, path, model, p).is_some_and(|m| is_cdnenc(&m)) {
             out.push(p.id.clone());
         }
     }
@@ -934,6 +944,11 @@ fn find_def(lib: &Library, fid: usize, model: &str, p: &bs_engine::Part) -> Opti
 /// True when Simulate must run this circuit in PSpice (a part's model is Cadence-encrypted).
 pub fn needs_pspice(c: &Circuit, base_dir: &Path) -> bool {
     crate::accurate::needs_accurate(c) && !encrypted_parts(c, base_dir).is_empty()
+}
+
+/// [`needs_pspice`] from the resolve pass the run already did.
+pub(crate) fn needs_pspice_resolved(c: &Circuit, resolved: &crate::accurate::ResolvedVendor) -> bool {
+    crate::accurate::needs_accurate(c) && !encrypted_parts_resolved(c, resolved).is_empty()
 }
 
 // ---------------------------------------------------------------- PSpice deck of a circuit
@@ -1015,13 +1030,24 @@ fn clean_id(id: &str) -> String {
 /// PSpice netlist of the circuit (no analysis, no `.END`): our parts in PSpice syntax, each vendor model through a
 /// `.LIB` of its original file and an instance in its pin order. Errors name the parts PSpice cannot run.
 pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> Result<(String, Vec<Diag>), Vec<Diag>> {
+    let resolved = crate::accurate::resolve_vendor_parts(c, base_dir);
+    pspice_netlist_resolved(c, base_dir, ac_source, &resolved)
+}
+
+/// [`pspice_netlist`] from the resolve pass the run already did.
+fn pspice_netlist_resolved(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, resolved: &crate::accurate::ResolvedVendor) -> Result<(String, Vec<Diag>), Vec<Diag>> {
     let mut diags = vec![];
     let mut errors = vec![];
     let mut cat = None;
     let mut vendor: Vec<VPart> = vec![];
     for (i, p) in c.parts.iter().enumerate() {
         if crate::accurate::has_vendor_model(p) {
-            match crate::accurate::resolve_part(p, base_dir, &mut cat) {
+            let got = match resolved.get(i).and_then(|r| r.as_ref()) {
+                Some(Ok((path, model))) => Ok((path.clone(), model.clone())),
+                Some(Err(d)) => Err(d.clone()),
+                None => crate::accurate::resolve_part(p, base_dir, &mut cat),
+            };
+            match got {
                 Ok((path, model)) => vendor.push(VPart { idx: i, path, model }),
                 Err(d) => errors.push(d),
             }
@@ -1232,7 +1258,7 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
         }
     }
     if !need_ngspice.is_empty() {
-        let enc = encrypted_parts(c, base_dir);
+        let enc = encrypted_parts_resolved(c, resolved);
         errors.push(err(
             format!(
                 "This circuit needs two simulators: {} use Cadence-encrypted models that only PSpice can run, and {} only run in ngspice. BetterSPICE runs one circuit in one simulator.",
@@ -1296,8 +1322,14 @@ fn parts_in(msg: &str, c: &Circuit) -> Vec<String> {
 /// [`crate::accurate::simulate_accurate`]) -> `{engine: "pspice", analysis, netlist, waves, diags}`, waves in the
 /// ngspice result shape (`V(NET)`, `I(R1)`), so everything downstream is shared.
 pub fn simulate_pspice(c: &Circuit, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
+    let resolved = crate::accurate::resolve_vendor_parts(c, base_dir);
+    simulate_pspice_resolved(c, analysis, params, base_dir, &resolved)
+}
+
+/// [`simulate_pspice`] from the resolve pass the run already did.
+pub(crate) fn simulate_pspice_resolved(c: &Circuit, analysis: &str, params: &serde_json::Value, base_dir: &Path, resolved: &crate::accurate::ResolvedVendor) -> Result<serde_json::Value, Vec<Diag>> {
     if find_pspice().is_none() {
-        let enc = encrypted_parts(c, base_dir);
+        let enc = encrypted_parts_resolved(c, resolved);
         return Err(vec![missing_diag(&enc)]);
     }
     let num = |keys: &[&str]| keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(crate::text::spice_num)));
@@ -1337,7 +1369,7 @@ pub fn simulate_pspice(c: &Circuit, analysis: &str, params: &serde_json::Value, 
         }
         other => return Err(bad(&format!("Unknown analysis `{other}` (op, tran, ac, dc)."))),
     };
-    let (net, mut diags) = pspice_netlist(c, base_dir, ac.as_deref())?;
+    let (net, mut diags) = pspice_netlist_resolved(c, base_dir, ac.as_deref(), resolved)?;
     diags.extend(notes);
     let probes: Vec<String> = params.get("probes").and_then(|v| v.as_array()).map(|x| x.iter().filter_map(|y| y.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
     let points = crate::accurate::estimated_points(cards.last().map(|s| s.as_str()).unwrap_or(""));
@@ -1445,7 +1477,7 @@ pub fn simulate_pspice(c: &Circuit, analysis: &str, params: &serde_json::Value, 
     let waves = serde_json::json!({ "analysis": an, "plot": format!("pspice-{an}"), "x_name": xname, "x": if op { vec![] } else { s.x.clone() }, "series": series, "warnings": [] });
     diags.push(Diag::warning(
         "I_PSPICE",
-        format!("Ran in PSpice ({}): {} use Cadence-encrypted vendor models, which PSpice decrypts itself. The whole circuit ran there.", find_pspice().map(|p| p.display().to_string()).unwrap_or_default(), encrypted_parts(c, base_dir).join(", ")),
+        format!("Ran in PSpice ({}): {} use Cadence-encrypted vendor models, which PSpice decrypts itself. The whole circuit ran there.", find_pspice().map(|p| p.display().to_string()).unwrap_or_default(), encrypted_parts_resolved(c, resolved).join(", ")),
         "Nothing to do.",
     ));
     Ok(serde_json::json!({ "engine": "pspice", "analysis": analysis, "netlist": deck_text, "waves": waves, "diags": diags }))

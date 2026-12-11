@@ -1753,12 +1753,77 @@ pub struct NgWaves {
     pub series: Vec<NgSeries>,
     /// ngspice warning lines from the run (verbatim).
     pub warnings: Vec<String>,
+    /// Hash index of the `series` names, built by the first [`NgWaves::get`] and rebuilt when the series change length.
+    /// An edited series name is looked up in the series themselves, so a stale entry is never returned (see
+    /// [`NgWaves::invalidate_name_index`]). Public only so other crates can still build a result with
+    /// `..Default::default()`; it is not part of the result's JSON.
+    #[doc(hidden)]
+    #[serde(skip)]
+    pub name_index: std::cell::RefCell<Option<NameIndex>>,
+}
+
+/// Lower-case name / raw name -> first series with that name (the same first-match rule as a linear scan).
+#[doc(hidden)]
+#[derive(Debug, Clone, Default)]
+pub struct NameIndex {
+    by_name: std::collections::HashMap<String, usize>,
+    len: usize,
+}
+
+impl NameIndex {
+    fn new(series: &[NgSeries]) -> NameIndex {
+        let mut by_name = std::collections::HashMap::with_capacity(series.len() * 2);
+        for (i, s) in series.iter().enumerate() {
+            by_name.entry(s.name.to_ascii_lowercase()).or_insert(i);
+            by_name.entry(s.raw.to_ascii_lowercase()).or_insert(i);
+        }
+        NameIndex { by_name, len: series.len() }
+    }
+
+    fn find(&self, series: &[NgSeries], name: &str) -> Option<usize> {
+        let i = *self.by_name.get(&name.to_ascii_lowercase())?;
+        // the entry has to be the series it was built from: a series edited in place falls back to the scan
+        let s = series.get(i)?;
+        (s.name.eq_ignore_ascii_case(name) || s.raw.eq_ignore_ascii_case(name)).then_some(i)
+    }
 }
 
 impl NgWaves {
     /// Find a series by normalised or raw name, case-insensitive (`V(out)`, `out`, `I(V1)`, `v1#branch`).
+    ///
+    /// The names are indexed on the first call (one pass), so a consumer that looks up one name per signal - verify's
+    /// comparison, the report - is linear, not quadratic in the number of vectors. The index belongs to the series it
+    /// was built from: a change of length rebuilds it here, and an in-place rename is looked up in the series
+    /// themselves instead of by the stale entry.
     pub fn get(&self, name: &str) -> Option<&NgSeries> {
-        self.series.iter().find(|s| s.name.eq_ignore_ascii_case(name) || s.raw.eq_ignore_ascii_case(name))
+        let i = {
+            let mut cache = self.name_index.borrow_mut();
+            let stale = match cache.as_ref() {
+                Some(ix) => ix.len != self.series.len(),
+                None => true,
+            };
+            if stale {
+                *cache = Some(NameIndex::new(&self.series));
+            }
+            let hit = cache.as_ref().and_then(|ix| ix.find(&self.series, name));
+            match hit {
+                Some(i) => i,
+                None => {
+                    // a miss with a stale entry (a series renamed in place) is not trusted: scan, then rebuild
+                    let hit = self.series.iter().position(|s| s.name.eq_ignore_ascii_case(name) || s.raw.eq_ignore_ascii_case(name))?;
+                    *cache = Some(NameIndex::new(&self.series));
+                    hit
+                }
+            }
+        };
+        self.series.get(i)
+    }
+
+    /// Drops the name index [`NgWaves::get`] built. Call it after renaming a series in place: a push or a removal is
+    /// noticed by the length, and a stale entry is never returned, but without this call a series renamed to the name
+    /// of a later one would still be found at the later position instead of the first.
+    pub fn invalidate_name_index(&mut self) {
+        *self.name_index.get_mut() = None;
     }
 
     /// `serde_json::to_value(&self)`, with the columns moved (not copied) into an open `bs_cols::Scope`: the same
@@ -1820,17 +1885,16 @@ mod moving_tests {
 
     fn waves() -> NgWaves {
         let col = |a: f64| (0..80).map(|i| a * i as f64).collect::<Vec<f64>>();
-        NgWaves {
-            analysis: "tran".into(),
-            plot: "tran1".into(),
-            x_name: "time".into(),
-            x: col(1e-6),
-            series: vec![
-                NgSeries { name: "V(A)".into(), raw: "a".into(), unit: "V".into(), values: col(2.0), imag: None },
-                NgSeries { name: "V(B)".into(), raw: "b".into(), unit: "V".into(), values: vec![1.0, 2.0], imag: None },
-            ],
-            warnings: vec![],
-        }
+        let mut w = NgWaves::default();
+        w.analysis = "tran".into();
+        w.plot = "tran1".into();
+        w.x_name = "time".into();
+        w.x = col(1e-6);
+        w.series = vec![
+            NgSeries { name: "V(A)".into(), raw: "a".into(), unit: "V".into(), values: col(2.0), imag: None },
+            NgSeries { name: "V(B)".into(), raw: "b".into(), unit: "V".into(), values: vec![1.0, 2.0], imag: None },
+        ];
+        w
     }
 
     /// into_value gives what to_value gives (markers in a scope, plain arrays without), and from_value_moving reads
@@ -1853,6 +1917,36 @@ mod moving_tests {
         assert_eq!(w.series[1].values, vec![1.0, 2.0]);
         assert!(bs_cols::take(3).is_none(), "the column was moved out");
         drop(sc);
+    }
+
+    /// The name index built by `get`: the same first match a linear scan makes, by normalised and by raw name, and it
+    /// follows the series (a push or a removal is a new length; a rename is looked up in the series and the index is
+    /// rebuilt; `invalidate_name_index` after an edit resets it by hand).
+    #[test]
+    fn name_index_matches_a_linear_scan_and_follows_edits() {
+        let mut w = waves();
+        assert_eq!(w.get("V(A)").map(|s| s.raw.as_str()), Some("a"));
+        assert_eq!(w.get("v(a)").map(|s| s.raw.as_str()), Some("a"), "case-insensitive");
+        assert_eq!(w.get("a").map(|s| s.name.as_str()), Some("V(A)"), "raw name");
+        assert!(w.get("V(NONE)").is_none());
+        // a second series with the same name: the first one wins, as a linear scan finds it
+        w.series.push(NgSeries { name: "V(A)".into(), raw: "a2".into(), unit: "V".into(), values: vec![8.0, 9.0], imag: None });
+        assert_eq!(w.get("V(A)").unwrap().values[1], 2.0);
+        // a push is noticed by the length
+        w.series.push(NgSeries { name: "V(C)".into(), raw: "c".into(), unit: "V".into(), values: vec![4.0], imag: None });
+        assert_eq!(w.get("V(C)").unwrap().values, vec![4.0]);
+        // so is a removal
+        let b = w.series.iter().position(|s| s.name == "V(B)").unwrap();
+        w.series.remove(b);
+        assert!(w.get("V(B)").is_none());
+        // a rename in place: the stale entry is not returned, the series are searched and the index rebuilt
+        w.series[0].name = "V(RENAMED)".into();
+        assert_eq!(w.get("V(RENAMED)").unwrap().raw, "a");
+        assert_eq!(w.get("V(A)").unwrap().values[1], 9.0, "the second V(A) is the first match now");
+        // the manual reset after an edit
+        w.invalidate_name_index();
+        assert_eq!(w.get("V(RENAMED)").unwrap().raw, "a");
+        assert_eq!(w.get("a2").unwrap().values[1], 9.0);
     }
 }
 

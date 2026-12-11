@@ -56,13 +56,74 @@ pub fn missing_model_files(c: &Circuit, base_dir: &Path) -> Vec<Diag> {
     let mut cat: Option<Option<Catalog>> = None;
     let mut out = Vec::new();
     for p in &c.parts {
-        if !has_vendor_model(p) || edited_text(p).is_some() || p.p.contains_key("libSource") || !p.p.get("lib").is_some_and(|v| v.as_str().is_some_and(|s| !s.trim().is_empty())) {
+        if !early_missing_check(p) {
             continue;
         }
         let model = p.p.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string();
         if let Err(d) = resolve_vendor(p, base_dir, &mut cat, model) {
             if d.message.contains("was not found") {
                 out.push(d.with_at(p.pins.first().copied()));
+            }
+        }
+    }
+    out
+}
+
+/// The file-based vendor parts [`missing_model_files`] checks: their own model file has to be on this computer before
+/// the deck is built. Parts from the Model library (`libSource`, `modelId`) are left out: on a computer without the
+/// library they run with their fitted models; a part that runs an edited copy has no vendor file to look for.
+fn early_missing_check(p: &bs_engine::Part) -> bool {
+    has_vendor_model(p)
+        && edited_text(p).is_none()
+        && !p.p.contains_key("libSource")
+        && p.p.get("lib").is_some_and(|v| v.as_str().is_some_and(|s| !s.trim().is_empty()))
+}
+
+/// One resolve pass over a circuit's parts: `Some(Ok((file, model)))` for a part with a vendor model, `Some(Err(..))` for
+/// its resolve error, `None` for the others. Parts that share a `lib` / `modelId` share one resolve: a board's 2 000
+/// instances of one library were 2 000 catalog lookups and file searches. A part that runs an edited copy is not cached
+/// (its temporary file is named after the part).
+pub(crate) type ResolvedVendor = Vec<Option<Result<(PathBuf, String), Diag>>>;
+
+pub(crate) fn resolve_vendor_parts(c: &Circuit, base_dir: &Path) -> ResolvedVendor {
+    let mut cat: Option<Option<Catalog>> = None;
+    let mut cache: std::collections::HashMap<String, (PathBuf, String)> = std::collections::HashMap::new();
+    c.parts
+        .iter()
+        .map(|p| {
+            if !has_vendor_model(p) {
+                return None;
+            }
+            Some(resolve_cached(p, base_dir, &mut cat, &mut cache))
+        })
+        .collect()
+}
+
+/// [`resolve`] with a result cache for the parts that do not run an edited copy.
+fn resolve_cached(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog>>, cache: &mut std::collections::HashMap<String, (PathBuf, String)>) -> Result<(PathBuf, String), Diag> {
+    if edited_text(p).is_some() {
+        return resolve(p, base_dir, cat);
+    }
+    let field = |k: &str| p.p.get(k).and_then(|v| v.as_str()).unwrap_or("");
+    let key = format!("{}\u{1}{}\u{1}{}\u{1}{}", field("lib"), field("libSource"), field("modelId"), field("model"));
+    if let Some((f, m)) = cache.get(&key) {
+        return Ok((f.clone(), m.clone()));
+    }
+    let got = resolve(p, base_dir, cat)?;
+    cache.insert(key, got.clone());
+    Ok(got)
+}
+
+/// The entries of [`missing_model_files`], taken from the resolve pass already done for this run (no second pass).
+fn missing_model_files_from(c: &Circuit, resolved: &ResolvedVendor) -> Vec<Diag> {
+    let mut out = Vec::new();
+    for (i, p) in c.parts.iter().enumerate() {
+        if !early_missing_check(p) {
+            continue;
+        }
+        if let Some(Err(d)) = &resolved[i] {
+            if d.message.contains("was not found") {
+                out.push(d.clone().with_at(p.pins.first().copied()));
             }
         }
     }
@@ -428,19 +489,53 @@ fn first_failure(e: &bs_ngspice::NgError) -> String {
 /// One part's conversion: (part id, model, dialect, rules) for the W_CONVERT note of the fallback run.
 type ConvRules = Vec<(String, String, String, std::collections::BTreeMap<String, usize>)>;
 
+/// A prepared accurate deck, with what the run needs from the same export pass: the element ids of the exported parts
+/// (the `.save` filter, [`save_list_with_ids`]) and each vendor part's converter rules (the fallback run's note).
+struct Prepared {
+    deck: String,
+    diags: Vec<Diag>,
+    ids: Vec<String>,
+    rules: ConvRules,
+}
+
+/// One vendor definition converted for the run: the converted deck, the name its instance calls it, the
+/// converter rules that applied and whether the raw text has to be converted for ngspice.
+struct ConvertedDeck {
+    deck: std::rc::Rc<crate::deck::Deck>,
+    inst_model: String,
+    rules: std::collections::BTreeMap<String, usize>,
+    required: Option<&'static str>,
+    unsupported: bool,
+}
+
+/// [`crate::convert::convert`] with what the deck builder keeps of it.
+fn converted_deck(lib: &Library, deck: &crate::deck::Deck, dialect: &str, model: &str) -> ConvertedDeck {
+    let conv = crate::convert::convert(lib, deck, dialect);
+    ConvertedDeck {
+        inst_model: conv.native_name(model).to_string(),
+        rules: conv.rules.clone(),
+        required: conv.required(),
+        unsupported: conv.unsupported().is_some(),
+        deck: std::rc::Rc::new(conv.deck),
+    }
+}
+
 /// The accurate deck with every vendor model in place (docs/ARCHITECTURE.md, Simulate). `converted`: emit the
 /// converter's ngspice-native text of every vendor definition instead of the raw vendor text.
 fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool, taps: &[PinTap]) -> Result<(String, Vec<Diag>), Vec<Diag>> {
-    prepare_tapped_rules(c, base_dir, ac_source, converted, taps).map(|(d, g, _)| (d, g))
+    let resolved = resolve_vendor_parts(c, base_dir);
+    let p = prepare_tapped_resolved(c, base_dir, ac_source, converted, taps, &resolved)?;
+    Ok((p.deck, p.diags))
 }
 
-/// [`prepare_tapped`] with each vendor part's converter rules, for the W_CONVERT note of the fallback run.
-fn prepare_tapped_rules(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool, taps: &[PinTap]) -> Result<(String, Vec<Diag>, ConvRules), Vec<Diag>> {
-    prepare_tapped_inner(c, base_dir, ac_source, converted, taps)
+/// [`prepare_tapped`] for a run that already resolved its parts' models ([`resolve_vendor_parts`]): one resolve pass
+/// for the whole run.
+fn prepare_tapped_resolved(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool, taps: &[PinTap], resolved: &ResolvedVendor) -> Result<Prepared, Vec<Diag>> {
+    prepare_tapped_inner(c, base_dir, ac_source, converted, taps, resolved)
 }
 
 /// The body of [`prepare_tapped`].
-fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool, taps: &[PinTap]) -> Result<(String, Vec<Diag>, ConvRules), Vec<Diag>> {
+fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool, taps: &[PinTap], resolved: &ResolvedVendor) -> Result<Prepared, Vec<Diag>> {
     let mut diags = vec![];
     let mut errors = vec![];
     let mut cat: Option<Option<Catalog>> = None;
@@ -454,7 +549,11 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
         if has_vendor_model(p) {
             found += 1;
             bs_ngspice::prep::count(found - 1, n_vendor);
-            match resolve(p, base_dir, &mut cat) {
+            let got = match resolved.get(i) {
+                Some(Some(r)) => r.clone(),
+                _ => resolve(p, base_dir, &mut cat),
+            };
+            match got {
                 Ok((f, m)) => {
                     // a part with no vendor file of its own (an imported netlist's X / B block) has no vendor model to compare with
                     if edited_text(p).is_some() && (p.p.contains_key("lib") || p.p.contains_key("modelId")) {
@@ -475,7 +574,9 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
     let mut rest = c.clone();
     let vset: BTreeSet<usize> = vendor.iter().map(|v| v.0).collect();
     rest.parts = c.parts.iter().enumerate().filter(|(i, _)| !vset.contains(i)).map(|(_, p)| p.clone()).collect();
-    let mut base = bs_engine::export::to_spice_ac(&rest, ac_source);
+    let (mut base, rest_ids) = bs_engine::export::to_spice_ac_ids(&rest, ac_source);
+    // the `.save` filter's ids: the exported parts' own, and the element each vendor `.model` part is written as below
+    let mut deck_ids = rest_ids;
     // probed pins of the built-in parts (the vendor parts' pins are tapped at their instance below)
     let rest_taps: Vec<(&PinTap, usize)> = taps.iter().filter(|t| !vset.contains(&t.part)).filter_map(|t| rest.parts.iter().position(|q| q.id == c.parts[t.part].id).map(|ri| (t, ri))).collect();
     if !rest_taps.is_empty() {
@@ -483,11 +584,13 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
     }
     let mut out = String::new();
     out.push_str(&base);
+    // the exporter writes a part it cannot express as a "* <id> (<kind>) on ...: not exported" comment; only those
+    // are left out (wireseg, vfunc, vsquare, ifunc, tline and the rest are exported). One pass over the deck: a
+    // scan of every line per part was quadratic in the board size.
+    let not_exported: Vec<&str> = base.lines().filter(|l| l.ends_with("not exported")).collect();
     for p in &rest.parts {
-        // the exporter writes a part it cannot express as a "* <id> (<kind>) on ...: not exported" comment; only those
-        // are left out (wireseg, vfunc, vsquare, ifunc, tline and the rest are exported)
         let tag = format!("* {} ({}) on ", bs_engine::export::comment_text(&p.id), p.kind);
-        if base.lines().any(|l| l.starts_with(&tag) && l.ends_with("not exported")) {
+        if not_exported.iter().any(|l| l.starts_with(&tag)) {
             diags.push(warn(
                 format!("{} ({}) has no ngspice equivalent yet. It is left out of the accurate (ngspice) run, so the nets it drives float there.", p.id, p.kind),
                 "Drive those nets with ngspice-ready parts (sources, vendor models), or use the live view for this circuit.",
@@ -497,8 +600,19 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
     }
     // vendor instances must not repeat a card name either (ids `U1` and `u1`, `S1/U1` and `S1_U1`)
     let mut taken: BTreeSet<String> = bs_engine::export::card_names(&base).into_iter().collect();
-    // vendor definitions (one library per file) and instances
-    let mut libs: Vec<(PathBuf, Library)> = vec![];
+    // each net's SPICE name, built once: a pin-safe name vector per part was the deck build's largest cost
+    let net_names = bs_engine::export::spice_net_names(c);
+    // vendor definitions (one library per file) and instances. Each library keeps its own file index, so a part does not
+    // canonicalize its file path again
+    let mut libs: Vec<(PathBuf, Library, usize)> = vec![];
+    let mut lib_ix: std::collections::HashMap<PathBuf, usize> = std::collections::HashMap::new();
+    // one extraction and one conversion per (file, definition): 2 000 instances of a model parsed and converted the same
+    // deck 2 000 times. A deck with a missing definition is not cached: a later part's closure may resolve
+    // more of the library, and that result is the one the errors must name.
+    let mut closures: std::collections::HashMap<(usize, usize, DefRef), std::rc::Rc<crate::deck::Deck>> = std::collections::HashMap::new();
+    let mut conversions: std::collections::HashMap<(usize, usize, DefRef, String), std::rc::Rc<ConvertedDeck>> = std::collections::HashMap::new();
+    // the definition chosen for (file, model, modelLine), so a catalog file is searched once per model, not once per part
+    let mut defs_at: std::collections::HashMap<(usize, usize, String, Option<u64>), Option<DefRef>> = std::collections::HashMap::new();
     // each library's definitions in a namespace of their own (crate::namespace): TI's OPA2990 and TLV9061 both define
     // VNSE_0, VOS_SRC_0, ... differently, and ngspice kept the first and failed the second ("Mismatch: 5 formal but 0
     // actual params"). Key: file|model -> the name its instance calls
@@ -509,24 +623,38 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
     let mut inst = String::new();
     for (i, path, model) in &vendor {
         let p = &c.parts[*i];
-        let li = match libs.iter().position(|(q, _)| q == path) {
-            Some(k) => k,
+        let li = match lib_ix.get(path) {
+            Some(&k) => k,
             None => {
                 let mut lib = Library::with_search(default_search_dirs());
-                lib.load_file(path);
-                libs.push((path.clone(), lib));
+                let fid = lib.load_file(path).unwrap_or(0);
+                libs.push((path.clone(), lib, fid));
+                lib_ix.insert(path.clone(), libs.len() - 1);
                 libs.len() - 1
             }
         };
-        let lib = &mut libs[li].1;
-        let fid = lib.file_index(path).unwrap_or(0);
+        let (_, lib, fid) = &mut libs[li];
+        let fid = *fid;
+        let lib = &mut *lib;
         // `modelLine` (the catalog entry's line) picks the definition the user chose when a file defines the name more
         // than once (2,873 catalog entries: a broken MAX9922 at line 4, the working one at line 8); else the first one
-        let at_line = p.p.get("modelLine").and_then(|v| v.as_u64()).and_then(|ln| lib.at_line(fid, ln as usize)).filter(|d| match *d {
-            DefRef::Subckt(i) => lib.subckts[i].name.eq_ignore_ascii_case(model),
-            DefRef::Model(i) => lib.models[i].name.eq_ignore_ascii_case(model),
-        });
-        let def = at_line.or_else(|| lib.find_subckt(model, Some(fid)).map(DefRef::Subckt)).or_else(|| lib.find_model(model, Some(fid)).map(DefRef::Model));
+        let line = p.p.get("modelLine").and_then(|v| v.as_u64());
+        let def = match defs_at.get(&(li, fid, model.to_ascii_lowercase(), line)) {
+            Some(d) => *d,
+            None => {
+                let at_line = line.and_then(|ln| lib.at_line(fid, ln as usize)).filter(|d| match *d {
+                    DefRef::Subckt(i) => lib.subckts[i].name.eq_ignore_ascii_case(model),
+                    DefRef::Model(i) => lib.models[i].name.eq_ignore_ascii_case(model),
+                });
+                let d = at_line.or_else(|| lib.find_subckt(model, Some(fid)).map(DefRef::Subckt)).or_else(|| lib.find_model(model, Some(fid)).map(DefRef::Model));
+                // only a found definition is cached: a missing one may appear after another part's closure loads
+                // more of the library, and that result is the one the error must name
+                if d.is_some() {
+                    defs_at.insert((li, fid, model.to_ascii_lowercase(), line), d);
+                }
+                d
+            }
+        };
         let Some(def) = def else {
             errors.push(err(format!("{}: no .subckt or .model named {} in {}.", p.id, model, path.display()), "Check the model name (bspice models parse <file> lists them).", &p.id));
             continue;
@@ -536,7 +664,20 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
             continue;
         }
         // LTspice subcircuits use standard.bjt / .dio / ... models without an .include (Q2N2222, 1N4148)
-        let deck = crate::deck::closure_full(lib, def);
+        let deck_rc = match closures.get(&(li, fid, def)) {
+            Some(d) => d.clone(),
+            None => {
+                let d = crate::deck::closure_full(lib, def);
+                if d.missing.is_empty() {
+                    let d = std::rc::Rc::new(d);
+                    closures.insert((li, fid, def), d.clone());
+                    d
+                } else {
+                    std::rc::Rc::new(d)
+                }
+            }
+        };
+        let deck: &crate::deck::Deck = &deck_rc;
         let lib: &Library = lib;
         if !deck.implicit.is_empty() {
             diags.push(warn(
@@ -567,33 +708,40 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
         // HJ6: the converted deck renames `.model` cards whose names read as numbers (13003 -> m_13003,
         // convert::Converted::model_renames); the instance line has to use the new name with that deck, or ngspice
         // stops with "could not find a valid modelname" (3,709 catalog .model entries start with a digit)
-        let (deck, inst_model) = if converted {
-            let conv = crate::convert::convert(lib, &deck, lib.files[fid].features.dialect());
-            conv_rules.push((p.id.clone(), model.clone(), lib.files[fid].features.dialect().to_string(), conv.rules.clone()));
-            let n = conv.native_name(model).to_string();
-            (conv.deck, n)
-        } else {
-            let conv = crate::convert::convert(lib, &deck, lib.files[fid].features.dialect());
-            match conv.required() {
-                Some(rule) if conv.unsupported().is_none() => {
-                    let _ = rule;
-                    let text = conv.deck.lines.join("\n");
-                    conv_rules.push((p.id.clone(), model.clone(), lib.files[fid].features.dialect().to_string(), conv.rules.clone()));
-                    diags.push(Diag::warning(
-                        "W_CONVERT",
-                        format!(
-                            "{}: Simulate converted {} from {} syntax to ngspice: {}. The vendor text in the part is unchanged.",
-                            p.id,
-                            model,
-                            lib.files[fid].features.dialect(),
-                            rules_text(&conv.rules, &text)
-                        ),
-                        "Nothing to do. docs/MODELS.md (converter rules) lists what is rewritten.",
-                    ).with_parts([p.id.clone()]));
-                    let n = conv.native_name(model).to_string();
-                    (conv.deck, n)
+        let (deck, inst_model) = {
+            let conv = match conversions.get(&(li, fid, def, model.clone())) {
+                Some(c) => c.clone(),
+                None => {
+                    let c = std::rc::Rc::new(converted_deck(lib, deck, lib.files[fid].features.dialect(), model));
+                    conversions.insert((li, fid, def, model.clone()), c.clone());
+                    c
                 }
-                _ => (deck, model.clone()),
+            };
+            let dialect = lib.files[fid].features.dialect().to_string();
+            if converted {
+                conv_rules.push((p.id.clone(), model.clone(), dialect, conv.rules.clone()));
+                (conv.deck.clone(), conv.inst_model.clone())
+            } else {
+                match conv.required {
+                    Some(rule) if !conv.unsupported => {
+                        let _ = rule;
+                        let text = conv.deck.lines.join("\n");
+                        conv_rules.push((p.id.clone(), model.clone(), dialect, conv.rules.clone()));
+                        diags.push(Diag::warning(
+                            "W_CONVERT",
+                            format!(
+                                "{}: Simulate converted {} from {} syntax to ngspice: {}. The vendor text in the part is unchanged.",
+                                p.id,
+                                model,
+                                lib.files[fid].features.dialect(),
+                                rules_text(&conv.rules, &text)
+                            ),
+                            "Nothing to do. docs/MODELS.md (converter rules) lists what is rewritten.",
+                        ).with_parts([p.id.clone()]));
+                        (conv.deck.clone(), conv.inst_model.clone())
+                    }
+                    _ => (deck_rc.clone(), model.clone()),
+                }
             }
         };
         let key = format!("{}|{}", path.display(), model.to_ascii_lowercase());
@@ -619,7 +767,7 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
                 added.root
             }
         };
-        let mut nets: Vec<String> = p.nets.iter().map(|&n| bs_engine::export::spice_net_name(c, n)).collect();
+        let mut nets: Vec<String> = p.nets.iter().map(|&n| net_names[n].clone()).collect();
         // a probed pin connects through its zero-volt source (pin_taps)
         let npins = nets.len();
         for t in taps.iter().filter(|t| t.part == *i && t.pin < npins) {
@@ -649,6 +797,8 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
                     nodes.truncate(3);
                 }
                 let id_clean = free_name(&mut taken, prefix, &id_clean);
+                // the element a vendor `.model` part gets in the deck (`DD1`), so its current is saved as before
+                deck_ids.push(format!("{prefix}{id_clean}"));
                 inst.push_str(&format!("{prefix}{id_clean} {} {root_name}\n", nodes.join(" ")));
             }
             DefRef::Subckt(si) => {
@@ -715,7 +865,7 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
     out.push_str("* vendor-model instances\n");
     out.push_str(&inst);
     out.push_str(&defs);
-    Ok((out, diags, conv_rules))
+    Ok(Prepared { deck: out, diags, ids: deck_ids, rules: conv_rules })
 }
 
 /// `id`, or `id_2`, `id_3`, ... when `<prefix><id>` is the name of a card already in the deck. Notes the name as taken.
@@ -1011,6 +1161,17 @@ fn cards(v: &[String]) -> String {
 
 /// What [`save_cards`] saves, in ngspice syntax: the circuit's nets, then its element currents.
 pub fn save_list(c: &Circuit, deck: &str, ac: bool) -> Vec<String> {
+    save_list_inner(c, deck, ac, None)
+}
+
+/// [`save_list`] for a run whose deck build already exported the circuit ([`prepare_tapped_resolved`]): its element ids
+/// are used as they are, instead of a second export pass only to learn which saved currents belong to the circuit's
+/// parts.
+pub fn save_list_with_ids(c: &Circuit, deck: &str, ac: bool, ids: &[String]) -> Vec<String> {
+    save_list_inner(c, deck, ac, Some(ids))
+}
+
+fn save_list_inner(c: &Circuit, deck: &str, ac: bool, ids: Option<&[String]>) -> Vec<String> {
     let nets = bs_engine::export::spice_net_names(c);
     let mut tokens: BTreeSet<String> = BTreeSet::new();
     let mut saves: Vec<String> = vec![];
@@ -1047,7 +1208,10 @@ pub fn save_list(c: &Circuit, deck: &str, ac: bool) -> Vec<String> {
     }
     let mut v: Vec<String> = nets.iter().skip(1).filter(|n| tokens.contains(&n.to_ascii_lowercase())).map(|n| format!("v({n})")).collect();
     v.dedup();
-    let own = part_elements(c);
+    let own = match ids {
+        Some(ids) => cleaned_elements(ids.iter().cloned()),
+        None => part_elements(c),
+    };
     v.extend(saves.into_iter().filter(|s| own_current(s, &own)));
     v
 }
@@ -1067,7 +1231,12 @@ fn behavioural_value(low: &str) -> bool {
 /// The deck ids of the circuit's parts, lower case and cleaned up as the exporter writes them (`bs_engine::export::elem`
 /// without the letter).
 fn part_elements(c: &Circuit) -> BTreeSet<String> {
-    bs_engine::export::spice_ids(c).iter().map(|id| id.to_ascii_lowercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect()).collect()
+    cleaned_elements(bs_engine::export::spice_ids(c))
+}
+
+/// [`part_elements`] of ids already computed by an export pass.
+fn cleaned_elements(ids: impl IntoIterator<Item = String>) -> BTreeSet<String> {
+    ids.into_iter().map(|id| id.to_ascii_lowercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect()).collect()
 }
 
 /// Whether the saved vector `s` (`i(v1)`, `@rcb_esr[i]`) is the current of a part of the circuit (see [`save_list`]): a
@@ -1141,15 +1310,22 @@ pub fn estimated_points(card: &str) -> f64 {
 pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
     // step 1 of the preparation the app shows (bs_ngspice::prep); cleared when the run ends
     let _prep = bs_ngspice::prep::Guard::start();
-    // a model file that is not there fails at once, before the deck is prepared and retried (D05)
-    if let Ok(c) = bs_engine::load(json) {
-        let missing = missing_model_files(&c, base_dir);
-        if !missing.is_empty() {
-            return Err(missing);
+    // a model file that is not there fails at once, before the deck is prepared and retried (D05). The parts are
+    // resolved once here and the deck build reuses that pass: the same errors, in the same order.
+    let resolved = match bs_engine::load(json) {
+        Ok(c) => {
+            let r = resolve_vendor_parts(&c, base_dir);
+            let missing = missing_model_files_from(&c, &r);
+            if !missing.is_empty() {
+                return Err(missing);
+            }
+            Some(r)
         }
-    }
+        Err(_) => None,
+    };
+    let resolved = resolved.as_ref();
     if !matches!(analysis.to_ascii_lowercase().as_str(), "tran" | "transient") {
-        return simulate_accurate_run(json, analysis, params, base_dir);
+        return simulate_accurate_run(json, analysis, params, base_dir, resolved);
     }
     // the maximum step: a typed one (in the call or saved in the file) is used as it is. Auto (none given, or
     // `autoStep: true` with the app's resolved Auto value) uses the source limits only, and a run that fails in ngspice
@@ -1157,23 +1333,23 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
     let given = |k: &str| params.get(k).is_some_and(|v| !v.is_null() && v.as_str().is_none_or(|s| !s.trim().is_empty()));
     let step_given = ["maxStep", "max_step", "tstep"].iter().any(|k| given(k));
     let auto_flag = params.get("autoStep").and_then(|v| v.as_bool()).unwrap_or(false);
-    let Ok(c) = bs_engine::load(json) else { return simulate_accurate_run(json, analysis, params, base_dir) };
+    let Ok(c) = bs_engine::load(json) else { return simulate_accurate_run(json, analysis, params, base_dir, resolved) };
     let sim = c.file.sim.simulate.clone().unwrap_or_default();
     if !auto_flag && (step_given || sim.max_step.is_some()) {
-        return simulate_accurate_run(json, analysis, params, base_dir);
+        return simulate_accurate_run(json, analysis, params, base_dir, resolved);
     }
     let num = |v: Option<&serde_json::Value>| v.and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(crate::text::spice_num)));
     let stop = num(params.get("stop").or(params.get("tstop"))).or(sim.stop);
     let step = if step_given { num(["maxStep", "max_step", "tstep"].iter().find_map(|k| params.get(*k))) } else { stop.map(|s| bs_engine::autostep::default_max_step_ngspice(&c, s)) };
     let (Some(stop), Some(step)) = (stop.filter(|s| *s > 0.0 && s.is_finite()), step.filter(|s| *s > 0.0 && s.is_finite())) else {
-        return simulate_accurate_run(json, analysis, params, base_dir);
+        return simulate_accurate_run(json, analysis, params, base_dir, resolved);
     };
     let mut p = params.clone();
     if !p.is_object() {
         p = serde_json::json!({});
     }
     p["maxStep"] = serde_json::json!(step);
-    let first = match simulate_accurate_run(json, analysis, &p, base_dir) {
+    let first = match simulate_accurate_run(json, analysis, &p, base_dir, resolved) {
         Ok(v) => return Ok(v),
         Err(d) => d,
     };
@@ -1185,7 +1361,7 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
     p["maxStep"] = serde_json::json!(old);
     // in a fresh ngspice: after the failed run this process's ngspice may no longer load the deck (the LM5116 buck's
     // converted deck at 2 us: "Undefined parameter [l]" here, while a new process ran it)
-    match bs_ngspice::in_fresh_workers(|| simulate_accurate_run(json, analysis, &p, base_dir)) {
+    match bs_ngspice::in_fresh_workers(|| simulate_accurate_run(json, analysis, &p, base_dir, resolved)) {
         Ok(mut v) => {
             let d = Diag::warning(
                 W_AUTO_STEP_FALLBACK,
@@ -1215,8 +1391,8 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
 /// An Auto maximum step that failed in ngspice and ran again at 0.3.8's step (simulate_accurate).
 pub const W_AUTO_STEP_FALLBACK: &str = "W_AUTO_STEP_FALLBACK";
 
-fn simulate_accurate_run(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
-    let mut v = simulate_accurate_tapped(json, analysis, params, base_dir)?;
+fn simulate_accurate_run(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path, resolved: Option<&ResolvedVendor>) -> Result<serde_json::Value, Vec<Diag>> {
+    let mut v = simulate_accurate_tapped(json, analysis, params, base_dir, resolved)?;
     // the probed pins' zero-volt sources go under the probes' names (`I(VBSPRB_Q1_2)` -> `I(Q1.b)`)
     if let Ok(c) = bs_engine::load(json) {
         name_taps(&mut v, &pin_taps(&c, &probe_names(params)));
@@ -1260,30 +1436,53 @@ fn probe_names(params: &serde_json::Value) -> Vec<String> {
 }
 
 /// Renames the series of each tap's source in a run result (`waves.series`) to the tap's names (a copy per extra
-/// name), in pin order after the other series, so a pin-0 lookup by the prefix `I(Q1.` finds pin 0 first.
+/// name), in pin order after the other series, so a pin-0 lookup by the prefix `I(Q1.` finds pin 0 first. One pass over
+/// the series, not a `remove` per tap (each remove shifted the rest: quadratic in the taps).
 fn name_taps(v: &mut serde_json::Value, taps: &[PinTap]) {
     let Some(series) = v.get_mut("waves").and_then(|w| w.get_mut("series")).and_then(|s| s.as_array_mut()) else { return };
     let mut sorted: Vec<&PinTap> = taps.iter().collect();
     sorted.sort_by_key(|t| (t.part, t.pin));
-    let mut moved = vec![];
-    for t in sorted {
-        let want = format!("I({})", t.src);
-        let Some(k) = series.iter().position(|s| s.get("name").and_then(|n| n.as_str()).is_some_and(|n| n.eq_ignore_ascii_case(&want))) else { continue };
-        let s = series.remove(k);
+    if sorted.is_empty() {
+        return;
+    }
+    // the tap each source name belongs to, and a copy per extra name
+    let mut want: std::collections::HashMap<String, usize> = std::collections::HashMap::with_capacity(sorted.len());
+    for (i, t) in sorted.iter().enumerate() {
+        want.entry(format!("i({})", t.src.to_ascii_lowercase())).or_insert(i);
+    }
+    let mut found: Vec<Option<serde_json::Value>> = (0..sorted.len()).map(|_| None).collect();
+    let mut kept: Vec<serde_json::Value> = Vec::with_capacity(series.len());
+    for s in series.drain(..) {
+        let hit = s.get("name").and_then(|n| n.as_str()).and_then(|n| want.get(&n.to_ascii_lowercase()).copied());
+        match hit {
+            Some(i) if found[i].is_none() => found[i] = Some(s),
+            _ => kept.push(s),
+        }
+    }
+    *series = kept;
+    for (t, s) in sorted.iter().zip(found) {
+        let Some(s) = s else { continue };
         for n in &t.names {
             let mut x = s.clone();
             x["name"] = serde_json::json!(n);
-            moved.push(x);
+            series.push(x);
         }
     }
-    series.extend(moved);
 }
 
-fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
+fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path, resolved: Option<&ResolvedVendor>) -> Result<serde_json::Value, Vec<Diag>> {
     let c = bs_engine::load(json)?;
+    let own_resolved;
+    let resolved: &ResolvedVendor = match resolved {
+        Some(r) => r,
+        None => {
+            own_resolved = resolve_vendor_parts(&c, base_dir);
+            &own_resolved
+        }
+    };
     // Cadence-encrypted vendor models: the whole circuit runs in PSpice (crate::pspice), one engine per run
-    if crate::pspice::needs_pspice(&c, base_dir) {
-        return crate::pspice::simulate_pspice(&c, analysis, params, base_dir);
+    if crate::pspice::needs_pspice_resolved(&c, resolved) {
+        return crate::pspice::simulate_pspice_resolved(&c, analysis, params, base_dir, resolved);
     }
     let num = |keys: &[&str]| keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(crate::text::spice_num)));
     let text = |keys: &[&str]| keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_str()).map(|s| s.to_string());
@@ -1372,11 +1571,11 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
     };
     // probed pins of multi-pin parts: a zero-volt source in series with each (pin_taps)
     let taps = pin_taps(&c, &probe_names(params));
-    let (mut deck, mut diags) = prepare_tapped(&c, base_dir, ac.as_deref(), false, &taps)?;
+    let Prepared { mut deck, mut diags, ids, .. } = prepare_tapped_resolved(&c, base_dir, ac.as_deref(), false, &taps, resolved)?;
     // a long run saves only the probed signals (params.probes, result names) so the result stays transferable
     let probes: Vec<String> = probe_names(params);
     let points = estimated_points(&card);
-    let full = save_list(&c, &deck, ac.is_some());
+    let full = save_list_with_ids(&c, &deck, ac.is_some(), &ids);
     let total = full.len();
     // `keepAll`: the desktop app packs the result's columns (src-tauri packed.rs), so the JSON-size budget does not
     // apply and every vector is kept unless the user asked to keep less
@@ -1420,7 +1619,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
     // PSpice digital U-devices: ngspice's own ps-mode translation ignores the IO models and the digital
     // supply (0-3.3 V outputs); the conversion (crate::digital) honours them, so it runs first
     if deck.lines().any(crate::digital::is_udevice) {
-        if let Ok((mut conv, d2)) = prepare_tapped(&c, base_dir, ac.as_deref(), true, &taps) {
+        if let Ok(Prepared { deck: mut conv, diags: d2, .. }) = prepare_tapped_resolved(&c, base_dir, ac.as_deref(), true, &taps, resolved) {
             conv.push_str(&cards(&list));
             conv.push_str(&card);
             conv.push_str("\n.end\n");
@@ -1451,7 +1650,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
         Err(e) if is_final(&e) => return Err(final_diag(&e)),
         Err(e) => {
             // the raw vendor text failed: run the converter's ngspice-native text (what validation calls `converted`)
-            let (mut conv, d2, conversions) = prepare_tapped_rules(&c, base_dir, ac.as_deref(), true, &taps)?;
+            let Prepared { deck: mut conv, diags: d2, rules: conversions, .. } = prepare_tapped_resolved(&c, base_dir, ac.as_deref(), true, &taps, resolved)?;
             conv.push_str(&cards(&list));
             conv.push_str(&card);
             conv.push_str("\n.end\n");
@@ -1915,7 +2114,12 @@ fn end_state(t: &bs_ngspice::NgWaves) -> bs_ngspice::NgWaves {
         .filter(|s| !s.name.eq_ignore_ascii_case("time"))
         .map(|s| bs_ngspice::NgSeries { name: s.name.clone(), raw: s.raw.clone(), unit: s.unit.clone(), values: vec![s.values.get(n.saturating_sub(1)).copied().unwrap_or(f64::NAN)], imag: None })
         .collect();
-    bs_ngspice::NgWaves { analysis: "op".into(), plot: t.plot.clone(), x_name: String::new(), x: vec![], series, warnings: t.warnings.clone() }
+    let mut w = bs_ngspice::NgWaves::default();
+    w.analysis = "op".into();
+    w.plot = t.plot.clone();
+    w.series = series;
+    w.warnings = t.warnings.clone();
+    w
 }
 
 /// The DC operating point of `all` (a deck without analysis card that saves every vector, [`save_everything`]) where
@@ -2054,6 +2258,7 @@ fn saved_like(mut w: bs_ngspice::NgWaves, like: Option<&bs_ngspice::NgWaves>) ->
         Some(l) => w.series.retain(|s| l.series.iter().any(|x| x.name.eq_ignore_ascii_case(&s.name))),
         None => w.series.retain(|s| !s.name.contains('.') && !s.name.contains('#')),
     }
+    w.invalidate_name_index();
     w
 }
 
@@ -2436,13 +2641,14 @@ R1 a b 4k
 
     #[test]
     fn trapezoidal_ringing_is_told_from_real_signals() {
-        let waves = |vals: Vec<f64>| bs_ngspice::NgWaves {
-            analysis: "tran".into(),
-            plot: "tran1".into(),
-            x_name: "time".into(),
-            x: (0..vals.len()).map(|k| k as f64 * 1e-8).collect(),
-            series: vec![bs_ngspice::NgSeries { name: "V(SW)".into(), raw: "sw".into(), unit: "V".into(), values: vals, imag: None }],
-            warnings: vec![],
+        let waves = |vals: Vec<f64>| {
+            let mut w = bs_ngspice::NgWaves::default();
+            w.analysis = "tran".into();
+            w.plot = "tran1".into();
+            w.x_name = "time".into();
+            w.x = (0..vals.len()).map(|k| k as f64 * 1e-8).collect();
+            w.series = vec![bs_ngspice::NgSeries { name: "V(SW)".into(), raw: "sw".into(), unit: "V".into(), values: vals, imag: None }];
+            w
         };
         // a switch node at 23.6 V that flips +/-0.3 V at every step for 64 steps (trapezoidal ringing)
         let mut ring: Vec<f64> = (0..200).map(|k| if k < 40 { 0.0 } else { 23.6 }).collect();

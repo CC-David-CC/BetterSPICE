@@ -1004,7 +1004,12 @@ R2 b 0 2k
         assert_ne!(a, cache_key("V1 a 0 2\n.op\n", "ngspice-47"));
         assert_ne!(a, cache_key("V1 a 0 1\n.op\n", "ngspice-46"));
         assert_eq!(a.len(), 32);
-        let w = bs_ngspice::NgWaves { analysis: "tran".into(), plot: "tran1".into(), x_name: "time".into(), x: vec![0.0, 1e-6], series: vec![bs_ngspice::NgSeries { name: "V(A)".into(), raw: "a".into(), unit: "V".into(), values: vec![0.0, 0.5], imag: None }], warnings: vec![] };
+        let mut w = bs_ngspice::NgWaves::default();
+        w.analysis = "tran".into();
+        w.plot = "tran1".into();
+        w.x_name = "time".into();
+        w.x = vec![0.0, 1e-6];
+        w.series = vec![bs_ngspice::NgSeries { name: "V(A)".into(), raw: "a".into(), unit: "V".into(), values: vec![0.0, 0.5], imag: None }];
         let t = serde_json::to_string(&w).unwrap();
         let back: bs_ngspice::NgWaves = serde_json::from_str(&t).unwrap();
         assert_eq!(back.x, w.x);

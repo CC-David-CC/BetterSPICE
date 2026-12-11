@@ -1417,32 +1417,38 @@ fn cmd_ngspice(args: &Args) -> ExitCode {
                 print_diags(Some(file), &[DiagJson::error("E_NGSPICE", "The netlist has no analysis card (.op, .tran, .ac, .dc), so ngspice produced no results.", "Add an analysis line before .end, or pass --analysis \".tran 1u 1m\".")]);
                 return ExitCode::from(1);
             }
-            let v = serde_json::to_value(&w).unwrap_or(Value::Null);
-            let csvable = if w.x.is_empty() {
-                // an operating point has no table (HX4-5: the CSV was a header and no numbers, exit 0): E_FORMAT, as
-                // `bspice op --out csv` says
-                json!({ "series": [] })
-            } else if w.series.iter().any(|s| s.imag.is_some()) {
-                // AC: magnitude in dB and phase, as `bspice ac --out csv` writes them (HX4-5: only the real part was
-                // written, under the plain signal name)
-                json!({
-                    "f": w.x,
-                    "series": w.series.iter().map(|s| {
-                        let im = |i: usize| s.imag.as_ref().and_then(|v| v.get(i).copied()).unwrap_or(0.0);
-                        let db: Vec<f64> = s.values.iter().enumerate().map(|(i, re)| 20.0 * re.hypot(im(i)).log10()).collect();
-                        let deg: Vec<f64> = s.values.iter().enumerate().map(|(i, re)| im(i).atan2(*re).to_degrees()).collect();
-                        json!({"name": s.name, "mag_db": db, "phase_deg": deg})
-                    }).collect::<Vec<_>>()
-                })
-            } else {
-                json!({
-                    "t": w.x, "x_name": w.x_name,
-                    "series": w.series.iter().map(|s| json!({"name": s.name, "values": s.values})).collect::<Vec<_>>()
-                })
-            };
+            // the CSV table is built only for a CSV run: a JSON run used to build a second tree of every
+            // number first and throw it away
             match args.opt(&["out", "o"]) {
-                Some(o) if o == "csv" || o.to_ascii_lowercase().ends_with(".csv") => write_result(&csvable, Some(o), file, &w.analysis),
-                o => write_result(&v, o, file, &w.analysis),
+                Some(o) if o == "csv" || o.to_ascii_lowercase().ends_with(".csv") => {
+                    let csvable = if w.x.is_empty() {
+                        // an operating point has no table (HX4-5: the CSV was a header and no numbers, exit 0): E_FORMAT, as
+                        // `bspice op --out csv` says
+                        json!({ "series": [] })
+                    } else if w.series.iter().any(|s| s.imag.is_some()) {
+                        // AC: magnitude in dB and phase, as `bspice ac --out csv` writes them (HX4-5: only the real part was
+                        // written, under the plain signal name)
+                        json!({
+                            "f": w.x,
+                            "series": w.series.iter().map(|s| {
+                                let im = |i: usize| s.imag.as_ref().and_then(|v| v.get(i).copied()).unwrap_or(0.0);
+                                let db: Vec<f64> = s.values.iter().enumerate().map(|(i, re)| 20.0 * re.hypot(im(i)).log10()).collect();
+                                let deg: Vec<f64> = s.values.iter().enumerate().map(|(i, re)| im(i).atan2(*re).to_degrees()).collect();
+                                json!({"name": s.name, "mag_db": db, "phase_deg": deg})
+                            }).collect::<Vec<_>>()
+                        })
+                    } else {
+                        json!({
+                            "t": w.x, "x_name": w.x_name,
+                            "series": w.series.iter().map(|s| json!({"name": s.name, "values": s.values})).collect::<Vec<_>>()
+                        })
+                    };
+                    write_result(&csvable, Some(o), file, &w.analysis)
+                }
+                o => {
+                    let v = serde_json::to_value(&w).unwrap_or(Value::Null);
+                    write_result(&v, o, file, &w.analysis)
+                }
             }
         }
         Err(d) => {
