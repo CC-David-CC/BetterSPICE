@@ -34,7 +34,7 @@
 | `relay.rs` | `bspice serve`: the control API relay for the browser UI in dev mode. |
 | `render.rs` | Headless schematic picture as PNG, drawn with `tiny-skia`. |
 | `report.rs` | `bspice report`: the schematic picture plus the verification report. |
-| `sim.rs` | The engine adapter: JSON in, JSON out, used by the CLI, MCP and the app's `simulate`. A command-line run parses its document once (`parse_run`), checks it, asks the vendor question on the same model and loads it from there, and the analysis runs on the loaded circuit without cloning it (`simulate_circuit` on a `&Circuit`). `SimOutput` is the result as a value or as JSON text. |
+| `sim.rs` | The engine adapter: JSON in, JSON out, used by the CLI, MCP and the app's `simulate`. A command-line run parses its document once (`parse_run`), checks it, asks the vendor question on the same model and loads it from there, and the analysis runs on the loaded circuit without cloning it (`simulate_circuit` on a `&Circuit`). On the four large measured decks that made `bspice op` 1.53x to 2.00x faster: chain-20000 351.6 ms to 177.1 ms, ladder-10000 303.7 ms to 151.9 ms, chain-5000 87.9 ms to 48.3 ms and mesh-64 370.7 ms to 242.7 ms. `SimOutput` is the result as a value or as JSON text. |
 | `tempsweep.rs` | Temperature sweeps and corners for the analysis commands and `temp_sweep`. |
 | `test_cmd.rs` | `bspice test`: simulates each circuit, judges its saved named measurements and writes JUnit XML for CI. |
 | `textout.rs` | Pretty JSON and CSV result text built in parallel pieces, byte for byte the serial output. The operating point, transient, AC and DC results are also written straight from the typed result (`op_text`, `waves_text`, `ac_text`), the same bytes without a `serde_json::Value` tree. |

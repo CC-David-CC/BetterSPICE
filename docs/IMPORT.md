@@ -72,7 +72,11 @@ with the reason.
   there is room. A net that finds no path gets a pair of net labels, and a warning names the nets still without a wire.
   A netlist deck is routed once; a Multisim design whose symbols still overlap after the pull-apart is drawn again on
   a wider sheet. The router keeps its search state in dense arrays, 12 bytes a state up to 12 M states (144 MB), and
-  falls back to hash maps above that. Both searches pop the same states and find the same wires.
+  falls back to hash maps above that. Both searches pop the same states and find the same wires. The dense state
+  arrays made four of the medium netlists in `tools/netlist-golden` import 2.34x to 2.63x faster, and the raised
+  state cap with the single attempt took the four heaviest decks from 78-251 s to 33-50 s: counters-and-registers
+  119.2 s to 49.8 s, gate-level-logic 78.3 s to 32.9 s, filters 171.3 s to 35.4 s, discrete-data-converters 251.2 s
+  to 40.9 s.
 - Nets with a name in the source (not a bare node number) get a label.
 
 ## Multisim
