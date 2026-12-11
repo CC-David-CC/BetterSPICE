@@ -1,8 +1,16 @@
 // Waveform math: a typed expression over the run's signals, worked out in the browser from the
 // run's real samples. Signals by name (V(OUT), I(RF), or a trace's own name), + - * / ^, numbers with SI suffixes, and the
-// functions of the Templates menu. Every result carries its unit (V*A = W, d/dt of V = V/s). Nothing is sent to the engine.
+// functions of the Templates menu. Every result carries its unit (V*A = W, d/dt of V = V/s). d/dt is the engine's own (engine/js/wavemath.ts).
 // Pure functions, no DOM: the Math panel, the plot and the live scope all read them.
 import { uniformGrid, spectrumOf, displayLevels } from '@/panels/scope/spectrum';
+import { waveMathJson } from '@/engine/js/wavemath';
+
+/** d/dt as the engine works it out (the second-order three-point derivative on the run's real, non-uniform steps). */
+function engineDdt(t: ArrayLike<number>, v: ArrayLike<number>): Float64Array {
+  if (t.length < 2) return new Float64Array(t.length);
+  const out = JSON.parse(waveMathJson(t, [{ name: 'V(MATHARG)', unit: 'V', values: v }], 'ddt(V(MATHARG))')) as { y: (number | null)[] };
+  return Float64Array.from(out.y, y => (y === null ? NaN : y));
+}
 
 /* ------------------------------------------------------------ units */
 export type Dim = Record<string, number>;
@@ -87,7 +95,7 @@ export const TEMPLATES: Template[] = [
 /* ------------------------------------------------------------ tokens and parse */
 type Tok = { k: 'num' | 'id' | 'op' | 'end'; s: string; at: number; v?: number };
 const SI: Record<string, number> = { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, m: 1e-3, k: 1e3, meg: 1e6, M: 1e6, g: 1e9, G: 1e9, t: 1e12, T: 1e12 };
-export class MathError extends Error { constructor(msg: string, public at = 0) { super(msg); } }
+export class MathError extends Error { at: number; constructor(msg: string, at = 0) { super(msg); this.at = at; } }
 
 function lex(src: string): Tok[] {
   const out: Tok[] = [];
@@ -279,9 +287,8 @@ export function evaluate(src: string, env: Env): Result {
         switch (fn) {
           case 'd/dt': {
             want(1); if (nd.args.length > 1) throw new MathError('d/dt( ) takes one signal: d/dt(V(OUT))', nd.at);
-            const a = arg(0), v = needArr(a, 'd/dt( )', nd.at), o = new Float64Array(n);
-            for (let i = 0; i < n; i++) { const lo = Math.max(0, i - 1), hi = Math.min(n - 1, i + 1); o[i] = hi > lo && t[hi] > t[lo] ? (v[hi] - v[lo]) / (t[hi] - t[lo]) : 0; }
-            return { u: mul(a.u, { s: 1 }, -1), v: o };
+            const a = arg(0), v = needArr(a, 'd/dt( )', nd.at);
+            return { u: mul(a.u, { s: 1 }, -1), v: engineDdt(t, v) };
           }
           case 'integ': {
             want(1);
