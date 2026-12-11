@@ -111,7 +111,6 @@ function formulas(s: CalcState) {
 }
 
 /* ---------- actions ---------- */
-const names = (d: FilterDesign) => d.els.map(e => e.id).join(', ');
 function placeOps(_s: CalcState, r: Solved, ctx: CalcContext): Op[] {
   const d: FilterDesign = r.extra;
   return ladderOps({ source: { id: 'V1', type: 'vsin', p: { amp: 1, freq: +d.fc.toPrecision(6) } }, rs: d.ladder ? d.rs : undefined, els: d.els, rl: d.ladder ? d.rl : undefined }, ctx.placeAt);
