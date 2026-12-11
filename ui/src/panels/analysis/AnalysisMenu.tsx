@@ -102,7 +102,7 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, fitY, limits, st
           <hr />
           {t.math
             ? <button role="menuitem" title="Open this trace's row in the Math panel" onClick={act(() => a.editMath!(t.name))}><span />Edit math…<span /></button>
-            : <button role="menuitem" title="Open the Math panel with this trace filled in" onClick={act(() => a.addMath!(t.name))}><span />Add math from this trace<span /></button>}
+            : <button role="menuitem" title="Open the Math panel with this trace filled in" onClick={act(() => a.addMath!(t.name))}><span />Add math…<span /></button>}
         </>}
       </div>,
       doc.body,

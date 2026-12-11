@@ -140,7 +140,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
             <hr />
             {isMath
               ? <button role="menuitem" title="Open this trace's row in the Math panel" onClick={act(() => openMathRow(liveMathStore, t.name))}><span />Edit math…<span /></button>
-              : <button role="menuitem" title="Open the Math panel with this trace filled in" onClick={act(() => addMathRow(liveMathStore, aliasOf(t)))}><span />Add math from this trace<span /></button>}
+              : <button role="menuitem" title="Open the Math panel with this trace filled in" onClick={act(() => addMathRow(liveMathStore, aliasOf(t)))}><span />Add math…<span /></button>}
           </>;
         })()}
       </div>,
@@ -211,7 +211,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
           <button key={p.id} onClick={act(() => sendScope(scope, p.id))}><span />Move pane {scope + 1} to scope window {k + 1}<span /></button>
         ))}
         {home === 0 && scopesShown.value > 1 && <button onClick={act(() => popOut('scopes', Array.from({ length: scopesShown.peek() }, (_, k) => k).filter(k => homeOf(k) === 0)))}><span />Pop all panes out into one window<span /></button>}
-        {home === 0 && <button onClick={act(() => popOut('dock'))}><span />Pop the whole dock out<span /></button>}
+        {home === 0 && <button onClick={act(() => popOut('dock'))}><span />Pop out dock<span /></button>}
       </>)}
       <hr />
       <button onClick={act(exportCsv)} disabled={!list.length || !x.length}><span />Export CSV<span /></button>

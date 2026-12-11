@@ -264,7 +264,7 @@ ${tbl(['Group', 'Entry', 'What it does'], [
   ['', 'Hold picture', 'Freezes the picture while the simulation keeps running.'],
   ['Panes and windows', 'Move <i>trace</i> to a new pane, Remove pane N', 'Gives a trace a pane of its own, or removes a pane. A removed pane\'s traces move to a neighbour.'],
   ['', 'Pop pane N out / Put pane N back', 'Moves the pane into its own window and back. Move pane N to scope window k joins another one.'],
-  ['', 'Pop all panes out / Pop the whole dock out', 'All panes, or the whole dock, in their own window.'],
+  ['', 'Pop all panes out / Pop out dock', 'All panes, or the whole dock, in their own window.'],
   ['Export CSV', '', 'Saves the rows in the visible window as <code>scopeN.csv</code>: a time column in run time and one column per trace with its unit.'],
 ])}
 ${fig('scope-stats', 'Show stats: maximum, minimum, average, RMS, peak to peak, frequency and duty cycle for each trace.')}
@@ -716,7 +716,7 @@ ${tbl(['Measurement', 'What it reads'], [
 <p><b>Keep as reference</b> in the Analysis toolbar keeps the transient, DC sweep or AC sweep on screen. Later runs of the same kind draw it dashed behind their own traces, and the hover readout shows the difference of each trace to it. Up to five runs are kept at once, as Ref 1 to Ref 5, each in its own colour: its traces are named <code>Ref 2 · V out</code>. Each kept run has a chip next to the button: click it to hide or show that run, and its <b>×</b> deletes it. A sixth kept run takes the place of the oldest. Opening or starting another circuit clears them. They are not saved with the circuit, and the report draws the last one shown.</p>
 ${fig('ref-kept', 'An RC charge after the capacitor was changed: the first run kept as the dashed reference, and the readout with the difference to it.')}
 <h3>Waveform math</h3>
-<p><b>Math</b> in the Transient plot toolbar (beside <b>Keep as reference</b>) works out new traces from the run's signals. The number on the button is how many math traces are drawn. Click it for the <b>Templates</b> menu: A − B, A × B (power), d/dt, Integral, FFT, Low-pass, Absolute value, RMS window, XY, Average, dB, <b>Type an expression…</b> and <b>Show the Math panel</b>. A template adds a row with V(OUT) filled in: change it to the signal you want. Right-click a trace and pick <b>Add math from this trace</b> to start a row with that trace.</p>
+<p><b>Math</b> in the Transient plot toolbar (beside <b>Keep as reference</b>) works out new traces from the run's signals. The number on the button is how many math traces are drawn. Click it for the <b>Templates</b> menu: A − B, A × B (power), d/dt, Integral, FFT, Low-pass, Absolute value, RMS window, XY, Average, dB, <b>Type an expression…</b> and <b>Show Math panel</b>. A template adds a row with V(OUT) filled in: change it to the signal you want. Right-click a trace and pick <b>Add math…</b> to start a row with that trace.</p>
 <p>The Math panel opens under the toolbar. Each row is M1, M2 … = an expression, with its unit (V × A = W, d/dt of a voltage = V/s), a switch to hide or show it and a bin to delete it. Signals are written V(OUT) or I(RF), other rows by name (M1). Functions are suggested as you type, and a row that cannot be worked out shows why in one line under it. The <b>×</b> closes the panel and the traces stay. Click a math trace's name in the legend to open its row.</p>
 <ul>
 <li><code>d/dt(x)</code>: the slope, per second (the engine's derivative, correct on uneven time steps).</li>
