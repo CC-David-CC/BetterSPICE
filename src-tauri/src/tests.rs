@@ -166,16 +166,91 @@ fn module_files_are_read_and_written_only_inside_the_circuit_folder() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A call on its own thread with a limit on the wait: how long it took and its result. A call that never returns fails
+/// the test with a message instead of hanging it.
+fn within<R: Send + 'static>(what: &str, limit: Duration, f: impl FnOnce() -> R + Send + 'static) -> (Duration, R) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let _joiner = std::thread::spawn(move || {
+        let t0 = Instant::now();
+        let r = f();
+        let _ = tx.send((t0.elapsed(), r));
+    });
+    rx.recv_timeout(limit).unwrap_or_else(|_| panic!("{what} did not answer within {limit:?}"))
+}
+
+/// `read_text` under [`within`].
+fn read_text_within(path: &Path, limit: Duration) -> (Duration, Result<String, String>) {
+    let p = path.to_path_buf();
+    within(&format!("read_text({})", path.display()), limit, move || block(commands::read_text(s(&p))))
+}
+
+/// A file over the 64 MB text limit is refused from its folder entry, before anything is read.
+/// The old check was a refusal under 1 s for a 64 MB file, which a 64 MB read also passes on this disk: it could not
+/// tell a read from no read. Here the same 72 MB file is read once for the comparison (`t_read`), the refusal must be
+/// at least four times faster, and with the file held open without read sharing the refusal must still name its size: a
+/// read-then-check path takes as long as the read and cannot answer at all while the file is held. The size in the
+/// message is the file's real size, so a wrong length (a unit slip, another file's size) fails, and one byte over the
+/// limit is refused while the limit itself is not.
 #[test]
-fn read_text_refuses_huge_files_quickly() {
+fn read_text_refuses_huge_files_without_reading_them() {
     let d = tmp("huge");
-    let f = d.join("disk.bsc");
-    // sparse: set_len does not write the bytes
-    std::fs::File::create(&f).unwrap().set_len(bs_cli::fsx::MAX_TEXT_BYTES + 1).unwrap();
+    let over = d.join("disk.bsc");
+    // sparse: set_len reserves the size, not the bytes; 8 MB over the limit so a wrong length shows in the message
+    let over_len = bs_cli::fsx::MAX_TEXT_BYTES + 8 * 1024 * 1024;
+    std::fs::File::create(&over).unwrap().set_len(over_len).unwrap();
+    // the bytes a reading path would cross, measured here: one real read of the same file
     let t0 = Instant::now();
-    let e = block(commands::read_text(s(&f))).unwrap_err();
-    assert!(e.contains("too large") && e.contains("MB"), "{e}");
-    assert!(t0.elapsed() < Duration::from_secs(1), "the size check must not read the file");
+    let bytes = std::fs::read(&over).unwrap();
+    let t_read = t0.elapsed();
+    assert_eq!(bytes.len() as u64, over_len, "the comparison read is the whole file");
+    drop(bytes);
+    let want = format!("{:.0} MB", over_len as f64 / 1048576.0);
+
+    let refused = |p: &Path| -> (Duration, String) {
+        match read_text_within(p, Duration::from_secs(10)) {
+            (_, Ok(t)) => panic!("{} was read ({} bytes), not refused for its size", p.display(), t.len()),
+            (dt, Err(e)) => (dt, e),
+        }
+    };
+    let (mut t_check, e) = refused(&over);
+    assert!(e.contains("too large"), "{e}");
+    assert!(e.contains(&want), "the check names the file's real size ({want}): {e}");
+    // the check is the folder entry's size, not a read: the best of three, so one scheduling pause cannot look like one
+    t_check = t_check.min(refused(&over).0).min(refused(&over).0);
+    assert!(t_check * 4 < t_read, "the size check took {t_check:?} and a read of the same {over_len} bytes took {t_read:?}: the check reads the file");
+    eprintln!("huge file: {over_len} bytes, a real read {t_read:?}, the refusal {t_check:?}");
+
+    // the same file held open with no read sharing: its folder entry still gives the size, a read cannot open it.
+    // A check that opens the file answers "locked", not "too large".
+    let held_path = d.join("held.bsc");
+    #[cfg(windows)]
+    let held = {
+        use std::os::windows::fs::OpenOptionsExt;
+        // created by the handle itself and shared with nobody, so no other program can be holding it first
+        let f = std::fs::OpenOptions::new().write(true).create_new(true).share_mode(0).open(&held_path).unwrap();
+        f.set_len(over_len).unwrap();
+        f
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::File::create(&held_path).unwrap().set_len(over_len).unwrap();
+        std::fs::set_permissions(&held_path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    }
+    #[cfg(windows)]
+    assert!(std::fs::read(&held_path).is_err(), "the test could not keep the file unreadable");
+    let (_, e) = refused(&held_path);
+    assert!(e.contains(&want) && !e.contains("locked") && !e.contains("another program"), "the size check opened the held file: {e}");
+    #[cfg(windows)]
+    drop(held);
+
+    // the limit is exact: one byte over is refused, the limit itself is not
+    let edge = d.join("edge.bsc");
+    std::fs::File::create(&edge).unwrap().set_len(bs_cli::fsx::MAX_TEXT_BYTES + 1).unwrap();
+    let (_, e) = refused(&edge);
+    assert!(e.contains("64 MB"), "{e}");
+    assert!(bs_cli::fsx::size_ok(Path::new("limit.bsc"), bs_cli::fsx::MAX_TEXT_BYTES).is_ok(), "a file at the limit is refused for its size");
+    assert!(bs_cli::fsx::size_ok(Path::new("limit.bsc"), bs_cli::fsx::MAX_TEXT_BYTES + 1).is_err(), "a file one byte over the limit is not refused");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -308,25 +383,111 @@ fn validate_handles_malformed_documents() {
     assert!(block(commands::validate(deep)).is_ok());
 }
 
+/// A circuit document for the concurrency case: big enough that validating it is real work (a debug build walks the
+/// JSON twice), and its answer names the document it validated: the id `DUP-<i>-MARKER` is used twice, so the one
+/// diagnosis points back at this task's input.
+fn concurrent_doc(i: usize) -> String {
+    let mut parts = String::new();
+    for k in 0..3000 {
+        parts.push_str(&format!(r#"{{"id":"R{i}_{k}","type":"res","pins":[[0,0],[4,0]],"p":{{"r":1000}}}},"#));
+    }
+    parts.push_str(&format!(r#"{{"id":"DUP-{i}-MARKER","type":"res","pins":[[0,0],[4,0]],"p":{{"r":1000}}}},"#));
+    parts.push_str(&format!(r#"{{"id":"DUP-{i}-MARKER","type":"res","pins":[[0,0],[4,0]],"p":{{"r":1000}}}}"#));
+    format!(r#"{{"bsc":1,"name":"load-{i}","parts":[{parts}]}}"#)
+}
+
+/// 32 commands started at once run at the same time, and each answers its own input.
+/// The old check allowed 30 s for commands of about a millisecond: a path that ran them one after another, or dropped
+/// one, passed it. Here one command of each kind is timed alone (three tries, before and after the round), the 32 are
+/// timed, and the round must take under half of what the same 32 cost one after another; every reply is checked
+/// against its own document or file, and the start-to-finish intervals must overlap. A path that serializes the work
+/// pays the full cost; a dispatcher that starts one command after the other has no overlap; a dropped command has no
+/// answer. The 30 s wait is only the hang guard: a dropped command never answers.
 #[test]
 fn concurrent_commands_do_not_block_each_other() {
     setup();
+    let docs: Vec<String> = (0..32).step_by(2).map(concurrent_doc).collect();
+    let d = tmp("concurrent");
+    let mut files = Vec::new();
+    let mut texts = Vec::new();
+    for i in (1..32).step_by(2) {
+        let text = format!(r#"{{"bsc":1,"name":"read-{i}","pad":"{}"}}"#, "x".repeat(16 * 1024));
+        let f = d.join(format!("r{i}.bsc"));
+        std::fs::write(&f, &text).unwrap();
+        files.push(f);
+        texts.push(text);
+    }
+    // one command of each kind, alone, under the same hang guard: three tries, the best (a single slow scheduling pause
+    // must not set the bar)
+    let one = |i: usize| -> Duration {
+        if i % 2 == 0 {
+            let doc = docs[i / 2].clone();
+            within("a validate", Duration::from_secs(30), move || block(commands::validate(doc))).0
+        } else {
+            let f = files[i / 2].clone();
+            within("a read_text", Duration::from_secs(30), move || block(commands::read_text(s(&f)))).0
+        }
+    };
+    let best = |i: usize| (0..3).map(|_| one(i)).min().unwrap();
+    let before = (best(0), best(1));
+    let payloads: Vec<(usize, Option<String>, Option<PathBuf>)> =
+        (0..32).map(|i| (i, (i % 2 == 0).then(|| docs[i / 2].clone()), (i % 2 == 1).then(|| files[i / 2].clone()))).collect();
     let t0 = Instant::now();
-    let jobs: Vec<_> = (0..32)
-        .map(|i| {
+    let jobs: Vec<_> = payloads
+        .into_iter()
+        .map(|(i, doc, file)| {
             tauri::async_runtime::spawn(async move {
-                if i % 2 == 0 {
-                    commands::validate(RC.into()).await.map(|_| ())
-                } else {
-                    commands::read_text("definitely/not/here.bsc".into()).await.map(|_| ()).or(Ok(()))
-                }
+                let start = Instant::now();
+                let reply = match (doc, file) {
+                    (Some(doc), _) => commands::validate(doc).await,
+                    (_, Some(file)) => commands::read_text(s(&file)).await.map(Value::String),
+                    _ => unreachable!(),
+                };
+                (i, start, Instant::now(), reply)
             })
         })
         .collect();
-    for j in jobs {
-        block(j).unwrap().unwrap();
+    // the join is the hang guard: the answers come back over a channel, and 30 s without all 32 is a failure
+    let (tx, rx) = std::sync::mpsc::channel();
+    let _joiner = std::thread::spawn(move || {
+        let mut out = Vec::with_capacity(32);
+        for j in jobs {
+            out.push(block(j));
+        }
+        let _ = tx.send(out);
+    });
+    let joined = rx
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap_or_else(|_| panic!("the 32 commands did not all answer within 30 s: one was dropped, or the command path blocks"));
+    let round = t0.elapsed();
+    let mut spans = Vec::with_capacity(32);
+    for j in joined {
+        let (i, start, end, reply) = j.expect("a command task panicked");
+        match reply {
+            Err(e) => panic!("command {i} failed: {e}"),
+            Ok(reply) if i % 2 == 0 => {
+                let marker = format!("DUP-{i}-MARKER");
+                let named = reply.as_array().is_some_and(|a| a.iter().any(|x| x["message"].as_str().is_some_and(|m| m.contains(&marker))));
+                assert!(named, "command {i} did not validate its own document: {reply}");
+            }
+            Ok(reply) => assert_eq!(reply.as_str(), Some(texts[i / 2].as_str()), "command {i} did not read its own file"),
+        }
+        spans.push((start, end));
     }
-    assert!(t0.elapsed() < Duration::from_secs(30));
+    assert_eq!(spans.len(), 32, "a command did not answer");
+    // the calibration is taken again after the round and the larger value used, so a load that changes during the test
+    // cannot make a serialized path look concurrent
+    let after = (best(0), best(1));
+    let (cal_v, cal_r) = (before.0.max(after.0), before.1.max(after.1));
+    let serial = cal_v * 16 + cal_r * 16;
+    assert!(round < serial / 2, "the 32 commands took {round:?}, but one after another they cost {serial:?} (calibrated in this run: {cal_v:?} for a validate, {cal_r:?} for a read): the path serializes them");
+    let mut in_flight = 0;
+    for (start, _) in &spans {
+        in_flight = in_flight.max(spans.iter().filter(|(s, e)| s <= start && start <= e).count());
+    }
+    assert!(in_flight >= 8, "at most {in_flight} of the 32 commands were running at once: they were started one after another");
+    eprintln!("32 commands: {round:?} in a round, {serial:?} one after another ({cal_v:?} validate, {cal_r:?} read), up to {in_flight} at once");
+    let _ = std::fs::remove_dir_all(&d);
 }
 
 #[test]
