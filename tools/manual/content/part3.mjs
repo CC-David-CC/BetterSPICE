@@ -497,7 +497,7 @@ const analyses = () => `
 ${bullets([
   'Tabs: Transient, AC sweep, DC sweep, Operating point, Parameter step, FFT, Tolerance, Noise, Pole-zero and Loop gain. The last three are in the Analysis menu and have no function key.',
   'Values read from the circuit show in engineering notation (<code>1G</code>, <code>1µ</code>, <code>1.59155k</code>, up to six digits so nothing is lost on save), and the fields read them back.',
-  'Number fields check what you type as you type. Text that\'s not a number turns red with <i>"Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg."</i> and disables Run.',
+  'Number fields check what you type as you type. Text that\'s not a number turns red with <i>"Not a number. Use values like 200m, 1u, 10k, 1Meg."</i> and disables Run.',
   'The dialog puts the focus in its first field and keeps ' + k('Tab') + ' inside. ' + k('Enter') + ' anywhere runs, also from a number field. <b>Reset tab</b> restores that tab\'s defaults. <b>Close</b> (or ' + k('Esc') + ') keeps your changes without running.',
   '<b>Run</b> closes the dialog and runs, and the result shows as for every run: from the Schematic view the window splits. In Split and Analysis it stays.',
   'A new circuit fills the setup from its own parts: the AC and DC sources are real sources of the circuit, the step parameter is its first resistor, the FFT signal its first probe.',
