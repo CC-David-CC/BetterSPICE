@@ -3,6 +3,7 @@ import { openMenu, viewMode, docTitle, docSaved, followAI, agentSeen, type ViewM
 import { commandsVersion, menuCommands, type Command } from './commands';
 import { Wordmark } from './icons';
 import { UpdatePill } from './Updates';
+import { LanguageMenu } from './LanguageMenu';
 import { exampleMenuExtras } from '@/panels/examples/menu';
 import { toCss, viewCss } from './uiZoom';
 import { filePath, docs as tabs, activeDoc } from '@/state/circuit';
@@ -151,7 +152,7 @@ export function MenuBar() {
   return (
     <nav class="menu" ref={ref} aria-label="Main menu">
       <div class="mark"><Wordmark height={20} /></div>
-      {MENUS.map(m => <Menu key={m} name={m} />)}
+      {MENUS.map(m => m === 'Help' ? [<LanguageMenu key="Languages" />, <Menu key={m} name={m} />] : <Menu key={m} name={m} />)}
       <div class="right">
         <UpdatePill />
         {agentSeen.value && <button class={'follow-ai' + (followAI.value ? ' on' : '')} aria-pressed={followAI.value} title="Follow AI: your view follows an AI agent while it works (Ctrl+Shift+F)"
