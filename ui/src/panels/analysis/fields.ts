@@ -105,6 +105,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'periods', label: 'Periods', def: '5', help: 'Whole periods at the end of the run that are analysed.' },
     { key: 'settle', label: 'Settle', unit: 's', def: '0', help: 'The analysed periods start at or after this time.' },
     { key: 'bw', label: 'THD+N to', unit: 'Hz', def: '', ph: 'empty: whole spectrum', help: 'The top of the THD+N noise band.' },
+    { key: 'max', label: 'Highest THD', unit: 'dB', def: '-40', ph: 'empty: no limit', help: 'The THD limit: the result passes at or below it.' },
   ],
 };
 

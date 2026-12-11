@@ -33,6 +33,6 @@ export async function engineThd(src: BscDoc, p: Params, tran: Params, extra: Bsc
   const note = joinNotes(warningNote(r.diags));
   return {
     kind: 'thd', waves: { t: new Float64Array(0), series: [] }, elapsedMs: performance.now() - t0, ...(note ? { note } : {}),
-    thd: { signal: s.name, f0: d.f0, from: d.from, to: d.to, periods: def.periods!, settle: def.settle ?? 0, step, harmonics: d.harmonics, thd: d.thd, thdn: d.thdn, band: d.band, spectrum: w },
+    thd: { signal: s.name, f0: d.f0, from: d.from, to: d.to, periods: def.periods!, settle: def.settle ?? 0, step, harmonics: d.harmonics, thd: d.thd, thdn: d.thdn, band: d.band, spectrum: w, ...(opt(p.max) !== undefined ? { max: opt(p.max) } : {}) },
   } as AnalysisResult;
 }

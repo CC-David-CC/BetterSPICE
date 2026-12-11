@@ -36,6 +36,7 @@ export function ThdView({ r }: { r: ThdRes }) {
         <div class="stabs" role="tablist" aria-label="THD views">{(['Spectrum', 'Harmonics'] as Sub[]).map(k => <button key={k} role="tab" aria-selected={k === sub.value} class={k === sub.value ? 'on' : ''} onClick={() => { sub.value = k; }}>{k}</button>)}</div>
         <span class="dim">{d.signal} · {eng(d.f0, 'Hz', 4)} · {d.periods} periods after {eng(d.settle, 's', 3)}{d.band ? ` · THD+N to ${eng(d.band[1], 'Hz', 3)}` : ''}</span>
         <span class="grow" />
+        {d.max !== undefined && <span class={'tol-yield' + (db(d.thd) <= d.max ? '' : ' bad')} role="status">{db(d.thd) <= d.max ? 'Pass' : 'Fail'} · max {fdb(d.max)} dB</span>}
         <button class="btn2 sm" onClick={() => saveCsv('thd.csv', thdCsv(r))}>Export CSV</button>
       </div>
       <div class="thd-g">
@@ -48,6 +49,7 @@ export function ThdView({ r }: { r: ThdRes }) {
             <h3>Result</h3>
             <div class="res2">{big('THD', d.thd)}{big('THD+N', d.thdn)}</div>
             <div class="tol-stats">{st('Fundamental', eng(d.f0, 'Hz', 4))}{st('Level', `${eng(d.harmonics[0]?.mag ?? 0, 'V', 4)} peak`)}{st('Periods used', String(d.periods))}{st('Largest step', eng(d.step, 's', 3))}</div>
+            {d.max !== undefined && <div class="tol-lim"><span>Highest allowed THD <b>{fdb(d.max)} dB</b> ({pct(10 ** (d.max / 20))})</span><span class="res">{db(d.thd) <= d.max ? `Pass, ${(d.max - db(d.thd)).toFixed(1)} dB margin` : `Fail, ${(db(d.thd) - d.max).toFixed(1)} dB over`}</span></div>}
           </div>
           <div class="tol-card">
             <h3>All harmonics</h3>

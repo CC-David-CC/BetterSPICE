@@ -92,4 +92,6 @@ export interface ThdData {
   thd: number; thdn: number; band: [number, number] | null;
   /** the dB spectrum of the analysed periods (x in hertz) */
   spectrum: Waves;
+  /** the THD limit in dB (pass at or below), when the setup gives one */
+  max?: number;
 }
