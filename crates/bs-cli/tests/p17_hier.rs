@@ -89,7 +89,7 @@ fn hier_refuses_a_vendor_circuit_naming_the_part() {
     assert_eq!(code, Some(1), "{out}{err}");
     let diag = out.lines().find(|l| l.contains("E_MODEL")).unwrap_or_else(|| panic!("no E_MODEL diag:\n{out}\n{err}"));
     assert!(diag.contains("S1/U1 (BUF)"), "{diag}");
-    assert!(diag.contains("vendor models need the accurate deck"), "{diag}");
+    assert!(diag.contains("hierarchical export does not write vendor models"), "{diag}");
     assert!(diag.contains("without --hier"), "the fix says how to export it:\n{diag}");
     assert!(!out.contains("* exported by bs-engine"), "no deck was written:\n{out}");
 

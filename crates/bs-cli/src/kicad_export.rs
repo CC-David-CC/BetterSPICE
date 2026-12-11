@@ -189,7 +189,7 @@ impl Exported {
 /// circuit file's own name.
 pub fn from_path(path: &Path, project: &str) -> Result<Exported, Vec<DiagJson>> {
     let text = crate::fsx::read_text(path).map_err(|m| {
-        vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc circuit file (paths are relative to the current directory).")]
+        vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc circuit file.")]
     })?;
     let base = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
     let shown = path.to_string_lossy().replace('\\', "/");
@@ -386,7 +386,7 @@ fn not_drawn(kind: &str) -> Option<&'static str> {
         "gnd" => Some("a ground symbol: its net is drawn with ground symbols and labels"),
         "label" => Some("a net label placed as a part"),
         "probe" => Some("an ideal meter, not a fitted part"),
-        "net_tie" => Some("a drawing aid that joins nets; the nets are drawn by their labels"),
+        "net_tie" => Some("a drawing aid that joins nets, drawn by their labels"),
         _ => None,
     }
 }

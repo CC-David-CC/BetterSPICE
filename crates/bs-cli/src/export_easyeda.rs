@@ -364,7 +364,7 @@ pub fn build(text: &str, base: &Path, shown: &str) -> Result<Exported, Vec<DiagJ
 
 /// Export the `.bsc` file at `path`; its sheet files are read from its folder.
 pub fn from_path(path: &Path) -> Result<Exported, Vec<DiagJson>> {
-    let text = crate::fsx::read_text(path).map_err(|m| vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc circuit file (paths are relative to the current directory).")])?;
+    let text = crate::fsx::read_text(path).map_err(|m| vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc circuit file.")])?;
     let base = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
     let shown = path.to_string_lossy().replace('\\', "/");
     build(&text, base, &shown)

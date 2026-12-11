@@ -783,7 +783,7 @@ fn run_tool(s: &mut Session, tool: &str, args: &Value, output: Option<&str>) -> 
             return Err(RpcError {
                 code: -32010,
                 message: format!("The output {o} is the circuit file itself, so nothing was run or written (it would replace the circuit). Choose another output file name."),
-                data: Some(json!({"diags": [crate::diag::DiagJson::error("E_FILE", format!("The output {o} is the circuit file itself, so nothing was run or written (it would replace the circuit)."), "Choose another output file name.")]})),
+                data: Some(json!({"diags": [crate::diag::DiagJson::error("E_FILE", format!("The output {o} is the circuit file itself, so nothing was run or written."), "Choose another output file name.")]})),
             });
         }
     }
@@ -1006,7 +1006,7 @@ pub fn watch(s: &mut Session, interval: Duration, count: Option<usize>, seconds:
             }
             Ok(_) => {
                 let why = s.app_problem().map(String::from).unwrap_or_else(|| format!("nothing answers on 127.0.0.1:{} (or the run is headless)", s.port()));
-                err_out("watch", &RpcError::new(mcp::E_APP_ONLY, format!("watch streams the window's events and needs the BetterSPICE window: {why}.")));
+                err_out("watch", &RpcError::new(mcp::E_APP_ONLY, format!("watch needs the BetterSPICE window: {why}.")));
                 return EXIT_UNREACHABLE;
             }
             // an app that runs but cannot be reached refuses get_events: for watch that is "the window is unreachable"
