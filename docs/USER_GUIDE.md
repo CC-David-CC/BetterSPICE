@@ -1419,9 +1419,9 @@ its .asy symbol if you have it.
 
 **Model found** shows what was read, with the file name beside **From**:
 
-- **Pins**: the pin names, matched by name or in SPICE order. **Edit** lists each node with a choice of pin name; set
-  them to the datasheet's pinout and click **Done**. A pin name used on two nodes stops the add until each pin has one
-  node.
+- **Pins**: the pin names, matched by name or in SPICE order. **Edit** lists each pin of the SPICE line with a choice of
+  pin name. Set them to the datasheet's pinout and click **Done**. A pin name picked twice stops the add until each pin
+  is picked once.
 - **Model**: the model or subcircuit name and its syntax (LTspice, PSpice or SPICE). **Show text** shows the model
   text, read-only; **Hide text** closes it.
 - **Symbol**: **Built-in**, or the maker's drawing when the files hold one. **Edit** picks between **Symbol from the
@@ -1434,8 +1434,8 @@ its .asy symbol if you have it.
 
 The part is saved in **My parts**, under its type's shelf. The buttons:
 
-- **Add and use for** *part*: adds it and assigns it to the part the dialog was opened for.
-- **Add to My parts**: adds it only.
+- **Use for** *part*: adds it and assigns it to the part the dialog was opened for.
+- **Add part**: adds it to My parts only.
 - **Add and place** (when no part was picked): adds it and puts one on the schematic.
 - **Cancel** adds nothing.
 
