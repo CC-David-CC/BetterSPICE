@@ -231,6 +231,7 @@ pub fn run() {
             commands::list_dir,
             commands::remove_file,
             commands::verify_circuit,
+            commands::derate_circuit,
             desktop::recent_files,
             desktop::add_recent,
             desktop::clear_recent,

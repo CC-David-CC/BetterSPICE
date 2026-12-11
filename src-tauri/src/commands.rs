@@ -579,6 +579,18 @@ pub async fn verify_circuit(json: String, path: Option<String>) -> Result<Value,
         .map_err(|e| format!("The verification worker stopped unexpectedly ({e}){}.", crate::desktop::last_panic_note()))
 }
 
+/// `derate_circuit({ json, path?, params? })`: the derating and smoke rows of the open circuit (bs_engine::stress::derate
+/// through bs_cli::sim::derate_in, the same result as `bspice derate` and the MCP tool). `params`: limit (percent, default
+/// 80), op (operating point only), stop, maxStep. Errors come back as the Diag list.
+#[tauri::command]
+pub async fn derate_circuit(json: String, path: Option<String>, params: Option<Value>) -> Result<Value, Value> {
+    let params = params.unwrap_or_else(|| serde_json::json!({}));
+    let r = tauri::async_runtime::spawn_blocking(move || bs_cli::sim::derate_in(&json, path.as_deref().map(std::path::Path::new), &params))
+        .await
+        .map_err(|e| Value::String(format!("The derating worker stopped unexpectedly ({e}){}.", crate::desktop::last_panic_note())))?;
+    r.map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null))
+}
+
 /// Tests that run simulations take turns: ngspice and bs-engine progress are process-global and simulate_cancel stops
 /// every run.
 #[cfg(test)]
