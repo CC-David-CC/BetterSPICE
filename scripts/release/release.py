@@ -208,18 +208,59 @@ def check_version_sweep(version, reason):
     sys.exit('version sweep failed: the old version or an old figure is still named (details: python tools/release/version_sweep.py --to ' + version + ')' + chr(10) + tail + chr(10) + 'Fix them, or go on with --allow-stale-version "<reason>".')
 
 
+def figures_for(text, version, where='docs/VERIFICATION.md'):
+    """Every verification figure `text` publishes for `version`, as [(((pass, total) x circuits, analyses, signals), where)].
+    Two shapes are read: the canonical "<version>: N of N circuits, N of N analyses and N of N signals", and the sentence
+    docs/VERIFICATION.md uses for a release ("The <version> run ... had N circuits, N analyses, N signals", which claims
+    N of N of each)."""
+    num = r'([\d,]+)'
+    out = []
+    canonical = re.compile(re.escape(version) + r':\s+' + num + r'\s+of\s+' + num + r'\s+circuits,\s+' + num + r'\s+of\s+' + num
+                           + r'\s+analyses\s+and\s+' + num + r'\s+of\s+' + num + r'\s+signals')
+    for m in canonical.finditer(text):
+        g = [int(x.replace(',', '')) for x in m.groups()]
+        out.append((((g[0], g[1]), (g[2], g[3]), (g[4], g[5])), where))
+    prose = re.compile(re.escape(version) + r' run[^\n]{0,300}?\bhad\s+' + num + r'\s+circuits,\s*' + num + r'\s+analyses(?:,|\s+and)\s+'
+                       + num + r'\s+signals')
+    for m in prose.finditer(text):
+        g = [int(x.replace(',', '')) for x in m.groups()]
+        out.append((((g[0], g[0]), (g[1], g[1]), (g[2], g[2])), where))
+    return out
+
+
+def readme_rows(text, version):
+    """The README's result table for `version`, under "Result of the <version> run": {circuits|analyses|signals: (pass,
+    total)}, or None when the README has no such table."""
+    m = re.search(r'\|[^\n]*Result of the ' + re.escape(version) + r' run[^\n]*\n', text)
+    if not m:
+        return None
+    rows = {}
+    for line in text[m.end():].splitlines():
+        if not line.strip():
+            break
+        cells = [c.strip() for c in line.strip().strip('|').split('|')]
+        if len(cells) < 2:
+            continue
+        name = re.sub(r'[`*]', '', cells[0]).split(' (')[0].strip().lower()
+        c = re.search(r'([\d,]+)\s+of\s+([\d,]+)', cells[1])
+        if name in ('circuits', 'analyses', 'signals') and c:
+            rows[name] = (int(c.group(1).replace(',', '')), int(c.group(2).replace(',', '')))
+    return rows or None
+
+
 def check_verification_run(version, root=None):
-    """The accuracy figure docs/VERIFICATION.md gives for this release must be one somebody measured: a run file
+    """The accuracy figures a release publishes must be the ones somebody measured: a run file
     verification/runs/<version>.txt (written from a real `bspice verify` run on the release commit) with the same counts.
-    No run file, a figure for another version, or counts that differ: the release stops. There is no override: a figure nobody
-    ran is not published (REL-H6: 1.1.0 once carried 1.0.0's numbers with only the version changed)."""
+    The figure must be stated in docs/VERIFICATION.md, in the canonical line or in a sentence ("The <version> run ... had
+    N circuits, N analyses, N signals"), and every other copy of it - the README's result table for the release too - must
+    give the same counts. No figure, no run file, a figure for another version, or a copy that differs: the release stops.
+    There is no override: a figure nobody ran is not published (REL-H6: 1.1.0 once carried 1.0.0's numbers with only the
+    version changed)."""
     root = pathlib.Path(root) if root else pathlib.Path(__file__).resolve().parents[2]
     doc = (root / 'docs' / 'VERIFICATION.md').read_text(encoding='utf-8')
-    num = r'([\d,]+) of ([\d,]+)'
-    m = re.search(re.escape(version) + r':\s+' + num + r'\s+circuits,\s+' + num + r'\s+analyses\s+and\s+' + num + r'\s+signals', doc)
-    if not m:
+    figs = figures_for(doc, version)
+    if not figs:
         sys.exit(f'verification check failed: docs/VERIFICATION.md has no "{version}: N of N circuits, N of N analyses and N of N signals" line (its figure is for another version or is missing)')
-    said = [int(g.replace(',', '')) for g in m.groups()]
     run = root / 'verification' / 'runs' / f'{version}.txt'
     if not run.is_file():
         sys.exit(f'verification check failed: docs/VERIFICATION.md states a {version} figure but verification/runs/{version}.txt (the recorded run) does not exist. Run `bspice verify verification/circuits` on the release commit and record it there.')
@@ -236,8 +277,20 @@ def check_verification_run(version, root=None):
         if not c:
             sys.exit(f'verification check failed: verification/runs/{version}.txt has no "{key}: PASS/TOTAL" line')
         ran += [int(g.replace(',', '')) for g in c.groups()]
-    if ran != said:
-        sys.exit(f'verification check failed: docs/VERIFICATION.md says {said} (pass, total for circuits, analyses, signals) but the recorded {version} run says {ran}')
+    ran3 = ((ran[0], ran[1]), (ran[2], ran[3]), (ran[4], ran[5]))
+    for fig, where in figs:
+        if fig != ran3:
+            sys.exit(f'verification check failed: {where} says {fig} (pass, total for circuits, analyses, signals) but the recorded {version} run says {ran}')
+    readme = root / 'README.md'
+    if readme.is_file():
+        rows = readme_rows(readme.read_text(encoding='utf-8'), version)
+        if rows is not None:
+            missing = [k for k in ('circuits', 'analyses', 'signals') if k not in rows]
+            if missing:
+                sys.exit(f'verification check failed: README.md names the {version} run but its table has no {", ".join(missing)} row with the counts')
+            fig = (rows['circuits'], rows['analyses'], rows['signals'])
+            if fig != ran3:
+                sys.exit(f'verification check failed: README.md says {fig} (pass, total for circuits, analyses, signals) but the recorded {version} run says {ran}')
     print(f'verification figure for {version} matches verification/runs/{version}.txt')
 
 

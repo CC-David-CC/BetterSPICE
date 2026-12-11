@@ -80,6 +80,8 @@ a test server on this PC with a key made for the run: never the release key or t
 The Windows test patches copies of real older installs and checks that every file equals the new version while a copy's own
 `update.json`, notes and models stay. The Linux test does the same in a clean distro. Also run, on the commit: `cargo test --workspace`,
 `cargo test -p bs-update --features net`, `bspice verify verification/circuits`, the UI tests, and a start of each installed build.
+Record that verify run in `verification/runs/<version>.txt` (`version:`, `circuits: PASS/TOTAL`, `analyses:`, `signals:`); the publish
+check (section 5) compares the release's figure with it.
 Install the previous release, run **Help > Check for updates**, install the new one, and check the version and that circuits and settings
 are untouched. A release that has not done this on a clean machine per system is not shipped.
 
@@ -103,6 +105,12 @@ published package; ship a new patch release instead.
 asset's API `digest`, or a download that is hashed when the API gives none); if not, `add` stops with an error and signs nothing, and
 never replaces the published file. Before signing it checks that every sha256 in the new `app.json` (kept entries too) equals the
 sha256 of the asset on the release.
+
+Before `publish` uploads anything it runs the version sweep and then the verification check. The release's accuracy figure must be in
+`docs/VERIFICATION.md`, as the line `<version>: N of N circuits, N of N analyses and N of N signals` or as a sentence that names the
+run and its counts, and every copy of it - the README's result table for the release included - must equal the counts in
+`verification/runs/<version>.txt`. The run file is written from a real `bspice verify verification/circuits` run on the release commit
+(section 4). No figure, no run file, or any copy with other counts: the release stops, and there is no override.
 
 ## 6. Key custody: the signing key, its backup, and a second key slot
 
