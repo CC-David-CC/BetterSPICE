@@ -37,9 +37,9 @@ function solve(s: CalcState): Solved {
   const n = Math.max(1, Math.round(v.n));
   const Rn = m.R / n, Ln = m.L / n, Cn = m.C * n;
   const warnings: string[] = [];
-  if (v.D2 <= v.D1) warnings.push('The antipad must be larger than the pad, or the capacitance has no meaning.');
+  if (v.D2 <= v.D1) warnings.push('The antipad must be larger than the pad.');
   if (v.D1 < v.d + 2 * v.tp) warnings.push('The pad is smaller than the plated hole.');
-  if (v.h / v.d > 10) warnings.push('Aspect ratio over 10 to 1. Plating in a hole this deep is hard to make, so ask the fabricator or use a larger hole.');
+  if (v.h / v.d > 10) warnings.push('Aspect ratio over 10 to 1. Ask the fabricator or use a larger hole.');
   if (v.h < v.d) warnings.push('The inductance formula assumes a via longer than it is wide.');
   if (v.I / n > m.Imax) warnings.push(`${num(v.I / n, 3)} A per via is more than one via carries for +${num(v.dT, 3)} °C. Use ${need} or more.`);
   const need6012 = platingReq('through', s.c.cls ?? '2');
@@ -142,7 +142,7 @@ const def: CalcDef = {
     choiceLinks: [{ simple: 'cls', adv: 'cls' }],
   },
   related: ['trace', 'impedance', 'wire'],
-  source: 'Barrel resistance and thermal resistance from the copper cross section of the plated wall (ρ = 1.724e-8 Ω m, k = 385 W/(m K)). Inductance and capacitance: Howard Johnson and Martin Graham, High-Speed Digital Design, chapter on vias (L = 5.08 h [ln(4h/d) + 1] nH, C = 1.41 εr T D1 / (D2 − D1) pF, lengths in inch). Current capacity: IPC-2221 chart fit I = 0.048 ΔT^0.44 A^0.725 on the barrel section. Plating: IPC-6012 class 2 average 20 µm, class 3 25 µm. Several vias in parallel divide R and L and add their capacitance.',
+  source: 'Barrel resistance and thermal resistance from the copper cross section of the plated wall, ρ = 1.724e-8 Ω m, k = 385 W/(m K). Inductance and capacitance: Howard Johnson and Martin Graham, High-Speed Digital Design. Current capacity: IPC-2221 chart fit on the barrel section. Plating: IPC-6012 class 2 average 20 µm, class 3 25 µm. Several vias in parallel divide R and L and add their capacitance.',
 };
 register(def);
 export default def;

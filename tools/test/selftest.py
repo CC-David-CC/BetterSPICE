@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Self test of run_tier.py: fake entries prove the counting rules (skips are not passes, a step that ran nothing is skipped, a
-timeout fails, a failing check is listed, lanes run in parallel, conflicting resources do not overlap).
+timeout fails, a failing check is listed, lanes run in parallel, conflicting resources do not overlap) and that --list prints
+the tiers the run resolves for each entry.
   python tools/test/selftest.py            exit 0 when every rule holds
 """
 import json, os, subprocess, sys, tempfile, time
@@ -49,6 +50,32 @@ E = [
      'cmd': [PY, '-c', 'import os;print(\'{"id":"require-all","ok":%s}\' % ("true" if os.environ.get("BS_REQUIRE_ALL") == "1" else "false"))']},
 ]
 
+# --list must print the tiers the run path resolves: a `tier` entry runs in that tier and the later ones (tiers are
+# cumulative), `only` names its tiers exactly. The column used to print the raw `tier` field, so an entry declared
+# only: ["weekly"] read quick.
+TIER_ENTRIES = [
+    {'id': 't-quick', 'tier': 'quick', 'cmd': ['x'], 'parse': 'exit'},
+    {'id': 't-prerelease', 'tier': 'prerelease', 'cmd': ['x'], 'parse': 'exit'},
+    {'id': 'o-quick', 'only': ['quick'], 'cmd': ['x'], 'parse': 'exit'},
+    {'id': 'o-weekly', 'only': ['weekly'], 'cmd': ['x'], 'parse': 'exit'},
+    {'id': 'o-pre-weekly', 'only': ['prerelease', 'weekly'], 'cmd': ['x'], 'parse': 'exit'},
+]
+TIER_RUNS = {'t-quick': 'quick,prerelease,weekly', 't-prerelease': 'prerelease,weekly', 'o-quick': 'quick',
+             'o-weekly': 'weekly', 'o-pre-weekly': 'prerelease,weekly'}
+
+
+def listed(entries_file, tier):
+    """(run, {id: printed tiers}) of `run_tier.py <tier> --entries <file> --list`."""
+    r = subprocess.run([PY, os.path.join(HERE, 'run_tier.py'), tier, '--entries', entries_file, '--list'],
+                       capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    got = {}
+    for ln in r.stdout.splitlines():
+        p = ln.split()
+        if len(p) < 2 or p[1] == 'entries':  # the count line: "<n> entries in <tier>"
+            continue
+        got[p[0]] = p[1][len('tiers='):] if p[1].startswith('tiers=') else p[1]
+    return r, got
+
 
 def main():
     d = tempfile.mkdtemp()
@@ -86,6 +113,16 @@ def main():
     chk(by['cargo-loud-skip-multi']['status'] == 'skipped' and by['cargo-loud-skip-multi']['pass'] == 0 and by['cargo-loud-skip-multi']['skip'] == 1, 'several helper lines of one test shift one pass, not one each')
     chk(by['cargo-loud-skip-two-tests']['status'] == 'skipped' and by['cargo-loud-skip-two-tests']['pass'] == 0 and by['cargo-loud-skip-two-tests']['skip'] == 2, 'two tests that skip are two skips')
     chk(by['require-all-default']['status'] == 'pass' and by['require-all-default']['pass'] == 1, 'run_tier.py sets BS_REQUIRE_ALL=1 when the shell has none')
+    # --list: one line per entry with every tier it runs in, and each tier lists exactly the entries that run in it
+    tf = os.path.join(d, 'tiers.json')
+    json.dump({'entries': TIER_ENTRIES}, open(tf, 'w'))
+    for tier in ('quick', 'prerelease', 'weekly'):
+        rl, got = listed(tf, tier)
+        want = {i for i, ts in TIER_RUNS.items() if tier in ts.split(',')}
+        chk(rl.returncode == 0, f'--list {tier} exits 0')
+        chk(set(got) == want, f'--list {tier} lists exactly the entries that run in it: got {sorted(got)}, want {sorted(want)}')
+        wrong = {i: (ts, TIER_RUNS.get(i)) for i, ts in got.items() if ts != TIER_RUNS.get(i)}
+        chk(not wrong, f'--list {tier} prints the tiers the run resolves: wrong {wrong}')
     # the WSL lanes: wsl.exe passes no shell variable into the distro, so the commands must carry the switch themselves
     linux = dict(env, BS_REQUIRE_ALL='1', BSPICE_NGSPICE='/opt/ngspice/lib')
     w = subprocess.run([PY, os.path.join(HERE, 'wsl.py'), 'plan'], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60, env=linux)

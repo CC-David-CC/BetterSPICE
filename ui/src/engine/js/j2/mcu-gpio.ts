@@ -86,7 +86,7 @@ export function parseGpio(p: BscPart, names: string[]): [number, Mode][] | Diag 
   const err = (message: string, fix: string): Diag => ({ code: 'E_PARAM', message, fix });
   for (const [pin, m] of items) {
     const k = names.findIndex(n => n.toLowerCase() === pin.toLowerCase());
-    if (k < 0) return err(`${p.id} (mcu) gpio names pin ${pin}, which the part does not have.`, `Use pin names of ${p.id} (e.g. ${names.slice(0, 4).join(', ')}).`);
+    if (k < 0) return err(`${p.id} (mcu) gpio names pin ${pin}, which the part does not have.`, `Use pin names of ${p.id}, like ${names.slice(0, 4).join(', ')}.`);
     if (isSupply(names[k]) || isGround(names[k])) return err(`${p.id} (mcu) gpio sets a mode on the supply pin ${pin}.`, `Give modes to I/O pins of ${p.id} only.`);
     const md = parseMode(m);
     if (typeof md === 'string') return err(`${p.id} (mcu) gpio mode "${m}" for ${pin}: ${md}.`, `Set ${pin} of ${p.id} to a mode like "out1" or "pwm:1000:0.5".`);
@@ -262,7 +262,7 @@ export class McuAlt {
     const ains: [number, number][] = [], outs: [number, number][] = [];
     for (const [pin, kind, k] of pm) {
       const i = names.indexOf(pin);
-      if (i < 0) { this.diags.push({ code: 'E_PARAM', message: `${p.id} (mcu) pinmap names pin ${pin}, which the part does not have.`, fix: `Use pin names of ${p.id} (e.g. ${names.slice(0, 4).join(', ')}).` }); return; }
+      if (i < 0) { this.diags.push({ code: 'E_PARAM', message: `${p.id} (mcu) pinmap names pin ${pin}, which the part does not have.`, fix: `Use pin names of ${p.id}, like ${names.slice(0, 4).join(', ')}.` }); return; }
       (kind === 'a' ? ains : outs).push([k, i]);
     }
     const cmp = (a: [number, number], b: [number, number]) => a[0] - b[0] || a[1] - b[1];

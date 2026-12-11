@@ -330,6 +330,79 @@ fn ltspice_subckt_text_holds_the_subckts_it_uses() {
     assert!(!t.contains("UNUSED"), "{t}");
 }
 
+/// The LTspice netlist of tests/fixtures/ltspice-proj (`top.net`): LTspice 26.1's own output for `top.asc`
+/// (`LTspice -netlist`), the outside reference for the zip import's connections.
+fn proj_netlist() -> String {
+    std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ltspice-proj/top.net")).unwrap()
+}
+
+#[test]
+fn ltspice_zip_import_matches_the_ltspice_netlist_by_pin() {
+    let entries: Vec<(String, Vec<u8>)> = proj_files().into_iter().map(|(n, b)| (format!("proj/{n}"), b)).collect();
+    let zip = make_zip(&entries);
+    let ir = bs_import::read_ir("proj.zip", &zip, &bs_import::MemFiles::default()).map_err(|d| format!("{d:?}")).unwrap();
+    assert_eq!(ir.file, "proj/top.asc");
+    // top.net: V1 N001 0 5 / XX1 N001 OUT MYBUF / D1 OUT 0 MYD, so one net per pair of pins
+    let (theirs, _) = oracle::parse_ltspice_netlist(&proj_netlist(), &ir);
+    let ours = oracle::ours(&ir, &netlist::build(&ir));
+    let c = oracle::compare(&theirs, &ours);
+    println!("zip project: {} pins, {} mismatched {:?}", c.pins, c.mismatched, c.examples);
+    assert_eq!((c.pins, c.mismatched, c.only_theirs, c.only_ours), (6, 0, 0, 0), "{:?}", c.examples);
+}
+
+/// A zip of `entries` imported as an LTspice project; `pick` is `--schematic`.
+fn zip_ir(entries: &[(&str, Vec<u8>)], pick: Option<&str>) -> Result<bs_import::ir::Ir, String> {
+    let zip = make_zip(&entries.iter().map(|(n, b)| ((*n).to_string(), b.clone())).collect::<Vec<_>>());
+    bs_import::read_ir_with("design.zip", &zip, &bs_import::MemFiles::default(), pick).map_err(|d| format!("{d:?}"))
+}
+
+/// The root is the .asc no other .asc places as a block, whatever `.asy` files the project also holds.
+#[test]
+fn ltspice_zip_root_is_the_sheet_no_other_sheet_places() {
+    let dir = hier_dir();
+    let top = std::fs::read(dir.join("top.asc")).unwrap();
+    let stage = std::fs::read(dir.join("stage.asc")).unwrap();
+    let leaf = std::fs::read(dir.join("leaf.asc")).unwrap();
+    // the block symbols are missing from the zip; the top's `SYMBOL stage` still marks stage.asc as a sheet that
+    // another sheet places, so stage.asc is not the root (the old rule looked only at the .asy files and imported it)
+    let ir = zip_ir(&[("top.asc", top.clone()), ("stage.asc", stage.clone()), ("leaf.asc", leaf.clone())], None).unwrap();
+    assert_eq!(ir.file, "top.asc");
+    assert!(ir.notes.iter().any(|d| d.message.contains("stage")), "{:?}", ir.notes.iter().map(|d| d.message.clone()).collect::<Vec<_>>());
+    // a sub-sheet can still be imported alone, named with --schematic
+    let ir = zip_ir(&[("top.asc", top), ("stage.asc", stage), ("leaf.asc", leaf)], Some("stage")).unwrap();
+    assert_eq!(ir.file, "stage.asc");
+}
+
+/// A root sheet that also exports a BLOCK symbol of its own (a project placed as a block in a bigger one) stays the
+/// root: only a sheet some other sheet places is a sub-sheet.
+#[test]
+fn ltspice_zip_root_with_a_block_symbol_of_its_own() {
+    let dir = hier_dir();
+    let top_asy = "Version 4\nSymbolType BLOCK\nPIN -64 0 LEFT 8\nPINATTR PinName IN\nPINATTR SpiceOrder 1\nPIN 64 0 RIGHT 8\nPINATTR PinName OUT\nPINATTR SpiceOrder 2\n";
+    let mut entries: Vec<(&str, Vec<u8>)> = HIER.iter().map(|f| (*f, std::fs::read(dir.join(*f)).unwrap())).collect();
+    entries.push(("top.asy", top_asy.as_bytes().to_vec()));
+    let ir = zip_ir(&entries, None).unwrap();
+    assert_eq!(ir.file, "top.asc");
+}
+
+#[test]
+fn ltspice_zip_single_schematic_is_the_root() {
+    let dir = hier_dir();
+    let ir = zip_ir(&[("only.asc", std::fs::read(dir.join("top.asc")).unwrap())], None).unwrap();
+    assert_eq!(ir.file, "only.asc");
+}
+
+/// Two schematics that place no block are both roots: one is imported and the warning names the other.
+#[test]
+fn ltspice_zip_independent_schematics_warn_about_the_choice() {
+    let flat = |value: &str| format!("Version 4\nSHEET 1 880 680\nSYMBOL voltage 0 0 R0\nSYMATTR InstName V1\nSYMATTR Value {value}\n");
+    let left = flat("5").into_bytes();
+    let right = flat("7").into_bytes();
+    let ir = zip_ir(&[("left.asc", left), ("right.asc", right)], None).unwrap();
+    assert_eq!(ir.file, "left.asc");
+    assert!(ir.notes.iter().any(|d| d.message.contains("Imported 'left'") && d.message.contains("right")), "{:?}", ir.notes.iter().map(|d| d.message.clone()).collect::<Vec<_>>());
+}
+
 // ---- I4: hierarchical blocks (a BLOCK .asy with its own .asc) import as sub-sheets ----------------------------------
 
 const HIER: [&str; 5] = ["top.asc", "stage.asc", "stage.asy", "leaf.asc", "leaf.asy"];
@@ -338,32 +411,18 @@ fn hier_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ltspice-hier")
 }
 
-/// The reference netlist of tests/fixtures/ltspice-hier, written by hand from the three schematics (LTspice is never
-/// run here). As LTspice would netlist it: `V1 IN 0 10`, `X1 IN OUT stage`, `R1 OUT 0 2k`, `R3 MID 0 1k`;
-/// `.subckt stage IN OUT`: `R1 IN MID 1k`, `X5 MID OUT leaf`, `R2 OUT 0 1k`; `.subckt leaf A B`: `R1 A B 2k`.
-/// Flattened, a part inside block X1 is `<ref>_X1`, inside X5 of X1 `<ref>_X1_X5`. The sheet's MID is local to the
-/// block: the top's own MID (R3) is another net.
-fn hier_reference() -> oracle::Membership {
-    let nets: [&[(&str, &str)]; 5] = [
-        &[("V1", "1"), ("R1_X1", "1")],                                // IN
-        &[("R1", "1"), ("R2_X1", "1"), ("R1_X1_X5", "2")],             // OUT (stage OUT, leaf B)
-        &[("R1_X1", "2"), ("R1_X1_X5", "1")],                          // X1.MID (leaf A)
-        &[("V1", "2"), ("R1", "2"), ("R2_X1", "2"), ("R3", "2")],      // 0
-        &[("R3", "1")],                                                // MID of the top sheet
-    ];
-    let mut m = oracle::Membership::new();
-    for (k, pins) in nets.iter().enumerate() {
-        for (r, p) in pins.iter() {
-            m.insert((r.to_string(), p.to_string()), k);
-        }
-    }
-    m
+/// The reference netlist of tests/fixtures/ltspice-hier (`hier.net`), in LTspice's netlist format: the top sheet
+/// places block X1 (`stage`), which places block X5 (`leaf`); LTspice writes one `.subckt` per block sheet and one X
+/// line per placement. [`oracle::parse_ltspice_netlist`] flattens it to pin membership, refs `<ref>_X1`, `<ref>_X1_X5`.
+fn hier_netlist() -> String {
+    std::fs::read_to_string(hier_dir().join("hier.net")).unwrap()
 }
 
 fn hier_check(ir: &bs_import::ir::Ir, what: &str) {
     let nl = netlist::build(ir);
     let ours = oracle::ours(ir, &nl);
-    let c = oracle::compare(&hier_reference(), &ours);
+    let (theirs, _) = oracle::parse_ltspice_netlist(&hier_netlist(), ir);
+    let c = oracle::compare(&theirs, &ours);
     println!("{what}: {} pins, {} mismatched, only reference {}, only ours {} {:?}", c.pins, c.mismatched, c.only_theirs, c.only_ours, c.examples);
     let notes: Vec<String> = ir.notes.iter().map(|d| d.message.clone()).collect();
     assert!(!notes.iter().any(|n| n.contains("hierarchical block")), "{what}: {notes:?}");
@@ -434,4 +493,63 @@ fn ltspice_block_that_uses_itself_or_has_no_sheet_stays_a_box() {
     assert_eq!(ir.sheets.len(), 1);
     assert!(ir.notes.iter().any(|d| d.message.contains("X1") && d.message.contains("stage.asc")), "{:?}", ir.notes);
     assert!(ir.syms.iter().any(|s| s.reference == "X1"));
+}
+
+/// The same block placed twice is two sheet instances: every part of an instance gets its own name, and the ports of
+/// the two instances are separate nets even when both sit on the top sheet.
+#[test]
+fn ltspice_two_placements_of_a_block_are_two_sheets() {
+    let dir = hier_dir();
+    let mut mem = bs_import::MemFiles::default();
+    for f in HIER {
+        mem.insert(f, std::fs::read(dir.join(f)).unwrap());
+    }
+    let top = std::fs::read_to_string(dir.join("top.asc")).unwrap();
+    let top_text = format!("{top}SYMBOL stage 160 160 R0\nSYMATTR InstName X2\n");
+    let ir = ltspice::read("top.asc", top_text.as_bytes(), &mem).map_err(|d| format!("{d:?}")).unwrap();
+    assert_eq!(ir.sheets.iter().map(|s| s.path.as_str()).collect::<Vec<_>>(), ["/", "/X1/", "/X1/X5/", "/X2/", "/X2/X5/"]);
+    assert!(ir.syms.iter().any(|s| s.reference == "R1_X2_X5"), "the nested block of the second placement is read too");
+    let nl = netlist::build(&ir);
+    let net = |r: &str| -> usize {
+        let si = ir.syms.iter().position(|s| s.reference == r).unwrap_or_else(|| panic!("no part {r}"));
+        nl.pin_net[si][0]
+    };
+    assert_ne!(net("R2_X1"), net("R2_X2"), "the OUT ports of two placements are not one net");
+}
+
+/// LTspice joins a block pin and its port by name whatever the case of the two.
+#[test]
+fn ltspice_block_ports_join_by_name_whatever_the_case() {
+    let dir = hier_dir();
+    let mut mem = bs_import::MemFiles::default();
+    for f in HIER {
+        mem.insert(f, std::fs::read(dir.join(f)).unwrap());
+    }
+    let asy = std::fs::read_to_string(dir.join("stage.asy")).unwrap().replace("PinName IN", "PinName in").replace("PinName OUT", "PinName out");
+    mem.insert("stage.asy", asy.into_bytes());
+    let top = std::fs::read(dir.join("top.asc")).unwrap();
+    let ir = ltspice::read("top.asc", &top, &mem).map_err(|d| format!("{d:?}")).unwrap();
+    assert_eq!(ir.sheets.len(), 3);
+    let notes: Vec<String> = ir.notes.iter().map(|d| d.message.clone()).collect();
+    assert!(!notes.iter().any(|n| n.contains("has no port")), "{notes:?}");
+    let pins: Vec<&str> = ir.labels.iter().filter(|l| matches!(l.kind, bs_import::ir::LabelKind::SheetPin { .. })).map(|l| l.name.as_str()).collect();
+    assert!(pins.contains(&"IN") && pins.contains(&"OUT"), "{pins:?}");
+}
+
+/// A cycle through another sheet is refused like a sheet that uses itself.
+#[test]
+fn ltspice_block_cycle_through_another_sheet_is_a_box() {
+    let dir = hier_dir();
+    let mut mem = bs_import::MemFiles::default();
+    for f in HIER {
+        mem.insert(f, std::fs::read(dir.join(f)).unwrap());
+    }
+    // leaf places stage, and stage places leaf: top -> X1 (stage) -> X5 (leaf) -> stage again
+    let leaf = "Version 4\nSHEET 1 880 680\nFLAG 0 0 A\nIOPIN 0 0 BiDir\nFLAG 0 80 B\nIOPIN 0 80 BiDir\nSYMBOL stage 160 0 R0\nSYMATTR InstName X9\n";
+    mem.insert("leaf.asc", leaf.as_bytes().to_vec());
+    let top = std::fs::read(dir.join("top.asc")).unwrap();
+    let ir = ltspice::read("top.asc", &top, &mem).map_err(|d| format!("{d:?}")).unwrap();
+    assert_eq!(ir.sheets.len(), 3);
+    assert!(ir.notes.iter().any(|d| d.message.contains("X9") && d.message.contains("uses its own sheet")), "{:?}", ir.notes);
+    assert!(ir.syms.iter().any(|s| s.reference == "X9_X1_X5"), "the sheet that would repeat is a box");
 }

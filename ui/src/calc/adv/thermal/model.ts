@@ -136,9 +136,9 @@ export function thWarn(T, r): { t: string; bad?: boolean }[] {
   const out: { t: string; bad?: boolean }[] = [];
   if (r.tj > T.tjMax) out.push({ t: `Tj ${r.tj.toFixed(0)} °C is above the ${T.tjMax} °C maximum. ${T.mount === 'sink' ? `Use θSA ≤ ${r.need.rsa > 0 ? r.need.rsa.toFixed(2) + ' °C/W' : 'a lower θJC + θCS'}, a better interface or forced air.` : T.mount === 'pcb' ? `Board limit ${eng(r.pLim, 'W')}. Add copper and vias or use a heatsink.` : 'Add a heatsink.'}`, bad: true });
   else if (r.tj > T.tjDes) out.push({ t: `Tj ${(r.tj - T.tjDes).toFixed(0)} °C above the ${T.tjDes} °C design limit.` });
-  if (T.mount === 'sink' && r.rcs > r.rjc) out.push({ t: `θCS ${r.rcs.toFixed(2)} °C/W is above θJC ${r.rjc.toFixed(2)} °C/W. Use grease or phase change on a flat heatsink, or a thinner pad.` });
-  if (T.mount === 'sink' && T.cool === 'nat' && (r.pAvg + r.pOth) * r.s.th < 40) out.push({ t: `Heatsink rise ${((r.pAvg + r.pOth) * r.s.th).toFixed(0)} °C. Catalogue natural-convection θSA is for ΔT 75 °C, so θSA is ${pct(Math.pow(75 / ((r.pAvg + r.pOth) * r.s.th), 0.25) - 1, 0)} higher here (included).` });
-  if (r.pulsed && r.tjPk - r.tjLo > 40) out.push({ t: `ΔTj ${(r.tjPk - r.tjLo).toFixed(0)} °C per pulse. Repeated swings fatigue the die attach and bond wires. Lower the pulse power or add thermal mass near the die.` });
+  if (T.mount === 'sink' && r.rcs > r.rjc) out.push({ t: `θCS ${r.rcs.toFixed(2)} °C/W is above θJC ${r.rjc.toFixed(2)} °C/W. Use grease, phase change or a thinner pad.` });
+  if (T.mount === 'sink' && T.cool === 'nat' && (r.pAvg + r.pOth) * r.s.th < 40) out.push({ t: `Heatsink rise ${((r.pAvg + r.pOth) * r.s.th).toFixed(0)} °C. θSA is ${pct(Math.pow(75 / ((r.pAvg + r.pOth) * r.s.th), 0.25) - 1, 0)} higher than catalogue.` });
+  if (r.pulsed && r.tjPk - r.tjLo > 40) out.push({ t: `ΔTj ${(r.tjPk - r.tjLo).toFixed(0)} °C per pulse. Repeated swings fatigue the die attach. Lower the pulse power or add thermal mass.` });
   for (const o of r.othT) if (o.tjv > o.tj) out.push({ t: `${o.n || 'Other part'}: Tj ${o.tjv.toFixed(0)} °C, above its ${o.tj} °C limit.`, bad: true });
   return out;
 }

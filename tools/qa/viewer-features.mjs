@@ -134,7 +134,7 @@ try {
   await go('#u=rc-charge.bsc');
   check('#u= takes a relative address', (await st()).state === 'ready');
   await go('#u=' + encodeURIComponent(other.url + 'rc-charge.bsc'));
-  check('#u= on another site says it may be blocked', (await st()).state === 'error' && /could not be fetched/.test((await st()).message), (await st()).message);
+  check('#u= on another site says it may be blocked', (await st()).state === 'error' && /Could not fetch/.test((await st()).message), (await st()).message);
   await go('#u=' + encodeURIComponent(srv.url + 'nothing-here.bsc'));
   check('#u= to a missing file says 404', (await st()).state === 'error' && /404/.test((await st()).message), (await st()).message);
   await go('#u=' + encodeURIComponent(srv.url + 'not-a-circuit.bsc'));

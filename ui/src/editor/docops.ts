@@ -1304,7 +1304,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       if (!f) return { doc, summary: 'Nothing to ' + op.op, partIds: [], kind: 'meta' };
       const nd = transformSelection(doc, op.ids, f, true);
       // the last word: a turn never changes what is connected to what, whatever the routes and labels above made of it
-      if (!sameConnections(doc, nd, new Set(), '')) throw new Error(`${op.op === 'rotate' ? 'Rotating' : 'Mirroring'} ${describeIds(op.ids)} here would change its connections (a sheet's box stays upright). Do it without the sheet, or move the selection to a free area first.`);
+      if (!sameConnections(doc, nd, new Set(), '')) throw new Error(`${op.op === 'rotate' ? 'Rotating' : 'Mirroring'} ${describeIds(op.ids)} here would change its connections. Move it to a free area first.`);
       return { doc: nd, summary: `${op.op === 'rotate' ? 'Rotated' : 'Mirrored'} ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind: 'topology' };
     }
     case 'set': {
@@ -2376,7 +2376,7 @@ export function pinTextWidth(left: string[], right: string[]): number {
 export const isGroundName = (raw: string): boolean => /^(gnd|0)$/i.test(String(raw ?? '').trim());
 /** Why a ground name cannot go on a pin whose net is not the ground: that label would tie the net to the main ground and
  *  change the circuit. (A pin on the ground net itself may be called GND: it only exposes the ground.) */
-export const groundPinProblem = (raw: string): string => `"${String(raw ?? '').trim()}" is a ground name: a pin called that ties its net to the main ground, so the circuit would change. Name the pin something else. Only a pin on the ground net itself may be called GND.`;
+export const groundPinProblem = (raw: string): string => `"${String(raw ?? '').trim()}" is a ground name. Rename the pin.`;
 /** Why a pin name cannot be used (null: fine). The engine joins nets by these names, so they must stay plain. */
 export function pinNameProblem(raw: string): string | null {
   const n = String(raw ?? '').trim();

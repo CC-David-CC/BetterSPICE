@@ -312,7 +312,7 @@ export async function acceptFasterRun() {
   runNotice.value = null;
   setParam('tran', 'method', n.offer.method);
   setParam('tran', 'maxStep', engText(n.offer.maxStep));
-  showToast(`Switched this circuit's transient to Gear with a maximum step of ${eng(n.offer.maxStep, 's').replace(/⁠/g, '')}. The default stays trapezoidal. Setup (F6) changes it back.`, 9000);
+  showToast(`Switched this transient to Gear, maximum step ${eng(n.offer.maxStep, 's').replace(/⁠/g, '')}. Setup (F6) changes it back.`, 9000);
   await cancelAnalysis();
   for (let i = 0; i < 40 && analysisBusy.peek(); i++) await new Promise(r => setTimeout(r, 100));
   await runCurrentAnalysis();
@@ -508,7 +508,7 @@ export async function runCurrentAnalysis() {
     // a start-up kick asks for one at once
     const flat = analysisDoc().doc, rt = resolveTran(p.tran, flat), ms = parseEng(rt.maxStep), stop = parseEng(rt.stop);
     const want = askedKick, forced = want ? planFor(flat, ms) : null;
-    if (want && !forced) showToast('Found no input to kick in this circuit: it has no transistor, op amp or gate with a free node. Ran it as it is.', 6000);
+    if (want && !forced) showToast('No input to kick: no transistor, op amp or gate with a free node. Ran it as it is.', 6000);
     let r = await runAnalysis(kind, p[kind], p.tran, extraProbes.value, { ...opts, ...(forced ? { kick: { plan: forced, stop } } : {}) });
     if (forced) r = asKicked(r, forced, false, true);
     else if (kind === 'tran' && gen === runGen) r = await afterTran(r, flat, ms, stop, kick => runAnalysis(kind, p[kind], p.tran, extraProbes.value, { ...opts, kick }));
@@ -579,7 +579,7 @@ async function stopRun(quiet: boolean) {
   }
   // analyses in the worker pool (WASM engine) stop by terminating their workers
   if (cancelPool()) { if (!quiet) showToast('Cancelling the simulation…', 3000); return; }
-  if (!quiet) showToast('This run uses the built-in engine and cannot be cancelled. It stops by itself when it reaches the stop time.', 6000);
+  if (!quiet) showToast('This run cannot be cancelled. It stops at the stop time.', 6000);
 }
 
 // cross-probing: canvas clicks request traces while the Analysis view is visible
@@ -892,7 +892,7 @@ onChange(e => {
   if (analysisBusy.peek()) {
     // (it used to stop without a word: a long run was gone, with no result, when the user came back to the tab)
     const title = docs.peek().find(t => t.id === left)?.title;
-    if (tab !== left && title) showToast(`Stopped the run of ${title}: a run belongs to the circuit on screen. Switch back and run it again.`, 6000);
+    if (tab !== left && title) showToast(`Stopped the run of ${title}: its circuit is no longer on screen. Switch back and run again.`, 6000);
     stopRun(true);
   }
 });

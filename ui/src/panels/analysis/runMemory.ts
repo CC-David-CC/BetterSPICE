@@ -50,13 +50,13 @@ export function memoryWarningText(w: MemoryWarning): { head: string; detail: str
   const q = w.rising ? 'at least' : 'about';
   const head = `This run is heading for ${q} ${fmtCount(w.projected)} points of ${w.signals} signals${times}.`;
   const so = `It has made ${fmtCount(w.points)} in the first ${Math.max(1, Math.round(w.frac * 100))} % of the way.`
-    + (w.rising ? ' Each part of the run makes more points than the part before, so it can be more.' : ' The figure is projected from the recent progress and moves as the run goes.');
+    + (w.rising ? ' It can be more.' : ' The figure moves as the run goes.');
   const limit = w.limit === null ? '' : w.over
     ? ` That is over the limit of ${fmtBytes(w.limit)} (${w.from}), so the run stops now and keeps nothing.`
     : w.need > w.limit
       ? ` At this rate it heads over the limit of ${fmtBytes(w.limit)} (${w.from}) and stops before the end, keeping nothing.`
       : ` The limit is ${fmtBytes(w.limit)} (${w.from}). If the run heads over it, it stops and keeps nothing.`;
-  return { head, detail: `${so} That is ${q} ${fmtBytes(w.bytes)} of results and ${fmtBytes(w.need)} of memory while they come in.${limit} ngspice adds a point at every switching edge, so the setup alone cannot tell.` };
+  return { head, detail: `${so} That is ${q} ${fmtBytes(w.bytes)} of results and ${fmtBytes(w.need)} of memory while they come in.${limit}` };
 }
 
 /** The pre-run count of an ngspice transient: stop / max step, times the points per step this circuit's last run made

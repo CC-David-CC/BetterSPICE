@@ -5,4 +5,6 @@ same synthetic divider as the EasyEDA test in `tests/end_to_end.rs`, written by 
 
 Run the tests with `cargo test -p bs-import`.
 
-`ltspice-hier/` is a two-level LTspice block design for the hierarchy tests (see its README).
+`ltspice-proj/` is a small LTspice project for the zip and include tests, with LTspice's own netlist of its top sheet
+in `top.net`. `ltspice-hier/` is a two-level LTspice block design for the hierarchy tests, with its reference netlist
+in `hier.net` (see its README).

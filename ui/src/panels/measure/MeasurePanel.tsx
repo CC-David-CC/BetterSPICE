@@ -127,7 +127,7 @@ export function MeasurePanel({ r }: { r: AnalysisResult }) {
       </header>
       {open.value && (
         <div class="ms-b">
-          {!defs.length && !edit && <p class="ms-empty">No measurements yet. Add one to turn the plot into a value with a PASS or FAIL verdict. They are saved with the circuit.</p>}
+          {!defs.length && !edit && <p class="ms-empty">No measurements yet. Add one to get a value with PASS or FAIL.</p>}
           {defs.length > 0 && (
             <table class="ms-tab">
               <thead><tr><th>Name</th><th>Limits</th>{rows.map((x, k) => <th key={k}>{x.label || 'Value'}</th>)}<th /></tr></thead>

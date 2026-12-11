@@ -95,7 +95,7 @@ test('the STM32 HAL file has the port and pin of each chip pin', () => {
 test('a line-style program is refused with a sentence', () => {
   const r = exportFirmware('pin LED out\nloop\n  LED on\n  wait 10ms\nend\n', 'arduino');
   assert.equal(r.ok, false);
-  assert.match(r.error, /Arduino style/);
+  assert.match(r.error, /Arduino-style program/);
 });
 
 test('garbage never throws', () => {

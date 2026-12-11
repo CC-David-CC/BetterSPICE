@@ -88,7 +88,7 @@ test('a placed part remembers its file and name in one string, and the notices f
   const ds = C.userModelNotices([part('X1'), { id: 'D1', type: 'diode', pins: [], p: { userModel: 'card|d.lib|D1' } }]);
   assert.equal(ds.length, 1);
   assert.equal(ds[0].code, 'W_WEB_USERSUB');
-  assert.match(ds[0].message, /does not run until a later version/);
+  assert.match(ds[0].message, /does not run in the browser yet/);
   assert.match(ds[0].message, /not in this browser/);
   const enc = C.userModelNotices([{ id: 'X2', type: 'subckt', pins: [[0, 0]], p: { userModel: 'enc|v.lib|AMP2' } }]);
   assert.equal(enc[0].code, 'W_WEB_ENCRYPTED');

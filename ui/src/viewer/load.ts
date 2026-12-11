@@ -83,7 +83,7 @@ export async function loadFromPage(): Promise<void> {
       return;
     }
     if (!frag) {
-      if (/^#.+/.test(location.hash)) throw new ShareError('This address has no circuit in it. A share link looks like ...#c=... and is made with File > Share link in BetterSPICE.');
+      if (/^#.+/.test(location.hash)) throw new ShareError('This address has no circuit. Make a share link in BetterSPICE with File > Share link.');
       blank();
       loaded.value = { state: 'empty' };
       return;
@@ -99,12 +99,12 @@ export async function loadFromPage(): Promise<void> {
     try { u = new URL(frag.url, location.href); } catch { throw new ShareError('The address after #u= is not a web address.'); }
     if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new ShareError('The address after #u= must start with https:// or http://.');
     let r: Response;
-    try { r = await fetch(u.href); } catch { throw new ShareError(`The file ${u.host} could not be fetched. The host may be down or may not allow other sites to read the file (CORS).`); }
+    try { r = await fetch(u.href); } catch { throw new ShareError(`Could not fetch ${u.host}. The host may be down or block other sites from reading it.`); }
     if (!r.ok) throw new ShareError(`The file could not be fetched: ${u.host} answered ${r.status}.`);
     const text = await r.text();
     if (text.length > MAX_URL_BYTES) throw new ShareError('The file is larger than 8 MB: too big for the viewer. Open it in BetterSPICE.');
     let doc: unknown;
-    try { doc = JSON.parse(text); } catch { throw new ShareError('The file is not a BetterSPICE circuit (it is not valid JSON).'); }
+    try { doc = JSON.parse(text); } catch { throw new ShareError('The file is not a BetterSPICE circuit.'); }
     if (mine === seq) open(doc, 'url', u.pathname.split('/').pop() || undefined);
   } catch (e) {
     if (mine === seq) fail(e);
@@ -118,7 +118,7 @@ export async function loadFile(f: File): Promise<void> {
     if (f.size > MAX_URL_BYTES) throw new ShareError('The file is larger than 8 MB: too big for the viewer.');
     loaded.value = { state: 'loading', what: f.name };
     let doc: unknown;
-    try { doc = JSON.parse(await f.text()); } catch { throw new ShareError(`${f.name} is not a BetterSPICE circuit (it is not valid JSON). The viewer opens .bsc files.`); }
+    try { doc = JSON.parse(await f.text()); } catch { throw new ShareError(`${f.name} is not a BetterSPICE circuit. The viewer opens .bsc files.`); }
     if (mine === seq) { open(doc, 'file', f.name); history.replaceState(null, '', location.pathname + location.search); }
   } catch (e) { if (mine === seq) fail(e); }
 }

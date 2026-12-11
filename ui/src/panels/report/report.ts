@@ -103,7 +103,7 @@ async function makeReport(choice: ReportChoice) {
       + `<td>frequency<br><b>${isFinite(st.freq) ? esc(eng(st.freq, 'Hz')) : '–'}</b></td><td>rise 10–90 %<br><b>${isFinite(st.rise) ? esc(eng(st.rise, 's')) : '–'}</b></td>`;
     // the probe's own name and colour (engine/probeName.ts), in the report's printable shade of that trace colour
     return `<h3>${esc(shownName(s.name, C.root.peek().probes))}</h3>${plotSvg(wave!.t, s, traceColour(s, i))}<table class="m"><tr>${cells}</tr></table>`;
-  }).join('') || '<p class="muted">No probes in this circuit: place probes (P) to include their waveforms.</p>' : '<p>No transient result.</p>';
+  }).join('') || '<p class="muted">No probes. Place probes (P) to include waveforms.</p>' : '<p>No transient result.</p>';
   const dg = diags.peek();
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(d.name)} · BetterSPICE report</title>
 <style>body{font-family:Barlow,Arial,sans-serif;margin:32px auto;max-width:900px;color:#1a1a1a}h1{margin:0}h2{border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:28px}
