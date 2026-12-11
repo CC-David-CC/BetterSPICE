@@ -23,8 +23,9 @@
 //!
 //! 1. both are `working` (the `alone == false` condition), the long one is cancelled with `tasks/cancel`;
 //! 2. the cancelled task is `cancelled` in the reply and stays cancelled;
-//! 3. the child logs that the cancelled task's work ended within [`LINE_BOUND`] (3 s; 2 s for the verify build, whose
-//!    leftover is its ngspice reference) - on the base the whole batch is still running then, so the line cannot come;
+//! 3. the child logs that the cancelled task's work ended within [`LINE_BOUND`] (3 s; for the verify build a third of
+//!    the ngspice time its reference measurably had left when the cancel landed, at most 2 s) - on the base the whole
+//!    batch is still running then, so the line cannot come;
 //! 4. the other task finishes normally, `completed`, with its own real result (not an error, not a cancellation);
 //! 5. the cancelled task keeps no result (`tasks/result` is `-32602`) and the child exits within 10 s of its stdin
 //!    closing.
@@ -63,9 +64,20 @@ const MIN_RUN: Duration = Duration::from_millis(600);
 /// How long the cancelled worker may take to log that its work ended: the proof's bound. On the base the batch left
 /// behind runs 3.5-11 s (the verify build's ngspice reference ~5 s), so the line cannot arrive inside it.
 const LINE_BOUND: Duration = Duration::from_secs(3);
-/// [`LINE_BOUND`] for `verify_circuit`: its leftover is the ngspice reference of the cancelled transient, about 5 s on
-/// this machine (the case asserts the plain run's `ng_ms` is at least 2500 ms (a 3.0 s floor proved machine-marginal: 2.92-2.96 s here)).
+/// [`LINE_BOUND`] for `verify_circuit`: its leftover is the ngspice reference of the cancelled transient. No absolute
+/// `ng_ms` floor is trusted for it: the plain run's measured reference minus the time the cancelled task itself had
+/// already spent before the cancel is the time the reference had left, and the cancelled call must log its end in a
+/// third of that. This cap is the most it may take even when the leftover is larger.
 const LINE_BOUND_VERIFY: Duration = Duration::from_secs(2);
+/// The least time the cancelled verify's ngspice reference must provably have had left when the cancel landed: it is
+/// derived per run from the plain run's `ng_ms` and the task's own before-cancel time (see [`two_tasks`]), not from an
+/// absolute reference length. The 3 s transient measures 4.6-10 s of ngspice here, so this floor sits 2-4x below it; a
+/// machine fast enough to go under it fails loudly with the numbers, it never lets a still-running reference pass.
+///
+/// The old absolute `ng_ms` floor was the flake and did not even prove the stop: 2305 ms was measured under the 2500 ms
+/// assertion, and 2500 ms with a 1 s cancel wait leaves 1.5 s, less than the old 2 s bound, so a reference still running
+/// could fit inside it. A measured leftover cannot.
+const MIN_LEFTOVER: Duration = Duration::from_millis(1500);
 /// The other task must finish within this long of its creation: it is `working` when the cancel arrives and its answer is
 /// checked afterwards. (It is not part of the proof of the stop; the bound for that is [`LINE_BOUND`].)
 const BOUND: Duration = Duration::from_secs(15);
@@ -91,6 +103,10 @@ const REPORT_TRAN_STOP: f64 = if cfg!(debug_assertions) { 0.2 } else { 1.0 };
 /// The saved transient of the other `verify_circuit` task (seconds): 200 ms in the dev profile; 800 ms in the quick
 /// profile the tiers run, so its plain call stays above [`MIN_RUN`] there.
 const VERIFY_OTHER_TRAN_STOP: f64 = if cfg!(debug_assertions) { 0.2 } else { 0.8 };
+/// The saved transient of the long `verify_circuit` task (seconds), 1 us maximum step. It is twice the old 1.5 s so its
+/// ngspice reference is long by construction: the case derives its bound from the measured reference, and the floor it
+/// must clear ([`MIN_LEFTOVER`]) sits well below what this deck measures even on a busy machine.
+const VERIFY_LONG_TRAN_STOP: f64 = 3.0;
 /// The threads the child's pools may use: two, so every pool really runs side by side on any machine with two cores and
 /// the batch lengths below are the same everywhere (`BSPICE_THREADS` is read by `bs-engine`'s thread setting).
 const CHILD_THREADS: &str = "2";
@@ -465,7 +481,8 @@ struct Workload {
     line_bound: Duration,
     /// Cancel the long task this long after the two tasks were created.
     start_wait: Duration,
-    /// Run the long task's workload plainly first and assert its verify reference took at least 4000 ms.
+    /// Run the long task's workload plainly first: its measured ngspice reference and the time the task itself had
+    /// spent before the cancel give the bound for the cancelled work (see [`two_tasks`]).
     long_baseline: bool,
 }
 
@@ -493,8 +510,10 @@ fn two_tasks(w: Workload, check_other: OtherCheck) {
          beside the cancel. Raise its stop time.",
         w.tool
     );
+    // the verify build's leftover after a cancel is its ngspice reference: measure it on a plain run here; the task's
+    // own before-cancel time (step 3) turns it into the bound the cancelled call must beat
+    let mut long_ng_ms = None;
     if w.long_baseline {
-        // the verify build's leftover after a cancel is its ngspice reference: assert the plain run's is long enough
         m.open(w.long_doc.clone());
         let plain = m.call(w.tool, w.long.clone());
         assert_ne!(plain["isError"], true, "the plain long `{}` baseline failed: {plain}", w.tool);
@@ -502,15 +521,16 @@ fn two_tasks(w: Workload, check_other: OtherCheck) {
         let tran = data["analyses"].as_array().and_then(|a| a.iter().find(|x| x["kind"] == "tran")).unwrap_or_else(|| panic!("the plain long `{}` run compared no transient: {data}", w.tool));
         let ng_ms = tran["ng_ms"].as_f64().unwrap_or(0.0);
         assert!(
-            ng_ms >= 2500.0,
-            "the plain long `{tool}` run's ngspice reference took {ng_ms} ms, under the 2500 ms this case needs for its \
-             leftover after a cancel: raise the transient's stop or lower its maximum step",
+            ng_ms > 0.0,
+            "the plain long `{tool}` run measured no ngspice reference time (`ng_ms` is {ng_ms}): {data}",
             tool = w.tool
         );
+        long_ng_ms = Some(ng_ms);
     }
 
     // 2. the two tasks, created back to back
     m.open(w.long_doc.clone());
+    let long_requested = Instant::now();
     let long = m.create_task(w.tool, w.long.clone(), json!({"ttl": 120000}));
     let long_id = long["taskId"].as_str().unwrap().to_string();
     assert_eq!(long["status"], "working", "a new `{}` task is working: {long}", w.tool);
@@ -530,6 +550,9 @@ fn two_tasks(w: Workload, check_other: OtherCheck) {
         w.tool
     );
     assert_eq!(m.status(&other_id), "working", "the other `{}` task finished before the cancel: raise its stop time", w.tool);
+    // how long the long task can have lived before the cancel: measured from the request that created it, so the
+    // reference cannot have run longer than this (step 4)
+    let before_cancel = long_requested.elapsed();
     let cancel_reply = m.rpc("tasks/cancel", json!({"taskId": long_id}));
     assert!(cancel_reply.get("error").is_none(), "tasks/cancel of the working task failed: {cancel_reply}");
     assert_eq!(cancel_reply["result"]["task"]["taskId"], long_id.as_str(), "the reply names the cancelled task: {cancel_reply}");
@@ -537,8 +560,32 @@ fn two_tasks(w: Workload, check_other: OtherCheck) {
     assert_eq!(m.status(&long_id), "cancelled", "a cancelled task stays cancelled");
     let cancel_at = Instant::now();
 
-    // 4. the bound: the cancelled task's work ends inside it
-    m.wait_work_ended(&long_id, w.line_bound);
+    // 4. the bound: the cancelled task's work ends inside it. For the verify build the plain run measured the ngspice
+    // reference, and `before_cancel` measured how much of the task's life went by, so the difference is a floor on how
+    // much longer a reference that was NOT stopped keeps the cancelled call alive; a third of it (and at most the cap)
+    // is the bound, so no machine speed makes a still-running reference fit inside it.
+    let line_bound = match long_ng_ms {
+        Some(ng_ms) => {
+            let leftover = Duration::from_secs_f64(ng_ms / 1e3).saturating_sub(before_cancel);
+            assert!(
+                leftover >= MIN_LEFTOVER,
+                "the cancelled `{tool}` task's ngspice reference would have had {leftover:?} left after the cancel (a \
+                 plain run took {ng_ms} ms, and the task lived {before_cancel:?} before the cancel): under \
+                 {MIN_LEFTOVER:?} a stopped reference cannot be told from one still running. Raise the transient's stop \
+                 or lower its maximum step for this machine.",
+                tool = w.tool
+            );
+            let bound = w.line_bound.min(leftover / 3);
+            println!(
+                "case {}: plain ngspice reference {ng_ms} ms, {before_cancel:?} before the cancel, {leftover:?} left; \
+                 the cancelled call must log its end within {bound:?}",
+                w.name
+            );
+            bound
+        }
+        None => w.line_bound,
+    };
+    m.wait_work_ended(&long_id, line_bound);
     println!("case {}: the cancelled task's work ended {:?} after the cancel", w.name, cancel_at.elapsed());
 
     // 5. the other task: completed, with its own real answer
@@ -707,9 +754,11 @@ fn cancelling_a_get_report_task_stops_its_runs_and_not_the_other_task() {
 
 /// `verify_circuit`: the verify build runs each analysis of its spec on the task's worker thread (owned on the base too)
 /// and its ngspice reference on a thread of its own (no owner, no job scope) in this process. The long task verifies a
-/// circuit whose saved transient is 1.5 s (about 1.5 million steps: some 8 s of engine work and, the case asserts, at
-/// least 2.5 s of ngspice work); the other task verifies one whose saved transient is 200 ms in the dev profile and 800 ms
-/// in the quick profile the tiers run ([`VERIFY_OTHER_TRAN_STOP`], so its plain call stays above [`MIN_RUN`] there).
+/// circuit whose saved transient is 3 s (about 3 million steps: the reference measures 4.6-10 s here) - the case derives
+/// its bound from that per-run measurement ([`MIN_LEFTOVER`]) instead of an absolute `ng_ms` floor, which flaked at
+/// 2305 ms and left less time than the bound it was meant to protect; the other task verifies one whose saved transient
+/// is 200 ms in the dev profile and 800 ms in the quick profile the tiers run ([`VERIFY_OTHER_TRAN_STOP`], so its plain
+/// call stays above [`MIN_RUN`] there).
 #[test]
 fn cancelling_a_verify_task_stops_its_runs_and_not_the_other_task() {
     bs_ngspice::require_ngspice!();
@@ -717,7 +766,7 @@ fn cancelling_a_verify_task_stops_its_runs_and_not_the_other_task() {
             name: "verify-two-tasks",
             tool: "verify_circuit",
             long: json!({}),
-            long_doc: square_rc_with_tran(1.5, 1e-6),
+            long_doc: square_rc_with_tran(VERIFY_LONG_TRAN_STOP, 1e-6),
             other: json!({}),
             other_doc: square_rc_with_tran(VERIFY_OTHER_TRAN_STOP, 1e-6),
             line_bound: LINE_BOUND_VERIFY,
