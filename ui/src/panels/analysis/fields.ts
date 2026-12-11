@@ -79,8 +79,8 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'base', label: 'Analysis to repeat', def: 'op', options: ['op', 'tran'], labels: { op: 'Operating point', tran: 'Transient' }, help: 'Each fault reruns this analysis and checks the circuit measurements against their limits.' },
     { key: 'years', label: 'Mission time', unit: 'years', def: '10', help: 'How long the circuit is in use. 10 years is 87 600 h.' },
     { key: 'temp', label: 'Temperature', unit: '°C', def: '', ph: 'Circuit temperature', help: 'Rates grow with heat. Empty: the circuit temperature.' },
-    { key: 'cascades', label: 'Cascades', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: 'A part pushed past its rating fails too, then the circuit is checked again.' },
-    { key: 'spread', label: 'Rate spread', unit: '×', def: '1.2', help: 'Each rate may be this much higher or lower. It sets the interval.' },
+    { key: 'cascades', label: 'Cascades', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: 'A part pushed past its rating fails too.' },
+    { key: 'spread', label: 'Rate spread', unit: '×', def: '1.2', help: 'Each rate may be this much higher or lower.' },
   ],
   noise: [
     { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The net whose noise is measured, e.g. OUT, or V(OUT,REF) for the noise between two nets.' },

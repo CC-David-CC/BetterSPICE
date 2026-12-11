@@ -38,7 +38,7 @@ export function FailView({ rep, circuit, page: page0 = 'result', pick: pick0 }: 
       {page === 'result' && <>
         {est ? <div class="tol-grid" style={{ gridTemplateColumns: `repeat(${Math.min(2, byM.length) || 1},minmax(0,1fr))` }}>{byM.map(m => <div class="tol-card" key={m.name}>
           <h3>{m.name} <span class="dim">{m.min != null && m.max != null ? `${e3(m.min, m.unit)} to ${e3(m.max, m.unit)}` : 'no limits'}</span></h3>
-          <div class="fail-big"><span class="big">{pctText(m.p)} %</span><span class="estchip" title="Estimate from generic rates and modes. Edit the rates to match your parts. Not a safety rating.">Estimate<span class="star">*</span></span></div>
+          <div class="fail-big"><span class="big">{pctText(m.p)} %</span><span class="estchip" title="Generic rates and modes. Edit them to match your parts. Not a safety rating.">Estimate<span class="star">*</span></span></div>
           <div class="dim nums fail-sub">{m.lo != null && m.hi != null ? `Interval ${pctText(m.lo)} % to ${pctText(m.hi)} % · ` : ''}about 1 in {oneIn(m.p)} over {+est.years.toFixed(1)} years</div>
           <h3 style={{ marginTop: '12px' }}>What drives it</h3>
           {m.top.slice(0, 4).map(t => <div class="hbar fail-bar" key={t.row.part + t.row.mode}>
@@ -92,7 +92,7 @@ export function FailView({ rep, circuit, page: page0 = 'result', pick: pick0 }: 
                 <div class="cas-s cas-end"><span /><span><b>Stops at {chain[chain.length - 1].part}. {last}. {sevName(r.severity)}.</b></span></div></div></div>
             <div class="tol-card"><h3>Other cascades</h3>{withCas.map(([q, k]) => <div key={k}><button class="linkbtn" onClick={() => setSel(k)}>{q.part} {modeText(q)}</button> <span class="dim">{q.cascade.length} {q.cascade.length === 1 ? 'part' : 'parts'}</span></div>)}</div>
           </div>
-          <p class="tol-note">Each step shows the stress behind it, so you can check it by hand.{rep.noRating.length ? ` A part with no rating never fails this way: ${rep.noRating.join(', ')} ${rep.noRating.length === 1 ? 'has' : 'have'} none here.` : ''}</p>
+          <p class="tol-note">Each step shows its stress.{rep.noRating.length ? ` Parts with no rating never fail this way: ${rep.noRating.join(', ')} here.` : ''}</p>
         </>;
       })()}
     </div>
