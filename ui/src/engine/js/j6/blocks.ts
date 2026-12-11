@@ -280,7 +280,7 @@ class Filter extends Dev {
     const p = this.part, prev = this.built && this.ok ? this.save() : null;
     const kind = str(p, 'kind') ?? 'fir';
     const bad = (what: string): Diag => perr(`${this.id} (filter, kind ${kind}) coeffs ${what}.`,
-      kind === 'fir' ? `Set ${this.id} coeffs to a list of taps, e.g. [0.25, 0.5, 0.25].` : kind === 'iir' ? `Set ${this.id} coeffs to {"b": [...], "a": [1, ...]}.` : `Set ${this.id} coeffs to [b0, b1, b2, a1, a2] or a list of such sections.`);
+      kind === 'fir' ? `Set ${this.id} coeffs to a list of taps like [0.25, 0.5, 0.25].` : kind === 'iir' ? `Set ${this.id} coeffs to {"b": [...], "a": [1, ...]}.` : `Set ${this.id} coeffs to [b0, b1, b2, a1, a2] or a list of such sections.`);
     const cv = jsonParam(p, 'coeffs');
     let secs: Section[] | null = null, err: Diag | null = null;
     if (cv === undefined) secs = [new Section([1], [1])];

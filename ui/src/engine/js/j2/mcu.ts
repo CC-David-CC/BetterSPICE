@@ -163,7 +163,7 @@ class McuRun extends Dev {
       else found = byName(d.name);
       if (found === null) {
         const wanted = d.phys ?? d.name;
-        this.loadDiags = [{ code: 'E_SCRIPT', message: `${this.id} line ${d.line} col 1: ${wanted} is not a pin of this chip (${names.filter(n => !isSupply(n) && !isGround(n)).slice(0, 6).join(', ')}).${didYouMean(wanted, names)}`, fix: `Use the generic MCU (its pins follow the program) or a pin name of ${this.id}.` }];
+        this.loadDiags = [{ code: 'E_SCRIPT', message: `${this.id} line ${d.line} col 1: ${wanted} is not a pin of this chip (${names.filter(n => !isSupply(n) && !isGround(n)).slice(0, 6).join(', ')}).${didYouMean(wanted, names)}`, fix: `Use the generic MCU, or a pin name of ${this.id}.` }];
         return;
       }
       const k = found;
@@ -249,7 +249,7 @@ class McuRun extends Dev {
       if (v > 1 + 1e-9 && v <= 100 && !p.warned) {
         p.warned = true;
         const n = p.name, line = this.prog.threads[th].lines[pc] ?? 1;
-        this.warnOnce('E_SCRIPT', `${this.id} line ${line}: ${n} = ${fmtNum(v)} is above 1. A pwm duty goes from 0 to 1 (write ${n} = 0.5 or ${n} = 50%).`, `Scale the duty of ${n} to a value from 0 to 1.`, t);
+        this.warnOnce('E_SCRIPT', `${this.id} line ${line}: ${n} = ${fmtNum(v)} is above 1. Write a duty from 0 to 1: ${n} = 0.5 or ${n} = 50%.`, `Scale the duty of ${n} to a value from 0 to 1.`, t);
       }
       p.val = d;
       if (p.pwm) p.pwm.pend = d;
@@ -460,11 +460,11 @@ class McuRun extends Dev {
     const bus = this.buses[b], pi = bus.pins[line], name = this.pins[pi].name, v = this.v(c, pi), vdd = this.b.vddV(c);
     let msg: string, fix: string;
     if (v > VIL * vdd) {
-      msg = `${this.id} bus ${bus.name}: ${name} sits at ${eng(v, 'V')} when released (a high needs ${eng(VIH * vdd, 'V')}): the I2C line has no pull-up resistor, so the transfer fails.`;
-      fix = `Add a pull-up resistor (2.2 kΩ to 10 kΩ) from ${name} to VDD. I2C lines are open-drain.`;
+      msg = `${this.id} bus ${bus.name}: ${name} sits at ${eng(v, 'V')} when released, and a high needs ${eng(VIH * vdd, 'V')}. The I2C line has no pull-up.`;
+      fix = `Add a 2.2 kΩ to 10 kΩ pull-up from ${name} to VDD.`;
     } else {
-      msg = `${this.id} bus ${bus.name}: ${name} stays low (${eng(v, 'V')}) when released: the line is held low (a target holding it, a short to ground, or a pull-up far too weak for the bus capacitance).`;
-      fix = `Check what pulls ${name} low. Use a stronger pull-up (2.2 kΩ to 4.7 kΩ) for a fast bus.`;
+      msg = `${this.id} bus ${bus.name}: ${name} stays low at ${eng(v, 'V')} when released.`;
+      fix = `Check what pulls ${name} low. A fast bus needs a 2.2 kΩ to 4.7 kΩ pull-up.`;
     }
     if (!bus.warned.includes(name)) { bus.warned.push(name); this.diags.push({ code: 'W_MCU_BUS', message: msg, fix, severity: 'warning', time: t }); }
     const xf = bus.xf!, now = t - xf.t0;
@@ -483,11 +483,11 @@ class McuRun extends Dev {
     else if (xf.kind === 'can') bus.ack = xf.samples.length && !xf.samples[0] ? 1 : 0;
     if (xf.kind === 'i2cw' && !xf.ok && !bus.warned.includes('nack') && !bus.warned.length) {
       bus.warned.push('nack');
-      this.diags.push({ code: 'W_MCU_BUS', message: `${this.id} bus ${bus.name}: no target answered (NACK) on line ${xf.line}. ${bus.name}.ack = 0.`, fix: 'Check the target address (7-bit, e.g. 0x3C for an SSD1306), its supply and its wiring.', severity: 'warning', time: t });
+      this.diags.push({ code: 'W_MCU_BUS', message: `${this.id} bus ${bus.name}: no target answered (NACK) on line ${xf.line}. ${bus.name}.ack = 0.`, fix: 'Check the target\'s 7-bit address, 0x3C for an SSD1306, its supply and its wiring.', severity: 'warning', time: t });
     }
     if (xf.kind === 'can' && bus.ack === 0 && !bus.warned.includes('canack')) {
       bus.warned.push('canack');
-      this.diags.push({ code: 'W_MCU_BUS', message: `${this.id} bus ${bus.name}: nobody acknowledged the CAN frame sent on line ${xf.line} (${bus.name}.ack = 0).`, fix: 'Connect a second node (with a when ... gets block) on the same bus, at the same bit rate, with 120 Ω terminations on CANH-CANL.', severity: 'warning', time: t });
+      this.diags.push({ code: 'W_MCU_BUS', message: `${this.id} bus ${bus.name}: no node acknowledged the CAN frame on line ${xf.line}. ${bus.name}.ack = 0.`, fix: 'Add a second node with a when ... gets block on the same bus, at the same bit rate, and 120 Ω terminations on CANH-CANL.', severity: 'warning', time: t });
     }
     if (xf.into !== null && result !== null) this.vars[xf.into] = result;
     if (xf.th >= 0) { const th = this.th[xf.th]; if (th && th.st.k === 'bus') { th.st = { k: 'ready' }; th.tb = t; th.spin = 0; } }
@@ -526,7 +526,7 @@ class McuRun extends Dev {
         if (rx.k === 'uart') {
           if (rx.n < 8) bus.rx = { k: 'uart', t0: rx.t0, n: rx.n + 1, sr: rx.sr | ((lv ? 1 : 0) << rx.n) };
           else if (lv) deliver = { id: 0, data: [rx.sr] };
-          else warn = [`${this.id} bus ${bus.name}: framing error (the stop bit is low): the sender's baud rate differs from ${fmtNum(bus.rate)} baud, or RX is not a UART signal.`, `Use the same baud rate on both sides of ${bus.name}. RX idles high.`];
+          else warn = [`${this.id} bus ${bus.name}: framing error. The sender's baud rate differs from ${fmtNum(bus.rate)} baud, or RX is not a UART signal.`, `Use the same baud rate on both sides of ${bus.name}. RX idles high.`];
         } else if (rx.k === 'can') {
           let next: Rx | null = null;
           const r = rx;
@@ -640,7 +640,7 @@ class McuRun extends Dev {
           else if (kind === 'i2c') {
             const a0 = ins.items[0];
             const addr = Number(toI64(a0.k === 'expr' ? this.eval(a0.e, c, t) : 0));
-            if (!(addr >= 0 && addr <= 127)) { this.scriptErr(k, pc, `I2C address ${addr} is not 7-bit (0 to 0x7F). Write the 7-bit address, e.g. 0x3C, not 0x78`, t); th.st = { k: 'dead' }; return; }
+            if (!(addr >= 0 && addr <= 127)) { this.scriptErr(k, pc, `I2C address ${addr} is not 7-bit, 0 to 0x7F. Write the 7-bit address: 0x3C, not 0x78`, t); th.st = { k: 'dead' }; return; }
             acts = this.i2cActs(b, addr, this.itemBytes(ins.items.slice(1), c, t), 0); xk = 'i2cw';
           } else {
             const a0 = ins.items[0];
@@ -707,7 +707,7 @@ class McuRun extends Dev {
           p.warned = true;
           const n = p.name;
           const hint = p.kind.k === 'in' ? `write pin ${n} in pullup (or pulldown), or add a 10 kΩ resistor to VDD or GND` : `connect ${n} to the other side's TX (a UART line idles high)`;
-          this.diags.push({ code: 'W_MCU_PIN', message: `${this.id} pin ${n} floats: it sits at ${eng(v, 'V')}, between the logic levels ${eng(VIL * vdd, 'V')} and ${eng(VIH * vdd, 'V')}, so it reads random values.`, fix: `Give ${n} a defined level: ${hint}.`, severity: 'warning', time: t });
+          this.diags.push({ code: 'W_MCU_PIN', message: `${this.id} pin ${n} floats at ${eng(v, 'V')}, between the logic levels ${eng(VIL * vdd, 'V')} and ${eng(VIH * vdd, 'V')}. It reads random values.`, fix: `Give ${n} a defined level: ${hint}.`, severity: 'warning', time: t });
         }
       }
       if (p.drv !== 'none' && !p.edge.moving(t) && !p.warned) {
@@ -720,9 +720,9 @@ class McuRun extends Dev {
             p.warned = true;
             const n = p.name, high = w > 0.5, short = (high && v < VIL * vdd) || (!high && v > VIH * vdd);
             const m = short
-              ? `${this.id} pin ${n} drives ${high ? 'high' : 'low'} but sits at ${eng(v, 'V')} (${eng(Math.abs(iin), 'A')} through the pin): it is shorted to ${high ? 'ground' : 'a supply'} or fights another output.`
-              : `${this.id} pin ${n} ${iin < 0 ? 'sources' : 'sinks'} ${eng(Math.abs(iin), 'A')} (an MCU pin is rated about ${eng(this.imax, 'A')}).`;
-            this.diags.push({ code: 'W_MCU_PIN', message: m, fix: `Add a series resistor on ${n} (e.g. 330 Ω for an LED) or drive the load through a transistor. Never tie two outputs together.`, severity: 'warning', time: t });
+              ? `${this.id} pin ${n} drives ${high ? 'high' : 'low'} but sits at ${eng(v, 'V')}, ${eng(Math.abs(iin), 'A')} through the pin. It is shorted to ${high ? 'ground' : 'a supply'} or fights another output.`
+              : `${this.id} pin ${n} ${iin < 0 ? 'sources' : 'sinks'} ${eng(Math.abs(iin), 'A')}. An MCU pin is rated about ${eng(this.imax, 'A')}.`;
+            this.diags.push({ code: 'W_MCU_PIN', message: m, fix: `Add a series resistor on ${n}, 330 Ω for an LED, or drive the load through a transistor. Never tie two outputs together.`, severity: 'warning', time: t });
           }
         }
       }
@@ -744,7 +744,7 @@ class McuRun extends Dev {
       const i = bus.pins[3], v = this.v(c, i);
       if (v > VIL * vdd && v < VIH * vdd) {
         const n = this.pins[i].name;
-        this.diags.push({ code: 'W_MCU_BUS', message: `${this.id} bus ${bus.name}: chip select ${n} floats (${eng(v, 'V')}) while the MCU is in reset: the SPI target may be selected at power-up.`, fix: `Add a 10 kΩ pull-up from ${n} to VDD so the target stays deselected until the program runs.`, severity: 'warning', time: 0 });
+        this.diags.push({ code: 'W_MCU_BUS', message: `${this.id} bus ${bus.name}: chip select ${n} floats at ${eng(v, 'V')} during reset. The SPI target may be selected at power-up.`, fix: `Add a 10 kΩ pull-up from ${n} to VDD.`, severity: 'warning', time: 0 });
       }
     }
   }

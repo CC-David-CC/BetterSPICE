@@ -49,7 +49,7 @@ export function currentOffer(d: BscDoc, netOf: NetOf, at: Pt): CurrentOffer {
   const pins: BscDoc['parts'][number][] = [];
   for (const p of d.parts) if (p.type !== 'gnd') for (const q of p.pins) if (netOf(q) === n) pins.push(p);
   if (pins.length === 2) { const m = pins.find(two); if (m) return { part: m.id }; }
-  return { why: pins.length < 2 ? 'Only one part pin is on this net, so no current flows here.' : `${pins.length} part pins meet on this net, so there is no single current path. Probe a part pin to get its current.` };
+  return { why: pins.length < 2 ? 'Only one part pin is on this net, so no current flows here.' : `${pins.length} part pins meet on this net, so there is no single current. Probe a part pin.` };
 }
 
 /** The point a probe measures its voltage at, and the part whose current it can measure. */

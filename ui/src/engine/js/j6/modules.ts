@@ -302,8 +302,8 @@ function gasRsErr(p: BscPart, rs: number) {
   const [, ppm0, k] = gasCurve(p.variant);
   return {
     code: 'E_PARAM',
-    message: `${p.id} (gas) sensor curve r0 (ppm / ppm0)^-k gives Rs = ${fmtNum(rs)} with k = ${fmtNum(num(p, 'k', k))}, ppm = ${fmtNum(num(p, 'ppm', 100))} and ppm0 = ${fmtNum(num(p, 'ppm0', ppm0))}: no finite resistance above 0.`,
-    fix: `Set ${p.id} k to the slope of its data sheet curve (about 0.3 to 0.7 for the MQ sensors), or bring ppm closer to ppm0.`,
+    message: `${p.id} (gas): the sensor curve gives Rs = ${fmtNum(rs)} at k = ${fmtNum(num(p, 'k', k))}, ppm = ${fmtNum(num(p, 'ppm', 100))}, ppm0 = ${fmtNum(num(p, 'ppm0', ppm0))}. Rs must be finite and above 0.`,
+    fix: `Set ${p.id} k to the datasheet curve slope, 0.3 to 0.7 for MQ sensors, or bring ppm closer to ppm0.`,
     severity: 'error' as const,
   };
 }
