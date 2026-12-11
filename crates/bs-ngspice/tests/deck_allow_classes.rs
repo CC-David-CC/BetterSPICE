@@ -125,6 +125,95 @@ fn every_class_gets_the_right_verdict() {
     assert!(why.iter().any(|w| w == "an .include or .lib file"), "{why:?}");
 }
 
+/// ngspice joins a line that starts with `+` (after any whitespace C `isspace` knows) to the card above it before it
+/// reads the card. A card written on one physical line and the same card split with `+` continuation lines are one card
+/// to the filter too: every physical line of it gets the same verdict, the reason is the same, and a refused card is
+/// left out whole. The `\\` join has its own tests below.
+#[test]
+fn a_card_split_with_continuation_lines_is_judged_like_its_one_line_form() {
+    let cases: &[(&str, &[&str])] = &[
+        // element and dot cards that stay allowed: the continuation carries values or words of the same card
+        ("V1 a 0 PULSE(0 5 0 1n 1n 5u 10u)", &["V1 a 0 PULSE(0 5", "+ 0 1n 1n 5u 10u)"]),
+        (".model DX D(Is=1e-14 Rs=0.1)", &[".model DX", "+ D(Is=1e-14", "+ Rs=0.1)"]),
+        (".options reltol=1e-4 method=gear", &[".options reltol=1e-4", "+ method=gear"]),
+        (".param r=1k c=1u", &[".param r=1k", "   + c=1u"]),
+        (".save v(out) v(in) i(v1)", &[".save v(out)", "+ v(in) i(v1)"]),
+        (".subckt OPA in+ in- out", &[".subckt OPA in+", "+ in- out"]),
+        // refused cards: a model type, an option name or a quoted stop word on the continuation line
+        (".model m filesource(file=\"x\")", &[".model m", "+ filesource(file=\"x\")"]),
+        (".options reltol=1e-3 sourcepath=x", &[".options reltol=1e-3", "+ sourcepath=x"]),
+        ("X1 a b S F=\"(temp)\"", &["X1 a b S", "+ F=\"(temp)\""]),
+        // the card is only a refused d_state model once its type is joined on from the line below
+        (".model m d_state(state_file=\"x\")", &[".model m", "+ d_state(state_file=\"x\")"]),
+    ];
+    for (one, split) in cases {
+        let mut deck_one: Vec<&str> = vec!["* t"];
+        deck_one.push(one);
+        let mut deck_split: Vec<&str> = vec!["* t"];
+        deck_split.extend(split.iter().copied());
+        let (out_one, n_one, why_one) = filter(&deck_one);
+        let (out_split, n_split, why_split) = filter(&deck_split);
+        let one_kept = out_one[1] == *one;
+        // every physical line of the split card gets the one-line card's verdict, as written or as a left-out comment
+        for (k, line) in split.iter().enumerate() {
+            let got = &out_split[k + 1];
+            if one_kept {
+                assert_eq!(got, line, "{one}: line {k} of the split card changed");
+            } else {
+                assert_eq!(got, &format!("* left out: {line}"), "{one}: line {k} of the split card is not left out");
+            }
+        }
+        assert_eq!(n_one, usize::from(!one_kept), "{one}: {out_one:?}");
+        assert_eq!(n_split, if one_kept { 0 } else { split.len() }, "{one}: {out_split:?}");
+        // the card is left out for the same reason (once), whether it is split or not
+        assert_eq!(why_one, why_split, "{one}");
+    }
+    // the two forms of the same allowed deck reach ngspice as the same deck: `filter` keeps every line of both
+    let one = filter(&["* t", ".model DX D(Is=1e-14 Rs=0.1)", ".tran 1u 1m"]).0;
+    let split = filter(&["* t", ".model DX", "+ D(Is=1e-14", "+ Rs=0.1)", ".tran 1u 1m"]).0;
+    assert_eq!(one.len(), 3);
+    assert_eq!(split.len(), 5);
+    assert_eq!(split[1], ".model DX");
+    assert_eq!(split[2], "+ D(Is=1e-14");
+    assert_eq!(split[3], "+ Rs=0.1)");
+}
+
+/// The `+` marker at the edges: a `+` inside a comment is comment text, a continuation line that is only the marker
+/// adds nothing and the card goes on, leading C whitespace before the marker is still a continuation, and a CRLF deck
+/// (line ends kept as the CR LF pair) is judged the same as the same deck with plain LF line ends.
+#[test]
+fn continuation_lines_at_the_edges_are_judged_like_ngspice_reads_them() {
+    // `+` inside a comment line is text: nothing is joined and nothing is refused
+    assert_eq!(kept(&["* t", "* + filesource(file=\"x\")", "R1 a 0 1"]), [true, true, true]);
+    assert_eq!(kept(&["* t", "R1 a 0 1 ; + d_state(state_file=\"x\")"]), [true, true]);
+    // a continuation line that is only the marker adds nothing; the next `+` line continues the same card
+    assert_eq!(kept(&["* t", ".model m d(Is=1e-14", "+", "+ Rs=0.1)", "R1 a 0 1"]), [true, true, true, true, true]);
+    assert_eq!(kept(&["* t", ".model m", "+", "+ filesource(file=\"x\")"]), [true, false, false, false]);
+    // whitespace before the marker, and a comment or a blank line between the card and it
+    assert_eq!(kept(&["* t", ".model m", "  + filesource(file=\"x\")"]), [true, false, false]);
+    assert_eq!(kept(&["* t", ".model m", "\t+ d(Is=1e-14)"]), [true, true, true]);
+    assert_eq!(kept(&["* t", ".model m", "", "* c", "+ filesource(file=\"x\")"]), [true, false, true, true, false]);
+    // a `+` line with no card above it (the title is not one) is refused, not read as a card
+    assert_eq!(kept(&["* t", "+ filesource(file=\"x\")", "R1 a 0 1"]), [true, false, true]);
+    assert_eq!(filter(&["* t", "+ R1 a 0 1"]).2, ["a continuation line without a card"]);
+    // a CRLF deck split at its LF, so the CR stays on each line: the marker is still found after the CR of the line
+    // end, the card is judged the same, and every kept line is kept exactly as it came in
+    let crlf = "* t\r\n.model m\r\n+ filesource(file=\"x\")\r\nR1 a 0 1\r\n.end\r\n";
+    let lines: Vec<&str> = crlf.split_terminator('\n').collect();
+    assert_eq!(lines.len(), 5);
+    let (out, n, why) = filter(&lines);
+    assert_eq!(n, 2, "{out:?}");
+    assert_eq!(out[0], "* t\r", "a kept line is kept exactly as it came in");
+    assert_eq!(out[1], "* left out: .model m\r");
+    assert_eq!(out[2], "* left out: + filesource(file=\"x\")\r");
+    assert_eq!(out[3], "R1 a 0 1\r");
+    assert!(why.iter().any(|w| w.starts_with("the model type filesource")), "{why:?}");
+    // `str::lines` strips the CR: same verdicts, and the same form of the deck
+    let plain: Vec<&str> = crlf.lines().collect();
+    assert_eq!(kept(&lines), kept(&plain));
+    assert_eq!(filter(&lines).2, filter(&plain).2);
+}
+
 /// A refused `.options` name glued after a spaced `=` is the value of the option before it, not an option of its own,
 /// so the filter passes it; a name in a word of its own is an option and is refused. The shipped ngspice 47 agrees:
 /// `.options reltol = sourcepath=x` gives `reltol` the string `sourcepath=x` and rejects the deck ("bad type given for

@@ -1,12 +1,14 @@
 //! SECH1 end to end: deck forms that get past the deck filter are refused before the real ngspice sees them, and the
 //! same deck with the filter off shows that ngspice reads them when the filter lets them through.
 //!
-//! Five decks, each loaded through the normal path (`Session::load_netlist`, filter on) in a child process of its own
+//! Six decks, each loaded through the normal path (`Session::load_netlist`, filter on) in a child process of its own
 //! (one ngspice per process, and a child ngspice takes down cannot hide the next):
 //!
 //! - `bypass_deck`: the refused model card carried across `\\`: an allowed `d_state` model whose table is in
 //!   BetterSPICE's own state folder, then an `ako:` copy whose refused type and outside `state_file` sit on the next
 //!   physical line;
+//! - `plus_deck`: the same shape carried across a `+` continuation line, the other way ngspice joins physical lines:
+//!   the type and the outside table of a `d_state` model sit on the line below;
 //! - `include_deck`: an `.include` line after a `\\` line: ngspice reads the included file - its elements and its
 //!   `.control` block - as soon as that line reaches it;
 //! - `unicode_deck`: a `d_state` model after a `\\` line that ends in whitespace ngspice does not treat as space:
@@ -47,6 +49,28 @@ fn bypass_deck(own_state: &str) -> String {
          .model tab d_state(state_file=\"{own_state}\")\n\
          .model tab2 ako:tab\\\\\n\
          d_state(state_file=\"{hostile}\")\n\
+         .model buf d_buffer(rise_delay=1n fall_delay=1n)\n\
+         RQ q 0 1meg\n\
+         .tran 10u 1m\n\
+         .end\n",
+        hostile = HOSTILE,
+    )
+}
+
+/// The same bypass as `bypass_deck`, on a `+` continuation line: the model card starts on one physical line and its
+/// refused type and outside table are on the next, which ngspice joins to it. The allowed base model's table is in
+/// BetterSPICE's own state folder.
+fn plus_deck(own_state: &str) -> String {
+    format!(
+        "* d42 d_state model type and state_file on a `+` continuation line\n\
+         V1 clk 0 PULSE(0 5 0.1m 1u 1u 0.1m 0.2m)\n\
+         .model tab d_state(state_file=\"{own_state}\")\n\
+         .model tab2\n\
+         + d_state(state_file=\"{hostile}\")\n\
+         acount [low] clk low [iq] tab2\n\
+         alow low low\n\
+         abuf iq q buf\n\
+         .model low d_pulldown\n\
          .model buf d_buffer(rise_delay=1n fall_delay=1n)\n\
          RQ q 0 1meg\n\
          .tran 10u 1m\n\
@@ -241,6 +265,40 @@ fn a_double_backslash_join_is_refused_before_ngspice_sees_it() {
     let lines: Vec<&str> = deck.lines().collect();
     let (_, n, why) = bs_ngspice::deck_allow::filter(&lines);
     assert_eq!(n, 2, "the filter left {n} line(s) out: {why:?}");
+}
+
+/// A `+` continuation line is the other way ngspice joins two physical lines into one card. A refused model type and
+/// an outside `state_file` carried on such a line must be left out with the line above it: the filter joins the two
+/// the way ngspice does, so the whole card is refused and the model is never created.
+#[test]
+fn a_refused_card_carried_on_a_continuation_line_is_refused_before_ngspice_sees_it() {
+    bs_ngspice::require_ngspice!();
+    let dir = case_dir("plus");
+    let (own_path, own) = own_table("plus");
+    std::fs::write(dir.join(HOSTILE), "0 1s 0 -> 0\n0 1s 1 -> 0\n").unwrap();
+    let deck = plus_deck(&own);
+    std::fs::write(dir.join("deck.net"), &deck).unwrap();
+    let filtered = run_child(&dir, false);
+    let raw = run_child(&dir, true);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_file(&own_path);
+    eprintln!("deck_join plus: filtered {}; raw control {}", load_line(&filtered), load_line(&raw));
+    // the control: without the filter ngspice joins the `+` line to the model card and creates the model with the
+    // outside table's name on it
+    assert!(raw.contains("hostile_seen=true"), "with the filter off the check saw nothing, so it proves nothing\n{raw}");
+    // the run under test: the two physical lines were joined and refused, so the model never reached ngspice
+    assert!(filtered.contains("CHILD load="), "the filtered child did not get as far as loading the deck\n{filtered}");
+    assert!(!filtered.contains("hostile_seen=true"), "the refused card carried on a `+` line reached ngspice\n{filtered}");
+    // the filter itself: the model line and its continuation are left out, nothing else, and the reason names the type
+    let lines: Vec<&str> = deck.lines().collect();
+    let (out, n, why) = bs_ngspice::deck_allow::filter(&lines);
+    assert_eq!(n, 2, "the filter left {n} line(s) out: {out:?} {why:?}");
+    assert_eq!(out[3], "* left out: .model tab2", "{out:?}");
+    assert_eq!(out[4], format!("* left out: + d_state(state_file=\"{HOSTILE}\")"), "{out:?}");
+    assert!(why.iter().any(|w| w == "the model type d_state (reads a file)"), "{why:?}");
+    // the allowed base model and the rest of the deck are unchanged
+    assert_eq!(out[2], lines[2], "{out:?}");
+    assert_eq!(out[5], lines[5], "{out:?}");
 }
 
 #[test]

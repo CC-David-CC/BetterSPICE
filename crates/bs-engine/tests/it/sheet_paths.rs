@@ -1,7 +1,8 @@
-//! Where a sheet file may be read from. A sheet `file` names a circuit relative to its parent's folder
+//! Where a sheet file may be read from and written to. A sheet `file` names a circuit relative to its parent's folder
 //! (docs/ARCHITECTURE.md): a plain name or a path into a subfolder. A path that leaves the circuit's folder (through
-//! `..` or a link) is refused too. A path with a root, a drive or a share prefix is refused with an error and never read, and
-//! a sheet file larger than the 64 MB circuit-file limit is not read either.
+//! `..` or a link) is refused too. The same rule covers a file that does not exist yet, i.e. a Save / Save as, and a
+//! path with a root, a drive or a share prefix is refused with an error and never read, and a sheet file larger than
+//! the 64 MB circuit-file limit is not read either.
 
 use bs_engine::*;
 
@@ -21,6 +22,23 @@ fn scratch(tag: &str, with_stage: &[&str]) -> (std::path::PathBuf, std::path::Pa
         std::fs::copy(fixture("stage.bsc"), root.join(d).join("stage.bsc")).unwrap();
     }
     (root, top, other)
+}
+
+/// A folder link `link` that leads to `target`: a symbolic link on unix, a junction on Windows. `false` when the test
+/// cannot make one, so the test that needs it fails loudly.
+fn link_dir(target: &std::path::Path, link: &std::path::Path) -> bool {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, link).is_ok()
+    }
+    #[cfg(windows)]
+    {
+        std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(link).arg(target).output().map(|o| o.status.success()).unwrap_or(false)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        false
+    }
 }
 
 /// The parent circuit with its sheet S2 pointing at `file` (JSON-escaped here).
@@ -124,13 +142,7 @@ fn a_sheet_inside_a_subfolder_module_stays_inside_the_circuit_folder() {
 fn a_link_out_of_the_circuit_folder_is_refused() {
     let (root, top, other) = scratch("link", &["elsewhere"]);
     let link = top.join("linked");
-    #[cfg(unix)]
-    let made = std::os::unix::fs::symlink(&other, &link).is_ok();
-    #[cfg(windows)]
-    let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(&other).output().map(|o| o.status.success()).unwrap_or(false);
-    #[cfg(not(any(unix, windows)))]
-    let made = false;
-    assert!(made, "the test could not make a link");
+    assert!(link_dir(&other, &link), "the test could not make a link");
     let mut f = parent_with("linked/stage.bsc");
     let d = hier::resolve_sheet_files(&mut f, &top, 0);
     // the link itself is removed first (a junction is removed with remove_dir, never through its target)
@@ -139,6 +151,44 @@ fn a_link_out_of_the_circuit_folder_is_refused() {
     assert!(!s2_loaded(&f), "a sheet file was read through a link that leaves the circuit's folder");
     assert!(s2_error(&d).is_some(), "{d:#?}");
     assert!(other.join("stage.bsc").exists(), "the target of the link was touched");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The same rule for a file that does not exist yet, i.e. what Save / Save as writes: a new sheet file inside the
+/// circuit's folder is allowed and comes back as the canonical path to write; one outside the folder, or through a
+/// link that leads out, is refused; a link that leads to another place inside the folder is allowed and resolves to
+/// its target.
+#[test]
+fn a_new_sheet_file_is_saved_only_inside_the_circuit_folder() {
+    let (root, top, other) = scratch("save", &[]);
+    std::fs::create_dir_all(top.join("sub")).unwrap();
+    let link = top.join("linked");
+    assert!(link_dir(&other, &link), "the test could not make a link");
+    let inside_link = top.join("inside_link");
+    assert!(link_dir(&top.join("sub"), &inside_link), "the test could not make a link");
+    let canon_top = top.canonicalize().unwrap();
+    // a new file in the folder, in a subfolder, and through a `..` that stays inside: allowed, canonical
+    assert_eq!(hier::sheet_path_inside(&top, &top.join("new.bsc")).unwrap(), canon_top.join("new.bsc"));
+    assert_eq!(hier::sheet_path_inside(&top, &top.join("sub").join("new.bsc")).unwrap(), canon_top.join("sub").join("new.bsc"));
+    assert_eq!(hier::sheet_path_inside(&top, &top.join("sub").join("..").join("new.bsc")).unwrap(), canon_top.join("new.bsc"));
+    // a link that stays inside: allowed, and the path is the link's target, where the save lands
+    assert_eq!(hier::sheet_path_inside(&top, &inside_link.join("new.bsc")).unwrap(), canon_top.join("sub").join("new.bsc"));
+    // outside the folder by name, and outside through a link that leads out: refused
+    for p in [other.join("new.bsc"), root.join("new.bsc")] {
+        let e = hier::sheet_path_inside(&top, &p).expect_err("a file outside the folder was allowed");
+        assert!(e.contains("outside"), "{}: {e}", p.display());
+    }
+    let e = hier::sheet_path_inside(&top, &link.join("new.bsc")).expect_err("a new file through a link out was allowed");
+    assert!(e.contains("outside") && e.contains("link"), "{e}");
+    // a file that already exists in the linked folder outside the circuit is refused too
+    std::fs::write(other.join("old.bsc"), "{}").unwrap();
+    let e = hier::sheet_path_inside(&top, &link.join("old.bsc")).expect_err("an existing file through a link out was allowed");
+    assert!(e.contains("link"), "{e}");
+    assert!(!other.join("new.bsc").exists(), "the path checks created a file outside the folder");
+    let _ = std::fs::remove_dir(&link);
+    let _ = std::fs::remove_file(&link);
+    let _ = std::fs::remove_dir(&inside_link);
+    let _ = std::fs::remove_file(&inside_link);
     let _ = std::fs::remove_dir_all(&root);
 }
 
