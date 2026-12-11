@@ -17,6 +17,7 @@ import { AN_DRAG, parseDrop, selTraces, plotHot, anDragging, listHover } from '.
 import { SignalList, allPick, pickedNames, pickList, signalColour, MAX_PLOT, type SigItem } from './SignalList';
 import { probeSignalMap, probeSignalNames, type ProbedTrace } from './probeSignals';
 import { TolView } from './TolView';
+import { DerateTab, derateOpen } from '../derate/DerateTab';
 import { NoiseView } from './NoiseView';
 import { PzView } from './PzView';
 import { LoopView } from './LoopView';
@@ -666,7 +667,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
       <div class="an-bar">
         {/* scrolls with ‹ › arrows when the view is narrow (at 1280 px "Parameter step" was cut and FFT hidden, no sign of it) */}
         <ScrollTabs label="Analysis kind">
-          {KINDS.map(k => <button key={k} role="tab" aria-selected={analysisKind.value === k} class={analysisKind.value === k ? 'on' : ''} onClick={() => { analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
+          {KINDS.map(k => <button key={k} role="tab" aria-selected={!derateOpen.value && analysisKind.value === k} class={!derateOpen.value && analysisKind.value === k ? 'on' : ''} onClick={() => { derateOpen.value = false; analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
+          <button role="tab" aria-selected={derateOpen.value} class={derateOpen.value ? 'on' : ''} onClick={() => { derateOpen.value = true; }}>Derating</button>
         </ScrollTabs>
         <span class="grow" />
         {/* (the engine done, the result being put together: no "99 %", HX2-2) */}
@@ -855,7 +857,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const part = i.netsSaved === i.nets && i.partsSaved === i.parts ? 'every net and part current is in the run' : `the run saved ${i.netsSaved} of ${i.nets} nets and ${i.partsSaved} of ${i.parts} part currents. The rest read –`;
         return <div class="an-readout" role="status">Schematic, Measurements and Inspector show this run at <b>{eng(i.t, 's', 5)}</b> ({part}). <button class="linkbtn" onClick={() => { anPlayhead.value = null; }}>Back to live</button></div>;
       })()}
-      <div class={'an-body' + (listMode ? ' has-siglist' : '')} onDragStart={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) anDragging.value = true; }} onDragEnd={() => { anDragging.value = false; }} onDrop={() => { anDragging.value = false; }}>
+      {derateOpen.value && <DerateTab />}
+      <div style={derateOpen.value ? { display: 'none' } : undefined} class={'an-body' + (listMode ? ' has-siglist' : '')} onDragStart={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) anDragging.value = true; }} onDragEnd={() => { anDragging.value = false; }} onDrop={() => { anDragging.value = false; }}>
         {!r && (analysisBusy.value
           ? (() => {
               const s = runStatus.value;

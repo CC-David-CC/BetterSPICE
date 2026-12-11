@@ -9,3 +9,4 @@
 .der-tab tr.der-smoke td.bar i { background: var(--danger); }
 b.der-smoke, tr.der-smoke td:last-child { color: var(--danger); }
 b.der-near, tr.der-near td:last-child { color: var(--warn); }
+.der-full { overflow: auto; padding: 10px 12px; }
