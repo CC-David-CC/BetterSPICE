@@ -1,0 +1,51 @@
+// The "Model found" card's figures (ui/src/panels/import/modelCard.ts) from the backend's real answer: the fixtures are
+// `bspice models import` output for crates/bs-cli/tests/fixtures/model-import (qdemo.lib + qdemo.asy, plain_nmos.lib +
+// picture.svg), the same JSON the desktop command import_model returns.
+// Run: node --test ui/tests/model-import-card.test.mjs
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const server = await createServer({ root: path.join(here, '..'), logLevel: 'silent', server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+after(() => server.close());
+const m = await server.ssrLoadModule('/src/panels/import/modelCard.ts');
+const fx = n => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', n), 'utf8'));
+
+test('model with its .asy: name, type, maker, pins by name, symbol from the file, live values with units', () => {
+  const c = m.toCard(fx('model-import-qdemo.json'), [{ name: 'qdemo.lib', size: 490 }, { name: 'qdemo.asy', size: 700 }]);
+  assert.equal(c.name, 'QDEMO');
+  assert.equal(c.type, 'NPN transistor');
+  assert.equal(c.maker, 'Acme Semiconductors');
+  assert.equal(c.shelf, 'Transistors');
+  assert.deepEqual(c.files.map(f => [f.role, f.name, f.size]), [['model', 'qdemo.lib', '0.5 kB'], ['symbol', 'qdemo.asy', '0.7 kB']]);
+  assert.deepEqual(c.rows[0], ['Pins', 'C  B  E', 'matched by name']);
+  assert.deepEqual(c.rows[1], ['Model', 'Subcircuit QDEMO', 'LTspice syntax']);
+  assert.deepEqual(c.rows[2], ['Symbol', 'qdemo.asy', 'the maker’s drawing']);
+  assert.ok(c.symbolFromFile);
+  assert.deepEqual(c.live, [['hFE', '630'], ['Is', '1 nA'], ['Cjc', '7 pF'], ['Cje', '18 pF'], ['Vje', '1.2 V'], ['tf', '1.59 ns']]);
+  // the symbol-edge note needs no action: the card lists nothing (owner note: no useless info)
+  assert.deepEqual(c.notes, []);
+});
+
+test('model without names and a picture file: pins from the SPICE order, built-in symbol, the picture left out', () => {
+  const c = m.toCard(fx('model-import-nmos.json'), [{ name: 'plain_nmos.lib', size: 200 }, { name: 'picture.svg', size: 2900 }]);
+  assert.equal(c.type, 'N-channel MOSFET');
+  assert.equal(c.shelf, 'MOSFETs');
+  assert.deepEqual(c.rows[0], ['Pins', 'D  G  S', 'SPICE order']);
+  assert.deepEqual(c.rows[2], ['Symbol', 'Built-in', undefined]);
+  assert.equal(c.symbolFromFile, false);
+  assert.deepEqual(c.files.map(f => [f.role, f.name]), [['model', 'plain_nmos.lib'], ['ignored', 'picture.svg']]);
+  assert.deepEqual(c.live, [['Vth', '2 V'], ['Kp', '1 mA/V²']]);
+});
+
+test('numbers with units', () => {
+  assert.equal(m.eng(1.8e-11, 'F'), '18 pF');
+  assert.equal(m.eng(1e-9, 'A'), '1 nA');
+  assert.equal(m.eng(100e6, 'Hz'), '100 MHz');
+  assert.equal(m.eng(630, ''), '630');
+  assert.equal(m.kB(1536), '1.5 kB');
+});

@@ -1,0 +1,93 @@
+// "Model found" card: what Assign model > Add model file (or File > Import model file) shows when the picked files
+// are a maker's SPICE model and its symbol. The figures come from the desktop backend (modelImport.ts).
+import { Fragment } from 'preact';
+import { useState } from 'preact/hooks';
+import { closeDialog, showToast, logActivity } from '@/state/ui';
+import { pending, toCard, saveModelImport, type Card, type Diag } from './modelImport';
+
+/** the symbol for the part type, with the pins named (BJT or MOSFET; other types show no picture) */
+function Symbol({ c }: { c: Card }) {
+  const stroke = 'var(--text)', pin = 'var(--accent)';
+  if (c.device === 'npn' || c.device === 'pnp') return (
+    <svg viewBox="0 0 120 120" class="mi-sym" aria-label="Symbol">
+      <line x1="10" y1="60" x2="50" y2="60" stroke={stroke} stroke-width="2" />
+      <line x1="50" y1="38" x2="50" y2="82" stroke={stroke} stroke-width="3" />
+      <line x1="50" y1="50" x2="80" y2="30" stroke={stroke} stroke-width="2" /><line x1="80" y1="30" x2="80" y2="10" stroke={stroke} stroke-width="2" />
+      <line x1="50" y1="70" x2="80" y2="90" stroke={stroke} stroke-width="2" /><line x1="80" y1="90" x2="80" y2="110" stroke={stroke} stroke-width="2" />
+      {c.device === 'npn' ? <polygon points="80,90 68,88 74,80" fill={stroke} /> : <polygon points="52,71 64,73 58,81" fill={stroke} />}
+      <circle cx="10" cy="60" r="3" fill={pin} /><circle cx="80" cy="10" r="3" fill={pin} /><circle cx="80" cy="110" r="3" fill={pin} />
+      <text x="12" y="54" class="mi-pn">B</text><text x="86" y="16" class="mi-pn">C</text><text x="86" y="112" class="mi-pn">E</text>
+    </svg>
+  );
+  if (c.device === 'nmos' || c.device === 'pmos') return (
+    <svg viewBox="0 0 120 120" class="mi-sym" aria-label="Symbol">
+      <line x1="10" y1="70" x2="44" y2="70" stroke={stroke} stroke-width="2" /><line x1="44" y1="40" x2="44" y2="80" stroke={stroke} stroke-width="3" />
+      <line x1="54" y1="36" x2="54" y2="48" stroke={stroke} stroke-width="3" /><line x1="54" y1="54" x2="54" y2="66" stroke={stroke} stroke-width="3" /><line x1="54" y1="72" x2="54" y2="84" stroke={stroke} stroke-width="3" />
+      <line x1="54" y1="42" x2="80" y2="42" stroke={stroke} stroke-width="2" /><line x1="80" y1="42" x2="80" y2="10" stroke={stroke} stroke-width="2" />
+      <line x1="54" y1="78" x2="80" y2="78" stroke={stroke} stroke-width="2" /><line x1="80" y1="78" x2="80" y2="110" stroke={stroke} stroke-width="2" />
+      <line x1="54" y1="60" x2="80" y2="60" stroke={stroke} stroke-width="2" /><line x1="80" y1="60" x2="80" y2="78" stroke={stroke} stroke-width="2" />
+      {c.device === 'nmos' ? <polygon points="56,60 66,55 66,65" fill={stroke} /> : <polygon points="78,60 68,55 68,65" fill={stroke} />}
+      <circle cx="10" cy="70" r="3" fill={pin} /><circle cx="80" cy="10" r="3" fill={pin} /><circle cx="80" cy="110" r="3" fill={pin} />
+      <text x="12" y="64" class="mi-pn">G</text><text x="86" y="16" class="mi-pn">D</text><text x="86" y="112" class="mi-pn">S</text>
+    </svg>
+  );
+  return null;
+}
+
+const ROLE = { model: 'Model', symbol: 'Symbol', ignored: 'Left out' } as const;
+
+function Refused({ diags, from }: { diags: Diag[]; from: string }) {
+  return (
+    <div class="dlg mimp" role="dialog" aria-label="No model found">
+      <div class="dlg-h"><h2>No model found</h2><span class="pill">From <b>{from}</b></span><span class="x">Esc to close</span></div>
+      <div class="mi-b"><ul class="mi-notes">{diags.map((d, i) => <li key={i} class={d.severity === 'Error' ? 'bad' : 'warn'}>{d.message}{d.fix ? ` ${d.fix}` : ''}</li>)}</ul></div>
+      <div class="dlg-f"><span class="grow" /><button class="btn2 pri" onClick={closeDialog}>Close</button></div>
+    </div>
+  );
+}
+
+export function ImportModel() {
+  const p = pending.value;
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<Diag[] | null>(null);
+  const backdrop = (body: preact.ComponentChildren) => <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>{body}</div>;
+  if (!p) return null;
+  const from = p.pile.find(f => f.name.toLowerCase().endsWith('.zip'))?.name ?? p.pile[0]?.name ?? '';
+  if (p.busy) return backdrop(<div class="dlg mimp" role="dialog" aria-label="Reading the model"><div class="dlg-h"><h2>Reading the model…</h2><span class="pill">From <b>{from}</b></span></div><div class="mi-b" /></div>);
+  if (p.refused || !p.outcome) return backdrop(<Refused diags={p.refused ?? []} from={from} />);
+  const c = toCard(p.outcome, p.pile);
+  const add = async () => {
+    setSaving(true); setErr(null);
+    const r = await saveModelImport();
+    setSaving(false);
+    if (!r.ok) { setErr(r.diags); return; }
+    const what = `${r.name} added to My parts`;
+    showToast(what, 3000, { kind: 'ok' }); logActivity('user', what); closeDialog();
+  };
+  return backdrop(
+    <div class="dlg mimp" role="dialog" aria-label="Model found">
+      <div class="dlg-h"><h2>Model found</h2><span class="pill">From <b>{c.from}</b></span><span class="x">Esc to close</span></div>
+      <div class="mi-b">
+        <ul class="mi-files">
+          {c.files.map(f => <li key={f.name} class={'mi-f ' + f.role}><span class="mi-role">{ROLE[f.role]}</span><b>{f.name}</b>{f.size && <span class="mi-sz">{f.size}</span>}{f.note && <span class="mi-fn">{f.note}</span>}</li>)}
+        </ul>
+        <div class="mi-main">
+          <div class="mi-left"><Symbol c={c} /><span class="mi-cap">{c.symbolFromFile ? 'Symbol from the maker' : 'Built-in symbol'}</span></div>
+          <div class="mi-right">
+            <div class="mi-title"><b>{c.name}</b><span>{c.type} · {c.maker}</span></div>
+            <dl class="mi-rows">{c.rows.map(([k, v, s]) => <Fragment key={k}><dt>{k}</dt><dd><b>{v}</b>{s && <span> · {s}</span>}</dd></Fragment>)}</dl>
+            {c.live.length > 0 && <div class="mi-live"><span class="mi-lt">Live view values, from the model card</span>
+              <div class="mi-chips">{c.live.map(([k, v]) => <span key={k} class="mi-c"><span>{k}</span><b>{v}</b></span>)}</div>
+            </div>}
+          </div>
+        </div>
+        {(err ?? c.notes).length > 0 && <ul class="mi-notes">{(err ? err.map(d => ({ lvl: 'bad', text: d.message })) : c.notes).map((n, i) => <li key={i} class={n.lvl}>{n.text}</li>)}</ul>}
+      </div>
+      <div class="dlg-f">
+        <span>Saved in My parts, under {c.shelf}.</span><span class="grow" />
+        <button class="btn2" onClick={closeDialog}>Cancel</button>
+        <button class="btn2 pri" disabled={saving} onClick={add}>{saving ? 'Adding…' : 'Add to My parts'}</button>
+      </div>
+    </div>
+  );
+}

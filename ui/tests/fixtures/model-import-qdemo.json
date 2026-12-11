@@ -1,0 +1,84 @@
+{
+ "diags": [
+  {
+   "at": [],
+   "code": "W_IMPORT_SYMBOL_EDGE",
+   "fix": "Nothing to do.",
+   "message": "qdemo.asy: 3 pins sit on the body box edge; the LTspice drawing has the leads there.",
+   "parts": [],
+   "severity": "Warning"
+  }
+ ],
+ "ok": true,
+ "summary": {
+  "description": "NPN bipolar transistor QDEMO",
+  "dialect": "ltspice",
+  "kind": "transistor.npn",
+  "live": {
+   "class": "exact",
+   "device": "npn",
+   "note": "Not ngspice BJT parameters (ngspice ignores them too): BVCBO, BVBE, FOO, BAR.",
+   "params": {
+    "bf": 630.0,
+    "br": 1.0,
+    "cjc": 7e-12,
+    "cje": 1.8e-11,
+    "eg": 1.11,
+    "is": 1e-09,
+    "rb": 0.1,
+    "rc": 1.0,
+    "re": 0.1,
+    "tf": 1.5915494309189535e-09,
+    "vje": 1.2,
+    "xti": 3.0
+   },
+   "variant": null
+  },
+  "manufacturer": "Acme Semiconductors",
+  "model": "QDEMO",
+  "modelType": "subckt",
+  "mpn": "QDEMO",
+  "pins": [
+   {
+    "name": "C",
+    "role": "c"
+   },
+   {
+    "name": "B",
+    "role": "b"
+   },
+   {
+    "name": "E",
+    "role": "e"
+   }
+  ],
+  "provenance": {
+   "bytes": 490,
+   "dialect": "ltspice",
+   "encoding": "utf-8",
+   "file": "qdemo.lib",
+   "sha256": "c729123a5185f1ab068f0756b5a33fd9aa4cb6dd3cd1ed9dbd2d1f3642a70689"
+  },
+  "symbol": {
+   "id": "ltspice-qdemo",
+   "pins": 3,
+   "source": "qdemo.asy",
+   "warnings": [
+    "3 pins sit on the body box edge; the LTspice drawing has the leads there."
+   ]
+  },
+  "text": {
+   "bytes": 466,
+   "definitions": [
+    "QDEMO"
+   ],
+   "sha256": "41f8aa24c77d9f690817128ae47c06d03cf52dbd512a4c26ce2ecb9f122f2e2e"
+  },
+  "type": "npn",
+  "variant": null
+ },
+ "written": {
+  "part": null,
+  "library": null
+ }
+}

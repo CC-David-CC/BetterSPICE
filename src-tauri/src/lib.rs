@@ -219,7 +219,7 @@ pub fn run() {
             packed::csv_append,
             bom::bom_build, models::simulate_accurate, models::needs_accurate, models::export_accurate_deck, models::model_text, models::model_symbol, models::model_measure,
             commands::validate,
-            import::import_file, import::pick_import_file,
+            import::import_file, import::pick_import_file, import::import_model,
             report::report,
             report::report_progress,
             report::report_cancel,

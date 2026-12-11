@@ -1,4 +1,5 @@
 // Assign model dialog: Library (compatible models), Quick model (datasheet basics -> fitted params), Advanced (raw params).
+import { pickModelFiles } from '@/panels/import/modelImport';
 import { signal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { closeDialog, openDialog, showToast, logActivity, activeTool } from '@/state/ui';
@@ -312,7 +313,8 @@ function LibraryTab({ part }: { part: Part }) {
   return (
     <div class={'md-lib' + (comparing ? ' cmp-on' : '')}>
       <div class="md-list">
-        <label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${all.length.toLocaleString('en-US')} compatible model${all.length === 1 ? '' : 's'}`} value={q} aria-label="Search compatible models" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
+        <div class="md-srow"><label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${all.length.toLocaleString('en-US')} compatible model${all.length === 1 ? '' : 's'}`} value={q} aria-label="Search compatible models" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
+          <button class="btn2" title="A maker's SPICE model file (.lib, .mod, .sub, .cir or a .zip), with its .asy symbol if you have it" onClick={() => pickModelFiles(part.id)}>Add model file…</button></div>
         <div class="chips">
           <button class={'chip' + (!mfr ? ' on' : '')} onClick={() => setMfr(null)}>Any maker</button>
           {mfrs.map(x => <button key={x} class={'chip' + (mfr === x ? ' on' : '')} onClick={() => setMfr(mfr === x ? null : x)}>{x}</button>)}

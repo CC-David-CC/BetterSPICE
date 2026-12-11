@@ -1,0 +1,59 @@
+{
+ "diags": [],
+ "ok": true,
+ "summary": {
+  "description": "A level-1 N-channel MOSFET card",
+  "dialect": "spice3",
+  "kind": "transistor.nmos",
+  "live": {
+   "class": "exact",
+   "device": "nmos",
+   "note": "",
+   "params": {
+    "kp": 0.001,
+    "lambda": 0.0,
+    "vto": 2.0
+   },
+   "variant": "4pin"
+  },
+  "manufacturer": null,
+  "model": "NMOS1",
+  "modelType": "model",
+  "mpn": "NMOS1",
+  "pins": [
+   {
+    "name": "d",
+    "role": "d"
+   },
+   {
+    "name": "g",
+    "role": "g"
+   },
+   {
+    "name": "s",
+    "role": "s"
+   }
+  ],
+  "provenance": {
+   "bytes": 73,
+   "dialect": "spice3",
+   "encoding": "utf-8",
+   "file": "plain_nmos.lib",
+   "sha256": "62fc95db557857e267ffabeeb6fa56c63dfb04843cc79f8ea6b56acbc6041e34"
+  },
+  "symbol": null,
+  "text": {
+   "bytes": 114,
+   "definitions": [
+    "NMOS1"
+   ],
+   "sha256": "1e65d5dbcaf464619516735071598a74ca3e4d6b20d2a2842c9cd6761ff3298f"
+  },
+  "type": "nmos",
+  "variant": "4pin"
+ },
+ "written": {
+  "part": null,
+  "library": null
+ }
+}
