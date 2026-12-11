@@ -86,20 +86,20 @@ export function partFields(q: OpPart, basis: 'max' | 'typ'): PartFields {
     set('en', num(b.en1k) ? (noiseOk ? b.en1k : 20e-9) : null, noiseOk ? 'm' : 'a');
     set('fce', num(b.en10) && num(b.en1k) ? (noiseOk ? Math.max(0, 10 * ((b.en10 / b.en1k) ** 2 - 1)) : 100) : null, noiseOk ? 'm' : 'a');
     set('inn', num(b.in1k) && b.in1k > 0 ? b.in1k : cmos === null ? null : cmos ? 1e-15 : 1e-12, num(b.in1k) && b.in1k > 0 ? 'm' : 'a');
-    if (!vosMod) notes.push('The model has no input offset: the budget uses 3 mV until the datasheet maximum is entered.');
+    if (!vosMod) notes.push('The model has no input offset. The budget uses 3 mV until you enter the datasheet maximum.');
     if (num(b.drift) && !driftMod) notes.push('The model has no offset drift: the budget uses 3 µV/°C.');
-    if (fl.has('cmrr')) notes.push(`The model's CMRR (${num(b.cmrr) ? b.cmrr.toFixed(0) + ' dB' : 'n/a'}) is not physical: the typed CMRR is used.`);
-    if (num(b.en1k) && !noiseOk) notes.push(`The model's noise (${eng(b.en1k, 'V/√Hz')} at 1 kHz) is not physical: the noise uses 20 nV/√Hz until the datasheet value is entered.`);
+    if (fl.has('cmrr')) notes.push(`The model's CMRR ${num(b.cmrr) ? b.cmrr.toFixed(0) + ' dB' : 'n/a'} is not physical. The typed CMRR is used.`);
+    if (num(b.en1k) && !noiseOk) notes.push(`The model's noise ${eng(b.en1k, 'V/√Hz')} at 1 kHz is not physical. The noise uses 20 nV/√Hz until you enter the datasheet value.`);
     if (num(b.psrr) && !psrrOk) notes.push('The model gives no usable PSRR at DC: the budget uses 80 dB.');
   } else {
     for (const k of ['tcvos', 'ib', 'ios', 'cmrr', 'psrr', 'icmLo', 'icmHi', 'isc', 'en', 'fce', 'inn'] as const) set(k, null, 'n');
     v.ibHot = 0;
-    if (!vosMod) notes.push('The model has no input offset: the budget uses 3 mV until the datasheet maximum is entered.');
+    if (!vosMod) notes.push('The model has no input offset. The budget uses 3 mV until you enter the datasheet maximum.');
   }
   const vsmax = q.rating && num(q.rating.vsmax) ? q.rating.vsmax : null;
   v.vmax = vsmax ?? 0; tags.vmax = vsmax === null ? 'n' : (q.rating?.src === 'h' ? 'h' : 'd');
   if (missing.length) notes.push(`Not in the catalog: ${missing.map(k => LABEL[k] ?? k).join(', ')}. The typed values are used for them.`);
-  if (fl.has('slew')) notes.push(`The model's slew rate (${eng(f.slew, 'V/s')}) is not physical: the typed slew rate is used.`);
+  if (fl.has('slew')) notes.push(`The model's slew rate ${eng(f.slew, 'V/s')} is not physical. The typed slew rate is used.`);
   if (fl.has('tlv9062-core')) notes.push(`The model file holds TI's TLV9062 under the part number ${q.mpn}. Check the vendor's own model.`);
   if (fl.has('bench-failed')) notes.push('The bench on the vendor model did not run. Only the catalog figures are used.');
   for (const x of fl) if (!/^(nm:vos|nm:drift|nm:psrr|noise|cmrr|psrr|slew|tlv9062-core|bench-failed)$/.test(x)) notes.push(`Catalog flag: ${x}.`);
@@ -141,7 +141,7 @@ export function runPart(o: OpampState, q: OpPart, level: 'quick' | 'light', res?
   const o2: OpampState = { ...o, ...pf.v, ...fill, part: q.id, ...(res ? { rsrc: 'typed' as const, r1: res.r1, rf: res.rf } : {}) };
   const r = oaSolve(o2, level), ch = oaChecks(r).filter(c => c.label !== 'Gain, standard parts');
   const bad = ch.filter(c => c.st === 'bad').map(c => c.label), warn = ch.filter(c => c.st === 'warn').map(c => c.label);
-  const why = [...bad, ...warn, ...(gaps.length ? [`Not in the catalog: ${gaps.map(g => LABEL[g] ?? g).join(', ')} (ranked with the library's 90th percentile, after the parts with every figure)`] : [])];
+  const why = [...bad, ...warn, ...(gaps.length ? [`Not in the catalog: ${gaps.map(g => LABEL[g] ?? g).join(', ')}`] : [])];
   return { q, pf, r, fail: bad.length > 0, nWarn: warn.length + pf.notes.length, why, full: level === 'light', gaps };
 }
 /** the order of the ranked rows: passing first, then complete before incomplete, then DC error, then warnings */

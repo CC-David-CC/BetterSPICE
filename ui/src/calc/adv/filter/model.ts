@@ -265,9 +265,9 @@ export function flChecks(r: FilterResult): Row[] {
 export function flWarnings(r: FilterResult): string[] {
   const o = r.o, w: string[] = [], gmax = Math.max(...r.gbwNeed), pk = db(Math.max(...r.cumPeak) / r.Kt);
   if (r.aStop < o.astop) { const need = r.orders.find(x => x.k === o.apx)!; w.push(`${r.aStop.toFixed(1)} dB at ${eng(o.fstop, 'Hz')}, ${o.astop} dB required. Order needed: ${[need, ...r.orders.filter(x => x.k !== o.apx)].map(x => `${x.t} ${x.n}`).join(', ')}.`); }
-  if (o.gbw < gmax) { const i = r.gbwNeed.indexOf(gmax); w.push(`Section ${i + 1} (f0 ${eng(r.st[i].f0, 'Hz')}${r.st[i].ord === 2 ? `, Q ${r.st[i].q.toFixed(2)}` : ''}) needs GBW ≥ ${eng(gmax, 'Hz')} to stay within 0.2 dB. With ${eng(o.gbw, 'Hz')} its response shifts. Use a faster op-amp.`); }
+  if (o.gbw < gmax) { const i = r.gbwNeed.indexOf(gmax); w.push(`Section ${i + 1} needs GBW ≥ ${eng(gmax, 'Hz')} for 0.2 dB. With ${eng(o.gbw, 'Hz')} the response shifts. Use a faster op-amp.`); }
   if (o.topo === 'sk' && !r.low && o.gbw / o.fc < 100) w.push(`Above about ${eng(o.gbw / 2, 'Hz')} the op-amp roll-off cuts the high pass. The response is a band pass.`);
-  if (o.topo === 'sk' && o.gain !== 1) w.push('Sallen-Key sections are unity gain (lowest sensitivity). For gain, add a stage or use MFB.');
+  if (o.topo === 'sk' && o.gain !== 1) w.push('Sallen-Key sections have unity gain. For gain, add a stage or use MFB.');
   if (o.apx === 'cheb' && r.n % 2 === 0) w.push(`Even-order Chebyshev with unity DC gain: the passband rises to +${o.ripple} dB.`);
   if (pk > 3) w.push(`A section output peaks ${pk.toFixed(1)} dB above the passband. A ${eng(o.vpk, 'V')} input reaches ${eng(o.vpk * Math.max(...r.cumPeak), 'V')} inside the chain. Check it against the op-amp swing.`);
   return w;

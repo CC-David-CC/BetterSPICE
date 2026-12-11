@@ -100,7 +100,7 @@ export default function View(p: AdvViewProps) {
   const plotSampling = (w?: number, h = 190) => {
     const V = r.vNom, Lb = r.lsb;
     if (o.load !== 'adc') return <Note>No sampling: the load is not an ADC input.</Note>;
-    if (o.cstart === 'keep') return <Note>Cs keeps the last sample of the same channel and takes almost no charge. Set Cs initial state to 0 V for a multiplexed or reset input.</Note>;
+    if (o.cstart === 'keep') return <Note>Cs keeps the last sample of the same channel. Set Cs initial state to 0 V for a multiplexed or reset input.</Note>;
     if (!(o.cf > 0)) {
       const tau = (r.rth + o.rsw) * o.cs, ts = logspace(tau / 20, Math.max(o.tacq * 1.5, tau * 20), 120).map(t => [t * 1e6, V * Math.exp(-t / tau) / Lb] as [number, number]).filter(q => q[1] >= 0.05);
       return <><Legend items={[['#FF6B00', 'Cs charge error'], ['#22C55E', '½ LSB', true]]} />
@@ -146,7 +146,7 @@ export default function View(p: AdvViewProps) {
       ['Output over Vin', `${eng(o.vinMin * r.k, 'V')} … ${eng(o.vinMax * r.k, 'V')}`, 'calculator only: a linear ratio, the operating point checks it', '–'],
     ]} />
     <Acts><Btn pri onClick={() => place('op')}>Place and run operating point</Btn><Btn onClick={() => place('worst')}>Place and run worst case</Btn>{o.load === 'adc' && <Btn onClick={() => place('sample')}>Place and run sampling</Btn>}<Btn onClick={() => place('plain')}>Place circuit</Btn><Btn disabled={nRes < 2} onClick={apply} title="R1 to the first selected resistor, R2 to the second">Apply to selection</Btn></Acts>
-    <Note>The ADC pin is placed as Cf and a current source for the pin leakage. The operating point shows the leakage drop through Rth. The worst case puts the tempco in the direction that raises the output, so its highest run is the worst high at T max. The sampling run adds the ADC's switch and Cs (emptied between samples) and runs to the steady state. The Monte Carlo histograms stay calculator-only (the worst case bounds them).</Note>
+    <Note>The ADC pin is placed as Cf and a leakage current source. The worst case puts the tempco in the direction that raises the output. The sampling run adds the ADC switch and Cs. Monte Carlo histograms stay in the calculator.</Note>
   </>;
   let panels: any;
   if (full) panels = <>

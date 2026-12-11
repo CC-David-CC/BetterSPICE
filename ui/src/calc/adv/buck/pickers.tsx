@@ -41,7 +41,7 @@ export function IndPicker({ d, r, a, set, full, libs, onClose, place }: { d: Des
     <Group title="Library">{libs ? <>{libs.indStats.map(([x, y, z]) => <Stat key={x} a={x} b={y} c={z} />)}<Note>{libs.indFrom === 'sample' ? `Sample in this view: ${libs.inds.length} catalog parts.` : `${libs.inds.length.toLocaleString('en-US')} power inductors from the model catalog.`}</Note></> : <Note>Loading the library.</Note>}</Group>
     <Group title="Sources">
       <div class="adv-buck-src"><Tag src="m" /> the vendor SPICE model<br /><Tag src="d" /> datasheet value<br /><Tag src="h" /> model header, description or case code<br /><Tag src="a" /> estimate: one rating in the catalog</div>
-      <Note>Ranked by inductor loss, temperature rise, footprint and Isat margin, weighted by the rank mode. A part that fails a check is listed last. In Balanced and Smallest a part with no footprint in the catalog, or a size too small for the energy it stores, ranks after the parts with a trusted size.</Note>
+      <Note>Ranked by inductor loss, temperature rise, footprint and Isat margin. Parts that fail a check are last.</Note>
     </Group>
   </>;
   let n = 0;
@@ -104,8 +104,8 @@ export function placeText(q: M.LibInd, placeAs: string): string {
   const fit = { l: q.Lm.toExponential(3), dcr: +q.dcr.toPrecision(3), cp: (q.cp ?? 0).toExponential(3), rp: q.rp ?? 1e12 };
   const lis = q.curve ? JSON.stringify(M.lisatPts(q.curve)) : 'none (no Isat in the catalog)';
   const head = `"modelId": "${q.id}", "model": "${q.model}",\n "lib": "${q.lib}"`;
-  if (/^W[üu]rth/.test(q.vendor) && placeAs === 'fit') return `{ "type": "ind", "id": "L1", "p": {\n "l": ${fit.l}, "dcr": ${fit.dcr}, "cp": ${fit.cp}, "rp": ${fit.rp},\n "lisat": ${lis},\n "tol": ${q.tol}, "mpn": "${q.mpn}", ${head} } }\nSimulate and the live view run the same network as the\nvendor model, plus the datasheet saturation (lisat).`;
-  if (q.sim === 'pspice') return `{ "type": "subckt", "id": "L1", "p": { ${head},\n "libSource": "raw", "pinmap": [0, 1] } }\nSimulate runs the encrypted vendor model in PSpice (PSpice for TI\ninstalled). The live view has no equivalent.`;
+  if (/^W[üu]rth/.test(q.vendor) && placeAs === 'fit') return `{ "type": "ind", "id": "L1", "p": {\n "l": ${fit.l}, "dcr": ${fit.dcr}, "cp": ${fit.cp}, "rp": ${fit.rp},\n "lisat": ${lis},\n "tol": ${q.tol}, "mpn": "${q.mpn}", ${head} } }\nSimulate and the live view run the vendor model's\nnetwork plus the datasheet saturation.`;
+  if (q.sim === 'pspice') return `{ "type": "subckt", "id": "L1", "p": { ${head},\n "libSource": "raw", "pinmap": [0, 1] } }\nSimulate runs the encrypted model in PSpice for TI.\nThe live view has no equivalent.`;
   return `{ "type": "subckt", "id": "L1", "p": { ${head},\n "libSource": "raw", "pinmap": [0, 1],\n "equiv": { "type": "ind", "p": { "l": ${fit.l}, "dcr": ${fit.dcr}, "cp": ${fit.cp}, "rp": ${fit.rp},\n   "lisat": ${lis} } } } }\nSimulate runs the vendor model${q.satModel ? ' (it saturates)' : ' (no saturation)'}. The live view runs the\nequivalent${q.curve ? ' with the lisat curve' : ''}.`;
 }
 function LibPlot({ rows, r, sel, fill, w, h }: { rows: M.Ranked[]; r: Result; sel?: M.Ranked; fill?: boolean; w: number; h: number }) {
@@ -122,7 +122,7 @@ function LibPlot({ rows, r, sel, fill, w, h }: { rows: M.Ranked[]; r: Result; se
     <Plot fill={fill} o={{ w, h, series, xl: 'I(L) (A), 100 °C', yl: 'L (µH)', fx: v => String(+v.toPrecision(3)), fy: v => String(+v.toPrecision(3)), yr: [0, lmax], xr: [0, I1],
       vl: [{ x: r.wPk.Ipk, c: '#22C55E', t: `full load ${eng(r.wPk.Ipk, 'A')}` }, { x: r.IpkLim, c: '#F59E0B', t: `limit ${eng(r.IpkLim, 'A')}`, dy: 14 }, { x: r.IpkSS, c: '#888', t: `start-up ${eng(r.IpkSS, 'A')}`, dy: 28 }],
       hl: [{ y: r.lReq * 1e6, c: '#888', t: `needed ${eng(r.lReq, 'H')}` }] }} />
-    <Note>Solid: the vendor model's own curve. Dashed: through the datasheet 10 % and 30 % points. Dotted: from one rating. Currents scaled for 100 °C (ferrite × 0.78, composite × 0.93, powder × 0.97).</Note>
+    <Note>Solid: the vendor model's curve. Dashed: datasheet 10 % and 30 % points. Dotted: one rating. Currents at 100 °C.</Note>
   </>;
 }
 function LibCompare({ d, rows, r, compact, place }: { d: Design; rows: M.Ranked[]; r: Result; compact?: boolean; place: PlaceFn }) {
@@ -131,12 +131,12 @@ function LibCompare({ d, rows, r, compact, place }: { d: Design; rows: M.Ranked[
   const w = r.wPk, cmp = useMemo(() => compareSpec(d, r, rows), [rows]);
   const cell = (a: number, b: number | null | undefined, u: string) => <>{eng(a, u)}<span class="sub">{b === null || b === undefined ? 'PSpice' : eng(b, u)}</span></>;
   return <>
-    <Note>The three best parts at the worst-peak corner, Vin {eng(w.vin, 'V')}, {eng(w.iout, 'A')}. Top line: the calculator with the part's curve. Second line: the vendor model as it runs in Simulate (a model without saturation shows the flat-L numbers).</Note>
+    <Note>The three best parts at the worst-peak corner, Vin {eng(w.vin, 'V')}, {eng(w.iout, 'A')}. Top line: the calculator with the part's curve. Second line: the vendor model in Simulate.</Note>
     <Table head={['Part', 'Peak I(L)', 'Ripple', 'L at peak', 'Loss in L', ...(compact ? [] : ['Simulate'])]} left={[0]} rows={res.map(({ x, calc, asIs }) => [
       <span class="adv-buck-pn">{x.q.mpn}<span class="sub">{x.q.vendor} {x.q.fam}</span></span>, cell(calc.Ipk, asIs?.Ipk, 'A'), cell(calc.dI, asIs?.dI, 'A'), cell(calc.L, asIs?.L, 'H'), cell(calc.Pdcr + calc.Pcore, asIs ? asIs.Pdcr + asIs.Pcore : null, 'W'), ...(compact ? [] : [simTag(x.q)])])} />
-    {res.some(o => o.asIs && !o.x.q.satModel) ? <Warn items={['A Würth or TDK vendor model has no saturation, so Simulate with it shows a lower peak than the part reaches. Place it as the fitted inductor (the same L, DCR, Cp and Rp plus the datasheet curve) to see the peak.']} /> : null}
+    {res.some(o => o.asIs && !o.x.q.satModel) ? <Warn items={['A Würth or TDK vendor model has no saturation, so Simulate shows a lower peak than the part reaches. Place it as the fitted inductor to see the real peak.']} /> : null}
     <Acts><Btn pri disabled={!cmp} onClick={() => cmp && place('Compare the top 3 in simulation', (c: CalcContext) => cmp.ops(c), cmp.open)}>Compare top 3 in simulation</Btn></Acts>
-    {cmp ? <Note>Places the stage three times, with {cmp.run.map(x => x.q.mpn).join(', ')} as their vendor models, and runs one transient. The measurements carry the second line's figures as limits.{cmp.skipped.length ? ` PSpice only, left out: ${cmp.skipped.map(x => x.q.mpn).join(', ')}.` : ''}</Note> : <Note>None of the passing parts runs without PSpice.</Note>}
+    {cmp ? <Note>Places the stage three times, with {cmp.run.map(x => x.q.mpn).join(', ')} as their vendor models, and runs one transient. Limits come from the second line.{cmp.skipped.length ? ` PSpice only, left out: ${cmp.skipped.map(x => x.q.mpn).join(', ')}.` : ''}</Note> : <Note>None of the passing parts runs without PSpice.</Note>}
   </>;
 }
 
@@ -156,10 +156,10 @@ export function RegPicker({ d, r, a, set, full, libs, onClose, place }: { d: Des
       <Sub>Type</Sub><Pills small value={rp.kind} options={[['any', 'Any'], ['conv', 'Converter'], ['ctrl', 'Controller']]} onChange={v => set({ 'rp.kind': v })} />
       <div class="adv-buck-mt"><Check label="Runs in ngspice" on={!!rp.simOnly} onChange={x => set({ 'rp.simOnly': x })} /><Check label="Hide failing parts" on={!!rp.hideFail} onChange={x => set({ 'rp.hideFail': x })} /></div>
     </Group>
-    <Group title="Library">{libs ? <>{libs.regStats.map(([x, y]) => <Stat key={x} a={x} b={y} />)}<Note>{libs.regFrom === 'sample' ? `Catalog kind "regulator", 1,992 entries. Sample in this view: ${libs.regs.length} parts.` : `${libs.regs.length.toLocaleString('en-US')} switching regulators from the model catalog.`}</Note></> : <Note>Loading the library.</Note>}</Group>
+    <Group title="Library">{libs ? <>{libs.regStats.map(([x, y]) => <Stat key={x} a={x} b={y} />)}<Note>{libs.regFrom === 'sample' ? `Sample of ${libs.regs.length} parts in this view.` : `${libs.regs.length.toLocaleString('en-US')} switching regulators from the model catalog.`}</Note></> : <Note>Loading the library.</Note>}</Group>
     <Group title="Sources">
       <div class="adv-buck-src"><Tag src={{ c: 'd', t: 'D' }} /> ti.com product page<br /><Tag src={{ c: 'h', t: 'H' }} /> model pins or header<br /><Tag src={{ c: 'm', t: 'M' }} /> averaged model<br /><Tag src={{ c: 'a', t: 'est.' }} /> estimate</div>
-      <Note>Ranked by the total loss at Vin nominal, then the warnings. Each row runs the design with the part's fs, current limit, Rds(on), rectifier and control mode.</Note>
+      <Note>Ranked by total loss at Vin nominal, then warnings. Each row runs the design with that part.</Note>
     </Group>
   </>;
   const head = compact ? ['#', 'Part', 'Vin', 'Iout / limit', 'fs', 'Eff.', ''] : ['#', 'Part', 'Vin', 'Iout / limit', 'fs', 'Control', 'Rds(on)', 'Comp.', 'Eff.', 'Simulate', ''];
@@ -209,7 +209,7 @@ export function RegPicker({ d, r, a, set, full, libs, onClose, place }: { d: Des
     <Acts><Btn pri disabled={!plc} title={pc?.why} onClick={() => plc && place(`Place ${sel.q.mpn}`, (c: CalcContext) => plc.ops(c), plc.open)}>Place with this model</Btn></Acts>
     {pc && !pc.ok ? <Warn items={[pc.why!]} /> : null}
     {pc?.ok && pc.open.length ? <Note>Left open: {pc.open.join(', ')}. Set them as the datasheet says.</Note> : null}
-    <Note>{sel.q.st === 'pspice' ? 'The model is encrypted: Simulate runs it only in PSpice for TI. Without PSpice it does not simulate.' : sel.q.st === 'broken' ? 'The model does not run in ngspice.' : `The model loads in ngspice${sel.q.st === 'converted' ? ' after the BetterSPICE conversion' : ''}. This circuit has no tested bench. ngspice may not find the operating point of a vendor switching model: set Start from initial conditions to Yes in Setup (F6), then run a transient past the soft-start (minutes for 2 ms) and check the output.`}{sel.q.avg ? ` The averaged model ${sel.q.avg} gives the loop response in seconds.` : ''} The live view keeps the ideal-switch stage of the Verify tab.</Note>
+    <Note>{sel.q.st === 'pspice' ? 'The model is encrypted: Simulate runs it only in PSpice for TI.' : sel.q.st === 'broken' ? 'The model does not run in ngspice.' : `The model loads in ngspice${sel.q.st === 'converted' ? ' after the BetterSPICE conversion' : ''}. No tested bench for this circuit. If ngspice finds no operating point, set Start from initial conditions to Yes in Setup (F6).`}{sel.q.avg ? ` The averaged model ${sel.q.avg} gives the loop response in seconds.` : ''} The live view keeps the ideal-switch stage of the Verify tab.</Note>
   </> : null}</Card>;
   const need = <>{B ? 'Boost' : 'Buck'} {eng(r.vins[0], 'V')} to {eng(r.vins[2], 'V')} in, {eng(p.vout, 'V')} out, {eng(p.ioutMax, 'A')} · Vin max <b>{eng(r.vins[2] * rp.vinM, 'V')}</b> with margin · peak <b>{eng(r.wPk.Ipk, 'A')}</b> · fs <b>{eng(p.fs, 'Hz')}</b></>;
   return <PickerShell title="Regulator from library" need={need} onBack={onClose} filters={filters} table={table} detail={detail} bottomLeft={checks} bottomRight={circuit} />;

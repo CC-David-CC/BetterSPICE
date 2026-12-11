@@ -173,7 +173,7 @@ export function regPlacement(d: Design, r: Result, q: Reg, vref: number | null) 
     out.push({ op: 'probe', probe: { label: 'V sw', kind: 'v', at: [right, ySw] } } as EditOp);
     return out;
   };
-  const sim = q.st === 'pspice' ? 'The model is encrypted: Simulate runs it only in PSpice for TI.' : q.st === 'broken' ? 'The model does not run in ngspice.' : `The model loads in ngspice${q.st === 'converted' ? ' after the BetterSPICE conversion' : ''}. This circuit has no tested bench. ngspice may not find the operating point of a vendor switching model: set Start from initial conditions to Yes in Setup (F6), then run a transient past the soft-start and check the output.`;
+  const sim = q.st === 'pspice' ? 'The model is encrypted: Simulate runs it only in PSpice for TI.' : q.st === 'broken' ? 'The model does not run in ngspice.' : `The model loads in ngspice${q.st === 'converted' ? ' after the BetterSPICE conversion' : ''}. No tested bench for this circuit. If ngspice finds no operating point, set Start from initial conditions to Yes in Setup (F6).`;
   const est = [roles.some(x => x.role === 'comp') ? 'the COMP network 10 kΩ + 3.3 nF' : '', roles.some(x => x.role === 'ss') ? 'the soft-start capacitor 10 nF' : '', roles.some(x => x.role === 'vcc') ? 'the VCC capacitor 1 µF' : ''].filter(Boolean);
   const open: CalcOpen = {
     view: 'split',

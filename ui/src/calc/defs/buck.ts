@@ -79,7 +79,7 @@ function solve(s: CalcState): Solved {
   }
   const vd = s.c.rect === 'diode' ? s.v.vd : 0;
   const d0 = dutyOf(boost, vin, vout, eta, vd);
-  if (d0 >= 0.95) warnings.push(`Duty is ${+(d0 * 100).toPrecision(3)} %, above 95 %. Controllers cannot make an off-time that short, and losses limit the step-up. Lower the step-up ratio or use two stages.`);
+  if (d0 >= 0.95) warnings.push(`Duty is ${+(d0 * 100).toPrecision(3)} %, above 95 %. Controllers cannot make an off-time that short. Lower the step-up ratio or use two stages.`);
   const iavg0 = boost ? iout / (1 - d0) : iout;
   let l: number;
   if (s.solve === 'l') { l = inductorFor(boost, vin, vout, fs, s.v.ripple / 100 * iavg0, eta, vd); v.l = l; } else l = s.v.l;
@@ -95,10 +95,10 @@ function solve(s: CalcState): Solved {
   // inductor current going negative (TI SLVA057 2.2, Erickson and Maksimovic ch. 5): the placed circuit does that
   const below = iout < st.icrit, sync = s.c.rect !== 'diode', dcm = below && !sync;
   if (!isFinite(cMin)) warnings.push(`ESR ripple alone is ${fmt(esr * (boost ? st.ipk : st.dil), 'V')}, over the ${fmt(dv, 'V')} allowed. Use a capacitor with lower ESR or allow more ripple.`);
-  if (dcm) warnings.push(`Load current ${fmt(iout, 'A')} is below the CCM boundary of ${fmt(st.icrit, 'A')}. The stage runs in discontinuous mode and the duty and ripple equations do not hold. Raise the inductance or the frequency.`);
-  else if (below) warnings.push(`Load current ${fmt(iout, 'A')} is below the CCM boundary of ${fmt(st.icrit, 'A')}. With a synchronous switch in forced PWM the inductor current goes negative to ${fmt(st.imin, 'A')} and the stage stays in CCM. The light-load loss stays high. Raise the inductance or the frequency, or use diode emulation.`);
+  if (dcm) warnings.push(`Load current ${fmt(iout, 'A')} is below the CCM boundary of ${fmt(st.icrit, 'A')}. The stage runs discontinuous. Raise the inductance or the frequency.`);
+  else if (below) warnings.push(`Load current ${fmt(iout, 'A')} is below the CCM boundary of ${fmt(st.icrit, 'A')}. In forced PWM the inductor current goes negative to ${fmt(st.imin, 'A')}. Raise the inductance or the frequency, or use diode emulation.`);
   else if (st.dil / st.iavg > 1.2) warnings.push(`Ripple current is ${Math.round(st.dil / st.iavg * 100)} % of the average current. The CCM boundary is at ${Math.round(st.icrit / iout * 100)} % of the load, so light loads ${sync ? 'drive the inductor current negative' : 'go discontinuous'}. Raise the inductance.`);
-  else if (st.dil / st.iavg < 0.1) warnings.push('Ripple current is under 10 %, which needs a large inductor. 20 to 40 % is usual.');
+  else if (st.dil / st.iavg < 0.1) warnings.push('Ripple current is under 10 %. 20 to 40 % is usual.');
   if (eta < 1) warnings.push('The duty includes the efficiency set above, so it is a little above the ideal ratio.');
   const outputs: Solved['outputs'] = [
     { label: 'Duty cycle', value: st.d * 100, unit: '%', accent: true },
@@ -340,6 +340,6 @@ const def: CalcDef = {
   ],
   related: ['led', 'timer555', 'thermal'],
   advanced: { load: () => import('../adv/buck/view'), defaults: advDefaults, links: advLinks, choiceLinks: [{ simple: 'tab', adv: 'stage' }, { simple: 'rect', adv: 'rect' }] },
-  source: 'TI SLVA477 (buck power stage) and SLVA372 (boost power stage) design equations. The ripple voltage is the capacitor term plus the ESR term.',
+  source: 'TI SLVA477 for buck and SLVA372 for boost design equations.',
 };
 register(def);
