@@ -54,7 +54,7 @@ export function MathButton({ store, fft }: { store: MathStore; cls?: string; fft
   return (
     <>
       <button class={'mathp-btn' + (open ? ' on' : '')} aria-haspopup="menu" aria-expanded={!!at} aria-pressed={open}
-        title="Waveform math: new traces worked out from the plot's traces (d/dt, power, FFT ...). Click for templates and the Math panel"
+        title="Waveform math: new traces from the plot's traces. Click for templates and the Math panel"
         onClick={e => {
           if (at) { setAt(null); return; }
           const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
