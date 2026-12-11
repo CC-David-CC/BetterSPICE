@@ -6,6 +6,7 @@ import { closeDialog, showToast, logActivity } from '@/state/ui';
 import * as C from '@/state/circuit';
 import { tauriInvoke } from '@/agent/desktop';
 import { bomError } from './bom';
+import { shortName } from './schName';
 
 const T = {
   easyeda: { title: 'EasyEDA Pro project', ext: '.epro2' },
@@ -14,14 +15,6 @@ const T = {
 interface LeftOut { part: string; type: string; reason: string }
 interface Preview { parts: number; leftOut: LeftOut[]; notes: string[] }
 
-/** Short file name: the circuit name cut to whole words (at most 24 characters), then the date: crystal_load_2026-12-10 */
-export function shortName(base: string, d = new Date()): string {
-  const words = base.split(/[_\s-]+/).filter(Boolean);
-  let out = '';
-  for (const w of words) { if (out && (out + '_' + w).length > 24) break; out = out ? out + '_' + w : w; }
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${(out || base).slice(0, 24)}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
 const KIND: Record<string, string> = { vdc: 'DC source', vsin: 'AC (sine) source', vpulse: 'pulse source', vac: 'AC source', vpwl: 'PWL source', vexp: 'exponential source', vsffm: 'FM source', idc: 'DC current source', isin: 'AC current source', ipulse: 'pulse current source', iac: 'AC current source', ipwl: 'PWL current source' };
 
 export function ExportSchematic({ target }: { target: 'easyeda' | 'kicad' }) {
