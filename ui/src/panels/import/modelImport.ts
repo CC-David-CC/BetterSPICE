@@ -47,6 +47,22 @@ export async function saveModelImport(): Promise<{ ok: true; name: string; id: s
   } catch (e) { return { ok: false, diags: asDiags(e) }; }
 }
 
+/** Assign the saved part's model to `to` (Assign model > Add model file): the same type only; one undo step. Returns the toast. */
+export async function useForPart(itemId: string, to: string): Promise<string> {
+  const U = await import('@/editor/userlib');
+  const B = await import('@/editor/bspart');
+  const C = await import('@/state/circuit');
+  const it = U.userParts.peek().find(x => x.id === itemId);
+  const part = C.partById(to);
+  if (!it || !part) return `${to} is no longer in the circuit; the part is in My parts`;
+  const d = U.itemDraft(it);
+  const np = B.draftPart(d);
+  if (np.type !== part.type) return `${d.name} added to My parts; not assigned, ${to} is another part type`;
+  const symPins = (d.symPins ?? []).map(x => Array.isArray(x) ? x[0] : x);
+  C.assignModel(to, String(np.p?.model ?? d.ref), { variant: np.variant, params: np.p, ...(d.symbol ? { symbol: { doc: d.symbol, symPins } } : {}) });
+  return `${d.name} assigned to ${to}`;
+}
+
 /** Show the file picker for model files, then the card. */
 export function pickModelFiles(to: string | null = null) {
   const inp = document.createElement('input');

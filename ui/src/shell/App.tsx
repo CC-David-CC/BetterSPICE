@@ -56,7 +56,7 @@ const ExportFaust = lazyComponent(() => import('@/panels/export/ExportFaust').th
 const ExportBom = lazyComponent(() => import('@/panels/export/ExportBom').then(m => m.ExportBom));
 const ImportModel = lazyComponent(() => import('@/panels/import/ImportModel').then(m => m.ImportModel));
 // automated runs (?e2e=1): open the Model found card with a backend answer, as the screen tests take it
-if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('e2e')) (window as any).__modelImportShow = (outcome: any, pile: { name: string; size: number }[], refused: any = null) => import('@/panels/import/modelImport').then(m => { m.pending.value = { files: null, pile, outcome, refused, to: null, busy: false }; return import('@/state/ui'); }).then(u => u.openDialog('modelimport'));
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('e2e')) (window as any).__modelImportShow = (outcome: any, pile: { name: string; size: number }[], refused: any = null, to: string | null = null) => import('@/panels/import/modelImport').then(m => { m.pending.value = { files: null, pile, outcome, refused, to, busy: false }; return import('@/state/ui'); }).then(u => u.openDialog('modelimport'));
 const ReportDialog = lazyComponent(() => import('@/panels/report/ReportDialog').then(m => m.ReportDialog));
 const CalcWindow = lazyComponent(() => import('@/calc/CalcWindow').then(m => m.CalcWindow));
 // Help > Connect Claude: the hosted web app only (ui/src/web/claude)
