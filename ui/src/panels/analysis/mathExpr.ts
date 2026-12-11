@@ -58,7 +58,7 @@ export interface FnInfo { name: string; sig: string; unit: string; tip: string; 
 /** the functions, in the order the autocomplete lists them (tier 1; tier 2 shown greyed with "later") */
 export const FUNCTIONS: FnInfo[] = [
   { name: 'd/dt', sig: 'd/dt(x)', unit: 'x per s', tip: 'Derivative, per second' },
-  { name: 'integ', sig: 'integ(x, start)', unit: 'x·s', tip: 'Integral from the start of the run; start value optional' },
+  { name: 'integ', sig: 'integ(x, start)', unit: 'x·s', tip: 'Integral from the start of the run, start value optional' },
   { name: 'abs', sig: 'abs(x)', unit: 'x', tip: 'Absolute value' },
   { name: 'sqrt', sig: 'sqrt(x)', unit: '√x', tip: 'Square root' },
   { name: 'square', sig: 'square(x)', unit: 'x²', tip: 'x times x' },

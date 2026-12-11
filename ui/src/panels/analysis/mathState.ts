@@ -1,5 +1,5 @@
 // Waveform math: the rows of the Math panel. The Analysis plot and the live scope each keep their
-// own list (M1, M2 ...), the same panel and the same expressions work in both. Nothing is saved or sent to the engine.
+// own list (M1, M2 ...), the same panel and the same expressions work in both. The rows are not saved with the circuit yet.
 import { signal, type Signal } from '@preact/signals';
 import { PALETTE, TEMPLATES, rowName, type MathRow } from './mathExpr';
 
