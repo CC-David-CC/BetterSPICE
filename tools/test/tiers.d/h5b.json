@@ -8,7 +8,7 @@
       "lane": "cargo",
       "parse": "cargo",
       "est_s": 120,
-      "doc": "The THD closed forms and engine fixtures (crates/bs-engine/tests/it/four_thd.rs): the polynomial x+ax^2+bx^3 to 1e-9, the hard-clipped sine's Fourier series at r=0.5/0.9, the linear RC below -120 dB, the 1/5/50-period lock, the linear op-amp follower below -100 dB, the behavioural polynomial to 1e-4, the overdrive example at ngspice's 26.92 %, percent as the default unit, the dB unit with its limit, and the THD+N band that leaves a 30 kHz tone out."
+      "doc": "The THD closed forms and engine fixtures (crates/bs-engine/tests/it/four_thd.rs): the polynomial x+ax^2+bx^3 to 1e-9, the hard-clipped sine's Fourier series at r=0.5/0.9, the linear RC below -120 dB, the 1/5/50-period lock, the linear op-amp follower below -100 dB, the behavioural polynomial to 1e-4, the overdrive example at ngspice's 26.92 %, percent as the default unit, the dB unit with its limit, the THD+N band that leaves a 30 kHz tone out, and the four reference decks (a square, a triangle, a pure sine and a diode clipper) against ngspice's .four values, with a wrong fundamental and a missing harmonic shown not to read the reference."
     },
     {
       "id": "four-thd-report",
@@ -60,6 +60,17 @@
       "parse": "cargo",
       "est_s": 120,
       "doc": "The live .four comparison against ngspice (crates/bs-verify/tests/suite.rs, verification/circuits/four_clipped.bsc + .verify.json): a diode-clipped 1 kHz sine's H1..H9 magnitudes and phases and its THD against ngspice's own fourier routine on the same transient, the nine harmonics and the THD row compared at the suite's tolerances. The test needs the ngspice library; without it it prints a SKIPPED line, and under BS_REQUIRE_ALL=1 (set by every tier run) that skip is a failure, so a missing library can never pass as a green run."
+    },
+    {
+      "id": "four-thd-measurements",
+      "tier": "prerelease",
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-verify", "--test", "four_measurements", "--", "--nocapture"],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "needs": ["ngspice"],
+      "parse": "cargo",
+      "est_s": 180,
+      "doc": "The THD and THD+N measurements against ngspice's own .four on the four reference decks (crates/bs-verify/tests/four_measurements.rs): a square, a triangle, a pure sine and a diode-clipped sine in verification/circuits, each measured with the fundamental taken from the run and compared with ngspice's THD row at 9 and 49 harmonics; the whole-band THD+N against the infinite harmonic series (the square's 48.34 %, the triangle's 12.12 %), the pure sine at the floor, and a 20 Hz..20 kHz band leaving the high harmonics out. It needs the ngspice library and prints a SKIPPED line without it (a failure under BS_REQUIRE_ALL=1)."
     }
   ]
 }

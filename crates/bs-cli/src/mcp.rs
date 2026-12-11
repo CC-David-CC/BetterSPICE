@@ -42,7 +42,7 @@ fn pt_schema(desc: &str) -> Value {
 }
 
 fn measurements_schema() -> Value {
-    json!({"type": "array", "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, f0 (thd/thdn: the fundamental in Hz, required), harmonics (thd: highest harmonic, 1 to 50, default 9), periods (thd/thdn: whole periods at the end of the run, default 1), settle (thd/thdn: seconds after which the window must start), min, max.", "items": {"type": "object", "properties": {"name": {"type": "string"}, "kind": {"type": "string"}, "signal": {"type": "string"}, "signal2": {"type": "string"}, "from": {"type": "number"}, "to": {"type": "number"}, "at": {"type": "number"}, "band": {"type": "number"}, "low": {"type": "number"}, "high": {"type": "number"}, "level": {"type": "number"}, "edge": {"type": "string"}, "f0": {"type": "number", "description": "thd/thdn: the fundamental frequency in Hz (required)"}, "harmonics": {"type": "integer", "description": "thd: highest harmonic summed, 1 to 50, default 9"}, "periods": {"type": "integer", "description": "thd/thdn: whole periods at the end of the run, default 1"}, "settle": {"type": "number", "description": "thd/thdn: seconds after which the Fourier window must start, default none"}, "min": {"type": "number"}, "max": {"type": "number"}}, "required": ["name", "kind"]}})
+    json!({"type": "array", "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, f0, fund, harmonics, periods, settle, unit, bw, high_pass, min, max. thd sums harmonics 2..N over the fundamental (N default 9, at most 50) and thdn (also written thd+n) counts every non-fundamental component above DC, limited to the bw/high_pass band when one is given; both read percent by default or decibels with unit. The fundamental is f0 in Hz when given, else fund (a frequency, auto, or a signal whose frequency is measured), else the run's own dominant tone, so a measurement on an existing run needs no frequency.", "items": {"type": "object", "properties": {"name": {"type": "string"}, "kind": {"type": "string", "description": "a kind of docs/AGENT_API.md, Measurements: thd, thdn (thd+n), ..."}, "signal": {"type": "string"}, "signal2": {"type": "string"}, "from": {"type": "number"}, "to": {"type": "number"}, "at": {"type": "number"}, "band": {"type": "number"}, "low": {"type": "number"}, "high": {"type": "number"}, "level": {"type": "number"}, "edge": {"type": "string"}, "f0": {"type": "number", "description": "thd/thdn: the fundamental frequency in Hz; optional, see fund and the run's dominant tone"}, "fund": {"type": "string", "description": "thd/thdn, when f0 is absent: a frequency in Hz ('1k'), auto (the signal's own repeating frequency, at least 3 periods), or a signal name whose frequency is measured; absent too: the run's dominant tone"}, "harmonics": {"type": "integer", "description": "thd: highest harmonic summed (harmonics 2..N), 1 to 50, default 9"}, "periods": {"type": "integer", "description": "thd/thdn: whole periods at the end of the run, default 1"}, "settle": {"type": "number", "description": "thd/thdn: seconds after which the Fourier window must start, default none"}, "unit": {"type": "string", "enum": ["%", "dB"], "description": "thd/thdn: the unit of the value and of min/max, percent (default) or decibels (20 log10 of the fraction, floored at -200 dB)"}, "bw": {"type": "number", "description": "thdn: the upper end of the noise band in Hz (a brickwall bin sum of the analysed window); absent: every non-fundamental component counts"}, "high_pass": {"type": "number", "description": "thdn: the lower end of the noise band in Hz, default 0 (the DC bin is never counted); must be below bw"}, "min": {"type": "number"}, "max": {"type": "number"}}, "required": ["name", "kind"]}})
 }
 
 fn ids_schema() -> Value {
@@ -115,7 +115,7 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "measure",
-            "Evaluate named measurements with optional pass/fail limits on the last simulate result: rise, fall, overshoot, settling, ripple, delay, freq, duty, min, max, mean, rms, pp, final, at, efficiency, thd and thdn (period-locked Fourier on the last whole periods at the required f0; percent; harmonics default 9, periods default 1, settle optional), and for an AC result gain, phase, bw3db, ugf, phase_margin, gain_margin. Uses `measurements` or the ones saved in the circuit (`save: true` stores the given ones as the circuit's `measurements`). Returns results [{name, kind, value, unit, pass, min, max, note}], allPass, and diags: the Fourier guards W_FOUR_WINDOW (the run does not reach the window; `apply` = the stop time to use) and W_FOUR_STEP (the run is sampled too coarsely for the harmonics asked; `apply` = the maximum step to use).",
+            "Evaluate named measurements with optional pass/fail limits on the last simulate result: rise, fall, overshoot, settling, ripple, delay, freq, duty, min, max, mean, rms, pp, final, at, efficiency, thd and thdn (also written thd+n): THD and THD+N are period-locked Fourier measurements of the last whole periods (harmonics 2..N, default 9; percent by default, decibels with unit: dB; THD+N limited to a bw/high_pass band when given), and the fundamental is f0, else fund, else the run's own dominant tone. Uses `measurements` or the ones saved in the circuit (`save: true` stores the given ones as the circuit's `measurements`). Returns results [{name, kind, value, unit, pass, min, max, note}], allPass, and diags: the Fourier guards W_FOUR_WINDOW (the run does not reach the window; `apply` = the stop time to use) and W_FOUR_STEP (the run is sampled too coarsely for the harmonics asked; `apply` = the maximum step to use).",
             json!({"measurements": measurements_schema(), "save": {"type": "boolean"}}),
             &[],
         ),
@@ -7471,5 +7471,62 @@ mod platform_tests {
         assert_eq!((s.groups[0].parts.len(), s.groups[0].k), (2, 2), "k omitted = parallel");
         let e = fmea_structure(&json!({"structure": {"groups": [{"parts": ["R1"], "k": 2}]}})).expect_err("k over n").to_string();
         assert!(e.contains("k = 2") && e.contains("1 part"), "{e}");
+    }
+
+    /// The `measure` tool's schema and its one sentence name the THD fields the engine reads: the fundamental fallbacks
+    /// (`f0`, `fund`, the run's dominant tone), the harmonic count, the unit and the THD+N band. An agent that reads
+    /// only the schema must be able to ask for a dB value, a bandwidth and a measurement without a frequency.
+    #[test]
+    fn the_measure_schema_documents_the_thd_fields() {
+        let t = tools().into_iter().find(|t| t["name"] == "measure").expect("the measure tool");
+        let props = &t["inputSchema"]["properties"]["measurements"]["items"]["properties"];
+        for key in ["f0", "fund", "harmonics", "periods", "settle", "unit", "bw", "high_pass"] {
+            assert!(props.get(key).is_some(), "the measure schema has no `{key}`: {props}");
+        }
+        let unit = props["unit"]["enum"].as_array().expect("the unit enum");
+        assert!(unit.contains(&json!("%")) && unit.contains(&json!("dB")), "{unit:?}");
+        let description = t["inputSchema"]["properties"]["measurements"]["description"].as_str().unwrap_or("");
+        for needle in ["dominant tone", "thd+n", "decibels", "high_pass"] {
+            assert!(description.contains(needle), "the measurements schema does not say `{needle}`: {description}");
+        }
+        let tool = t["description"].as_str().unwrap_or("");
+        assert!(tool.contains("dominant tone") && tool.contains("thd+n"), "the measure tool does not say it: {tool}");
+    }
+
+    /// `measure` on a saved run with the fundamental taken from the run: the answer's JSON shape for `thd` (percent,
+    /// default 9 harmonics), `thd+n` (the alias of `thdn`, dB, a 20 Hz..20 kHz band) and a 49-harmonic THD.
+    #[test]
+    fn measure_answers_the_thd_and_thdn_shape_from_the_run() {
+        let doc = json!({"bsc": 1, "name": "sq", "parts": [
+            {"id": "V1", "type": "vsquare", "pins": [[0, 0], [0, 4]], "p": {"vlo": -1, "vhi": 1, "freq": 1000, "duty": 0.5}},
+            {"id": "GND", "type": "gnd", "pins": [[0, 4]]}],
+            "wires": [], "labels": [{"name": "OUT", "at": [0, 0]}], "probes": []});
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": doc})).unwrap();
+        h.call("simulate", &json!({"analysis": "tran", "stop": "4m", "maxStep": "5e-7"})).expect("the square runs");
+        let m = h
+            .call("measure", &json!({"measurements": [
+                {"name": "THD out", "kind": "thd", "signal": "V(OUT)"},
+                {"name": "THD+N out", "kind": "thd+n", "signal": "V(OUT)", "unit": "dB", "bw": 20000, "high_pass": 20},
+                {"name": "THD 49", "kind": "thd", "signal": "V(OUT)", "harmonics": 49}
+            ]}))
+            .expect("the THD measurements run");
+        let rows = m["results"].as_array().unwrap();
+        assert_eq!(rows.len(), 3, "{m}");
+        assert_eq!(rows[0]["name"], "THD out");
+        assert_eq!(rows[0]["kind"], "thd");
+        assert_eq!(rows[0]["unit"], "%");
+        let v = rows[0]["value"].as_f64().unwrap_or_else(|| panic!("no THD value: {m}"));
+        assert!((v - 42.9).abs() < 0.5, "the square's THD over 2..9 is {v} %");
+        assert!(rows[0].get("note").is_none(), "a clean run has no note: {m}");
+        assert_eq!(rows[1]["kind"], "thdn", "the thd+n spelling is the thdn kind: {m}");
+        assert_eq!(rows[1]["unit"], "dB");
+        let db = rows[1]["value"].as_f64().unwrap_or_else(|| panic!("no THD+N value: {m}"));
+        assert!(db < 0.0 && db > -30.0, "the banded THD+N in dB is {db}");
+        let v49 = rows[2]["value"].as_f64().unwrap_or_else(|| panic!("no 49-harmonic value: {m}"));
+        assert!(v49 > 46.0 && v49 < 48.0, "the square's THD over 2..49 is {v49} %");
+        assert_eq!(m["allPass"], json!(true));
+        assert_eq!(m["diags"], json!([]), "a fine enough step raises no Fourier guard: {m}");
+        assert_eq!(m["mode"], "headless");
     }
 }

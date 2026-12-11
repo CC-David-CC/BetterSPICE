@@ -901,3 +901,47 @@ fn derate_fail_on_refuses_a_bad_value() {
     assert!(text.contains("--fail-on takes `smoke`") && text.contains("`derate`") && text.contains("bogus"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The `bspice app measure` surface on a real run of the square reference deck: THD in percent from the run's own
+/// fundamental (no f0), THD+N in dB limited to a 20 Hz..20 kHz band, and the 49-harmonic THD in the same answer. The
+/// definitions go through `--measurements @file`, the shape a shell uses.
+#[test]
+fn measure_reads_thd_and_thdn_from_a_run() {
+    let env = Env::new("thd", "1", None);
+    let deck = env.path("four_square.bsc");
+    std::fs::copy(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../verification/circuits/four_square.bsc"), &deck).expect("the square reference deck");
+    let defs = env.path("defs.json");
+    std::fs::write(
+        &defs,
+        json!([
+            {"name": "THD out", "kind": "thd", "signal": "V(OUT)"},
+            {"name": "THD+N out", "kind": "thd+n", "signal": "V(OUT)", "unit": "dB", "bw": 20000, "high_pass": 20},
+            {"name": "THD 49", "kind": "thd", "signal": "V(OUT)", "harmonics": 49}
+        ])
+        .to_string(),
+    )
+    .unwrap();
+    let script = format!("open-circuit \"{deck}\" --purpose scratch\nsimulate tran --stop 4m --max-step 5e-7\nmeasure --measurements \"@{defs}\"\n");
+    // the deck is a verification circuit (a source, a ground and a label): purpose scratch is the CLI's way to open a
+    // circuit nobody sees, so the drawing check does not refuse it
+    let o = env.run_in(&["batch"], Some(&script), &[]);
+    o.expect(0);
+    let lines: Vec<Value> = o.stdout.lines().map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("not JSON ({e}): {l}"))).collect();
+    assert_eq!(lines.len(), 3, "{}", o.stdout);
+    assert!(lines.iter().all(|r| r["ok"] == true), "{}", o.stdout);
+    let m = &lines[2]["result"];
+    let rows = m["results"].as_array().unwrap_or_else(|| panic!("no results: {m}"));
+    assert_eq!(rows.len(), 3, "{m}");
+    assert_eq!(rows[0]["name"], "THD out");
+    assert_eq!(rows[0]["kind"], "thd");
+    assert_eq!(rows[0]["unit"], "%");
+    let v = rows[0]["value"].as_f64().unwrap_or_else(|| panic!("no THD value: {m}"));
+    assert!((v - 42.9).abs() < 0.5, "the square's THD over 2..9 is {v} %");
+    assert_eq!(rows[1]["kind"], "thdn", "the thd+n spelling is the thdn kind: {m}");
+    assert_eq!(rows[1]["unit"], "dB");
+    let db = rows[1]["value"].as_f64().unwrap_or_else(|| panic!("no THD+N value: {m}"));
+    assert!(db < 0.0 && db > -30.0, "the 20 Hz..20 kHz THD+N in dB is {db}");
+    let v49 = rows[2]["value"].as_f64().unwrap_or_else(|| panic!("no 49-harmonic value: {m}"));
+    assert!(v49 > 46.0 && v49 < 48.0, "the square's THD over 2..49 is {v49} %");
+    assert_eq!(m["allPass"], json!(true));
+}

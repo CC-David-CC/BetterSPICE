@@ -1,0 +1,17 @@
+{
+ "bsc": 1,
+ "name": "Triangle wave (four)",
+ "category": "Verification",
+ "description": "A 2 Vpp, 1 kHz triangle from the function generator into nothing (an ideal source): the textbook odd 1/n^2 series, whose full harmonic sum is the 12.1 % reference THD+N of the THD and THD+N measurements.",
+ "parts": [
+  {"id": "V1", "type": "vfunc", "pins": [[0, 4], [0, 8]], "p": {"freq": 1000, "vpp": 2, "levels": "centred", "duty": 0.5, "rise": 1e-9, "fall": 1e-9, "phase": 0, "delay": 0, "wave": "triangle"}, "variant": "triangle"},
+  {"id": "GND1", "type": "gnd", "pins": [[0, 8]]}
+ ],
+ "wires": [],
+ "labels": [
+  {"name": "OUT", "at": [0, 4]}
+ ],
+ "probes": [
+  {"label": "V out", "kind": "v", "at": [0, 4]}
+ ]
+}

@@ -1090,7 +1090,7 @@ step, and judged in every run of a tolerance analysis. **Export CSV** saves the 
 | Ripple | peak to peak after a start time: set From past the start-up |
 | Delay between signals | from the first signal crossing its middle level to the second signal crossing it |
 | Efficiency | average output power over average input power, in percent. Both are expressions of probe labels, for example `"Vout"*"Iout"` over `-"Vin"*"Iin"` |
-| Total harmonic distortion (THD) | the harmonics 2 up to the number set, at the fundamental (`f0`, or `fund`: a frequency, `auto`, or a signal's measured frequency), over the fundamental, in percent or in dB. The last `periods` whole periods of the transient, at the end of the run |
+| Total harmonic distortion (THD) | the harmonics 2 up to the number set, at the fundamental (`f0`, or `fund`: a frequency, `auto`, or a signal's measured frequency; with neither, the run's own dominant tone), over the fundamental, in percent or in dB. The last `periods` whole periods of the transient, at the end of the run |
 | THD plus noise (THD+N) | everything above DC except the fundamental, over the fundamental, in percent or dB, on the same window and grid. It counts higher harmonics and noise, so it is never below the THD; `bw` and `high_pass` bound the band it counts |
 | Gain at, phase at | an AC result at one frequency |
 | -3 dB frequency, unity-gain frequency | an AC result |
@@ -1101,16 +1101,18 @@ holds one clean step (they differ by at least half the swing). Otherwise rise an
 overshoot and settling say the window holds no single step. Start the window before the edge and end it after the
 output has settled. A limit on a value that cannot be measured counts as a FAIL and the row says why.
 
-Total harmonic distortion is a measurement: **THD** and **THD+N**. Both are period-locked at a fundamental you give:
-they take the last whole periods of the transient at exactly `f0` and read the harmonics at multiples of it, in
-percent. Set the fundamental (`f0`, required, in hertz, or `fund`: a frequency such as `1k`, `auto` for the signal's own
-repeating frequency (it needs at least three periods) or the name of a signal whose frequency is measured), the
-highest harmonic (`harmonics`, default 9, up to 50), how many whole periods at the end of the run form the window
-(`periods`, default 1) and, when the start-up must be skipped, the settling time (`settle`, seconds after the start
-before the window may open). For example, to check a 1 kHz filter output, add a **Total harmonic distortion**
+Total harmonic distortion is a measurement: **THD** and **THD+N**. Both are period-locked at the fundamental: they
+take the last whole periods of the transient at exactly `f0` and read the harmonics at multiples of it, in percent. The
+fundamental is `f0` in hertz when you set it, else `fund` (a frequency such as `1k`, `auto` for the signal's own
+repeating frequency (it needs at least three periods), or the name of a signal whose frequency is measured), and when
+neither is set the measurement finds the run's **dominant tone** itself, so a measurement on a finished run needs no
+frequency. Set the highest harmonic (`harmonics`, default 9, up to 50), how many whole periods at the end of the run form
+the window (`periods`, default 1) and, when the start-up must be skipped, the settling time (`settle`, seconds after the
+start before the window may open). For example, to check a 1 kHz filter output, add a **Total harmonic distortion**
 measurement on `V(out)` with `f0` 1000, harmonics 9 and `max` 1 %: a sine with a 10 % third harmonic reads 10 %, while
 the same sine with added tones above the ninth harmonic (0.05 V at 11 kHz and 0.03 V at 13 kHz) reads a THD near 0 and a
-THD+N of 5.83 %.
+THD+N of 5.83 %. A new run in `bspice test` or the tolerance analysis is sized from these definitions, so it needs `f0`
+(or a frequency in `fund`) before the run exists.
 
 **Percent or dB.** The value is a percentage by default. Set `unit` to `dB` and the value is `20 log10` of the fraction
 (0.42 % is -47.5 dB, 10 % is -20 dB), and a `min`/`max` limit is read in dB too. A distortion too low to read, or an
@@ -1124,7 +1126,10 @@ resolves (half its sample count).
 
 THD sums only the harmonics 2 to N it is asked for. THD+N counts everything except DC and the fundamental, so it
 includes harmonics above N and noise. They agree on a signal whose content is only harmonics 2 to N, and THD+N is
-never lower. Use THD for a harmonic limit and THD+N when noise matters.
+never lower. Use THD for a harmonic limit and THD+N when noise matters. The reference decks in `verification/circuits/`
+check both numbers against ngspice's own `.four` table: an ideal square reads a THD of 42.92 % over harmonics 2..9 and
+47.51 % over 2..49 (the textbook 48.34 % is the infinite series), and its whole-band THD+N is that 48.34 %; a triangle
+reads 12.12 %; a pure sine reads the numerical floor, and a diode-clipped sine its own real harmonics.
 
 **The grade and the harmonic table.** Each THD or THD+N result also has a one-line grade: **Good** (at least five
 whole periods analysed after at least five periods of settling, a fine enough step, and the first and last half of the

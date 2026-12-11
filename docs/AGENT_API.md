@@ -149,7 +149,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 48 tools (`t
 | `tolerance` | `{analysis?: op\|tran\|ac\|dc (tran), mode?: mc\|worst (mc), runs? (200, 1 to 20000), seed? (1), measurements?, metric?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{tolMode, analysis, seed, runs, failedRuns, yieldPct, parts, measurements: [{name, unit, nominal, count, mean, sigma, min, max, minRun, maxRun, limitMin, limitMax, pass, yieldPct}], sensitivity: {<measurement>: [{id, key, corr?, effect?, share}]}, nominal}`. See Tolerance analysis below |
 | `temp_sweep` | `{analysis?: op\|tran\|ac\|dc\|noise (tran), temps? ([-40, 25, 85], or text "-40, 25, 85" or "-40 to 125 step 25"), corners?: {supply?, values?}, measurements?, stop?, maxStep?, source?, out?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{analysis, sweep: temperature\|corners, runs: [{label, temp, supply?, summary \| signals, named?}]}`. See Temperature sweep and corners below |
 | `fmea` | `{path?, analysis?: op\|tran\|ac\|dc (tran), modes?: string[], seed? (1), band? (1), maxFaults?, maxDepth? (3), missionHours? (0 = off), temperature?, rateSpread? (1 = off), structure?, force?, estimate?, csv?, json?, measurements?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?, maxMemory?, timeout?}` | `{file, analysis, seed, maxRuns, maxDepth, cascadeRuns, faultsPlanned, faultsRun, failedRuns, unsupported, partsTotal, partsWithData, noFailureData, defaults: {parts, part, family, kind, none}, noRating, maxParallelRuns, summary: {severity: {"0","1","2","3","4"}, notJudged, warnings, unsupported, failedRuns}, nominal: MeasureResult[], rows: [{part, kind, mode, pins, share, rateFit, source, severity: 0\|1\|2\|3\|4\|null, detected, measurements: [{name, kind, nominal, value, unit, min, max, pass, delta, deltaPct, detector}], cascade: [{step, part, kind, rating, value, ratingValue, pct, mode}], cascadeNote, warnings, diagnostic}], probability?: {missionHours, temperature?, referenceC, rateSpread?, part: [{part, kind, temperature, accelerationFactor, lambdaFitRef, lambdaFit, pFail}], lambdaFit, pFail, pFailSeries?, lambdaFitLow?, lambdaFitHigh?, pFailLow?, pFailHigh?, structure?: {groups: [{parts, k, pFail}], series}, importance: [{part, rank, birnbaum, rateShare}], system: {parts, lambdaFit, pFail}, noRate}, estimate: {parts, faults, maxDepth, runs, cascadeUpperBound, nominalRunSec, totalSec, maxParallelRuns}, csv?, notes: string[]}`. The failure analysis in two stages, plus the optional mission-time probability (stage 3): stage 1 runs the nominal analysis, then one run per failure mode of every part, judged through the measurements and their limits. Stage 2 derates every faulted circuit, destroys every part the fault pushes over its rating, applies the failure mode overstress gives it, runs again, and repeats up to `maxDepth` steps (default 3; `0` = stage 1 alone). Severity 0/1/2/3/4; 3 is destructive and 4 is a fault or cascade step that could not be judged; a mode the part cannot carry has `severity: null`, keeps its diagnostic and is counted in `unsupported`, not in `failedRuns`. Plan order is rate x share; at most 6 runs at once; the 2000-analysis limit counts the cascade as an upper bound and needs `force` over it. `estimate: true` returns the count and time without running a fault. Parts with no failure data are listed. A `missionHours` over 0 (hours) adds the first-order failure probability over that mission time: per part 1 - exp(-lambda x missionHours x 1e-9) from the modes a run found failing (severity 2 or 3; a destroyed part counts once through its own rate), the declared reliability `structure` (parallel and k-of-n groups in series with the unnamed parts) in place of the flat series figure, the `temperature` Arrhenius factor, the `rateSpread` input bracket and the ranked Birnbaum `importance`. The modes, shares and rates are generic starting values (three lists quote a published source; every other row is our own estimate), editable per part with the top-level `fm`, `fit`, `family` and `overstress` notes. See Failure analysis below. `fmea` can run as an MCP task (`execution.taskSupport: "optional"`): see Tasks |
-| `measure` | `{measurements?, save?}`: definitions to evaluate on the last `simulate` result, default the ones saved in the circuit. `save: true` stores the given ones. A definition has the per-kind fields of [Measurements](#measurements); the schema lists `f0`, `harmonics`, `periods` and `settle` for the `thd`/`thdn` kinds | `{results: [{name, kind, value, unit, pass, min, max, note}], allPass, diags: [Diag]}`. `allPass` is false when any result has `pass: false` (a missing value with a limit fails). `diags` holds the Fourier guards (`W_FOUR_WINDOW`, `W_FOUR_STEP`), always present and empty when none fired; each has `apply`, the `sim.simulate` field to write. See Measurements below |
+| `measure` | `{measurements?, save?}`: definitions to evaluate on the last `simulate` result, default the ones saved in the circuit. `save: true` stores the given ones. A definition has the per-kind fields of [Measurements](#measurements); the schema lists `f0`, `fund`, `harmonics`, `periods`, `settle`, `unit`, `bw` and `high_pass` for the `thd`/`thdn` kinds. A `thd`/`thdn` measurement with neither `f0` nor `fund` takes the run's dominant tone | `{results: [{name, kind, value, unit, pass, min, max, note}], allPass, diags: [Diag]}`. `allPass` is false when any result has `pass: false` (a missing value with a limit fails). `diags` holds the Fourier guards (`W_FOUR_WINDOW`, `W_FOUR_STEP`), always present and empty when none fired; each has `apply`, the `sim.simulate` field to write. See Measurements below |
 | `get_energy` | `{mode?: average\|instant (average), windowMs? (800, up to 5000), limit? (40)}` | App only. The Energy view's ledger of the live simulation: `{t, mode, running, windowMs, measurable, reason?, input, load, loss, stored, residual, residualRel, balanced, efficiency, gross, energy, check: {storedPower, dEdt, diff, rel}, unread, parts: [{id, type, role, p, heat, loss, stored, energy}], partsTotal, note?}`. `measurable` is false when an average cannot be trusted at this timebase (a switching circuit whose edges the engine's steps miss): `reason` says why, `input`, `load`, `loss`, `stored` and `efficiency` are null and `parts` is empty. Try again at a slower timebase or with `mode: instant`. `heat` is `max(0, p)` for dissipating parts. Watts and joules. `p` is the power the part absorbs (negative: it gives). `role` is source, load, loss, cap, ind, magnetic or module. `efficiency` is null when no load is marked: name the load resistor RL or set its parameter `load` to true. The meter runs for `windowMs` and stops again if the view is off |
 | `get_waveform` | `{name, maxPoints? (500), from?, to?}`; `name` is an engine signal (`V(OUT)`, `I(R1)`, a part's physical quantity `@M1[rpm]`) or a probe by its own name or automatic one (`"Output ripple"`, `"V OUT"`, `"rpm M1"`). In `measure`, a `signal` may be written the same way. A name may also be a [waveform-math](#waveform-math) expression (`ddt(V(OUT))`, `avg(I(R1))`, `xy(V(A),V(B))`) | tran/dc `{name, unit, x, y, xName}`, or `{name, unit: "", xName, yName, xUnit, yUnit, x, y}` for an `xy` curve (no time axis); ac `{name, f, magDb, phaseDeg}` for a plain signal, and an expression on an AC result keeps the `{name, unit, x, y, xName}` shape with `xName: "f"` (no phase: see [Waveform math](#waveform-math)); `from >= to` or a window outside the run is an error |
 | `get_diags` | | `{diags: Diag[]}` (code, message, fix, parts, at, time) |
@@ -1260,8 +1260,8 @@ the x axis (seconds, hertz or the swept value). Empty means the whole run. `f0`,
 | `ripple` | peak to peak over the window | `from` (start after start-up), `to` |
 | `delay` | time from `signal` to `signal2` at the same edge and level | `signal2`, `level` (0.5), `edge` (`rise` or `fall`), `from`, `to` |
 | `efficiency` | percent, mean of the power expression `signal` over the mean of `signal2` | `signal` and `signal2` are expressions such as `V(OUT)*I(RL)` and `-V(IN)*I(V1)` |
-| `thd` | total harmonic distortion in percent (or dB with `"unit": "dB"`): harmonics 2 to `harmonics` at `f0` over the fundamental, on the last `periods` whole periods of a transient | `f0` (Hz, required unless `fund`), `fund`, `harmonics` (1 to 50, 9), `periods` (1), `settle` (s, none), `unit` (`%`/`dB`) |
-| `thdn` | total harmonic distortion plus noise in percent (or dB): every non-fundamental component above DC inside the declared band (`bw`, `high_pass`; absent = the whole analysed window) over the fundamental, on the same window and grid; `harmonics` changes neither the value nor the window, only the step guard below (which uses `max(20*harmonics, 4*200)` samples per `f0` period) | `f0`/`fund`, `harmonics` (validated, and its sampling bound), `periods`, `settle`, `unit`, `bw`, `high_pass` |
+| `thd` | total harmonic distortion in percent (or dB with `"unit": "dB"`): harmonics 2 to `harmonics` at the fundamental over the fundamental, on the last `periods` whole periods of a transient | `f0` (Hz), `fund`, `harmonics` (1 to 50, 9), `periods` (1), `settle` (s, none), `unit` (`%`/`dB`) |
+| `thdn` (also written `thd+n`) | total harmonic distortion plus noise in percent (or dB): every non-fundamental component above DC inside the declared band (`bw`, `high_pass`; absent = the whole analysed window) over the fundamental, on the same window and grid; `harmonics` changes neither the value nor the window, only the step guard below (which uses `max(20*harmonics, 4*200)` samples per `f0` period) | `f0`/`fund`, `harmonics` (validated, and its sampling bound), `periods`, `settle`, `unit`, `bw`, `high_pass` |
 | `gain`, `phase` | AC gain in dB or unwrapped phase in degrees at a frequency | `at` (Hz) |
 | `bw3db` | frequency where the gain falls 3 dB below the first point | `level` (reference in dB) |
 | `ugf` | frequency where the gain first crosses 0 dB downward | |
@@ -1279,10 +1279,11 @@ Efficiency expressions use the same parser as [Waveform math](#waveform-math): `
 
 ### Total harmonic distortion and THD+N
 
-`thd` and `thdn` are period-locked measurements: they take the last `periods` whole periods of a transient at the
-fundamental (`f0`, else `fund`), interpolate them onto the Fourier core's uniform grid of 200 points per period (linear
-interpolation, no window) and read the harmonics at exact multiples of `f0`. They need a transient: an AC sweep, an
-operating point or a DC sweep is refused with a note, because a DC sweep's x axis is a source value, not time.
+`thd` and `thdn` (also written `thd+n`: the same kind, its answer's `kind` is `thdn`) are period-locked measurements:
+they take the last `periods` whole periods of a transient at the fundamental, interpolate them onto the Fourier core's
+uniform grid of 200 points per period (linear interpolation, no window) and read the harmonics at exact multiples of
+`f0`. They need a transient: an AC sweep, an operating point or a DC sweep is refused with a note, because a DC sweep's
+x axis is a source value, not time.
 
 With `mag(n)` the peak amplitude of harmonic n and `N` the `harmonics` asked for:
 
@@ -1304,12 +1305,17 @@ and `max` are read in dB too (`{"unit": "dB", "max": -40}` fails a distortion ov
 floor (an exactly 0 one included) reads the documented floor **-200 dB** instead of minus infinity, so a `max` in dB
 still passes a distortion too low to read. The Fourier guards' messages and bounds do not depend on the unit.
 
-**`fund`: where the fundamental comes from.** `f0` is required unless `fund` gives it: a number in hertz (`"1k"`),
-`"auto"` (the signal's own repeating frequency, found from its mid-level rising crossings with the same rule as the
-`freq` kind; it needs at least three periods in the run and refuses a shorter one in the note), or the name of a signal
-of the run whose frequency is measured that way. `f0` wins when both are given. A fresh run cannot be sized from
-`"auto"` or a signal name (the frequency does not exist before the run), so `bspice test`/`tolerance` refuse such a
-definition with a note asking for `f0` in hertz.
+**Where the fundamental comes from: `f0`, `fund`, or the run's dominant tone.** `f0` is the frequency in hertz when
+given. `fund` is the alternative: a number in hertz (`"1k"`), `"auto"` (the signal's own repeating frequency, found
+from its mid-level rising crossings with the same rule as the `freq` kind; it needs at least three periods in the run
+and refuses a shorter one in the note), or the name of a signal of the run whose frequency is measured that way. `f0`
+wins when both are given. When neither is set, a measurement on a run that already exists takes the run's **dominant
+tone**: its own repeating frequency from the mid-level crossings (the `freq` kind's rule, exact for a coherent periodic
+run), or, for a signal without clean edges, the strongest peak of its Hann-window spectrum refined on the samples by a
+least-squares sine fit, so the core's window holds whole periods. It again needs three periods, so `measure` on a
+`simulate` result needs no frequency at all. A present but unusable `fund` is the note naming it, never a silent
+fallback. A fresh run still needs `f0` (or a numeric `fund`): the frequency does not exist before the run, so
+`bspice test`/`tolerance` refuse a definition with neither, with a note asking for `f0` in hertz.
 
 **`bw` and `high_pass`: the THD+N band.** `thdn` counts every non-fundamental component of the analysed window by
 default — the Fourier band, so a definition written before the band existed reads exactly the number it read before. `bw` (hertz) and
@@ -1341,14 +1347,20 @@ against the measurement's last whole periods, and each is shown with its method.
 **Tests.** `tools/test/tiers.d/h5b.json` runs the suite in the tiers: the closed forms and the report-side Step tests are
 quick-tier `cargo test` entries; the weekly tier runs the engine's measurement unit contract (percent and dB, the
 `bw`/`high_pass` band, harmonics 1 to 50, the 5,000,000-point cap, the grade and the harmonic table), the `.four` core's
-unit tests, and the report's coherent line and THD rows; the live `.four` comparison against ngspice is the prerelease
-entry `four-thd-ngspice` (`crates/bs-verify/tests/suite.rs` on `verification/circuits/four_clipped.bsc`). A test that
-needs the ngspice library starts with `bs_ngspice::require_ngspice!`: with the library absent it prints a `SKIPPED` line,
-and under `BS_REQUIRE_ALL=1` (set by every tier run) the skip fails the test, so a missing library is never a green run.
+unit tests, and the report's coherent line and THD rows; the live `.four` comparisons against ngspice are
+`crates/bs-verify/tests/four_measurements.rs` (the four reference decks below, at 9 and 49 harmonics, with the
+fundamental taken from each run) and the prerelease entry `four-thd-ngspice`
+(`crates/bs-verify/tests/suite.rs` on `verification/circuits/four_clipped.bsc`). A test that needs the ngspice library
+starts with `bs_ngspice::require_ngspice!`: with the library absent it prints a `SKIPPED` line, and under
+`BS_REQUIRE_ALL=1` (set by every tier run) the skip fails the test, so a missing library is never a green run.
 
 **Worked numbers.** The tests pin the closed forms: the polynomial `y = x + 0.01 x^2 + 0.005 x^3` with `x = sin` reads
 0.5134627180 %, the hard-clipped sine 23.2478 % at r = 0.5 and 4.1898 % at r = 0.9, the overdrive example 26.9252 %
-against ngspice's `.four` 26.9247 %, and 10 % is -20 dB.
+against ngspice's `.four` 26.9247 %, and 10 % is -20 dB. The four reference decks in `verification/circuits/` are a
+square wave, a triangle, a pure sine and a diode-clipped sine, each compared with ngspice's own `.four` table on the
+same exported deck: the square's THD over 2..9 and 2..49 is about 42.92 % and 47.51 % (ngspice's printed figures), its
+whole-band THD+N is the textbook infinite odd series **48.3426 %** (the "square ~48.3 %" reference), the triangle's is
+**12.1153 %** ("triangle ~12.1 %"), and the pure sine reads the Fourier floor in both kinds.
 
 **The point cap.** An auto-sized Fourier run is refused before it starts when it would allocate more than **5,000,000**
 transient points (`stop / max_step`; `bs_engine::four::MAX_POINTS`): the message names the point count and the fix gives
@@ -1358,8 +1370,8 @@ is told, never applied silently: no value is quietly made coarser.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `f0` | number, Hz | **required** unless `fund` | the fundamental. Without either the value is null and the note says to give it |
-| `fund` | string | none | where the fundamental comes from when `f0` is absent: a number in hertz (`"1k"`), `"auto"` (the signal's own repeating frequency; at least 3 periods needed), or a signal name whose frequency is measured |
+| `f0` | number, Hz | none | the fundamental. Optional: when absent, `fund` names it, else the run's dominant tone is used (a fresh run still needs `f0` or a numeric `fund` to size it) |
+| `fund` | string | none | where the fundamental comes from when `f0` is absent: a number in hertz (`"1k"`), `"auto"` (the signal's own repeating frequency; at least 3 periods needed), or a signal name whose frequency is measured; with neither `f0` nor `fund`, the run's dominant tone |
 | `harmonics` | integer, 1 to 50 | 9 | the highest harmonic `thd` sums (ngspice-47's `nfreqs` 10). Validated for both kinds; `thdn` counts the components above it too, but its sampling guard uses it (`max(20*harmonics, 4*200)` samples per `f0` period) |
 | `periods` | integer, at least 1 | 1 | whole periods at the end of the run that form the window (at most 5242 at 200 grid points) |
 | `settle` | number, s, at least 0 | none (0) | the window must open at or after the first sample plus this time; a start-up guard, it does not move the window |
@@ -1378,7 +1390,7 @@ finer grid.
 invalid is never replaced by the default: the core's `E_PARAM` message and its fix become the result's `note`, the value
 is null and a limit makes `pass` false. The texts, as returned:
 
-- `f0` absent: `Give the fundamental frequency f0 in hertz.`
+- `f0` absent and no tone to take it from: `The run has no dominant tone to use as the fundamental. Give f0 in hertz.` (or `The run holds 2.5 period(s) at its dominant tone (1000 Hz), fewer than the 3 a fundamental needs. Give f0 in hertz.`)
 - `f0` 0 or negative: `The Fourier frequency f0 = 0 Hz is not a positive number. Give the fundamental frequency in hertz, for example 1k.`
 - `harmonics` 51: `The Fourier analysis computes 1 to 50 harmonics; 51 were asked for. Ask for up to 50 harmonics; the default is 9.`
 - `periods` 0: `The Fourier window needs at least one whole period. Ask for one period or more.`
@@ -1387,16 +1399,21 @@ is null and a limit makes `pass` false. The texts, as returned:
 - a run that ends too early: `A Fourier window of 1 period(s) at 1000 Hz after 0 s of settling must reach 0.001 s; the samples end at 0.0008 s. Run the transient to at least 0.001 s (raise the stop time).`
 
 A wrong JSON type (`"harmonics": "9"`, `9.5`, `"f0": "1k"`) fails the definition parse and the tool answers with one
-error naming it, as for every measurement field. `f0` is required because a coherent window needs the exact fundamental;
-the existing `freq` kind finds a frequency (rising crossings of the middle level, 10 % hysteresis), and the UI can copy
-its value into `f0`.
+error naming it, as for every measurement field. A measurement on an existing run may leave `f0` out: its fundamental
+is then the run's dominant tone (or `fund`), found with the FFT view's peak rule and refined on the samples. A fresh run
+still needs `f0` (or a numeric `fund`) because the frequency does not exist before the run: `bspice test` and the
+tolerance analysis size their transient from it, and refuse the definition with a note asking for it. The `freq` kind
+finds a frequency too (rising crossings of the middle level, 10 % hysteresis), and the UI can copy its value into `f0`.
 
 ```json
 {"measurements": [
   {"name": "THD out", "kind": "thd", "signal": "V(OUT)", "f0": 1000, "harmonics": 9, "periods": 1, "max": 20},
-  {"name": "THD+N out", "kind": "thdn", "signal": "V(OUT)", "f0": 1000, "max": 20}
+  {"name": "THD+N out", "kind": "thd+n", "signal": "V(OUT)", "unit": "dB", "bw": 20000, "high_pass": 20, "max": -40}
 ]}
 ```
+
+The second definition drops `f0`: the fundamental is the run's dominant tone. Its answer's `kind` is the canonical
+`thdn`, its unit `dB`, and its value is the THD+N inside the 20 Hz..20 kHz band.
 
 ```json
 {"results": [
@@ -1410,8 +1427,8 @@ A 1 kHz sine with a 10 % third harmonic reads 10 % in both: THD counts the third
 than the fundamental outside DC. Add two tones above harmonic 9 (0.05 V at 11 kHz and 0.03 V at 13 kHz) and the same
 signal reads THD about 0 while THD+N reads 5.83 %. When a limit fails, `pass` is false and `allPass` is false.
 
-The `measure` tool's schema lists `f0`, `harmonics`, `periods` and `settle` beside the other definition fields;
-`bspice test`, the tolerance analysis and the report read the same definitions.
+The `measure` tool's schema lists `f0`, `fund`, `harmonics`, `periods`, `settle`, `unit`, `bw` and `high_pass` beside
+the other definition fields; `bspice test`, the tolerance analysis and the report read the same definitions.
 
 ### The Fourier guards
 

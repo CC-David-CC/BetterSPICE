@@ -7,8 +7,14 @@
 //! `MeasureResult`: the value, its unit and, when the definition has a `min` or `max` limit, PASS or FAIL. A limit
 //! that cannot be checked (the value does not exist: the output never settles) counts as FAIL.
 //!
-//! The `thd` and `thdn` kinds are the period-locked Fourier measurement (P2's core, [`crate::fourier::four`]): the last
-//! `periods` whole periods at the required `f0`, on the core's 200-point grid. The value is a percentage by default, or
+//! The `thd` and `thdn` kinds (`thdn` is also accepted as `thd+n`) are the period-locked Fourier measurement (the
+//! engine's one `.four` core, [`crate::fourier::four`]): the last `periods` whole periods at the fundamental, on the
+//! core's 200-point grid. The fundamental is the definition's declared `f0`, else `fund` (a frequency, `auto` or a
+//! signal's measured frequency), else the run's own dominant tone (its repeating frequency from the mid-level crossings,
+//! or the strongest spectral peak refined on the samples when the edges are not clean), so a measurement on a saved run
+//! needs no frequency. THD sums the harmonics 2..N (default
+//! N = 9, at most 50) over the fundamental; THD+N counts every non-fundamental component above DC, harmonics above N
+//! and noise too, bounded by `bw`/`high_pass` when they are declared. The value is a percentage by default, or
 //! decibels when the definition's `unit` is `dB` (`20·log10` of the fraction; limits are then decibels too). `thdn`'s
 //! noise part can be bounded by `bw` (and `high_pass`) as a brickwall bin sum of the analysis window (see
 //! [`eval_with_detail`]; absent, it counts every non-fundamental component of the window, the Fourier band). A guard
@@ -34,8 +40,8 @@ use crate::types::{AcResult, OpResult, Waves};
 pub struct MeasureDef {
     pub name: String,
     /// `min` `max` `mean` `rms` `pp` `final` `value` `at` `freq` `duty` `rise` `fall` `overshoot` `settling` `ripple`
-    /// `delay` `efficiency` `thd` `thdn`, and for an AC result `gain` `phase` `bw3db` `ugf` `phase_margin`
-    /// `gain_margin`.
+    /// `delay` `efficiency` `thd` `thdn` (also written `thd+n`), and for an AC result `gain` `phase` `bw3db` `ugf`
+    /// `phase_margin` `gain_margin`.
     pub kind: String,
     /// The signal: a series name ("V(OUT)", a probe label) or, for `efficiency`, the output power expression.
     #[serde(default)]
@@ -66,17 +72,19 @@ pub struct MeasureDef {
     /// `delay`: which edge, `rise` (default), `fall`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edge: Option<String>,
-    /// `thd` / `thdn`: the fundamental frequency in hertz. Required unless `fund` names it: a frequency is not a value
-    /// to guess (the `.four` precedent); absent, the value is null and the note says to give it.
+    /// `thd` / `thdn`: the fundamental frequency in hertz. Optional: absent, `fund` names the fundamental, else the
+    /// run's own dominant tone is used (see `fund`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub f0: Option<f64>,
     /// `thd` / `thdn`: where the fundamental comes from when `f0` is absent: a number in hertz ("1k"), `auto` (the
     /// signal's own repeating frequency, found from its mid-level edges; it needs at least three periods in the run),
-    /// or the name of a signal of the run whose frequency is measured. `f0` wins when both are given.
+    /// or the name of a signal of the run whose frequency is measured. `f0` wins when both are given; with neither,
+    /// the run's dominant tone is the fundamental: its own repeating frequency from the mid-level crossings, or, for a
+    /// signal without clean edges, its strongest spectral peak refined on the samples (also needing three periods).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fund: Option<String>,
-    /// `thd` / `thdn`: the highest harmonic summed by `thd`, 1..=50, default 9 (ngspice-47's `nfreqs` 10). `thdn`
-    /// reads every non-fundamental component and only validates the field.
+    /// `thd` / `thdn`: the highest harmonic summed by `thd`, 1..=50, default 9 (the sum is harmonics 2..N; N = 1 is
+    /// the empty sum, 0 %). `thdn` reads every non-fundamental component and only validates the field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub harmonics: Option<usize>,
     /// `thd` / `thdn`: whole periods of the end of the run in the window, at least 1, default 1.
@@ -122,7 +130,7 @@ pub struct MeasureResult {
 }
 
 /// Every kind with the data it reads: ("time" = transient, DC sweep or op; "ac" = AC result). `thd` and `thdn` need
-/// a transient: they are period-locked on the run's own time axis.
+/// a transient: they are period-locked on the run's own time axis. `thdn` is also accepted as `thd+n`.
 pub const KINDS: &[(&str, &str)] = &[
     ("min", "time"), ("max", "time"), ("mean", "time"), ("rms", "time"), ("pp", "time"), ("final", "time"), ("value", "time"), ("at", "time"),
     ("freq", "time"), ("duty", "time"), ("rise", "time"), ("fall", "time"), ("overshoot", "time"), ("settling", "time"), ("ripple", "time"),
@@ -215,7 +223,7 @@ fn in_unit(fraction: f64, unit: Unit) -> f64 {
 }
 
 fn unit_of(m: &MeasureDef, sig_unit: &str) -> String {
-    match m.kind.as_str() {
+    match canonical_kind(&m.kind) {
         "freq" | "bw3db" | "ugf" => "Hz".into(),
         "duty" | "overshoot" | "efficiency" => "%".into(),
         "thd" | "thdn" => match unit_choice(m) {
@@ -275,15 +283,15 @@ pub struct FourierDetail {
 
 /// Evaluate one definition and also return its Fourier detail ([`FourierDetail`]) when it is a `thd` / `thdn`.
 pub fn eval_with_detail(m: &MeasureDef, d: &Data) -> (MeasureResult, Vec<Diag>, Option<FourierDetail>) {
-    let kind = m.kind.as_str();
+    let kind = canonical_kind(&m.kind);
     let is_ac_kind = KINDS.iter().any(|(k, w)| *k == kind && *w == "ac");
     let mut unit = unit_of(m, "");
     let mut guard_diags: Vec<Diag> = Vec::new();
     let mut detail: Option<FourierDetail> = None;
     let r: Result<f64, String> = match (d, is_ac_kind) {
         (Data::Ac(a), true) => ac_value(m, a),
-        (Data::Ac(_), false) => Err(format!("{} needs a transient, DC or operating-point result, not an AC sweep.", m.kind)),
-        (_, true) => Err(format!("{} needs an AC sweep result.", m.kind)),
+        (Data::Ac(_), false) => Err(format!("{kind} needs a transient, DC or operating-point result, not an AC sweep.")),
+        (_, true) => Err(format!("{kind} needs an AC sweep result.")),
         (Data::Waves(w), false) => {
             let mut sigs: Vec<Sig> = w.series.iter().map(|s| Sig { name: s.name.clone(), unit: s.unit.clone(), y: std::borrow::Cow::Borrowed(&s.values) }).collect();
             // Waveform math (`ddt(V(OUT))`, `avg(I(R1))`, ...): a signal that is no series of the run is evaluated on
@@ -353,7 +361,7 @@ pub fn eval_with_detail(m: &MeasureDef, d: &Data) -> (MeasureResult, Vec<Diag>, 
         }
     }
     let pass = verdict(value, m.min, m.max);
-    (MeasureResult { name: m.name.clone(), kind: m.kind.clone(), value, unit, pass, min: m.min, max: m.max, note }, guard_diags, detail)
+    (MeasureResult { name: m.name.clone(), kind: kind.to_string(), value, unit, pass, min: m.min, max: m.max, note }, guard_diags, detail)
 }
 
 /// Whether a `Waves` x axis is time: a transient says `"time"`, an old stored result may say nothing, and a DC sweep
@@ -363,14 +371,23 @@ pub(crate) fn is_time_axis(x_name: &str) -> bool {
     n.is_empty() || n.eq_ignore_ascii_case("time")
 }
 
-/// Whether `kind` is one of the period-locked Fourier measurements.
+/// Whether `kind` is one of the period-locked Fourier measurements. `thdn` also answers to the `thd+n` spelling.
 pub fn is_fourier_kind(kind: &str) -> bool {
-    kind == "thd" || kind == "thdn"
+    matches!(canonical_kind(kind), "thd" | "thdn")
+}
+
+/// The canonical spelling of a kind: `thd+n` (and `thd_n`) are the `thdn` kind, the way a user or a document writes
+/// THD+N. Every other kind is returned unchanged.
+fn canonical_kind(kind: &str) -> &str {
+    match kind.trim() {
+        "thd+n" | "thd_n" | "THD+N" => "thdn",
+        k => k,
+    }
 }
 
 /// The human name of a Fourier kind, for the messages a user reads.
 fn kind_label(kind: &str) -> &'static str {
-    if kind == "thdn" {
+    if canonical_kind(kind) == "thdn" {
         "THD+N"
     } else {
         "THD"
@@ -438,14 +455,15 @@ impl From<&str> for FourierNote {
 }
 
 /// The fundamental a `thd` / `thdn` definition asks for: `f0` when given, else `fund` (a frequency in hertz, `auto`,
-/// or the name of a signal whose repeating frequency is measured). A missing value is the required-field note; a
-/// present but unusable one is a note naming it, never silently replaced (the 3.6 rule).
+/// or the name of a signal whose repeating frequency is measured), else the run's own dominant tone. A tone that cannot
+/// be found is the note: a present-but-unusable `fund` names it and is never silently replaced (the 3.6 rule).
 fn fundamental_of(m: &MeasureDef, t: &[f64], sigs: &[Sig]) -> Result<f64, FourierNote> {
     if let Some(f0) = m.f0 {
         return Ok(f0);
     }
     let Some(fund) = m.fund.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
-        return Err("Give the fundamental frequency f0 in hertz.".into());
+        let s = find(sigs, &m.signal).ok_or_else(|| no_signal(&m.signal, sigs))?;
+        return dominant_tone(t, &s.y, m.settle);
     };
     if fund.eq_ignore_ascii_case("auto") {
         let s = find(sigs, &m.signal).ok_or_else(|| no_signal(&m.signal, sigs))?;
@@ -484,10 +502,102 @@ fn fundamental_of(m: &MeasureDef, t: &[f64], sigs: &[Sig]) -> Result<f64, Fourie
     Err(format!("The fundamental \"{fund}\" is not a frequency in hertz, \"auto\", or a signal of this run.").into())
 }
 
+/// The run's dominant tone, hertz: the fundamental a `thd` / `thdn` definition takes when it names none. A periodic
+/// run's own repeating frequency (its mid-level rising crossings, the `freq` kind's rule, with 10 % hysteresis) is the
+/// tone; a signal without clean edges falls back to its strongest spectral peak (the FFT view's Hann-window peak rule),
+/// refined on its samples by a least-squares sine fit so the core's window holds whole periods. It needs three periods,
+/// the floor `auto` uses: a shorter record cannot tell a fundamental from a harmonic.
+fn dominant_tone(t: &[f64], y: &[f64], settle: Option<f64>) -> Result<f64, FourierNote> {
+    if t.len() < 8 || t.len() != y.len() {
+        return Err("The run is too short to find its dominant tone. Give f0 in hertz.".into());
+    }
+    let from = t[0] + settle.unwrap_or(0.0).max(0.0);
+    let k0 = t.partition_point(|&x| x < from);
+    // the search reads at most the last 2^18 samples of the settled part: a long run does not cost a longer search (a
+    // tone slow enough to need more than that needs an f0)
+    let start = k0.max(t.len().saturating_sub(1 << 18));
+    let (tt, yy) = (&t[start..], &y[start..]);
+    if tt.len() < 8 {
+        return Err("The run has no settled part to find the fundamental in. Give f0 in hertz.".into());
+    }
+    // a periodic run says its own frequency, to the sample grid's crossing accuracy
+    let (edge, _) = freq_duty(tt, yy);
+    let f = if edge.is_finite() && edge > 0.0 {
+        edge
+    } else {
+        // no clean edges: the strongest spectral peak, refined to the peak of its own main lobe
+        let (u, dt) = fourier::uniform_grid(tt, yy, 4096, 1 << 15);
+        let sp = fourier::spectrum_of(&u, dt, "hann");
+        let peaks = fourier::find_peaks(&sp.amp, sp.df, sp.enbw, fourier::lobe_of("hann"), 1, 8.0);
+        match peaks.first() {
+            Some(p) if p.f.is_finite() && p.f > 0.0 => refine_tone(&u, dt, p.f, sp.df),
+            _ => return Err("The run has no dominant tone to use as the fundamental. Give f0 in hertz.".into()),
+        }
+    };
+    let span = tt[tt.len() - 1] - tt[0];
+    if !(f.is_finite() && f > 0.0) || !(span > 0.0) || f * span < 3.0 {
+        return Err(format!(
+            "The run holds {} period(s) at its dominant tone ({} Hz), fewer than the 3 a fundamental needs. Give f0 in hertz.",
+            (f * span).max(0.0),
+            f
+        )
+        .into());
+    }
+    Ok(f)
+}
+
+/// A least-squares sine fit of the uniform record at `f` hertz: both quadratures, with the Gram matrix inverted, so the
+/// explained sum of squares is the honest measure (a plain projection onto `cos`/`sin` overestimates it, because the two
+/// are not orthogonal at a frequency that is not the signal's own). Its maximum over `f` is the record's tone.
+fn tone_fit(u: &[f64], dt: f64, f: f64) -> f64 {
+    let w = 2.0 * std::f64::consts::PI * f * dt;
+    let (mut cc, mut ss, mut cs, mut yc, mut ys) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for (k, &v) in u.iter().enumerate() {
+        let (s, c) = (w * k as f64).cr_sin_cos();
+        cc += c * c;
+        ss += s * s;
+        cs += c * s;
+        yc += v * c;
+        ys += v * s;
+    }
+    let det = cc * ss - cs * cs;
+    if !(det > 0.0) {
+        return 0.0;
+    }
+    (yc * yc * ss - 2.0 * yc * ys * cs + ys * ys * cc) / det
+}
+
+/// `f0` refined to the maximum of [`tone_fit`] within two spectrum bins either side, by golden-section search (`df` is
+/// the coarse spectrum's bin width, hertz): the peak of the tone's own main lobe.
+fn refine_tone(u: &[f64], dt: f64, f0: f64, df: f64) -> f64 {
+    let half = 2.0 * df.max(f0.abs() * 1e-9).max(1e-30);
+    let (mut lo, mut hi) = ((f0 - half).max(1e-12), f0 + half);
+    const R: f64 = 0.618_033_988_749_894_9;
+    let mut a = hi - R * (hi - lo);
+    let mut b = lo + R * (hi - lo);
+    let (mut fa, mut fb) = (tone_fit(u, dt, a), tone_fit(u, dt, b));
+    for _ in 0..80 {
+        if fa < fb {
+            lo = a;
+            a = b;
+            fa = fb;
+            b = lo + R * (hi - lo);
+            fb = tone_fit(u, dt, b);
+        } else {
+            hi = b;
+            b = a;
+            fb = fa;
+            a = hi - R * (hi - lo);
+            fa = tone_fit(u, dt, a);
+        }
+    }
+    0.5 * (lo + hi)
+}
+
 /// The declared THD+N band, hertz `(low, high)`, or `None` when neither `bw` nor `high_pass` is set (the whole window
 /// counts: the Fourier band). A present but bad bound is a note, never silently dropped.
 fn band_of(m: &MeasureDef) -> Result<Option<(f64, f64)>, FourierNote> {
-    if m.kind != "thdn" || (m.bw.is_none() && m.high_pass.is_none()) {
+    if canonical_kind(&m.kind) != "thdn" || (m.bw.is_none() && m.high_pass.is_none()) {
         return Ok(None);
     }
     let hp = m.high_pass.unwrap_or(0.0);
@@ -634,7 +744,7 @@ fn grade_of(o: &FourOptions, coarse: bool, settled: Option<bool>) -> &'static st
 /// second interpolation. THD+N's noise part is the core's window mean square (the Fourier band) or, when `bw` /
 /// `high_pass` bound it, the brickwall bin sum of the same window ([`band_mean_square`]).
 fn fourier_value(m: &MeasureDef, t: &[f64], sigs: &[Sig]) -> (Result<f64, FourierNote>, Vec<Diag>, Option<FourierDetail>) {
-    let kind = m.kind.as_str();
+    let kind = canonical_kind(&m.kind);
     let unit = match unit_choice(m) {
         Ok(u) => u,
         Err(e) => return (Err(e.into()), Vec::new(), None),
@@ -793,8 +903,11 @@ fn sizing_f0(m: &MeasureDef) -> Result<f64, Vec<Diag>> {
     }
     Err(vec![Diag::error(
         codes::E_PARAM,
-        format!("The {label} measurement \"{}\" needs a fundamental frequency f0 in hertz.", m.name),
-        "Add f0 to the measurement, for example 1000 (1 kHz).",
+        format!(
+            "The {label} measurement \"{}\" needs a fundamental frequency f0 in hertz: a run has to exist before its dominant tone can be found.",
+            m.name
+        ),
+        "Add f0 to the measurement, for example 1000 (1 kHz), or set fund to a frequency. A measurement on a run that already exists needs neither.",
     )])
 }
 
@@ -809,7 +922,7 @@ pub fn fourier_need(defs: &[MeasureDef]) -> Result<Option<FourierNeed>, Vec<Diag
         let o = fourier_options(m, f0);
         let plan = crate::four::four_plan(&o)?;
         let min_stop = o.settle.unwrap_or(0.0) + o.periods as f64 / o.f0;
-        let step_bound = step_bound(&m.kind, o.harmonics, o.grid, o.f0);
+        let step_bound = step_bound(canonical_kind(&m.kind), o.harmonics, o.grid, o.f0);
         let one = FourierNeed { stop: plan.stop, max_step: plan.max_step.min(step_bound), min_stop, step_bound };
         let points = one.stop / one.max_step;
         if !(points.is_finite() && points <= crate::four::MAX_POINTS as f64) {
@@ -1810,14 +1923,25 @@ mod tests {
         assert_eq!(eval(&m, &Data::Waves(&sq)).pass, Some(false));
     }
 
-    /// An absent f0 is the required-field note; a present but bad setting is the core's message with its fix, and it is
-    /// never replaced by the default (the 3.6 rule at the value level).
+    /// A present but bad setting is the core's message with its fix, and it is never replaced by the default (the 3.6
+    /// rule at the value level). An absent f0 is not a refusal on a run: the run's dominant tone is the fundamental;
+    /// only a run with no tone, or fewer than three periods of one, is a note.
     #[test]
     fn fourier_settings_are_refused_never_defaulted() {
-        let w = fourier_wave(2.3, 200, sine);
+        let w = fourier_wave(5.0, 200, sine);
+        // no f0 and no fund: the run's own dominant tone (1 kHz) measures the sine
         let r = eval(&thd("thd", None), &Data::Waves(&w));
+        assert!(r.value.is_some_and(|v| v.abs() < 1e-4), "the run's dominant tone: {r:?}");
+        // a flat run has no tone to use as a fundamental
+        let flat = fourier_wave(5.0, 200, |_| 0.0);
+        let r = eval(&thd("thd", None), &Data::Waves(&flat));
         assert!(r.value.is_none(), "{r:?}");
-        assert!(r.note.as_deref().unwrap_or("").contains("fundamental frequency f0"), "{r:?}");
+        assert!(r.note.as_deref().unwrap_or("").contains("no dominant tone"), "{r:?}");
+        // two and a half periods of a tone are too few to call it a fundamental
+        let r = eval(&thd("thd", None), &Data::Waves(&fourier_wave(2.5, 200, sine)));
+        assert!(r.value.is_none(), "{r:?}");
+        assert!(r.note.as_deref().unwrap_or("").contains("fewer than the 3"), "{r:?}");
+        // a present but bad f0 is the core's own message with its fix
         let m = thd("thd", Some(0.0));
         let r = eval(&m, &Data::Waves(&w));
         assert!(r.value.is_none() && r.note.as_deref().unwrap_or("").contains("not a positive number"), "{r:?}");
@@ -1840,7 +1964,7 @@ mod tests {
             assert!(note.len() > needle.len(), "{needle}: the note must carry the fix too: {note}");
         }
         // a limit on a value that does not exist fails
-        let mut m = thd("thd", None);
+        let mut m = thd("thd", Some(0.0));
         m.max = Some(1.0);
         assert_eq!(eval(&m, &Data::Waves(&w)).pass, Some(false));
         // `harmonics` 1 is the empty sum: 0 %, not an error

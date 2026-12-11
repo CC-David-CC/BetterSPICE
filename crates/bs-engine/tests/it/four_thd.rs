@@ -404,3 +404,105 @@ fn thdn_leaves_out_content_above_the_bandwidth() {
     );
     assert!((v - 50.99019513592777).abs() > 1.0, "the 20 kHz bandwidth did not leave the 30 kHz tone out: {v} %");
 }
+
+// ------------------------------------------------------------------------------------------------ the reference decks
+
+/// ngspice-47's own `fourier` THD (percent) for the four reference decks in `verification/circuits/`, as
+/// `crates/bs-verify/tests/four_measurements.rs` prints it: the same exported deck, `.tran` card and reltol. The
+/// measurement must read these numbers, which makes them an outside reference, not a copy of the engine's output.
+const NG_SQUARE_H9: f64 = 42.9161;
+const NG_SQUARE_H49: f64 = 47.5128;
+const NG_TRIANGLE_H9: f64 = 12.0592;
+const NG_TRIANGLE_H49: f64 = 12.1291;
+/// ngspice's table prints the pure sine's distortion as zero at its six significant digits (its own floor).
+const NG_SINE_H9: f64 = 0.0;
+const NG_CLIPPER_H9: f64 = 13.5957;
+
+/// The textbook full-band THD+N of an ideal square and triangle: the infinite odd harmonic series, `sqrt(pi^2/8 - 1)`
+/// and `sqrt(pi^4/96 - 1)`, as percentages.
+const SQUARE_FULL: f64 = 48.3425847608679;
+const TRIANGLE_FULL: f64 = 12.11529265193041;
+
+/// One of the four reference decks and the transient the verification sidecar runs: 4 ms at 0.5 us (four 1 kHz
+/// periods, fine enough for 49 harmonics) at the verification suite's reltol 1e-6, the same waveform the ngspice
+/// comparison uses.
+fn reference(name: &str) -> Waves {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../verification/circuits").join(name);
+    let c = bs_engine::load_path(&path).unwrap_or_else(|d| panic!("{} does not load: {d:#?}", path.display()));
+    let mut o = SimOptions::for_circuit(&c);
+    o.reltol = 1e-6;
+    tran_with(&c, 0.004, 5e-7, &o).unwrap_or_else(|d| panic!("{name}: {d:#?}"))
+}
+
+/// The measurement in percent on a reference deck, with no f0: the run's dominant tone is the fundamental.
+fn thd_on(name: &str, harmonics: usize) -> f64 {
+    value_of(&eval_on(&def("thd", &format!(r#""harmonics":{harmonics}"#)), &reference(name)))
+}
+
+/// The THD and THD+N rows on the four reference decks against ngspice's `.four`: the square's harmonic sum over 2..9 is
+/// about 42.9 % and over 2..49 about 47.5 % (the textbook 48.34 % is the infinite series), the triangle's 12.05 % and
+/// 12.10 %, a pure sine is the Fourier floor, and the diode clipper has its real harmonics. THD+N counts the whole
+/// window, so on the square it reads the textbook 48.34 % full-band figure and on the triangle 12.11 %.
+#[test]
+fn the_reference_decks_match_ngspice_four() {
+    let cases = [
+        ("four_square.bsc", thd_on("four_square.bsc", 9), NG_SQUARE_H9),
+        ("four_square.bsc (49 harmonics)", thd_on("four_square.bsc", 49), NG_SQUARE_H49),
+        ("four_triangle.bsc", thd_on("four_triangle.bsc", 9), NG_TRIANGLE_H9),
+        ("four_triangle.bsc (49 harmonics)", thd_on("four_triangle.bsc", 49), NG_TRIANGLE_H49),
+        ("four_sine.bsc", thd_on("four_sine.bsc", 9), NG_SINE_H9),
+        ("four_clipped.bsc", thd_on("four_clipped.bsc", 9), NG_CLIPPER_H9),
+    ];
+    for (name, ours, ng) in cases {
+        let tol = (ng.abs() * 1e-4).max(1e-4);
+        assert!((ours - ng).abs() <= tol, "{name}: the measurement reads {ours:.9} %, ngspice's .four {ng:.9} % (tolerance {tol:.3e} pp)");
+    }
+    // the square's THD+N over the whole window is the infinite odd series (the "square ~48.3 %" reference)
+    let square = reference("four_square.bsc");
+    let square_full = value_of(&eval_on(&def("thdn", r#""harmonics":9"#), &square));
+    assert!((square_full - SQUARE_FULL).abs() <= 0.005 * SQUARE_FULL, "square THD+N {square_full:.9} % against the full series {SQUARE_FULL:.9} %");
+    // and the triangle's is 12.11 %
+    let triangle = reference("four_triangle.bsc");
+    let triangle_full = value_of(&eval_on(&def("thdn", r#""harmonics":9"#), &triangle));
+    assert!((triangle_full - TRIANGLE_FULL).abs() <= 0.005 * TRIANGLE_FULL, "triangle THD+N {triangle_full:.9} % against the full series {TRIANGLE_FULL:.9} %");
+    // the pure sine's distortion is the numerical floor, in both kinds and in decibels
+    let sine = reference("four_sine.bsc");
+    for kind in ["thd", "thdn"] {
+        let v = value_of(&eval_on(&def(kind, r#""harmonics":9"#), &sine));
+        assert!(v.abs() < 1e-4, "a pure sine's {kind} is {v:.3e} %");
+    }
+    let db = value_of(&eval_on(&def("thd", r#""harmonics":9,"unit":"dB""#), &sine));
+    assert!(db <= -100.0, "a pure sine's THD in dB is {db}");
+    // the bandwidth bounds the THD+N: a 20 kHz band leaves the square's harmonics above it out (3 to 19 stay in)
+    let band = def("thdn", r#""harmonics":9,"bw":20000,"high_pass":20"#);
+    let bounded = value_of(&eval_on(&band, &square));
+    let want = 100.0 * (3..=19).step_by(2).map(|n| 1.0 / ((n * n) as f64)).sum::<f64>().sqrt();
+    assert!((bounded - want).abs() <= 0.01 * want, "20 kHz-band THD+N {bounded:.9} % against the odd series {want:.9} %");
+    assert!(bounded < square_full - 1.0, "the bandwidth must leave the high harmonics out: {bounded} against {square_full}");
+}
+
+/// The fundamental comes from the run when the definition names none: the square's dominant tone is its 1 kHz
+/// fundamental, so the value equals the one measured with `f0` 1000. A wrong fundamental (500 Hz) or a harmonic count
+/// that misses the square's first distortion term (harmonics 2, and a square has no second harmonic) does not read the
+/// reference: the outside comparison above is discriminating, not satisfied by any number.
+#[test]
+fn a_thd_without_f0_takes_the_runs_dominant_tone() {
+    let w = reference("four_square.bsc");
+    let auto = value_of(&eval_on(&def("thd", r#""harmonics":9"#), &w));
+    let named = value_of(&eval_on(&def("thd", r#""harmonics":9,"f0":1000"#), &w));
+    assert!((auto - named).abs() <= 1e-4 * named.abs(), "the run's dominant tone {auto:.9} % against f0 1 kHz {named:.9} %");
+    // the f0 the run found is the 1 kHz tone, not a harmonic: the 49-harmonic sum reproduces the reference too
+    assert!((thd_on("four_square.bsc", 49) - NG_SQUARE_H49).abs() <= 1e-4 * NG_SQUARE_H49.abs());
+    // a wrong fundamental: either no value (no component at 500 Hz in the window) or a number far from the reference
+    let mut wrong = def("thd", r#""harmonics":9"#);
+    wrong.f0 = Some(500.0);
+    let r = eval_on(&wrong, &w);
+    assert!(
+        r.value.is_none_or(|v| (v - NG_SQUARE_H9).abs() > 1.0),
+        "a 500 Hz fundamental must not read the 1 kHz square's THD: {r:?}"
+    );
+    // a missing harmonic: harmonics 2 sums the square's absent second harmonic, so it reads the floor, not 42.9 %
+    let missing = value_of(&eval_on(&def("thd", r#""harmonics":2"#), &w));
+    assert!(missing.abs() < 0.01, "harmonics 2 on a square reads {missing:.3e} %, not the reference");
+    assert!((missing - NG_SQUARE_H9).abs() > 1.0, "the reference table would not catch a missing harmonic");
+}

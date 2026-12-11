@@ -1,0 +1,17 @@
+{
+ "bsc": 1,
+ "name": "Square wave (four)",
+ "category": "Verification",
+ "description": "A 1 V, 1 kHz square wave with 1 ns edges into nothing (an ideal source): the textbook odd 1/n series, whose full harmonic sum is the 48.34 % reference THD+N of the THD and THD+N measurements.",
+ "parts": [
+  {"id": "V1", "type": "vsquare", "pins": [[0, 4], [0, 8]], "p": {"vlo": -1, "vhi": 1, "freq": 1000, "duty": 0.5}},
+  {"id": "GND1", "type": "gnd", "pins": [[0, 8]]}
+ ],
+ "wires": [],
+ "labels": [
+  {"name": "OUT", "at": [0, 4]}
+ ],
+ "probes": [
+  {"label": "V out", "kind": "v", "at": [0, 4]}
+ ]
+}

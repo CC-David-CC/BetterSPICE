@@ -254,20 +254,21 @@ fn limits_pass_and_fail_on_the_value() {
         assert_eq!(r.pass, *want, "{settings}: value {:?}, note {:?}", r.value, note(&r));
         assert_eq!((r.min, r.max), *limits, "{settings}: the limits must be kept in the result");
     }
-    // a missing value with a limit FAILs (never an absent PASS)
-    let missing = eval_on(&def("thd", r#""harmonics":9,"max":1"#), &w);
-    assert_eq!(missing.value, None, "no f0 must have no value");
+    // a missing value with a limit FAILs (never an absent PASS): a bad f0 gives no value
+    let missing = eval_on(&def("thd", r#""f0":0,"harmonics":9,"max":1"#), &w);
+    assert_eq!(missing.value, None, "a bad f0 must have no value");
     assert_eq!(missing.pass, Some(false), "a limit on a value that cannot be measured fails: {}", note(&missing));
 }
 
-/// Every way the settings can be absent or bad is a note, never a silent default (the 3.6 rule, survey 4.5/5.3):
-/// `f0` absent is the required-field note; `f0` <= 0, `harmonics` 0/51, `periods` 0 and `settle` < 0 are the core's
-/// `E_PARAM` message plus its fix. The unit is `%` in every case, the value is `None`, and a `max` makes it a FAIL.
+/// Every way the settings can be bad is a note, never a silent default (the 3.6 rule, survey 4.5/5.3): an unusable
+/// `fund`, `f0` <= 0, `harmonics` 0/51, `periods` 0 and `settle` < 0 are the core's `E_PARAM` message plus its fix.
+/// The unit is `%` in every case, the value is `None`, and a `max` makes it a FAIL. An absent `f0` is no error on a
+/// run: the run's dominant tone is used (the test below), so it is not in this list.
 #[test]
 fn absent_and_bad_settings_are_notes_not_defaults() {
     let w = run("sine.bsc");
     let cases: &[(&str, &[&str])] = &[
-        (r#""harmonics":9,"max":1"#, &["fundamental frequency", "hertz"]),
+        (r#""fund":"nonsense","harmonics":9,"max":1"#, &["not a frequency", "hertz"]),
         (r#""f0":0,"harmonics":9,"max":1"#, &["f0", "positive", "hertz"]),
         (r#""f0":-1,"harmonics":9,"max":1"#, &["f0", "positive", "hertz"]),
         (r#""f0":1000,"harmonics":0,"max":1"#, &["1 to 50 harmonics", "Ask for up to 50"]),

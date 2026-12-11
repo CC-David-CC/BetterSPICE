@@ -1,0 +1,6 @@
+{
+ "note": ".four of an ideal sine: the harmonic magnitudes (H1..H9), phases above the magnitude floor and the THD against ngspice's fourier analysis of the same transient; every distortion row is the numerical floor.",
+ "analyses": [
+  {"type": "four", "freq": 1000, "output": "V(OUT)", "harmonics": 9, "grid": 200, "periods": 1, "stop": 0.004, "maxStep": 5e-07}
+ ]
+}

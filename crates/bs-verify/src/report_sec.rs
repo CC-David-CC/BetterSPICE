@@ -133,7 +133,7 @@ fn summary(cx: &Ctx) -> String {
     if !distortion.is_empty() {
         let read: Vec<&MeasRow> = distortion.iter().cloned().filter(|m| m.result.as_ref().is_some_and(|r| r.value.is_some())).collect();
         let failing: Vec<&str> = read.iter().filter(|m| m.result.as_ref().is_some_and(|r| r.pass == Some(false))).map(|m| m.def.name.as_str()).collect();
-        let kind_word = |m: &MeasRow| if m.def.kind == "thdn" { "THD+N" } else { "THD" };
+        let kind_word = |m: &MeasRow| if m.def.kind == "thdn" || m.def.kind == "thd+n" { "THD+N" } else { "THD" };
         v.push_str(&if read.is_empty() {
             verdict_tile("Distortion", "na", "No THD could be read", "The named measurements say why (a short run, no f0, a bad setting).")
         } else if !failing.is_empty() {
@@ -1620,7 +1620,7 @@ fn spectrum(cx: &Ctx) -> String {
     }
     // The coherent measurement's number, labelled, beside the windowed FFT's own figures
     if let Some(c) = &f.coherent {
-        let name = if c.kind == "thdn" { "THD+N" } else { "THD" };
+        let name = if c.kind == "thdn" || c.kind == "thd+n" { "THD+N" } else { "THD" };
         b.push_str(&format!("<h3>Coherent {name} (measurement)</h3><div class=\"stats\">"));
         b.push_str(&stat_tile(&format!("Coherent {name} \"{}\" on {}", c.name, c.signal), &qm(c.value, &c.unit)));
         b.push_str("</div>");

@@ -1,0 +1,17 @@
+{
+ "bsc": 1,
+ "name": "Pure sine (four)",
+ "category": "Verification",
+ "description": "A 1 V, 1 kHz sine into nothing (an ideal source): no distortion, so the THD and THD+N measurements read the Fourier floor (about 0 %), and ngspice's own fourier table reads its floor too.",
+ "parts": [
+  {"id": "V1", "type": "vsin", "pins": [[0, 4], [0, 8]], "p": {"amp": 1, "freq": 1000, "offset": 0}},
+  {"id": "GND1", "type": "gnd", "pins": [[0, 8]]}
+ ],
+ "wires": [],
+ "labels": [
+  {"name": "OUT", "at": [0, 4]}
+ ],
+ "probes": [
+  {"label": "V out", "kind": "v", "at": [0, 4]}
+ ]
+}
