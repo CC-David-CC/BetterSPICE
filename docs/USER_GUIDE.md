@@ -1146,7 +1146,8 @@ point only), how many rated stresses and parts there are, and **Export CSV**.
   the percent of the rating, a bar against the rating and the state. The line on each bar is the limit. The state is
   **Within**, **Above limit** (above the limit, under the rating) or **Beyond rating**.
 - **Count**: how many stresses are beyond rating, above the limit, and within.
-- **Likely to smoke first**: the parts beyond their rating, the worst first, with what is over.
+- **Likely to smoke first**: up to three parts above the limit or beyond their rating, the heaviest first, each with
+  its worst value against its rating and the next rating up to use.
 - **No rating to check**: parts that have no rating, so they are not checked.
 
 The HTML report has the same check as its **Derating and smoke** section: every rated part as a percent of its
