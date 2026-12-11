@@ -1,0 +1,11 @@
+/* Derating tab: the bar track ends at 125 % of the rating, the line marks the derating limit. */
+.der-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr); }
+.der-side { display: grid; gap: 14px; align-content: start; }
+.der-cnt { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.der-tab td.bar span { position: relative; display: block; height: 8px; background: var(--rule); }
+.der-tab td.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--muted); }
+.der-tab td.bar em { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--text); }
+.der-tab tr.der-near td.bar i { background: var(--warn); }
+.der-tab tr.der-smoke td.bar i { background: var(--danger); }
+b.der-smoke, tr.der-smoke td:last-child { color: var(--danger); }
+b.der-near, tr.der-near td:last-child { color: var(--warn); }
