@@ -105,7 +105,7 @@ export function ImportModel() {
               {k === 'Symbol' && editSym && <div class="mi-edit"><label>Symbol<select value={builtin ? 'builtin' : 'file'} onChange={e => setBuiltin((e.currentTarget as HTMLSelectElement).value === 'builtin')}>
                 <option value="file">From the maker's file</option><option value="builtin">Built-in</option></select></label></div>}
               {k === 'Pins' && editPins && <div class="mi-edit">{shown.map((n, i) => <label key={i}>Node {i + 1}<select value={n} onChange={e => { const r = [...shown]; r[i] = (e.currentTarget as HTMLSelectElement).value; setRoles(r); }}>{names.map(x => <option key={x} value={x}>{x}</option>)}</select></label>)}
-                <span class="muted">set them to the datasheet's pinout</span></div>}</Fragment>)}</dl>
+                <span class="muted">Set them to the datasheet's pinout</span></div>}</Fragment>)}</dl>
             {c.live.length > 0 && <div class="mi-live"><span class="mi-lt">Live view values, from the model card</span>
               <div class="mi-chips">{c.live.map(([k, v]) => <span key={k} class="mi-c"><span>{k}</span><b>{v}</b></span>)}</div>
             </div>}
