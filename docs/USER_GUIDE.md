@@ -1199,6 +1199,33 @@ Opening or starting another circuit clears them. They are not saved with the cir
 Agents reach all of this with the `tolerance` and `measure` tools and the `named` result of `get_measurements`
 ([AGENT_API.md](AGENT_API.md#tolerance-analysis)).
 
+### Waveform math
+
+**Math** in the Transient plot toolbar (beside **Keep as reference**) works out new traces from the run's signals. The
+number on the button is how many math traces are drawn. Click it for the **Templates** menu: A − B, A × B (power), d/dt,
+Integral, FFT, Low-pass, Absolute value, RMS window, XY, Average, dB, **Type an expression…** and **Show the Math panel**.
+A template adds a row with V(OUT) filled in: change it to the signal you want. Right-click a trace and pick **Add math
+from this trace** to start a row with that trace.
+
+The Math panel opens under the toolbar. Each row is M1, M2 … = an expression, with its unit (V × A = W, d/dt of a
+voltage = V/s), a switch to hide or show it and a bin to delete it. Signals are written V(OUT) or I(RF), other rows by
+name (M1). Functions are suggested as you type, and a row that cannot be worked out shows why in one line under it.
+The **×** closes the panel and the traces stay. Click a math trace's name in the legend to open its row.
+
+- `d/dt(x)`: the slope, per second (the engine's derivative, correct on uneven time steps).
+- `integ(x)`: the area under x from the start of the run (A·s for a current).
+- `avg(x)`: the average from the start of the run.
+- `rms(x)`: the RMS from the start of the run. `rms(x, 1m)` is the RMS over a sliding 1 ms window.
+- `dB(x)`: 20 log10 of the magnitude. A zero reads −400 dB, and the axis leaves those points out.
+- `xy(a, b)`: b against a, in a pane of its own with a on the x axis, the points joined in time order.
+- `FFT(x)`: the spectrum, in a pane of its own with a frequency axis, a window list and dBV or V rms.
+- Also `abs`, `sqrt`, `square`, `lp(x, fc)` (first-order low-pass), `min`, `max`, `exp`, `ln`, `log10`, `pow`, `sin`, `cos`,
+  `+ − × /` and `^`, and numbers with SI suffixes (`5k`, `1m`).
+
+Each math trace gets a pane of its own. The rows are saved with the circuit and come back when it opens. A current such
+as I(RF) is only in the run when the part has a current probe: place one first, or the row says the run does not have it.
+The live scope has the same **Math** button and panel in its Scope tab; its math traces update with the scope.
+
 ## 5. Models
 
 Double-click a part (or right-click, then **Assign model…**, or **Ctrl+M**) to open the model dialog. It filters to
