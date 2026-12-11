@@ -112,6 +112,10 @@ run and its counts, and every copy of it - the README's result table for the rel
 `verification/runs/<version>.txt`. The run file is written from a real `bspice verify verification/circuits` run on the release commit
 (section 4). No figure, no run file, or any copy with other counts: the release stops, and there is no override.
 
+`publish --dry-run` is the rehearsal of this step: it runs the same checks as a publish and stops on the same failures, so a stale version
+or a figure with no recorded run is found before the packages are built. It prints the package list and the manifest, and uploads and signs
+nothing; the release on GitHub is not touched.
+
 ## 6. Key custody: the signing key, its backup, and a second key slot
 
 The update chain rests on one Ed25519 key. Its public half is `PUBLIC_KEY` in `crates/bs-update/src/sign.rs`; every installed copy trusts
