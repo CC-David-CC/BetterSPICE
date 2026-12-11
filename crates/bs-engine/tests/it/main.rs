@@ -16,6 +16,7 @@ mod ccsources;
 mod ce_engine;
 mod close_rel;
 mod cmc_curve;
+mod crystal_frequency;
 mod cmc_real_parts;
 mod ctrl_edit;
 mod dc_cycle_kcl;

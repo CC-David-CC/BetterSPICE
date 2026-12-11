@@ -5,7 +5,10 @@
 //! branch: R + L as a branch current, cm on an internal node).
 //! fs = freq (1 + ppm 1e-6) / (1 + cm / (2 (c0 + cl))) so the part
 //! oscillates at `freq` with its load capacitance; Lm = 1 / ((2 pi fs)^2 cm).
-//! The step is limited to 1/(40 fs). A start-up kick (half-sine EMF in the
+//! The step is limited to 1/(300 fs): 40 points per period bound the start-up, but the
+//! trapezoidal phase error at 40 points pulls a 16 MHz Pierce oscillation about 200 ppm
+//! below its loaded resonance, so the bound follows the frequency the part claims.
+//! A start-up kick (half-sine EMF in the
 //! motional branch over the first half period) gives the motional current
 //! `i0` (A; 0 = 1 uA "noise" start). Readouts: measured oscillation
 //! frequency (zero crossings of the motional current) and drive power.
@@ -202,7 +205,7 @@ impl Device for Bvd {
         }
     }
     fn max_step(&self) -> f64 {
-        1.0 / (40.0 * self.fs)
+        1.0 / (300.0 * self.fs)
     }
     fn has_breakpoints(&self) -> bool {
         true
