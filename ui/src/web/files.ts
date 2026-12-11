@@ -90,7 +90,7 @@ export async function saveWeb(text: string, tab: number, suggested: string, save
       try { await writeText(b.handle, text); await settle(b); setLastSave('place'); return b.name; }
       catch (e) {
         if (!staleError(e)) throw e;
-        showToast(`${b.name} can no longer be written (it was moved or deleted). Choose where to save it.`, 6000, { kind: 'warn' });
+        showToast(`${b.name} was moved or deleted. Choose where to save it.`, 6000, { kind: 'warn' });
       }
     } else showToast(`Saving to ${b.name} was not allowed. Choose where to save it.`, 6000, { kind: 'warn' });
   }
@@ -142,7 +142,7 @@ export async function openRecent(r: Rec): Promise<boolean> {
     if (!staleError(e)) { showToast(`${r.name} could not be opened: ${e instanceof Error ? e.message : e}`, 6000, { kind: 'warn' }); return false; }
     try { await getStore().forget(r.id); } catch { /* storage unavailable */ }
     void refreshRecent();
-    showToast(`${r.name} could not be opened. It was moved or deleted, or access was not allowed, so it is removed from the recent list.`, 7000, { kind: 'warn' });
+    showToast(`${r.name} could not be opened and is removed from the recent list.`, 7000, { kind: 'warn' });
     return false;
   }
 }

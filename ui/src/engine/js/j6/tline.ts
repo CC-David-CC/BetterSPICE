@@ -316,7 +316,7 @@ class TLineX extends Dev {
       if (!(finite && Number.isFinite(r.len) && Number.isFinite(td) && td > 0)) r = 'the geometry gives no finite impedance and delay (a dimension near 1e308 or 1e-308)';
     }
     if (typeof r === 'string') {
-      this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (tline ${v}): ${r}.`, fix: `Fix the ${this.id} parameters (see DEVICES_EXT.md B16).`, severity: 'error' }];
+      this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (tline ${v}): ${r}.`, fix: `Fix the ${this.id} parameters.`, severity: 'error' }];
       return;
     }
     const ln = this.ln = r, m = ln.m;

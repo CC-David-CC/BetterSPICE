@@ -149,7 +149,7 @@ export function LoopView({ r }: { r: LoopRes }) {
         <span>Crossover <b class="nz-big">{d.crossover !== null ? eng(d.crossover, 'Hz', 4) : 'none in the sweep'}</b></span>
         <span>Phase margin <b class={'nz-big' + (pmLow ? ' warnfig' : '')}>{deg(d.phaseMargin)}</b></span>
         {/* (a margin at or below zero says so where it is read: the loop is unstable at this gain, HX2-8) */}
-        <span>Gain margin <b class={d.gainMargin !== null && d.gainMargin <= 0 ? 'warnfig' : undefined}>{d.gainMargin !== null ? `${dB(d.gainMargin)} at ${eng(d.gainMarginF!, 'Hz', 4)}${d.gainMargin <= 0 ? ': at or below zero, the loop is unstable at this gain' : ''}` : d.crossover !== null ? 'none (the phase stays above -180°)' : 'none'}</b></span>
+        <span>Gain margin <b class={d.gainMargin !== null && d.gainMargin <= 0 ? 'warnfig' : undefined}>{d.gainMargin !== null ? `${dB(d.gainMargin)} at ${eng(d.gainMarginF!, 'Hz', 4)}${d.gainMargin <= 0 ? ': at or below zero, the loop is unstable at this gain' : ''}` : d.crossover !== null ? 'none, the phase stays above -180°' : 'none'}</b></span>
         <span>Gain at {eng(d.f[0] ?? 0, 'Hz', 3)} <b>{dB(d.lowGainDb)}</b></span>
         <span class="grow" />
         <button class="btn2 sm" onClick={() => saveCsv('loop-gain.csv', loopCsv(d))}>Export CSV</button>
@@ -181,7 +181,7 @@ export function LoopView({ r }: { r: LoopRes }) {
             {!d.crossings.length && <tr><td colSpan={5}>No crossing in the sweep.</td></tr>}
           </tbody>
         </table>
-        <p class="nz-note">The loop is opened at {d.breakDesc}{d.addedSource ? ' for the analysis only (the circuit is not changed)' : ''}. The signal leaves the break into {d.enters || 'the loop'} and comes back from {d.returns || 'the loop'}. Double injection (Tian, Middlebrook): exact also where the parts at the break load each other.</p>
+        <p class="nz-note">The loop is opened at {d.breakDesc}{d.addedSource ? ' for the analysis only' : ''}. The signal leaves the break into {d.enters || 'the loop'} and comes back from {d.returns || 'the loop'}. Double injection: exact even where the parts at the break load each other.</p>
         {r.note && <p class="nz-note">{r.note}</p>}
       </div>
     </div>

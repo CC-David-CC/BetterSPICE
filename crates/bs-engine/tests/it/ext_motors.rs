@@ -116,6 +116,67 @@ fn stepper_full_steps() {
     }
 }
 
+/// Bipolar stepper on a half-step table: the eight states (A+B+), (B+), (A-B+), (A-), (A-B-), (B-),
+/// (A+B-), (A+), 20 ms each, from the sources at 2.8 V = 1 A. Each state moves the rotor half a step,
+/// 360 / 200 / 2 = 0.9 degrees, and each winding's current is the three-level wave (+, 0, -) shifted by
+/// two states. The rotor damping is raised (`b` 0.02, default 1e-4) so the rotor settles inside a state:
+/// the half-step equilibrium is the point being checked.
+#[test]
+fn stepper_half_steps() {
+    // A: + for states 0, 6, 7; 0 for states 1, 5; - for states 2, 3, 4
+    let a = r#"{"points":[[0,2.8],[0.02,2.8],[0.0201,0],[0.04,0],[0.0401,-2.8],[0.10,-2.8],[0.1001,0],[0.12,0],[0.1201,2.8],[0.16,2.8]]}"#;
+    // B: + from 0 (states 0, 1, 2), 0 from 60 ms (3), - from 80 ms (4, 5, 6), 0 from 140 ms (7)
+    let b = r#"{"points":[[0,2.8],[0.06,2.8],[0.0601,0],[0.08,0],[0.0801,-2.8],[0.14,-2.8],[0.1401,0],[0.16,0]]}"#;
+    let c = net(&[
+        ("VA", "vpwl", &["a", "0"], a),
+        ("VB", "vpwl", &["b", "0"], b),
+        ("M1", "stepper", &["a", "0", "b", "0"], r#"{"i_rated":1,"r_phase":2.8,"l_phase":0.003,"b":0.02}"#),
+    ]);
+    let w = analysis::tran(&c, 0.16, 5e-5).unwrap();
+    // state k: (phase A current, phase B current, electrical angle) in units of 1 A and 45 degrees
+    let states = [
+        (1.0, 1.0, 1.0),
+        (0.0, 1.0, 2.0),
+        (-1.0, 1.0, 3.0),
+        (-1.0, 0.0, 4.0),
+        (-1.0, -1.0, 5.0),
+        (0.0, -1.0, 6.0),
+        (1.0, -1.0, 7.0),
+        (1.0, 0.0, 8.0),
+    ];
+    for (k, (want_a, want_b, quarter)) in states.iter().enumerate() {
+        let t = 0.02 * (k as f64 + 1.0) - 5e-4;
+        let want = 0.9 * quarter;
+        let ang = wave_at(&w, "@M1[angle]", t);
+        assert!((ang - want).abs() < 0.02, "state {k}: angle {ang}, want {want}");
+        let (ia, ib) = (wave_at(&w, "I(M1.a+)", t), wave_at(&w, "I(M1.b+)", t));
+        assert!(close(ia, *want_a, 1e-2) && close(ib, *want_b, 1e-2), "state {k}: ia {ia} ib {ib}, want {want_a} {want_b}");
+    }
+}
+
+/// The shipped half-step deck (`examples/motors/stepper-half-step-drive.bsc`): its controller drives the eight
+/// half-step states into a dual H-bridge and a 200-step bipolar motor. The winding currents are the three-level
+/// waves (+, 0, -) two states apart: in a two-phase state both windings carry 12 V / 12.36 ohm = 0.97 A, in a
+/// one-phase state the other bridge has both inputs low and that winding's current is zero. Sixteen states
+/// (two electrical cycles, 10 ms each) are checked.
+#[test]
+fn stepper_half_step_example_sequence() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/motors/stepper-half-step-drive.bsc");
+    let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let c = load(&doc.to_string()).unwrap_or_else(|d| panic!("{d:?}"));
+    let w = analysis::tran(&c, 0.16, 5e-5).unwrap();
+    // state k: (A driven, B driven), +1 / 0 / -1; the sequence is the expected half-step order
+    let seq = [(1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1), (1, 0)];
+    let amp = 12.0 / 12.36;
+    for k in 0..16 {
+        let t = 0.01 * (k as f64 + 1.0) - 5e-4;
+        let (sa, sb) = seq[k % 8];
+        let (ia, ib) = (wave_at(&w, "I(M1.a+)", t), wave_at(&w, "I(M1.b+)", t));
+        assert!(close(ia, sa as f64 * amp, 5e-2), "state {k}: I(M1.a+) {ia} A, want {} A", sa as f64 * amp);
+        assert!(close(ib, sb as f64 * amp, 5e-2), "state {k}: I(M1.b+) {ib} A, want {} A", sb as f64 * amp);
+    }
+}
+
 #[test]
 fn stepper_unipolar5_steps() {
     // 28BYJ-48 style: com at 2.8 V; a2 sinks (com -> a2: A+) then b2 sinks (com -> b2: B+): +1.8 deg

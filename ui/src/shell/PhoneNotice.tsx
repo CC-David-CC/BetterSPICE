@@ -42,7 +42,7 @@ export function PhoneNotice() {
     <div class="phone-notice" role="dialog" aria-modal="true" aria-labelledby="phone-notice-t" data-phone-notice>
       <div class="phone-card">
         <h2 id="phone-notice-t">This screen is too narrow for the editor</h2>
-        <p>The BetterSPICE editor needs a screen about 1024 pixels wide. The viewer fits this phone: it runs the circuit live, and you can change values and move parts, but it has no part library, no analyses and no saving.</p>
+        <p>The editor needs a screen 1024 px wide. On this phone: the viewer, live values, no saving.</p>
         <div class="phone-btns">
           <button class="btn2 pri" data-phone-viewer onClick={() => { void openViewer(); }}>Open the viewer</button>
           <button class="btn2" data-phone-editor onClick={continueToEditor}>Continue to the editor</button>

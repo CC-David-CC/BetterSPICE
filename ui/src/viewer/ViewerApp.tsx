@@ -69,7 +69,7 @@ function Bar() {
           {dirty.value && <div class="tg vrevert"><button class="btn2 sm" title="Open the circuit again as it arrived. Your edits are dropped." onClick={revert}>Revert edits</button></div>}
         </>}
         <div class="tg last vright">
-          {ready && <span class="vnote" title="Edits in this window are never saved or sent anywhere. Reload the page or Revert to start again.">Edits are not saved</span>}
+          {ready && <span class="vnote" title="Edits here are not saved or sent. Revert to start again.">Edits are not saved</span>}
           <button class="btn2 sm" title="Open a .bsc circuit file from this computer" onClick={async () => { const f = await pickFile('.bsc,.json,application/json'); if (f) void loadFile(f); }}>Open file</button>
           {!isEmbed() && <button class="btn2 sm" title="Next theme: Dark, Graphite, Slate, Gray, Light" aria-label="Theme" onClick={nextTheme}>{THEMES.find(t => t.id === themeId.value)?.label ?? 'Dark'}</button>}
         </div>
@@ -90,12 +90,12 @@ function Notice() {
     <div class="vmsg" role="note"><b>Open a circuit</b>
       <p>Open a share link, or a .bsc file from this computer. Drop a file anywhere on this page.</p>
       <p><button class="btn2 pri sm" onClick={async () => { const f = await pickFile('.bsc,.json,application/json'); if (f) void loadFile(f); }}>Open file</button></p>
-      <p class="vhint">A share link is made in BetterSPICE with File &gt; Share link. Nothing you open here is sent to a server.</p></div>
+      <p class="vhint">Make a share link in BetterSPICE with File &gt; Share link. Nothing you open here is sent to a server.</p></div>
   );
   if (v && v.names.length) return (
     <div class="vbanner warn" role="note">
       Vendor models in this circuit are not included in the viewer ({v.names.slice(0, 4).join(', ')}{v.names.length > 4 ? ` and ${v.names.length - 4} more` : ''}).
-      Those parts run as generic devices, or not at all, so results near them are approximate. The desktop app runs the real vendor models.
+      Those parts run as generic devices or not at all. The desktop app runs the real vendor models.
     </div>
   );
   return null;
@@ -135,14 +135,14 @@ export function ViewerApp() {
       </main>
       <aside class="side" aria-label="Inspector">
         <Resizer v="--side-w" edge="left" min={240} max={() => viewCss().w * 0.45} label="the inspector" />
-        <section class="panel insp-panel"><h2>Inspector<button class="tb vside-x" title="Close (tap an empty spot of the sheet)" aria-label="Close the Inspector" onClick={() => { selection.value = []; }}><Icon name="close" size={14} /></button></h2><Inspector /></section>
+        <section class="panel insp-panel"><h2>Inspector<button class="tb vside-x" title="Close, or tap an empty spot of the sheet" aria-label="Close the Inspector" onClick={() => { selection.value = []; }}><Icon name="close" size={14} /></button></h2><Inspector /></section>
       </aside>
       <Dock />
       <footer class="status">
         {state === 'ready' && <span>Engine <b>{running.value ? 'running' : 'paused'}</b></span>}
         <span class="grow" />
         <span class="hint-keys">{isTouch()
-          ? (isEmbed() ? <>One finger scrolls the page · two fingers move and zoom the circuit · tap a part for its values · Wire button, then tap a pin, the corners, the end</> : <>Tap a part for its values · drag a part to move it · Wire tool: tap pin, corners, end · two fingers move and zoom</>)
+          ? (isEmbed() ? <>One finger scrolls the page · two fingers move and zoom · tap a part for its values · Wire, then tap a pin, the corners, the end</> : <>Tap a part for its values · drag a part to move it · Wire tool: tap pin, corners, end · two fingers move and zoom</>)
           : <><kbd>W</kbd> wire · drag from a pin to wire · drag a part to move · <kbd>Del</kbd> delete · <kbd>Ctrl+Z</kbd> undo · <kbd>Space</kbd> run / pause · wheel zoom · click a part for its values</>}</span>
       </footer>
       {toasts.value.length > 0 && (

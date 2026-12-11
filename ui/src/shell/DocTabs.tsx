@@ -155,7 +155,7 @@ export function DocTabs() {
                   onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') rename((e.currentTarget as HTMLInputElement).value); if (e.key === 'Escape') renaming.value = null; }}
                   onBlur={e => { if (renaming.value === t.id) rename((e.currentTarget as HTMLInputElement).value); }} />
                 : <button class="dt-l" onClick={() => { if (t.id === activeTab.peek()) gotoSheetLevel(0); else switchTab(t.id); }} onDblClick={() => { if (canRename) renaming.value = t.id; }}
-                  title={t.example ? `${name} · an example: Save as keeps a copy` : t.path ? t.path : `${name} · not saved yet${canRename ? ' · double-click to rename' : ''}`}>{name}{tabState(t)}{t.dirty ? ' •' : ''}</button>}
+                  title={t.example ? `${name} · example, Save as keeps a copy` : t.path ? t.path : `${name} · not saved yet${canRename ? ' · double-click to rename' : ''}`}>{name}{tabState(t)}{t.dirty ? ' •' : ''}</button>}
               {asking.value === t.id
                 ? <span class="dt-ask" role="group" aria-label={`${name} has unsaved changes`}>
                   <button class="dt-x dt-confirm dt-save" onClick={() => saveAndClose(t.id)}>Save</button>

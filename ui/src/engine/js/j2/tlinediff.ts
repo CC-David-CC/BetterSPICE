@@ -238,7 +238,7 @@ class TLineDiff extends Dev {
       if (!(fin(ln.odd) && fin(ln.even) && isFinite(ln.len) && isFinite(td) && td > 0)) msg = 'the geometry gives no finite impedance and delay (a dimension near 1e308 or 1e-308)';
     }
     if (msg || typeof ln === 'string') {
-      this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (tline_diff ${this.part.variant ?? 'ideal'}): ${msg}.`, fix: `Fix the ${this.id} parameters (see DEVICES_EXT.md B16).` }];
+      this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (tline_diff ${this.part.variant ?? 'ideal'}): ${msg}.`, fix: `Fix the ${this.id} parameters.` }];
       return;
     }
     this.ok = true; this.nBranch = 4;

@@ -265,20 +265,20 @@ function subcktDiags(p: BscPart): Diag0[] {
       const how = typeof e.how === 'string' ? e.how : 'a fitted equivalent';
       const fix = e.type === NPORT
         ? 'Press Simulate for the vendor model itself. The live view only loads the pins (supply current, input conductance) and does not compute the part\'s function.'
-        : `Press Simulate for the vendor model itself. The live view's ${typeof e.type === 'string' ? e.type : 'equivalent'} is a fit to it, not the model.`;
+        : `Press Simulate for the vendor model. The live view's ${typeof e.type === 'string' ? e.type : 'equivalent'} is only a fit to it.`;
       return [{ code: 'W_LIVE_GENERIC', message: `${p.id} (vendor model ${model}) runs in the live view as an approximation: ${how}. Simulate runs the vendor model.`, fix, severity: 'warning' }];
     }
     return [];
   }
   const a = autoEquiv(p);
   if (a) {
-    return [{ code: 'W_LIVE_GENERIC', message: `${p.id} (vendor model ${model}) runs in the live view as a generic ${a.desc ?? 'equivalent'} (default thresholds and timing). Simulate runs the vendor model.`,
+    return [{ code: 'W_LIVE_GENERIC', message: `${p.id} (vendor model ${model}) runs live as a generic ${a.desc ?? 'equivalent'} with default thresholds and timing. Simulate runs the vendor model.`,
       fix: `Press Simulate for the vendor model's own timing, or set ${p.id}'s equiv parameters to match its datasheet.`, severity: 'warning' }];
   }
   const m = str(p, 'model');
   if (m === undefined || m.trim() === '') return [{ code: 'W_NO_MODEL', message: `${p.id} has no model: assign one.`, fix: `Double-click ${p.id} and pick a model. Until then its pins are open.`, severity: 'warning' }];
   const lib = str(p, 'lib');
-  return [{ code: 'E_MODEL', message: `${p.id} (vendor model ${m}${lib !== undefined ? ` from ${lib}` : ''}) is accurate-only: the live view has no stand-in for this model, so it leaves its pins open. Simulate runs it in ngspice.`,
+  return [{ code: 'E_MODEL', message: `${p.id} (vendor model ${m}${lib !== undefined ? ` from ${lib}` : ''}) runs only in Simulate. Its pins are open in the live view.`,
     fix: `Press Simulate to run ${p.id}, or give it a behavioural equivalent (equiv).`, severity: 'warning' }];
 }
 

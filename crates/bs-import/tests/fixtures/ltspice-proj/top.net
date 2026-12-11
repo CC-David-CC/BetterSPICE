@@ -1,0 +1,8 @@
+* top.asc
+V1 N001 0 5
+XX1 N001 OUT MYBUF
+D1 OUT 0 MYD
+.lib mymodels.lib
+.op
+.backanno
+.end

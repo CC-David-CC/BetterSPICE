@@ -27,8 +27,8 @@ export function lcSolve(s: any): any {
   const H0 = s.head, v = s.v, par = H0.topo === 'parallel', W: string[] = [];
   const ws = TWO_PI * s.ind.srf, Cp = 1 / (v.l * ws ** 2);
   let L = v.l, C = v.c, exact: number | null = null, which: string | null = null;
-  if (H0.solve === 'c') { const w = TWO_PI * v.f; exact = 1 / (w * w * L) - (par ? Cp + v.cs : v.cs); which = 'c'; C = nearest(exact, 'E24'); if (exact <= 0) { W.push('The inductor self-capacitance and the stray resonate with L below this frequency. Use a smaller L.'); C = v.c; } }
-  if (H0.solve === 'l') { const w = TWO_PI * v.f; exact = (1 / (w * w) - 1 / ws ** 2) / (C + v.cs); which = 'l'; L = nearest(exact, 'E12'); if (exact <= 0) { W.push('The target is above the inductor self-resonance, so no L value fits. Use a part with a higher SRF.'); L = v.l; } }
+  if (H0.solve === 'c') { const w = TWO_PI * v.f; exact = 1 / (w * w * L) - (par ? Cp + v.cs : v.cs); which = 'c'; C = nearest(exact, 'E24'); if (exact <= 0) { W.push('Self-capacitance and strays resonate with L below this frequency. Use a smaller L.'); C = v.c; } }
+  if (H0.solve === 'l') { const w = TWO_PI * v.f; exact = (1 / (w * w) - 1 / ws ** 2) / (C + v.cs); which = 'l'; L = nearest(exact, 'E12'); if (exact <= 0) { W.push('The target is above the inductor self-resonance. Use a part with a higher SRF.'); L = v.l; } }
   const M = lcModel(s, L, C), CpL = 1 / (L * ws ** 2);
   const f0 = M.f0, w0 = TWO_PI * f0, X0 = w0 * L;
   const RL = M.Rl(f0), RC = s.cap.df / 100 / (w0 * C), Qu = X0 / (RL + RC), Rp = Qu * X0;
@@ -65,9 +65,9 @@ export function lcSolve(s: any): any {
   K.push(['Capacitor dielectric', DIEL[s.cap.diel].name, DIEL[s.cap.diel].tc, dOk ? 'ok' : 'bad', dOk ? 'OK' : 'not for tanks']);
   r.checks = K; r.verdict = worstOf(K);
   if (Math.abs(f0 / r.f0ideal - 1) > 0.01) W.push(`Resonance at ${eng(f0, 'Hz')}, ${sp(f0 / r.f0ideal - 1, 1)} from 1/(2π√LC). ${par ? `The inductor self-capacitance (${eng(CpL, 'F')}) and the ${eng(v.cs, 'F')} stray add to C.` : `The ${eng(v.cs, 'F')} stray adds to C, and the inductor self-capacitance (${eng(CpL, 'F')}, SRF ${eng(s.ind.srf, 'Hz')}) raises the apparent L near the SRF.`} ${which === 'c' ? 'The solved C subtracts them.' : 'Select C for f0 to subtract them.'}`);
-  if (spread > bw / 4) W.push(`Tolerance and temperature move f0 by ±${eng(spread, 'Hz')}, ${(spread / (bw / 2) * 100).toFixed(0)} % of half the bandwidth. Use ±1 % C0G and a ±2 % inductor, add a ±${eng(C * spread / f0 * 2, 'F')} trimmer or widen the band.`);
-  if (IL > 1) W.push(`Loaded Q ${QL.toFixed(1)} is ${(QL / Qu * 100).toFixed(0)} % of the unloaded Q ${Qu.toFixed(0)}, so ${IL.toFixed(1)} dB is lost in the parts. An inductor with Q ≥ ${(QL / (1 - 10 ** (-1 / 20))).toFixed(0)} at f0 brings the loss under 1 dB.`);
-  if (s.ind.srf / f0 < 3) W.push(`Inductor SRF ${eng(s.ind.srf, 'Hz')} is close to f0, where L and Q differ from the datasheet table. Use a part with SRF ≥ 10 × f0.`);
+  if (spread > bw / 4) W.push(`f0 moves ±${eng(spread, 'Hz')}, ${(spread / (bw / 2) * 100).toFixed(0)} % of half the bandwidth. Use ±1 % C0G and a ±2 % inductor, add a ±${eng(C * spread / f0 * 2, 'F')} trimmer or widen the band.`);
+  if (IL > 1) W.push(`Loaded Q ${QL.toFixed(1)} is ${(QL / Qu * 100).toFixed(0)} % of the unloaded Q ${Qu.toFixed(0)}, so ${IL.toFixed(1)} dB is lost. An inductor with Q ≥ ${(QL / (1 - 10 ** (-1 / 20))).toFixed(0)} at f0 keeps it under 1 dB.`);
+  if (s.ind.srf / f0 < 3) W.push(`Inductor SRF ${eng(s.ind.srf, 'Hz')} is close to f0, so L and Q differ from the datasheet. Use SRF ≥ 10 × f0.`);
   if (vC > s.cap.vr / 1.2) W.push(`Capacitor voltage at resonance is ${eng(vC, 'V')} peak (${par ? 'the tank voltage' : 'Q times the drive'}). Use a ${stdVolt(vC * 2)} V part.`);
   return r;
 }

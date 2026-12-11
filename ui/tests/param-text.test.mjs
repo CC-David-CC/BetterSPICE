@@ -21,7 +21,7 @@ test('engineering text for a numeric parameter becomes its number (SPICE rules)'
   assert.equal(store('res', 'r', ' 470 '), 470);
 });
 test('text that is not a number is refused for a numeric parameter, with the fix in the message', () => {
-  assert.throws(() => store('res', 'r', 'abc'), /X1\.r is a number: "abc" is not one\. Write it as 10n, 100k/);
+  assert.throws(() => store('res', 'r', 'abc'), /X1\.r needs a number, not "abc"\. Write 10n, 100k/);
   assert.throws(() => store('cap', 'c', ''), /is a number/);
 });
 test('numbers, null and booleans pass; "auto" is kept', () => {

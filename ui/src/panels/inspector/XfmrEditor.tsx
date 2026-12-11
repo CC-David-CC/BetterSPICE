@@ -98,7 +98,7 @@ export function XfmrEditor({ part }: { part: Part }) {
         ))}
         <button type="button" class="insp-btn sm" onClick={() => commit(addWinding(ws), 'Winding added')}>+ Add winding</button>
         {problems.map(p => <div class="insp-note xf-err" key={p} role="alert">{p}</div>)}
-        <span class="insp-note">Pins are named by their terminals: changing turns or adding a tap keeps every other pin and its wires, and a removed pin leaves its wire where it was, unconnected. A pin renamed in a winding with the same number of terminals keeps its wire.</span>
+        <span class="insp-note">Pins follow their terminals: changing turns or taps keeps the other pins and wires.</span>
       </div>
       <div class="insp-field">
         <label class="insp-lab">Magnetising side</label>
@@ -134,7 +134,7 @@ function WindingExtras({ w, onSet, j }: { w: Winding; onSet: (f: (w: Winding) =>
         {opt('cw', 'Winding capacitance', 'F', 'none')}
         {j > 0 && opt('cint', 'Capacitance to winding 1', 'F', 'none')}
       </div>
-      <span class="insp-note">Resistance: the value, or ρ·N·length / area from the wire (copper at the temperature below). Leakage is referred to this winding’s own turns. Interwinding capacitance is split over the two ends.</span>
+      <span class="insp-note">Resistance: the value, or from the wire. Leakage is referred to this winding.</span>
     </details>
   );
 }
@@ -166,7 +166,7 @@ export function XfmrCalc({ part }: { part: Part }) {
           {dc.map(r => <tr key={r.key} class={r.warn ? 'xf-warn' : ''} title={r.note}><td>{r.label}</td><td>{r.unit ? fmt(r.value, r.unit) : `${(r.value * 100).toFixed(1)} %`}</td></tr>)}
         </tbody>
       </table>
-      <span class="insp-note">These use the assumed drive set below, not the running simulation. The live values of the running simulation (Im, B, Lm, saturation, core loss) are under Live values.</span>
+      <span class="insp-note">From the drive set below, not the simulation. Running values are under Live values.</span>
     </div>
   );
 }
