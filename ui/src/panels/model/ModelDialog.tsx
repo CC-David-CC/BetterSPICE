@@ -1,5 +1,6 @@
 // Assign model dialog: Library (compatible models), Quick model (datasheet basics -> fitted params), Advanced (raw params).
-import { pickModelFiles } from '@/panels/import/modelImport';
+import { pickModelFiles, useForPart } from '@/panels/import/modelImport';
+import { userParts } from '@/editor/userlib';
 import { signal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { closeDialog, openDialog, showToast, logActivity, activeTool } from '@/state/ui';
@@ -270,6 +271,9 @@ function LibraryTab({ part }: { part: Part }) {
   const [q, setQ] = useState('');
   const [mfr, setMfr] = useState<string | null>(null);
   const [dia, setDia] = useState<string | null>(null);
+  // My models: the user's own parts of this type (added from a maker's file or saved before), assigned in one click
+  const [mine, setMine] = useState(false);
+  const myModels = userParts.value.filter(u => u.source === 'user' && u.kind === 'part' && !u.error && u.type === part.type);
   // one list per catalog state: a fresh array every render reset the scroll on each click (resetOn) and refiltered 300 k models
   const all = useMemo(() => compatible(part), [models.value, part.type]);
   // makers as companies (aliases merged, collector tags dropped), the 12 with the most models
@@ -316,14 +320,18 @@ function LibraryTab({ part }: { part: Part }) {
         <div class="md-srow"><label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${all.length.toLocaleString('en-US')} compatible model${all.length === 1 ? '' : 's'}`} value={q} aria-label="Search compatible models" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
           <button class="btn2" title="A maker's SPICE model file (.lib, .mod, .sub, .cir or a .zip), with its .asy symbol if you have it" onClick={() => pickModelFiles(part.id)}>Add model file…</button></div>
         <div class="chips">
-          <button class={'chip' + (!mfr ? ' on' : '')} onClick={() => setMfr(null)}>Any maker</button>
+          <button class={'chip' + (!mfr && !mine ? ' on' : '')} onClick={() => { setMfr(null); setMine(false); }}>Any maker</button>
+          <button class={'chip mine' + (mine ? ' on' : '')} title="Models you added from a file" onClick={() => setMine(!mine)}>My models</button>
           {mfrs.map(x => <button key={x} class={'chip' + (mfr === x ? ' on' : '')} onClick={() => setMfr(mfr === x ? null : x)}>{x}</button>)}
         </div>
         <div class="chips">
           <button class={'chip' + (!dia ? ' on' : '')} onClick={() => setDia(null)}>Any format</button>
           {dias.map(x => <button key={x} class={'chip' + (dia === x ? ' on' : '')} onClick={() => setDia(dia === x ? null : x)}>{x}</button>)}
         </div>
-        {list.length === 0 ? <div class="empty">No compatible model{q ? ` matches “${q}”` : ' in the catalog yet'}. Use the Quick model tab to build one from datasheet values.</div> :
+        {mine ? (myModels.length === 0 ? <div class="empty">No models of this type in My parts yet. Add model file… reads a maker's file.</div> :
+          <ul class="md-mine">{myModels.map(u => <li key={u.id}><b>{u.name}</b><span class="muted">{u.description ?? u.file}</span>
+            <button class="btn2" onClick={() => { void useForPart(u.id, part.id).then(t => { showToast(t, 3000); closeDialog(); }); }}>Use for {part.id}</button></li>)}</ul>) :
+        list.length === 0 ? <div class="empty">No compatible model{q ? ` matches “${q}”` : ' in the catalog yet'}. Use the Quick model tab to build one from datasheet values.</div> :
           <VirtualList items={list} resetOn={`${part.id}|${q}|${mfr}|${dia}`} rowHeight={44} label="Compatible models" class="md-v" render={m => (
             <div class={'mrow-c' + (cmpAt(m) >= 0 ? ' ticked' : '')}>
             <label class="cmp-tick" title={cmpAt(m) < 0 && cmp.length >= MAX_COMPARE ? `Compare up to ${MAX_COMPARE} models` : `Compare ${m.mpn} with other models`}>
