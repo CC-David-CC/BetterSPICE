@@ -5,3 +5,6 @@
 .tfv .bigv small { font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 6px; }
 .tfv .dimn { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 4px; }
 .tfv .tol-tab td.l, .tfv .tol-tab th.l { text-align: left; }
+.tfv .tol-tab td.bar, .tfv .tol-tab th.bar { width: 26%; padding-right: 14px; }
+.tfv .tol-tab td.bar span { display: block; height: 10px; background: var(--rule); }
+.tfv .tol-tab td.bar i { display: block; height: 10px; background: var(--accent); }
