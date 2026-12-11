@@ -569,6 +569,25 @@ A transient starts exactly at the operating point, including circuits with JFETs
 | Pole-zero | | output node, input source. Poles and zeros on the s-plane and in a table, see [Pole-zero analysis](#pole-zero-analysis) |
 | Loop gain | | break point, start / stop frequency, points per decade. Bode plot of the loop gain with the crossover, phase margin and gain margin, see [Loop gain](#loop-gain) |
 
+**Which analysis or measurement?**
+
+| To find out | Use |
+|---|---|
+| The DC voltage of every net and the current of every part | Operating point (F9) |
+| How the signals move over time | Transient (Shift+F5) |
+| Gain and phase against frequency | AC sweep (F7) |
+| The circuit as one source sweeps its DC value | DC sweep (F8) |
+| The DC gain from one source to one net, the resistance the source sees and the resistance at the output | Transfer function (`.tf`, `bspice tf`) |
+| Which part parameter sets a DC output, and by how much | DC sensitivity (`.sens`, `bspice sens`) |
+| The harmonics of the last whole periods of a run and their THD, in a table | Fourier analysis (`.four`, `bspice four`) |
+| Whether the harmonics 2 to N of a signal stay within a limit | THD measurement |
+| Whether everything but the fundamental, noise included, stays within a limit in a band | THD+N measurement (`thdn`, also written `thd+n`) |
+| Noise density and the total noise over a band | Noise analysis |
+| Poles, zeros and the stability of a small-signal transfer | Pole-zero analysis |
+| Phase and gain margins of a feedback loop | Loop gain |
+| How part tolerances spread a measurement, and the yield | Tolerance analysis |
+| Which failure mode matters, and its severity | Failure analysis (FMEA) |
+
 The analysis keys run the analysis with the setup saved in the circuit. The first time (no setup yet) they open the
 setup, and **Run** there saves it. Every run shows its results the same way: from the Schematic view the window
 splits (the schematic is refitted when parts would be cut off). Split and Analysis stay as they are.
@@ -823,8 +842,24 @@ bspice tf amp.bsc --source V1 --output OUT
 ```
 
 The two names can be saved in the circuit as `sim.tf` (`{"source": "V1", "output": "OUT"}`); without them the first
-independent source and the net `OUT` (else the first probe's net, else the only net) are used. A circuit with vendor
-models is refused: the resistances are read from the engine's own matrix, which a vendor subcircuit does not have.
+independent source and the net `OUT` (else the first probe's net, else the only net) are used. The output is a net:
+`OUT`, `V(OUT)`, or `V(OUT,REF)` for a difference. A part current such as `I(V1)` is refused with the net forms named and
+`bspice sens --output I(V1)` pointed to, because that analysis takes a part current. A source on an insulated input (a
+MOS gate, a VCVS control pin, an op-amp input) draws no DC current, so its input resistance is infinite: the JSON carries
+`input_impedance` as `null` and still reports the gain and the output resistance. A circuit with vendor models is
+refused: the resistances are read from the engine's own matrix, which a vendor subcircuit does not have.
+
+**Reading the result.** `gain` is in V/V, or V/A when the source is a current source; `input_impedance` and
+`output_impedance` are in ohm; `v_out` is the DC voltage at the output in V; `transfer` is the ratio as text. The agent
+tool `simulate` with `analysis: "tf"` answers the same keys and a `unit` sentence that says when the input impedance is
+infinite. `--out csv` is refused (`E_FORMAT`): a transfer function is one row of numbers, not a waveform.
+
+**Refusals.** An empty or unknown output net, a part current as the output, the output as its own reference, an unknown
+reference net, an empty, unknown, bypassed or non-independent source, a vendor-model circuit and a bad `sim.tf` are
+`E_PARAM`. A small-signal matrix that does not factor at an operating point that solved (a floating net or a loop of
+voltage sources) is `E_SINGULAR`; a non-finite gain or output resistance is `E_NUMERIC`. A failed operating point returns
+its own diagnostic.
+
 The window has no Transfer function page yet; the command line and agents run it.
 
 ### DC sensitivity
@@ -846,6 +881,18 @@ cannot change in place is left out with the warning `W_SENS`, and the rest of th
 matching rows (`R1`, `R1.r`, or `r` for every resistor); `--out csv` writes the table. The names can be saved in the
 circuit as `sim.sens` (`{"output": "OUT", "param": ["R1.r"]}`); without them the net `OUT` is used, as for `tf`. A
 circuit with vendor models is refused: the rows are the engine's own part parameters, not the vendor model's.
+
+**Reading the table.** `output_value` is the output at the operating point, in `output_unit`. Each row names the
+parameter (`name`, `part`, `param`) with its nominal `value` and `unit`. `sensitivity` is the change of the output per
+unit of the parameter, in the output unit per parameter unit; `normalized_relative` is the change per unit relative
+change of the parameter (`sensitivity × value`), so rows of different units compare directly. `--out csv` writes the
+columns `name, part, param, value, unit, sensitivity, normalized_relative`. The agent tool answers the 10 rows with the
+largest `|normalized_relative|` and `rowCount`; the whole table is the command's.
+
+**Refusals.** An empty or unknown output, the output as its own reference, an unknown reference net, an `I(part)` whose
+part has no branch and is not two-terminal, a `--param` entry that matches no row and a vendor-model circuit are
+`E_PARAM`. A small-signal matrix that does not factor is `E_SINGULAR`; a non-finite output is `E_NUMERIC`. A row the
+model cannot take the change in place is left out with `W_SENS`, and the rest of the table stands.
 
 The window has no Transfer function page yet; the approved design draws this as the **What sets the gain** table on that
 page, sorted by the relative column, with each part's value and unit.
@@ -1114,6 +1161,26 @@ the same sine with added tones above the ninth harmonic (0.05 V at 11 kHz and 0.
 THD+N of 5.83 %. A new run in `bspice test` or the tolerance analysis is sized from these definitions, so it needs `f0`
 (or a frequency in `fund`) before the run exists.
 
+**The settings.**
+
+| Setting | Default | What it does |
+|---|---|---|
+| `f0` | none | the fundamental in hertz. When it is absent, `fund` names the fundamental, else the run's dominant tone is used |
+| `fund` | none | where the fundamental comes from when `f0` is absent: a frequency such as `1k`, `auto` for the signal's own repeating frequency, or the name of a signal of the run whose frequency is measured |
+| `harmonics` | 9 | the highest harmonic `thd` sums, 1 to 50. `thdn` counts the components above it too, and its sampling guard uses it |
+| `periods` | 1 | how many whole periods at the end of the run form the window |
+| `settle` | none (0 s) | seconds after the start before the window may open: a start-up guard that does not move the window |
+| `unit` | `%` | `%` or `dB`; `min` and `max` are read in the same unit |
+| `bw` | none (the whole window) | `thdn`: the upper end of the band in hertz |
+| `high_pass` | 0 Hz | `thdn`: the lower end of the band in hertz; it must be below `bw` |
+
+**If a setting is wrong.** An absent setting keeps its default. A setting that is present but invalid is a note that
+names it: the row has no value, and a limit makes it a FAIL. The notes cover `f0` zero or negative, `harmonics` 0 or 51,
+`periods` 0, a negative `settle`, a unit other than `%` or `dB`, a `bw` of zero or less, a `high_pass` below zero or at
+or above `bw`, a `fund` that is not a frequency, `auto` or a signal of the run, and a run with no tone or fewer than
+three periods of it. A fresh run in `bspice test` or the tolerance analysis also needs `f0` or a numeric `fund` before it
+can be sized, and refuses a definition with neither.
+
 **Percent or dB.** The value is a percentage by default. Set `unit` to `dB` and the value is `20 log10` of the fraction
 (0.42 % is -47.5 dB, 10 % is -20 dB), and a `min`/`max` limit is read in dB too. A distortion too low to read, or an
 exactly zero one, shows -200 dB rather than minus infinity, so a dB limit still passes it.
@@ -1130,6 +1197,23 @@ never lower. Use THD for a harmonic limit and THD+N when noise matters. The refe
 check both numbers against ngspice's own `.four` table: an ideal square reads a THD of 42.92 % over harmonics 2..9 and
 47.51 % over 2..49 (the textbook 48.34 % is the infinite series), and its whole-band THD+N is that 48.34 %; a triangle
 reads 12.12 %; a pure sine reads the numerical floor, and a diode-clipped sine its own real harmonics.
+
+**The reference decks.** Four decks in `verification/circuits/` compare the THD with ngspice's own `.four` table on
+the same exported transient (4 ms at a 0.5 µs step): `four_square.bsc` is an ideal 1 kHz square, `four_triangle.bsc`
+a triangle, `four_sine.bsc` a pure sine and `four_clipped.bsc` a diode-clipped sine. The measurement reads:
+
+| Deck | THD, harmonics 2..9 | THD+N, whole window |
+|---|---|---|
+| `four_square.bsc` | 42.916 % | 48.332 % |
+| `four_triangle.bsc` | 12.059 % | 12.130 % |
+| `four_sine.bsc` | 0.000 % (the numerical floor) | 0.000 % |
+| `four_clipped.bsc` | 13.596 % | no reference value |
+
+With 49 harmonics the square reads 47.513 % and the triangle 12.129 %. ngspice's `.four` table prints 42.9161 %,
+47.5128 %, 12.0592 %, 12.1291 % and 13.5957 %, and 0 for the pure sine. The whole-window THD+N is the textbook infinite
+odd series: 48.3426 % for the square and 12.1153 % for the triangle. A 20 Hz..20 kHz band on the square reads 45.673 %
+against the odd series up to harmonic 19, 45.686 %. The banded THD+N of a pure sine has a floor of about 0.14 % (the
+band power against the core's own fundamental bin); the whole-window THD+N of a perfect sine is 0.
 
 **The grade and the harmonic table.** Each THD or THD+N result also has a one-line grade: **Good** (at least five
 whole periods analysed after at least five periods of settling, a fine enough step, and the first and last half of the

@@ -104,6 +104,15 @@ Regenerate the suite after editing `verification/tools/gen_suite.py`:
 | four | `H1`..`HN` (magnitude in `max_abs`, phase in `secondary` degrees) and `THD` (dimensionless, `1`) | ngspice's `fourier` table of the same transient (same stop, max step, reltol, grid and periods; a harmonic absent from its table is a failing row) | magnitude 1e-4 relative or 1e-6 V absolute; phase 0.01 deg where both magnitudes are above 1e-6 V; THD 1e-4 relative or 1e-6 absolute |
 | sens | every engine row ngspice's `.sens` also computes, named `<part>.<param>` | ngspice `.sens` on the same deck (the bare `<part>` for the part's own value, `<part>_<param>` for an instance parameter or a controlled-source gain, `<part>_m` for the multiplier, `<part>:<param>` for a model parameter; `<part>_scale` for `normalized_relative`) | 1e-5 relative (5e-5 for a diode's `n` row: ngspice's own d1:n is 1.58e-5 off), 1e-9 absolute floor; a row ngspice cannot compute is a `knownDifferences` entry with its proof |
 
+**The `four` reference decks.** The row is measured on four decks in `verification/circuits/`: `four_square.bsc` (a
+1 kHz square), `four_triangle.bsc`, `four_sine.bsc` and `four_clipped.bsc` (a diode-clipped sine). Each sidecar runs the
+same transient (4 ms at a 0.5 µs maximum step, reltol 1e-6) and `crates/bs-verify/tests/four_measurements.rs` compares
+the measurement with ngspice's printed `fourier` table at 9 harmonics on all four decks and at 49 on the square and the
+triangle. ngspice prints THD 42.9161 % and 47.5128 %
+on the square, 12.0592 % and 12.1291 % on the triangle, 0 on the pure sine and 13.5957 % on the clipped sine, and the
+same run compares the harmonic magnitudes and phases. `bspice verify` on each deck compares 10 signals (the harmonics
+asked and the THD) and passes.
+
 
 ## Tolerances (exact class)
 

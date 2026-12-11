@@ -301,7 +301,7 @@ unit tests in `crates/bs-cli/src/mcp.rs`.
 |---|---|
 | `validate <file\|dir>` | diagnostics as JSON lines |
 | `op`, `tran`, `ac`, `dc`, `noise`, `pz`, `loopgain` `<file.bsc>` | one analysis, JSON by default; `--out csv` (or a `.csv` path) writes a CSV for `tran`, `ac`, `dc`, `noise` and `loopgain`, while an operating point and a pole-zero result are JSON only. `tran` takes `--stop`, `--max-step`, `--method trap\|gear\|be`, `--probes V(OUT),I(L1)` (keep only those signals, every step of them), `--predictor` (a Newton predictor: faster, the results differ slightly from the exact run), `--max-memory 8G` and `--timeout <s>`. A `--probes` name may be waveform math (`ddt(V(OUT))`, `integ(I(R1))`, `xy(V(A),V(B))`): the series it reads are kept and its column is added after the run; `--out json` puts a curve under `curves` (a curve has no CSV column). These two take their own units, not the SPICE suffixes of circuit values: `--timeout` is seconds (`30`, `30s`), minutes (`5min`) or hours (`2h`), `--max-memory` is bytes with `k`, `meg`, `G` or `T` (`500meg`, `8G`, an optional `B` after it). A bare `m` is refused with E_PARAM in both (it is milli in SPICE values, so `--timeout 2m` meant 2 ms and `--max-memory 500M` half a byte): write `2min` or `500meg`. `bspice ngspice --timeout` takes the same time units. A transient keeps every step: one estimated to need more memory than the limit (default 80 % of the free memory) is refused at once with E_MEMORY, which names the points, the signals and the ways out; one that grows past it, or past `--timeout`, is stopped with E_MEMORY / E_TIMEOUT. A circuit with vendor models runs in ngspice, whose points are known only while it runs (it adds a point at every switching edge): from 3 % of the run on, its points so far give the size of the whole run, and one heading over the limit stops with E_MEMORY at once. The MCP `simulate` tool takes `maxMemory`, `timeout` and `probes` (a list of signal names) the same way headless. `ac`: `--source --fstart --fstop --ppd`. `dc`: `--source --start --stop --step` |
-| `tf`, `sens`, `four` `<file.bsc>` | `tf`: the DC transfer function (`--source`, `--output`): gain, input and output resistance, the DC output. `sens`: the DC sensitivity of one output (`--output`: `V(OUT)`, `V(OUT,REF)` or `I(V1)`) to every part parameter, only the rows `--param` names (`R1`, `R1.r` or `r`); JSON, or `--out csv` as one row per parameter. `four`: the Fourier analysis (`--freq`/`--f0`, `--output`/`--node`/`--signal`, `--harmonics`, `--grid`, `--periods`, `--settle`, `--stop`, `--max-step`). `tf` and `four` are JSON only: `--out csv` is `E_FORMAT`. See [Transfer function](#transfer-function), [DC sensitivity](#dc-sensitivity) and [Fourier analysis](#fourier-analysis) |
+| `tf`, `sens`, `four` `<file.bsc>` | `tf`: the DC transfer function (`--source`, `--output`): gain, input and output resistance, the DC output; an input that draws no DC current reports `input_impedance` as `null` (infinite) and still reports the gain and the output resistance. `sens`: the DC sensitivity of one output (`--output`: `V(OUT)`, `V(OUT,REF)` or `I(V1)`) to every part parameter, only the rows `--param` names (`R1`, `R1.r` or `r`); JSON, or `--out csv` as one row per parameter. `four`: the Fourier analysis (`--freq`/`--f0`, `--output`/`--node`/`--signal`, `--harmonics`, `--grid`, `--periods`, `--settle`, `--stop`, `--max-step`). `tf` and `four` are JSON only: `--out csv` is `E_FORMAT`. See [Transfer function](#transfer-function), [DC sensitivity](#dc-sensitivity) and [Fourier analysis](#fourier-analysis) |
 | `op`, `tran`, `ac`, `dc`, `noise` `... --temp -40,25,85` | the analysis once per circuit temperature (°C), side by side on the Threads setting: a list or a range (`--temp "-40 to 125 step 25"`), at most 12 runs. `--corners VIN=10.8,12,13.2` crosses the supply values with the temperatures (default `-40,25,85`); `--corners VIN` takes the source's own value and 10 % either side, `--corners ""` the first DC source. JSON: `{analysis, sweep, threads, runs: [{label, temp, supply?: {id, key, value}, result}]}`, each `result` the plain command's own. CSV: every signal once per run (`V(OUT) · 85 °C`) on the first run's axis; an operating point as one row per signal and one column per run. See Temperature sweep and corners below |
 | `render <file> --png out.png [--scale 20]` | schematic picture |
 | `export-spice <file> [--hier] [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). Flat is the default; `--hier` (1.2.0) keeps the sheets as `.subckt` definitions and `X` lines ([Hierarchical SPICE export](#hierarchical-spice-export)). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
@@ -766,6 +766,18 @@ file, then the defaults: the first independent source (`vdc`, `vsin`, `vpulse`, 
 but bad `sim.tf` (not an object, a key that is not a name) is `E_PARAM` with the fix; an unknown key is left alone,
 as in `sim.noise`. `--out csv` is refused with `E_FORMAT` (a transfer function is one row of numbers, not a
 waveform; use JSON). The MCP summary has the same keys plus `unit`.
+
+**Reading the result.** `gain` is V/V (V/A for a current source), `input_impedance` and `output_impedance` are ohm,
+`v_out` is V at the operating point, and `transfer` is the ratio as text. A `null` `input_impedance` is the infinite case
+above; it is the only non-finite number the result carries. The MCP `simulate` summary keeps the same keys and its `unit`
+text names the infinite case.
+
+**Refusals.** `E_PARAM` for an empty output, a part current as the output, an unknown output net, the output as its own
+reference, an unknown reference net, an empty or unknown source, a bypassed source, a source that is not independent, a
+vendor-model circuit, and a bad `sim.tf`. `E_SINGULAR` when the small-signal matrix does not factor at an operating point
+that solved (a floating net or a loop of voltage sources). `E_NUMERIC` for a non-finite gain or output impedance (and a
+negative-infinite input impedance from an overflow). A failed operating point returns the operating point's own
+diagnostic.
 
 ## DC sensitivity
 
@@ -1365,10 +1377,21 @@ starts with `bs_ngspice::require_ngspice!`: with the library absent it prints a 
 **Worked numbers.** The tests pin the closed forms: the polynomial `y = x + 0.01 x^2 + 0.005 x^3` with `x = sin` reads
 0.5134627180 %, the hard-clipped sine 23.2478 % at r = 0.5 and 4.1898 % at r = 0.9, the overdrive example 26.9252 %
 against ngspice's `.four` 26.9247 %, and 10 % is -20 dB. The four reference decks in `verification/circuits/` are a
-square wave, a triangle, a pure sine and a diode-clipped sine, each compared with ngspice's own `.four` table on the
-same exported deck: the square's THD over 2..9 and 2..49 is about 42.92 % and 47.51 % (ngspice's printed figures), its
-whole-band THD+N is the textbook infinite odd series **48.3426 %** (the "square ~48.3 %" reference), the triangle's is
-**12.1153 %** ("triangle ~12.1 %"), and the pure sine reads the Fourier floor in both kinds.
+1 kHz square, a triangle, a pure sine and a diode-clipped sine, each run at 4 ms and a 0.5 µs step, its THD compared
+with ngspice's own `.four` table on the same exported deck (`crates/bs-verify/tests/four_measurements.rs` and `bspice verify` on each deck):
+
+| deck | `thd`, 2..9 | `thd`, 2..49 | `thdn`, whole window | ngspice `.four`, 2..9 / 2..49 |
+|---|---|---|---|---|
+| `four_square.bsc` (2 Vpp square, 1 ns edges) | 42.916134317 % | 47.512844691 % | 48.332089306 % | 42.9161 % / 47.5128 % |
+| `four_triangle.bsc` (2 Vpp triangle) | 12.059228761 % | 12.129079182 % | 12.130143585 % | 12.0592 % / 12.1291 % |
+| `four_sine.bsc` (1 V sine) | 0.000000000 % | not asked | 0.000e0 % | 0 |
+| `four_clipped.bsc` (diode-clipped sine) | 13.595725385 % | not asked | not compared | 13.5957 % |
+
+The measurement takes its fundamental from each run (`f0` absent). The whole-window THD+N is the textbook infinite odd
+series: **48.342584761 %** for the square (`sqrt(pi^2/8 - 1)`, the "square ~48.3 %" reference) and **12.115292652 %**
+for the triangle (`sqrt(pi^4/96 - 1)`, "triangle ~12.1 %"). A 20 Hz..20 kHz band on the square reads 45.673346874 %
+against the odd series up to harmonic 19, **45.686027527 %**. On a pure sine the banded THD+N has a floor of about
+0.141 % (the band power against the core's fundamental bin); the whole-window value is 0.
 
 **The point cap.** An auto-sized Fourier run is refused before it starts when it would allocate more than **5,000,000**
 transient points (`stop / max_step`; `bs_engine::four::MAX_POINTS`): the message names the point count and the fix gives
@@ -1399,10 +1422,14 @@ invalid is never replaced by the default: the core's `E_PARAM` message and its f
 is null and a limit makes `pass` false. The texts, as returned:
 
 - `f0` absent and no tone to take it from: `The run has no dominant tone to use as the fundamental. Give f0 in hertz.` (or `The run holds 2.5 period(s) at its dominant tone (1000 Hz), fewer than the 3 a fundamental needs. Give f0 in hertz.`)
+- `fund` unusable: `The fundamental "fast" is not a frequency in hertz, "auto", or a signal of this run.`; `auto` or a signal name with no repeating edges: `The fundamental is set to auto, but the signal has no repeating edges to find it.` and `The signal "V(OUT)" named as the fundamental has no repeating edges to measure.`; a `fund` of zero or less: `The fundamental "0" is not a positive frequency in hertz.`
 - `f0` 0 or negative: `The Fourier frequency f0 = 0 Hz is not a positive number. Give the fundamental frequency in hertz, for example 1k.`
-- `harmonics` 51: `The Fourier analysis computes 1 to 50 harmonics; 51 were asked for. Ask for up to 50 harmonics; the default is 9.`
+- `harmonics` 51: `The Fourier analysis computes 1 to 50 harmonics; 51 were asked for. Ask for up to 50 harmonics; the default is 9.` (0 says the same with 0 asked for)
 - `periods` 0: `The Fourier window needs at least one whole period. Ask for one period or more.`
 - `settle` -1: `The settling time before the Fourier window must be zero or more seconds, not -1. Leave the settling time out, or give the time after which the signal is steady.`
+- `unit` other than `%` or `dB`: `The unit "volts" is not one of % or dB.`
+- `bw` 0 or less: `The THD+N bandwidth must be a positive number of hertz, not 0.`; a negative `high_pass`: `The THD+N high-pass must be zero or more hertz, not -20.`; `high_pass` at or above `bw`: `The THD+N high-pass (20000 Hz) must be below its bandwidth (20000 Hz).`
+- a fresh run with no `f0` or numeric `fund`: `The THD measurement "THD out" needs a fundamental frequency f0 in hertz: a run has to exist before its dominant tone can be found.` The fix adds `f0` (for example 1000) or a frequency in `fund`.
 - no component at `f0`: `The Fourier analysis found no component at 1000 Hz: the fundamental magnitude is 0, so the harmonics and the THD have nothing to be measured against. Check the frequency against the signal, or analyse a run in which the source is on.`
 - a run that ends too early: `A Fourier window of 1 period(s) at 1000 Hz after 0 s of settling must reach 0.001 s; the samples end at 0.0008 s. Run the transient to at least 0.001 s (raise the stop time).`
 
