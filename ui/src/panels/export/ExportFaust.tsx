@@ -125,7 +125,7 @@ export function ExportFaust() {
         <div class="dlg-h"><h2>Export Faust</h2><span class="x">Esc to close</span></div>
         <div class="exp-b">
           <div class="exp-opts">
-            <label class="exp-row"><span>Method</span><Seg label="Method" value={method} onChange={setMethod} options={[['auto', `Auto (${iface?.method ?? '…'})`], ['sos', 'Linear (sos)'], ['dk', 'Nonlinear (dk)'], ['wdf', 'Wave digital (wdf)']]} /></label>
+            <label class="exp-row" title="Linear (sos): the small-signal response. Nonlinear (dk): diodes, transistors and pots as in the circuit. Wave digital (wdf): a wdmodels.lib tree, for series-parallel circuits with one diode port"><span>Method</span><Seg label="Method" value={method} onChange={setMethod} options={[['auto', `Auto (${iface?.method ?? '…'})`], ['sos', 'Linear (sos)'], ['dk', 'Nonlinear (dk)'], ['wdf', 'Wave digital (wdf)']]} /></label>
             {iface && iface.inputs.length > 0 && <div class="exp-row"><span>Inputs</span><Checks label="Inputs" names={iface.inputs.map(p => p.name)} on={inputs} set={setInputs} title={why(iface.inputs)} /></div>}
             {iface && iface.outputs.length > 0 && <div class="exp-row"><span>Outputs</span><Checks label="Outputs" names={iface.outputs.map(p => p.name)} on={outputs} set={setOutputs} title={why(iface.outputs)} /></div>}
             {(effective === 'dk' || effective === 'wdf') && liveable.length > 0 && <div class="exp-row"><span>Sliders (live controls)</span><Checks label="Live controls" names={liveable} on={live} set={setLive} title={ctl} /></div>}
@@ -141,7 +141,7 @@ export function ExportFaust() {
             {prog && prog.notes.length > 0 && <ul class="fx-notes">{prog.notes.map((d, i) => <li key={i}>{d.message}{d.fix ? ` ${d.fix}` : ''}</li>)}</ul>}
           </div>
         </div>
-        <div class="dlg-f"><span>Sos is the small-signal response. Dk keeps diodes, transistors and pots as in the circuit. Wdf writes a wdmodels.lib tree (series-parallel circuits, one diode port).</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2" disabled={!prog} onClick={copy}>Copy</button><button class="btn2 pri" disabled={!prog} onClick={save}>Export .dsp</button></div>
+        <div class="dlg-f"><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2" disabled={!prog} onClick={copy}>Copy</button><button class="btn2 pri" disabled={!prog} onClick={save}>Export .dsp</button></div>
       </div>
     </div>
   );
