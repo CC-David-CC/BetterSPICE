@@ -20,7 +20,7 @@ import type { BscDoc } from '@/engine/types';
 import './autostep.css';
 import { predictorOn, predictorNote, predictorDetail } from '@/state/predictor';
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'derate', 'noise', 'pz', 'loop'];
 /** The analyses that have no built-in JavaScript path (the JS fallback engine runs the live view and the operating point only). */
 const NEEDS_WASM: Partial<Record<AnalysisKind, string>> = { ac: 'The AC analysis', dc: 'The DC sweep', tol: 'The tolerance analysis', noise: 'The noise analysis', pz: 'The pole-zero analysis', loop: 'The loop-gain analysis' };
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
@@ -88,7 +88,7 @@ export function SimSetup() {
         <div class="setup-b">
           <p class="setup-help">{KIND_HELP[kind]}</p>
           {unavailable && <p class="setup-help" role="alert"><b class="badtxt">Unavailable: {unavailable}</b></p>}
-          {FIELDS[kind].filter(f => !f.when || f.when(p)).map(f => {
+          {FIELDS[kind].filter(f => (!f.when || f.when(p)) && !f.inRow).map(f => {
             const v = p[f.key] ?? f.def;
             const isStep = f.key === 'maxStep' && kind === 'tran';
             const ph = isStep && auto ? `Auto: ${eng(auto.value, 's').replace(/⁠/g, '')}` : f.key === 'supplyValues' ? (defaultSupplyValues(d, p.supply) || f.ph) : f.ph;
@@ -108,8 +108,17 @@ export function SimSetup() {
                   {f.pick && <datalist id={`dl-${f.key}`}>{opts[f.pick].map(o => <option key={o} value={o} />)}</datalist>}
                   {f.pick && f.pick !== 'param' && <button class="btn2 sm setup-pick" title={`Pick on the schematic: click ${f.pick === 'source' ? 'a source' : f.pick === 'node' ? 'a net' : f.pick === 'break' ? 'a wire of the loop' : 'a probed net or part'}`} aria-label={`Pick ${f.label} on the schematic`} onClick={() => startPick(kind, f.key, f.pick as 'source' | 'node' | 'probe' | 'break')}><Icon name="probe" size={14} /></button>}
                   {f.unit && <span class="unit">{unitOf(f.unit)}</span>}
+                  {f.to && (() => {
+                    const g = FIELDS[kind].find(x => x.key === f.to)!;
+                    const gv = p[g.key] ?? g.def;
+                    const gph = kind === 'derate' && g.key === 'stop' ? (analysisParams.value.tran.stop || g.ph) : g.ph;
+                    return <>
+                      <input id={`s-${g.key}`} aria-label={g.label} class={'input' + (bad.includes(g) || refused[g.key] ? ' bad' : '')} value={gv} placeholder={gph} spellcheck={false} onInput={e => setParam(kind, g.key, (e.currentTarget as HTMLInputElement).value)} />
+                      {g.unit && <span class="unit">{g.unit}</span>}
+                    </>;
+                  })()}
                 </div>
-                <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use values like 200m, 1u, 10k, 1Meg.</b> : refused[f.key] ? <b class="badtxt">{refused[f.key]}</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
+                <span class="setup-exp">{f.to && refused[f.to] ? <b class="badtxt">{refused[f.to]}</b> : f.to && bad.some(b => b.key === f.to) ? <b class="badtxt">Not a number. Use values like 200m, 1u, 10k, 1Meg.</b> : bad.includes(f) ? <b class="badtxt">Not a number. Use values like 200m, 1u, 10k, 1Meg.</b> : refused[f.key] ? <b class="badtxt">{refused[f.key]}</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
                   : f.pick && f.pick !== 'node' && f.pick !== 'break' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === v.trim().toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `. Pick one: ${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''}` : ''}.</b>
                   : isStep && auto ? <AutoWords on={autoOn} reason={auto.reason} value={auto.value} />
                   : f.key === 'from' && fftLate ? <b class="badtxt">Past the first half of the transient (stop {eng(tStop, 's')}): the FFT uses data from {eng(tStop / 2, 's')}.</b> : f.help}</span>
@@ -117,7 +126,8 @@ export function SimSetup() {
             );
           })}
           {kind === 'tran' && <PredictorRow />}
-          <TempRow stepped={kind === 'step' && (p.mode === 'temp' || p.mode === 'corners')} />
+          {/* derating has its own temperature row (empty: the circuit temperature) */}
+          {kind !== 'derate' && <TempRow stepped={kind === 'step' && (p.mode === 'temp' || p.mode === 'corners')} />}
         </div>
         <div class="dlg-f">
           <button class="btn2" onClick={() => resetSetup(kind)}>Reset tab</button>

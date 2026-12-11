@@ -1,6 +1,6 @@
 // File > Generate report: choose the sections and whether to run the analyses that have no result yet.
 import { signal } from '@preact/signals';
-import { closeDialog } from '@/state/ui';
+import { closeDialog, openDialog } from '@/state/ui';
 import { analysisResults } from '@/panels/analysis/state';
 import { isDesktop } from '@/agent/desktop';
 import { REPORT_SECTIONS, BROWSER_SECTIONS, defaultChoice, choiceFor, sessionRan, missingSections, choiceSummary, type ReportChoice } from './options';
@@ -8,6 +8,13 @@ import { generateReport } from './report';
 import './report.css';
 
 const choice = signal<ReportChoice>(defaultChoice());
+
+/** Opens the dialog with this section ticked (the Derating tab's Add to report). */
+export function addToReport(id: string) {
+  const ch = choice.peek();
+  if (!ch.sections.includes(id)) choice.value = { ...ch, sections: [...ch.sections, id] };
+  openDialog('report');
+}
 
 export function ReportDialog() {
   const ch = choice.value;

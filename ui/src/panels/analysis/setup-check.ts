@@ -7,7 +7,8 @@ import type { AnalysisKind } from './types';
 import { isAutoText } from './autoStep';
 
 /** A field left empty on purpose: the transient's maximum step is then Auto (chosen from the circuit). */
-const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => kind === 'tran' && key === 'maxStep' && isAutoText(text);
+const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => (kind === 'tran' && key === 'maxStep' && isAutoText(text))
+  || (kind === 'derate' && (key === 'temp' || key === 'start' || key === 'stop') && !(text ?? '').trim());
 
 const SOURCE_MISSING = 'Pick the input source. If there is none, add one first.';
 
@@ -32,6 +33,10 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
   } else if (kind === 'tol') {
     if (p.mode !== 'worst' && !(v('runs') >= 1 && v('runs') <= 20000)) out.runs = 'A whole number from 1 to 20000.';
     if (!(v('seed') >= 0)) out.seed = 'A whole number of 0 or more.';
+  } else if (kind === 'derate') {
+    if (!(v('limit') >= 1 && v('limit') <= 1000)) out.limit = 'From 1 to 1000 %.';
+    if ((p.stop ?? '').trim() && v('stop') <= 0) out.stop = 'Must be greater than zero.';
+    else if ((p.start ?? '').trim() && (p.stop ?? '').trim() && v('start') >= v('stop')) out.stop = 'Must be after the window start.';
   } else if (kind === 'step') {
     if (stepAll) Object.assign(out, stepAll(p));
     else {

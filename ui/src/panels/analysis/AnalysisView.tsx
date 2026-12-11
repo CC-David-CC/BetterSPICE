@@ -3,7 +3,7 @@ import { circuitEmpty, EMPTY_RUN } from '@/state/sim';
 import { hotkeyOf } from '@/shell/commands';
 import { analysisOut, popOut, dockBack } from '@/panels/scope/popout';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { openDialog, viewMode, showToast, theme } from '@/state/ui';
+import { openDialog, viewMode, showToast, theme, docTitle } from '@/state/ui';
 import * as D from '@/agent/desktop';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
@@ -17,7 +17,9 @@ import { AN_DRAG, parseDrop, selTraces, plotHot, anDragging, listHover } from '.
 import { SignalList, allPick, pickedNames, pickList, signalColour, MAX_PLOT, type SigItem } from './SignalList';
 import { probeSignalMap, probeSignalNames, type ProbedTrace } from './probeSignals';
 import { TolView } from './TolView';
-import { DerateTab, derateOpen } from '../derate/DerateTab';
+import { DerateResultView } from '../derate/DerateResult';
+import { derateCsv } from '../derate/derate';
+import { addToReport } from '../report/ReportDialog';
 import { NoiseView } from './NoiseView';
 import { PzView } from './PzView';
 import { LoopView } from './LoopView';
@@ -33,7 +35,7 @@ import { csvText, writeCsvPieces, CSV_ROWS } from './csvWrite';
 /** 2.7 GB, 240 MB */
 const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
 import { runStep } from './runStep';
-import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun, thinPreRun, MEM_FACTOR, csvTestPath, csvLast, runMemory, keepLessRun, keepGoingRun } from './state';
+import { setParam, analysisParams, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun, thinPreRun, MEM_FACTOR, csvTestPath, csvLast, runMemory, keepLessRun, keepGoingRun } from './state';
 import { memoryWarningText, fmtCount } from './runMemory';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { runPhase } from '@/state/runPhase';
@@ -293,7 +295,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   );
 }
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'derate', 'noise', 'pz', 'loop'];
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
   if (!popout && analysisOut.value) {
@@ -667,8 +669,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
       <div class="an-bar">
         {/* scrolls with ‹ › arrows when the view is narrow (at 1280 px "Parameter step" was cut and FFT hidden, no sign of it) */}
         <ScrollTabs label="Analysis kind">
-          {KINDS.map(k => <button key={k} role="tab" aria-selected={!derateOpen.value && analysisKind.value === k} class={!derateOpen.value && analysisKind.value === k ? 'on' : ''} onClick={() => { derateOpen.value = false; analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
-          <button role="tab" aria-selected={derateOpen.value} class={derateOpen.value ? 'on' : ''} onClick={() => { derateOpen.value = true; }}>Derating</button>
+          {KINDS.map(k => <button key={k} role="tab" aria-selected={analysisKind.value === k} class={analysisKind.value === k ? 'on' : ''} onClick={() => { analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
         </ScrollTabs>
         <span class="grow" />
         {/* (the engine done, the result being put together: no "99 %", HX2-2) */}
@@ -780,7 +781,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         );
       })()}
       {!analysisBusy.value && analysisError.value && <EngineErrorBox message={analysisError.value} />}
-      <div class="an-tools" style={derateOpen.value ? { display: 'none' } : undefined}>
+      {/* derating is a table: no waveform tools */}
+      <div class="an-tools" style={analysisKind.value === 'derate' ? { display: 'none' } : undefined}>
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
@@ -857,8 +859,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const part = i.netsSaved === i.nets && i.partsSaved === i.parts ? 'every net and part current is in the run' : `the run saved ${i.netsSaved} of ${i.nets} nets and ${i.partsSaved} of ${i.parts} part currents. The rest read –`;
         return <div class="an-readout" role="status">Schematic, Measurements and Inspector show this run at <b>{eng(i.t, 's', 5)}</b> ({part}). <button class="linkbtn" onClick={() => { anPlayhead.value = null; }}>Back to live</button></div>;
       })()}
-      {derateOpen.value && <DerateTab />}
-      <div style={derateOpen.value ? { display: 'none' } : undefined} class={'an-body' + (listMode ? ' has-siglist' : '')} onDragStart={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) anDragging.value = true; }} onDragEnd={() => { anDragging.value = false; }} onDrop={() => { anDragging.value = false; }}>
+      <div class={'an-body' + (listMode ? ' has-siglist' : '')} onDragStart={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) anDragging.value = true; }} onDragEnd={() => { anDragging.value = false; }} onDrop={() => { anDragging.value = false; }}>
         {!r && (analysisBusy.value
           ? (() => {
               const s = runStatus.value;
@@ -872,11 +873,15 @@ function AnalysisBody({ popout }: { popout?: number }) {
           : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r?.kind === 'tol' && <TolView r={r} />}
+        {r?.kind === 'derate' && (() => {
+          const p = analysisParams.value.derate, show = { power: p.power !== 'off', voltage: p.voltage !== 'off', current: p.current !== 'off' };
+          return <DerateResultView result={r.derate} title={docTitle.value.replace(/[.]bsc$/i, '')} show={show} onAddToReport={() => addToReport('derate')} onExportCsv={() => saveCsv('derating.csv', derateCsv(r.derate, show))} />;
+        })()}
         {r?.kind === 'noise' && <NoiseView r={r} />}
         {r?.kind === 'pz' && <PzView r={r} />}
         {r?.kind === 'loop' && <LoopView r={r} />}
         {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}
-        {r && r.kind !== 'tol' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'loop' && !listMode && shown && !shown.series.length && (
+        {r && r.kind !== 'tol' && r.kind !== 'derate' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'loop' && !listMode && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.map(missingText).join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}

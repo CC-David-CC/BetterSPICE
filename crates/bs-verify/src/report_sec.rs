@@ -1,7 +1,7 @@
 //! The sections of the circuit report, one function each. They read the finished analyses in `Ctx` and return HTML with
 //! inline vector SVG plots (no scripts, no images except the schematic picture).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use bs_engine::measure::{MeasureDef, MeasureResult};
 use bs_engine::tolerance::Mode;
@@ -573,95 +573,127 @@ fn part_verdicts(rows: &[bs_engine::stress::DeratingRow]) -> PartVerdicts {
     v
 }
 
-/// Which analysis the derating section judged (P4): the operating point, a transient, or both.
-fn derate_analysis(cx: &Ctx) -> String {
-    match (&cx.op, &cx.tran) {
-        (Some(_), Some(t)) => format!("Analysis: the operating point and a transient 0 to {}; the worse of the two is judged.", q(t.stop, "s")),
-        (Some(_), None) => "Analysis: the operating point alone.".to_string(),
-        (None, Some(t)) => format!("Analysis: a transient 0 to {} alone.", q(t.stop, "s")),
-        (None, None) => "Analysis: no operating point or transient was available.".to_string(),
-    }
-}
-
-/// The state of a derating row as the report's verdict cell.
-fn derate_state_cell(state: bs_engine::stress::DeratingState) -> &'static str {
-    use bs_engine::stress::DeratingState as S;
-    match state {
-        S::Smoke => "<span class=\"fail\">SMOKE</span>",
-        S::Derate => "<span class=\"warn\">DERATE</span>",
-        S::Pass => "<span class=\"pass\">PASS</span>",
-        S::NotChecked => "<span class=\"na\">NOT CHECKED</span>",
-        S::NoRating => "<span class=\"na\">NO RATING</span>",
-    }
-}
-
-/// The derating and smoke table (P4): every rated part against every rating its kind carries, the worst peak over the
-/// run as a percent of the rating, with the derating limit and the PASS / DERATE / SMOKE verdict; then the parts with no
-/// rating and the ones that could not be checked, named, never silently left out.
+/// The derating and smoke table (P4), as the approved report screen: one line with the counts and the window, every
+/// rated part against each of its ratings (largest share first), the parts not checked, and what to change for each
+/// part beyond a rating.
 fn derate_table(cx: &Ctx) -> String {
     // a circuit that needs the accurate/vendor deck cannot be judged on the built-in engine's stand-in (P4 limit): say
     // why, naming the part, instead of printing a 0 W / 0 % table the vendor run would contradict
     if let Some(r) = accurate_derate_refusal(cx.c) {
         return not_run("Derating", &r.text());
     }
-    let (s, rows) = derate_rows(cx);
+    use bs_engine::stress::DeratingState as St;
+    let (_, rows) = derate_rows(cx);
     let limit = derate_limit(cx);
     let mut b = String::new();
-    // the counts are labelled for what they are: the summary's pass/derate/smoke/noRating/notChecked are rows of the
-    // table (the tiles count parts, a part being at the state of its worst row)
-    b.push_str(&format!(
-        "<p class=\"sub\">{} parts: {} with a rating. Rows: {} pass, {} derate (over the {} % limit), {} smoke (over 100 % of a rating), {} no rating, {} not checked. The verdict is on the worst peak over the run, the figure the live view flags; the engine's power warning judges the average over 1 % of the run (in the JSON of `bspice derate`). Exactly 100 % of a rating is a derate, not a smoke.</p>",
-        s.parts, s.rated, s.pass, s.derate, limit, s.smoke, s.no_rating, s.not_checked
-    ));
-    b.push_str(&format!("<p class=\"sub\">{}</p>", esc(&derate_analysis(cx))));
-    let rated: Vec<&bs_engine::stress::DeratingRow> = rows.iter().filter(|r| !matches!(r.state, bs_engine::stress::DeratingState::NoRating | bs_engine::stress::DeratingState::NotChecked)).collect();
+    // the counts are parts, each at the state of its worst row, as in the app's Derating tab
+    let mut worst: BTreeMap<&str, St> = BTreeMap::new();
+    for r in rows.iter().filter(|r| matches!(r.state, St::Pass | St::Derate | St::Smoke)) {
+        let e = worst.entry(r.part.as_str()).or_insert(St::Pass);
+        if r.state == St::Smoke || (r.state == St::Derate && *e == St::Pass) {
+            *e = r.state;
+        }
+    }
+    let smoke = worst.values().filter(|s| **s == St::Smoke).count();
+    let near = worst.values().filter(|s| **s == St::Derate).count();
+    let parts = |n: usize| if n == 1 { "1 part is".to_string() } else { format!("{n} parts are") };
+    let lead = match (smoke, near) {
+        _ if worst.is_empty() => "No rated part was checked.".to_string(),
+        (0, 0) => format!("Every rated part is within {limit} % of its rating."),
+        (0, m) => format!("{} above {limit} % of a rating.", parts(m)),
+        (n, 0) => format!("{} beyond a rating.", parts(n)),
+        (n, m) => format!("{} beyond a rating, {m} {} above {limit} %.", parts(n), if m == 1 { "is" } else { "are" }),
+    };
+    let window = match &cx.tran {
+        Some(t) => format!(" Worst case of 0 to {}.", q(t.stop, "s")),
+        None if cx.op.is_some() => " At the operating point.".to_string(),
+        None => String::new(),
+    };
+    b.push_str(&format!("<p>{}</p>", esc(&format!("{lead}{window}"))));
+    let mut rated: Vec<&bs_engine::stress::DeratingRow> = rows.iter().filter(|r| matches!(r.state, St::Pass | St::Derate | St::Smoke)).collect();
+    rated.sort_by(|a, b| b.percent.total_cmp(&a.percent));
     if rated.is_empty() {
-        b.push_str("<p class=\"sub\">No part has a rating its kind uses, so there is nothing to compare.</p>");
+        b.push_str("<p class=\"sub\">No part has a rating to check.</p>");
     } else {
         b.push_str("<table>");
-        b.push_str(&th(&["Part", "Type", "Rating", "What", ">Worst", ">Rating", ">% of rating", ">Limit", ">Time", "State", "Note"]));
+        b.push_str(&th(&["Part", "Stress", ">Rating", ">Worst", ">Of rating", ">Over by"]));
         for r in &rated {
             let floor = match r.unit {
                 "W" => P_FLOOR,
                 "V" => V_FLOOR,
                 _ => I_FLOOR,
             };
-            let time = r.time.map(|t| q(t, "s")).unwrap_or_else(|| "\u{2013}".into());
+            let over = if r.state == St::Smoke { format!("+{}", q(r.value - r.rating, r.unit)) } else { "\u{2013}".into() };
             b.push_str(&format!(
-                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{} %</td><td class=\"n\">{}</td><td>{}</td><td class=\"sub\">{}</td></tr>",
+                "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
                 esc(&r.part),
-                esc(&r.kind),
-                esc(r.key),
-                esc(r.what),
-                q(nz(r.value, floor), r.unit),
+                esc(&cap_first(r.what)),
                 q(r.rating, r.unit),
-                pct_fine(r.percent),
-                limit,
-                time,
-                derate_state_cell(r.state),
-                esc(r.note.as_deref().unwrap_or(""))
+                q(nz(r.value, floor), r.unit),
+                derate_pct_cell(r.state, &pct_fine(r.percent)),
+                over
             ));
         }
         b.push_str("</table>");
-        b.push_str("<p class=\"sub\">The percent is the worst figure as a percent of the rating; over 100 % is a smoke, over the derating limit a derate. A power row's figure is the peak power. A polarised capacitor also gets its 0.5 V reverse margin as a rating row, so that percent is a margin, not a user rating.</p>");
     }
-    let no_rating: Vec<String> = rows.iter().filter(|r| r.state == bs_engine::stress::DeratingState::NoRating).map(|r| format!("{} ({})", r.part, r.kind)).collect();
+    if rows.iter().any(|r| r.state == St::NoRating) {
+        b.push_str("<p class=\"sub\">Unrated parts are not listed.</p>");
+    }
     let not_checked: Vec<String> = rows
         .iter()
-        .filter(|r| r.state == bs_engine::stress::DeratingState::NotChecked)
+        .filter(|r| r.state == St::NotChecked)
         .map(|r| format!("{} ({}){}", r.part, r.kind, r.note.as_deref().map(|n| format!(": {n}")).unwrap_or_default()))
         .collect();
-    if !no_rating.is_empty() {
-        b.push_str(&format!(
-            "<p class=\"sub\"><b>Parts with no rating ({}):</b> {}. Set a rating in the part's properties to judge it here.</p>",
-            no_rating.len(),
-            esc(&no_rating.join(", "))
-        ));
-    }
     if !not_checked.is_empty() {
         b.push_str(&format!("<p class=\"sub\"><b>Not checked ({}):</b> {}</p>", not_checked.len(), esc(&not_checked.join(", "))));
     }
+    // what to change: each part beyond a rating, with the next standard rating that keeps it under the limit
+    let fixes: Vec<String> = rated
+        .iter()
+        .filter(|r| r.state == St::Smoke)
+        .map(|r| match next_rating(r.unit, r.value * 100.0 / limit) {
+            Some(x) => format!("{} {} on a {} part. Use {}.", r.part, q(r.value, r.unit), q(r.rating, r.unit), q(x, r.unit)),
+            None => format!("{} {} on a {} part.", r.part, q(r.value, r.unit), q(r.rating, r.unit)),
+        })
+        .collect();
+    if !fixes.is_empty() {
+        b.push_str("<h3>What to change</h3><ul>");
+        for f in &fixes {
+            b.push_str(&format!("<li>{}</li>", esc(f)));
+        }
+        b.push_str("</ul>");
+    }
     b
+}
+
+/// "power" -> "Power".
+fn cap_first(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
+/// The percent cell, red beyond the rating and amber above the limit.
+fn derate_pct_cell(st: bs_engine::stress::DeratingState, pct: &str) -> String {
+    match st {
+        bs_engine::stress::DeratingState::Smoke => format!("<span class=\"fail\">{pct}</span>"),
+        bs_engine::stress::DeratingState::Derate => format!("<span class=\"warn\">{pct}</span>"),
+        _ => pct.to_string(),
+    }
+}
+
+/// The smallest standard rating at or above `need`: power ratings of resistors, capacitor working voltages, and
+/// current ratings. `None` above the largest.
+fn next_rating(unit: &str, need: f64) -> Option<f64> {
+    const W: [f64; 10] = [0.063, 0.1, 0.125, 0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0];
+    const V: [f64; 16] = [4.0, 6.3, 10.0, 16.0, 25.0, 35.0, 50.0, 63.0, 100.0, 160.0, 200.0, 250.0, 400.0, 450.0, 630.0, 1000.0];
+    const A: [f64; 12] = [0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 10.0, 20.0];
+    let list: &[f64] = match unit {
+        "W" => &W,
+        "V" => &V,
+        "A" => &A,
+        _ => return None,
+    };
+    list.iter().copied().find(|x| *x >= need * (1.0 - 1e-9))
 }
 
 /// The derating and smoke section (P4), page section id `derate` (registered in `report::SECTIONS`).
@@ -1800,6 +1832,37 @@ mod tests {
         {"id":"U1","type":"subckt","pins":[[0,0],[8,0]],"p":{"model":"LOAD","pinmap":[0,1],"modelText":".subckt LOAD a b\nR1 a b 1k\n.ends\n"}},
         {"id":"R1","type":"res","pins":[[8,0],[8,4]],"p":{"r":1000},"prated":0.005},
         {"id":"G","type":"gnd","pins":[[8,4]]}],"wires":[[0,4,8,4]],"labels":[]}"#;
+
+    /// V1 10 V across R1 1 kOhm rated 0.05 W (0.1 W, 200 %) and R2 10 kOhm rated 0.02 W (10 mW, 50 %), plus R3 with no
+    /// rating.
+    const RATED: &str = r#"{"bsc":1,"name":"rated","parts":[
+        {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":10}},
+        {"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000},"prated":0.05},
+        {"id":"R2","type":"res","pins":[[0,0],[0,4]],"p":{"r":10000},"prated":0.02},
+        {"id":"R3","type":"res","pins":[[0,0],[0,4]],"p":{"r":100000}},
+        {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[]}"#;
+
+    /// The section as the approved screen: the counts in one line, the parts largest share first, what to change.
+    #[test]
+    fn the_derating_section_counts_parts_and_says_what_to_change() {
+        let page = build(RATED, "rated.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
+        let s = section(&page, "derate");
+        assert!(s.contains("1 part is beyond a rating."), "{s}");
+        let (r1, r2) = (s.find("<td>R1</td>").expect("R1 row"), s.find("<td>R2</td>").expect("R2 row"));
+        assert!(r1 < r2, "largest share first: {s}");
+        assert!(s.contains("Unrated parts are not listed."), "{s}");
+        assert!(s.contains("What to change") && s.contains("Use 125 mW."), "100 mW over an 80 % limit needs 125 mW: {s}");
+        assert!(!s.contains("<td>R3</td>"), "{s}");
+    }
+
+    #[test]
+    fn the_next_rating_keeps_the_part_under_the_limit() {
+        assert_eq!(next_rating("W", 0.25 / 0.8), Some(0.5));
+        assert_eq!(next_rating("V", 10.6 / 0.8), Some(16.0));
+        assert_eq!(next_rating("W", 0.125), Some(0.125));
+        assert_eq!(next_rating("W", 50.0), None);
+        assert_eq!(next_rating("", 1.0), None);
+    }
 
     fn opts(v: serde_json::Value) -> ReportOptions {
         ReportOptions::from_json(&v).unwrap()

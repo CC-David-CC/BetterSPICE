@@ -27,10 +27,12 @@ export interface DerateSummary { parts: number; rated: number; pass: number; der
 export interface DerateResult {
   file: string;
   limit: number;
-  analysis: { op: boolean; tran: { stop: number; maxStep: number } | null };
+  analysis: { op: boolean; tran: { stop: number; maxStep: number; start?: number } | null };
   summary: DerateSummary;
   rows: DerateRow[];
   note?: string;
+  /** the temperature around the parts the run used (°C), when the setup set one */
+  temp?: number | null;
 }
 
 const ORDER: Record<DerateState, number> = { SMOKE: 0, DERATE: 1, PASS: 2, NOT_CHECKED: 3, NO_RATING: 4 };
@@ -63,8 +65,8 @@ export function pct(p: number | null): string {
   return (Math.abs(p) < 10 ? p.toFixed(1) : p.toFixed(0)) + ' %';
 }
 
-/** Bar width in percent of the track: the track ends at 125 % of the rating so a part over it still shows. */
-export const TRACK = 125;
+/** Bar width in percent of the track: the track ends at 120 % of the rating so a part over it still shows. */
+export const TRACK = 120;
 export function barWidth(p: number | null): number {
   if (p == null || !isFinite(p) || p <= 0) return 0;
   return Math.min(100, (p / TRACK) * 100);
@@ -88,4 +90,58 @@ export function smokeList(r: DerateResult, n = 3): { part: string; text: string 
     const base = `${fig(x.value, x.unit)} on a ${fig(x.rating, x.unit)} part.`;
     return { part: x.part, text: nx != null ? `${base} Use ${fig(nx, x.unit)}.` : base };
   });
+}
+
+/** Which stresses the setup shows (Power, Voltage, Current: on or off). */
+export interface DerateShow { power: boolean; voltage: boolean; current: boolean }
+export const SHOW_ALL: DerateShow = { power: true, voltage: true, current: true };
+
+/** The rated rows of the stresses switched on, heaviest first. */
+export function shownRows(r: DerateResult, show: DerateShow = SHOW_ALL): DerateRow[] {
+  return ratedRows(r).filter(x => (x.unit === 'W' ? show.power : x.unit === 'V' ? show.voltage : x.unit === 'A' ? show.current : true));
+}
+
+/** Parts by their worst shown row: beyond the rating, above the limit, within. */
+export function partCounts(rows: DerateRow[]): { beyond: number; near: number; ok: number } {
+  const worst = new Map<string, DerateState>();
+  for (const x of rows) {
+    const w = worst.get(x.part);
+    if (!w || ORDER[x.state] < ORDER[w]) worst.set(x.part, x.state);
+  }
+  const c = { beyond: 0, near: 0, ok: 0 };
+  for (const s of worst.values()) { if (s === 'SMOKE') c.beyond++; else if (s === 'DERATE') c.near++; else c.ok++; }
+  return c;
+}
+
+/** How far the worst figure is over the rating: "+0.125 W", or a dash within it. */
+export function overBy(x: DerateRow): string {
+  if (x.value == null || x.rating == null || Math.abs(x.value) <= x.rating) return '–';
+  return '+' + fig(Math.abs(x.value) - x.rating, x.unit);
+}
+
+/** When the worst figure happened: "at 12.3 ms", "steady" for the operating point. */
+export function whenText(r: DerateResult, x: DerateRow): string {
+  if (x.time == null) return '–';
+  return r.analysis.tran ? 'at ' + eng(x.time, 's') : 'steady';
+}
+
+/** "Rated" stress name with a capital: "Power", "Working voltage". */
+export function stressName(x: DerateRow): string {
+  const w = x.what ?? '';
+  return w ? w[0].toUpperCase() + w.slice(1) : '–';
+}
+
+const STATUS: Record<DerateState, string> = { SMOKE: 'Beyond', DERATE: 'Above', PASS: 'Within', NO_RATING: 'No rating', NOT_CHECKED: 'Not checked' };
+/** The status word of a row: "Beyond", "Above 80 %", "Within". */
+export function statusText(x: DerateRow, limit: number): string {
+  return x.state === 'DERATE' ? `${STATUS.DERATE} ${limit} %` : STATUS[x.state];
+}
+
+/** The shown rows as CSV: part, stress, rating, worst, unit, time, percent of rating, status. */
+export function derateCsv(r: DerateResult, show: DerateShow = SHOW_ALL): string {
+  const q = (t: string) => (/[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t);
+  const n = (v: number | null) => (v == null || !isFinite(v) ? '' : String(v));
+  const lines = ['part,stress,rating,worst,unit,time_s,percent_of_rating,status'];
+  for (const x of shownRows(r, show)) lines.push([q(x.part), q(x.what ?? ''), n(x.rating), n(x.value), x.unit ?? '', n(x.time), n(x.percent), statusText(x, r.limit)].join(','));
+  return lines.join('\n') + '\n';
 }
