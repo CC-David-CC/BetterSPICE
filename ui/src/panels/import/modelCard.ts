@@ -65,7 +65,7 @@ export function toCard(o: Outcome, pile: PileEntry[]): Card {
   if (zip && symSrc && !files.some(f => f.name === symSrc)) files.splice(1, 0, { name: symSrc, size: '', role: 'symbol', note: undefined });
   const pins: string[] = (s.pins ?? []).map((p: any) => String(p.name).toUpperCase());
   const named = (s.pins ?? []).some((p: any) => p.name !== p.role);
-  const dialect = s.dialect ? `${s.dialect === 'ltspice' ? 'LTspice' : s.dialect === 'pspice' ? 'PSpice' : s.dialect} syntax` : undefined;
+  const dialect = s.dialect ? `${s.dialect === 'ltspice' ? 'LTspice' : s.dialect === 'pspice' ? 'PSpice' : s.dialect === 'spice3' ? 'SPICE' : s.dialect} syntax` : undefined;
   const rows: [string, string, string?][] = [
     ['Pins', pins.join('  '), named ? 'matched by name' : 'SPICE order'],
     ['Model', `${s.modelType === 'subckt' ? 'Subcircuit' : 'Model'} ${s.model ?? ''}`.trim(), dialect],
