@@ -904,20 +904,27 @@ fn a_client_without_elicitation_is_never_asked_and_gets_a_clear_refusal() {
 fn an_unanswered_request_times_out_and_changes_nothing() {
     let ms = TIMEOUT_MS.to_string();
     let mut m = Mcp::start_with("timeout", elicitation(), &[("BSPICE_ELICIT_TIMEOUT_MS", ms.as_str())]);
+    // The clock starts before the request is written, so it covers the whole ask delivery and the server's wait. The old
+    // clock started after the ask arrived and required only half of the granted wait: a scheduling delay between the ask
+    // and that clock shortened what it measured, so a server timeout of 600 ms could be argued by 300 ms or less. The
+    // bound now is the granted wait itself, the one the server was started with in this run; its multiple is the
+    // measured ratio of that case (the whole case took 1.04-1.19 s around the 600 ms grant), not a fixed wall time.
+    let start = Instant::now();
     let call = m.send("tools/call", json!({"name": "simulate", "arguments": {"analysis": "op"}}));
     let ask = m.expect_ask(call, ASK_WAIT);
     check_ask(&ask, "simulate");
+    let asked = start.elapsed();
 
     // never answer: the server must give up on its own and refuse the call
-    let start = Instant::now();
     let reply = m.wait_reply(call, Duration::from_secs(30));
     let waited = start.elapsed();
     assert!(reply.get("error").is_none(), "the timeout is a tool error, not a JSON-RPC error: {reply}");
     let text = error_text(&reply["result"]);
     check_refusal(&text, &["did not answer", "nothing ran"]);
+    println!("elicitation timeout: the ask arrived {asked:?} after the request went out, the refusal {waited:?} (granted {TIMEOUT_MS} ms)");
     assert!(
-        waited >= Duration::from_millis(TIMEOUT_MS / 2),
-        "the server refused {waited:?} after asking, under the {TIMEOUT_MS} ms it granted the client: it must wait for the answer"
+        waited >= Duration::from_millis(TIMEOUT_MS),
+        "the server refused {waited:?} after the request went out ({asked:?} to the ask), under the {TIMEOUT_MS} ms it granted the client in this run: it must wait for the answer"
     );
     assert_eq!(m.asks.len(), 1, "a timeout is one question, never a retry: {:?}", m.asks);
     // nothing was opened by the timed-out ask

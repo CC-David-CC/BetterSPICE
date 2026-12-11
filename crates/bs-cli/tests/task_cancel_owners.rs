@@ -34,18 +34,23 @@
 //! process-wide stop on the base, so the control passes as soon as the diagnostic line exists (and after the fix it passes
 //! through the owner stop); it proves the workloads and the cancel path.
 //!
-//! Every case first runs its "other" workload as a plain (non-task) call, timed: it must take at least [`MIN_RUN`], or the
-//! case cannot tell work in flight from work that never overlapped the cancel. The workloads are sized in the dev profile
-//! measured on this machine (a transient step is about 4 us; the pools run on the two threads the child is given): the
-//! cancel lands after the one run the worker thread begins itself (the tolerance nominal, the report's tolerance nominal,
-//! the verify transient - all of which the owner already reaches on the base) and the batch left behind is 3.5-11 s.
-//! A machine much faster than this one makes a case fail loudly with "the task finished before the cancel" (raise the
-//! stop time), never pass silently.
+//! Every case first runs its "other" workload as a plain (non-task) call, timed: how long that work takes is the stop's
+//! calibration, so the cancel lands in its first part and enough of its work is still to come when the cancel lands. The
+//! workloads are sized in the dev profile measured on this machine (a transient step is about 4 us; the pools run on the
+//! two threads the child is given): the cancel lands after the one run the worker thread begins itself (the tolerance
+//! nominal, the report's tolerance nominal, the verify transient - all of which the owner already reaches on the base)
+//! and the batch left behind is 3.5-11 s.
 //!
-//! The quick profile the tiers run is about 5x faster than dev, so every stop and run count below is picked by profile
+//! No stop or floor is a wall time read from this machine: the stop is at most two fifths of the other workload's
+//! measured plain run (three fifths of its work still to come), and the case then checks on the task itself that it
+//! really finished with at least twice the wait still unknown when it started. A faster machine shrinks both the
+//! workload and the stop, so the case keeps cancelling in the same part of the work; a machine much faster than this one
+//! fails loudly with "the task finished before the cancel", never passes silently.
+//!
+//! The quick profile the tiers run is about 5x faster than dev, so every run count below is picked by profile
 //! (`cfg!(debug_assertions)`): the dev profile keeps the values the cases were measured with, the quick profile gets the
-//! longer ones that keep the same seconds on the wall clock. The bounds ([`MIN_RUN`], [`LINE_BOUND`], [`BOUND`], ...) stay
-//! the same in both profiles.
+//! longer ones that keep the same seconds on the wall clock. The bounds ([`LINE_BOUND`], [`BOUND`], ...) stay the same
+//! in both profiles.
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -57,10 +62,14 @@ use std::time::{Duration, Instant};
 /// Longest wait for any answer: a hung child fails the case instead of hanging the suite (each MCP child stays under
 /// 120 s).
 const LIMIT: Duration = Duration::from_secs(120);
-/// The other workload's plain run must last at least this long, or the case cannot tell work that was in flight when the
-/// cancel arrived from work that had already finished; it fails loudly with the measured time and the fix (raise the
-/// workload).
-const MIN_RUN: Duration = Duration::from_millis(600);
+/// The other task's work is done with when the cancel lands: the stop is at most this part of the other workload's
+/// measured plain run, so at least the rest of its work is still to come when the cancel lands. Two fifths is set from
+/// the stops this case was measured at: the control's fixed 2.6 s stop of a 5.635 s plain pool was 0.46 of it and the
+/// old absolute 600 ms floor of a 300 ms stop was twice it. No wall time: a faster machine moves the workload and the
+/// stop together, a loaded one leaves the stop where the fixed value was and only makes the workload longer.
+const STOP_NUMERATOR: u32 = 2;
+/// See [`STOP_NUMERATOR`].
+const STOP_DENOMINATOR: u32 = 5;
 /// How long the cancelled worker may take to log that its work ended: the proof's bound. On the base the batch left
 /// behind runs 3.5-11 s (the verify build's ngspice reference ~5 s), so the line cannot arrive inside it.
 const LINE_BOUND: Duration = Duration::from_secs(3);
@@ -83,13 +92,16 @@ const MIN_LEFTOVER: Duration = Duration::from_millis(1500);
 const BOUND: Duration = Duration::from_secs(15);
 /// How long after both tasks are created the long one is cancelled: the tool has begun its own runs then (the plain
 /// workload is seconds long, the one run on the worker thread takes 0.19-0.76 s or, for verify, is still stepping).
+/// This is the most the wait may be: when the other workload's measured plain run is shorter than this assumes (a
+/// faster machine), the wait shrinks to [`STOP_NUMERATOR`]/[`STOP_DENOMINATOR`] of it instead, so the cancel keeps
+/// landing in the same part of the work.
 const START_WAIT: Duration = Duration::from_millis(300);
 // The workload sizes, by profile. The dev profile keeps the values the cases were measured with; the quick profile the
 // tiers run is about 5x faster, so its values are longer and keep the same wall-clock length. See the module header.
 
 /// The tolerance workload's transient stops. Dev: the long task runs 60 Monte Carlo runs of 50 ms (30 rounds on the
 /// child's two threads, about 5.9 s, the cancel at 300 ms leaves 29) and the other 10 runs of 100 ms (about 2.3 s).
-/// Quick: both 400 ms, so the pool stays seconds long and the other run above [`MIN_RUN`] there.
+/// Quick: both 400 ms, so the pool stays seconds long and the other run is a real pool there.
 const TOL_LONG_STOP: &str = if cfg!(debug_assertions) { "50m" } else { "400m" };
 const TOL_OTHER_STOP: &str = if cfg!(debug_assertions) { "100m" } else { "400m" };
 /// The tolerance control's stop: two Monte Carlo runs of a 500 ms transient are its whole pool in the dev profile (both
@@ -98,10 +110,10 @@ const TOL_OTHER_STOP: &str = if cfg!(debug_assertions) { "100m" } else { "400m" 
 const TOL_CONTROL_STOP: &str = if cfg!(debug_assertions) { "500m" } else { "10000m" };
 /// The saved transient of the `get_report` circuits (seconds), which the report build's tolerance section repeats: 200 ms
 /// in the dev profile (the long task's nominal run ends before the 1.15 s cancel and its 30-run pool keeps going); 1 s in
-/// the quick profile, where a 200 ms run would be under [`MIN_RUN`].
+/// the quick profile, where a 200 ms run would be a pool of too little work.
 const REPORT_TRAN_STOP: f64 = if cfg!(debug_assertions) { 0.2 } else { 1.0 };
 /// The saved transient of the other `verify_circuit` task (seconds): 200 ms in the dev profile; 800 ms in the quick
-/// profile the tiers run, so its plain call stays above [`MIN_RUN`] there.
+/// profile the tiers run, so its plain call is a real verify against the measured stop.
 const VERIFY_OTHER_TRAN_STOP: f64 = if cfg!(debug_assertions) { 0.2 } else { 0.8 };
 /// The saved transient of the long `verify_circuit` task (seconds), 1 us maximum step. It is twice the old 1.5 s so its
 /// ngspice reference is long by construction: the case derives its bound from the measured reference, and the floor it
@@ -479,7 +491,8 @@ struct Workload {
     other_doc: Value,
     /// How long the cancelled worker may take to log that its work ended.
     line_bound: Duration,
-    /// Cancel the long task this long after the two tasks were created.
+    /// The most the cancel of the long task waits after the two tasks were created; when the other workload's measured
+    /// plain run is shorter than this assumes, two fifths of it is used instead (see [`two_tasks`]).
     start_wait: Duration,
     /// Run the long task's workload plainly first: its measured ngspice reference and the time the task itself had
     /// spent before the cancel give the bound for the cancelled work (see [`two_tasks`]).
@@ -504,12 +517,6 @@ fn two_tasks(w: Workload, check_other: OtherCheck) {
     let baseline = m.call(w.tool, w.other.clone());
     let baseline_time = t0.elapsed();
     assert!(!baseline.get("isError").is_some_and(|e| e == true), "the plain `{tool}` baseline failed: {baseline}", tool = w.tool);
-    assert!(
-        baseline_time >= MIN_RUN,
-        "the other `{}` workload runs in {baseline_time:?}, under MIN_RUN {MIN_RUN:?}: it cannot be shown to have worked \
-         beside the cancel. Raise its stop time.",
-        w.tool
-    );
     // the verify build's leftover after a cancel is its ngspice reference: measure it on a plain run here; the task's
     // own before-cancel time (step 3) turns it into the bound the cancelled call must beat
     let mut long_ng_ms = None;
@@ -527,6 +534,23 @@ fn two_tasks(w: Workload, check_other: OtherCheck) {
         );
         long_ng_ms = Some(ng_ms);
     }
+    // The stop, derived from this run's own measurements: where the fixed value is earlier than two fifths of the other
+    // workload's plain run, it stays (that is where the cases cancel on this machine and after the long task's own runs
+    // have begun); where the workload is shorter than that (a machine faster than this one), the stop is two fifths of
+    // it, so three fifths of the work the other task's answer is compared from is still to come when the cancel lands.
+    // For the verify build the same bound is applied to its measured ngspice reference, so the cancel cannot land after
+    // the reference has ended either.
+    let mut start_wait = w.start_wait.min(baseline_time * STOP_NUMERATOR / STOP_DENOMINATOR);
+    if let Some(ng_ms) = long_ng_ms {
+        start_wait = start_wait.min(Duration::from_secs_f64(ng_ms / 1e3 * f64::from(STOP_NUMERATOR) / f64::from(STOP_DENOMINATOR)));
+    }
+    println!(
+        "case {}: plain `{}` other {baseline_time:?}{}, cancel at {start_wait:?} (fixed cap {:?})",
+        w.name,
+        w.tool,
+        long_ng_ms.map(|ms| format!(", plain long reference {ms} ms")).unwrap_or_default(),
+        w.start_wait
+    );
 
     // 2. the two tasks, created back to back
     m.open(w.long_doc.clone());
@@ -542,7 +566,7 @@ fn two_tasks(w: Workload, check_other: OtherCheck) {
     let other_start = Instant::now();
 
     // 3. both working, then the long one is cancelled (alone == false: the other task is still working)
-    std::thread::sleep(w.start_wait);
+    std::thread::sleep(start_wait);
     assert_eq!(
         m.status(&long_id),
         "working",
@@ -600,6 +624,18 @@ fn two_tasks(w: Workload, check_other: OtherCheck) {
         w.tool
     );
     assert!(other_time <= BOUND, "the other `{}` task finished {other_time:?} after it was created, past {BOUND:?}", w.tool);
+    // The overlap proof, measured on the task itself: it ran for more than twice the wait, so the cancel landed before
+    // half of its work was done and there was work in flight to be compared from. This replaces the fixed 600 ms floor
+    // of the plain call (a wall time from this machine): the multiple 2 is that old floor over the old 300 ms stop, and
+    // both sides here are measured in this run.
+    assert!(
+        other_time >= start_wait * 2,
+        "the other `{}` task finished {other_time:?} after it was created, less than twice the {start_wait:?} the cancel \
+         waited: the cancel did not land in the first half of its work, so work in flight cannot be told from work that \
+         had already finished. Raise its stop time for this machine.",
+        w.tool
+    );
+    println!("case {}: the other task ran {other_time:?} against the {start_wait:?} stop", w.name);
     let reply = m.rpc("tasks/result", json!({"taskId": other_id}));
     assert!(reply.get("error").is_none(), "the completed task answers tasks/result: {reply}");
     let gotten = without_meta(reply["result"].clone());
@@ -617,14 +653,23 @@ fn two_tasks(w: Workload, check_other: OtherCheck) {
 /// The control: the only working task is cancelled, and the child logs that its work ended. The alone path already
 /// stopped the work on the base (through the process-wide stop), so this passes as soon as the diagnostic line exists;
 /// after the fix it passes through the owner stop.
+///
+/// The stop is derived from the same run: the workload is first run plainly and timed, and the cancel lands at two
+/// fifths of that (or at the fixed value, whichever is earlier), so the work is still in flight when the cancel lands
+/// on any machine instead of only when a fixed wall time happens to fall inside it.
 fn one_task(name: &str, doc: Value, tool: &str, args: Value, start_wait: Duration, line_bound: Duration) {
     let _serial = serial();
     let mut m = Mcp::start(name);
     m.open(doc);
+    let t0 = Instant::now();
+    let _ = m.call(tool, args.clone());
+    let plain_time = t0.elapsed();
+    let stop = start_wait.min(plain_time * STOP_NUMERATOR / STOP_DENOMINATOR);
+    println!("control {name}: plain `{tool}` {plain_time:?}, cancel at {stop:?} (fixed cap {start_wait:?})");
     let task = m.create_task(tool, args, json!({"ttl": 120000}));
     let id = task["taskId"].as_str().unwrap().to_string();
     assert_eq!(task["status"], "working", "a new `{tool}` task is working: {task}");
-    std::thread::sleep(start_wait);
+    std::thread::sleep(stop);
     assert_eq!(m.status(&id), "working", "the only `{tool}` task finished before the cancel: raise its stop time for this machine");
     let cancel_reply = m.rpc("tasks/cancel", json!({"taskId": id}));
     assert!(cancel_reply.get("error").is_none(), "tasks/cancel of the working task failed: {cancel_reply}");
@@ -757,8 +802,8 @@ fn cancelling_a_get_report_task_stops_its_runs_and_not_the_other_task() {
 /// circuit whose saved transient is 3 s (about 3 million steps: the reference measures 4.6-10 s here) - the case derives
 /// its bound from that per-run measurement ([`MIN_LEFTOVER`]) instead of an absolute `ng_ms` floor, which flaked at
 /// 2305 ms and left less time than the bound it was meant to protect; the other task verifies one whose saved transient
-/// is 200 ms in the dev profile and 800 ms in the quick profile the tiers run ([`VERIFY_OTHER_TRAN_STOP`], so its plain
-/// call stays above [`MIN_RUN`] there).
+/// is 200 ms in the dev profile and 800 ms in the quick profile the tiers run ([`VERIFY_OTHER_TRAN_STOP`], and its
+/// measured plain run calibrates the stop like every other case's).
 #[test]
 fn cancelling_a_verify_task_stops_its_runs_and_not_the_other_task() {
     bs_ngspice::require_ngspice!();

@@ -27,6 +27,11 @@
 //! run is an error; a cancelled fault run alone would be a severity-4 row) and after the fix (the call's own owner is
 //! cancelled). Its memory budget argument ([`FMEA_LONG_MEMORY`]) only raises the pre-run memory limit so the long
 //! nominal run passes the budget check; it changes no result.
+//!
+//! The timeout itself is derived from the same run: each case first runs its workload plainly and times it, then gives
+//! the fmea call a quarter of that (see [`timeout_for`]). A fixed 300 ms timeout and a fixed 600 ms floor of the run
+//! before it were machine properties: on a faster machine the run finished under the floor and the case failed loudly
+//! on a machine fact, and the derived timeout keeps the watchdog inside work that is provably still in flight.
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -38,18 +43,21 @@ use std::time::{Duration, Instant};
 /// Longest wait for any answer: a hung child fails the case instead of hanging the suite (each MCP child stays under
 /// 120 s).
 const LIMIT: Duration = Duration::from_secs(120);
-/// The workloads must take at least this long, or a case cannot tell work in flight from work that never overlapped the
-/// timeout; it fails loudly with the measured time and the fix (raise the stop time).
-const MIN_RUN: Duration = Duration::from_millis(600);
-/// The `fmea` timeout the cases fire: short enough that the fmea call cannot finish its own workload first, long enough
-/// that its watchdog thread really fires on a loaded machine.
-const TINY_TIMEOUT_SECS: f64 = 0.3;
+/// The `fmea` timeout is not a wall time read from this machine: each case first runs its workload plainly and times it,
+/// then gives the fmea call a quarter of that measured run. The watchdog then fires while that work is still in flight
+/// on any machine, instead of a fixed 300 ms landing inside a run that a faster machine had already finished; the
+/// divisor is set from the pre-fix numbers (the old 300 ms timeout was a quarter to an eighth of the measured
+/// 1.2-2.4 s call, and the old 600 ms floor was twice the timeout).
+const TIMEOUT_DIVISOR: u32 = 4;
+/// The least derived timeout: shorter than this the watchdog races the run's own start, so the case cannot claim the
+/// timeout stopped work that was in flight.
+const MIN_TIMEOUT: Duration = Duration::from_millis(50);
 /// The transient of the six-fault workload (the one `tests/mcp_tasks.rs` runs in about a second for the whole call):
-/// 250 ms in the dev profile, where the call is above [`MIN_RUN`] already; 2 s in the quick profile the tiers run, which
-/// is about 5x faster and where 250 ms would end the call under [`MIN_RUN`].
+/// 250 ms in the dev profile; 2 s in the quick profile the tiers run, which is about 5x faster, so the call keeps the
+/// same seconds there.
 const FMEA_STOP: &str = if cfg!(debug_assertions) { "250m" } else { "2000m" };
-/// The transient of the nominal run a tiny timeout must expire inside: 4 s of simulated time, over 4 million steps at
-/// the 1 us maximum step, which is several seconds of work - far longer than [`TINY_TIMEOUT_SECS`] even on a much
+/// The transient of the nominal run a derived timeout must expire inside: 4 s of simulated time, over 4 million steps at
+/// the 1 us maximum step, which is several seconds of work - far longer than the derived timeout even on a much
 /// faster machine than this one. The timed call is cancelled long before it finishes, so this costs the timeout only.
 const FMEA_LONG_STOP: &str = "4000m";
 /// `maxMemory` for the long nominal run: the pre-run budget check sizes a [`FMEA_LONG_STOP`] transient at more than the
@@ -83,9 +91,9 @@ fn sandbox(name: &str) -> PathBuf {
 }
 
 /// The long transient the concurrent task runs: a 1 kHz square into a 1 k / 100 nF low-pass, 0.8 s of simulated time in
-/// the dev profile (several times [`TINY_TIMEOUT_SECS`] long and above [`MIN_RUN`], which the case asserts) and 6.4 s in
-/// the quick profile the tiers run (about 5x faster, 6.4 s keeps the run above [`MIN_RUN`] there too), with a 1 us
-/// maximum step, so the task is certainly still working when the fmea watchdog fires.
+/// the dev profile and 6.4 s in the quick profile the tiers run (about 5x faster, so the run keeps the same seconds
+/// there), with a 1 us maximum step. Its measured plain length sets the timeout (a quarter of it), so the task is
+/// still working when the fmea watchdog fires on any machine.
 const LONG_SIM_STOP: &str = if cfg!(debug_assertions) { "800m" } else { "6400m" };
 
 fn long_sim_args() -> Value {
@@ -118,6 +126,19 @@ fn timeout_message(secs: f64) -> String {
     format!(
         "The failure analysis was stopped after {secs} s (timeout). Give it a larger `timeout`, raise the maximum step, run fewer faults, or shorten the analysis."
     )
+}
+
+/// The timeout one case gives its fmea call: a quarter of its own measured plain workload, so the watchdog fires with
+/// that work still in flight whatever this machine's speed. The error text is formatted from the same f64 the child
+/// parses, so both sides print the same number.
+fn timeout_for(plain: Duration) -> f64 {
+    let t = plain / TIMEOUT_DIVISOR;
+    assert!(
+        t >= MIN_TIMEOUT,
+        "the measured workload is {plain:?}, so the timeout derived from it is {t:?}, under {MIN_TIMEOUT:?}: too short to \
+         fire while the work is in flight. Raise the stop time."
+    );
+    t.as_secs_f64()
 }
 
 /// The square the long `simulate` task runs: a 1 kHz square, 1 V, into a 1 k / 100 nF low-pass.
@@ -347,38 +368,36 @@ fn an_fmea_timeout_does_not_cancel_a_concurrent_task() {
     let mut m = Mcp::start("fmea-concurrent-task");
     m.result("tools/call", json!({"name": "open_circuit", "arguments": {"json": square_rc()}}));
 
-    // The same long transient first as a plain call: it gives the length the task needs to be seen working, and the
-    // exact answer the task must still return.
+    // The same long transient first as a plain call: it gives the length the task needs to be seen working, the exact
+    // answer the task must still return, and the timeout the fmea call gets (a quarter of it).
     let sim_args = long_sim_args();
     let t0 = Instant::now();
     let plain = m.result("tools/call", json!({"name": "simulate", "arguments": sim_args.clone()}));
     let plain_time = t0.elapsed();
     assert!(plain.get("isError").is_none(), "the plain long simulate failed: {plain}");
-    assert!(
-        plain_time >= MIN_RUN,
-        "the long simulate runs in {plain_time:?}, under MIN_RUN {MIN_RUN:?}: a task working beside the fmea timeout cannot be told from one that never overlapped it. Raise the stop time."
-    );
+    let timeout = timeout_for(plain_time);
+    println!("case 1: plain long simulate {plain_time:?}, fmea timeout {timeout} s (a quarter of it)");
 
     let task = m.create_task("simulate", sim_args, json!({"ttl": 60000}));
     let id = task["taskId"].as_str().unwrap().to_string();
     assert_eq!(m.status(&id), "working", "the long simulate task works when the fmea call starts: {task}");
 
-    // The fmea call with a tiny timeout, beside the task. It must report its own timeout - and only its own work must
-    // stop.
+    // The fmea call with the derived timeout, beside the task. It must report its own timeout - and only its own work
+    // must stop.
     let fmea_start = Instant::now();
-    let reply = m.rpc("tools/call", json!({"name": "fmea", "arguments": fixture_fmea(FMEA_LONG_STOP, Some(FMEA_LONG_MEMORY), Some(TINY_TIMEOUT_SECS))}));
+    let reply = m.rpc("tools/call", json!({"name": "fmea", "arguments": fixture_fmea(FMEA_LONG_STOP, Some(FMEA_LONG_MEMORY), Some(timeout))}));
     let fmea_time = fmea_start.elapsed();
     assert!(reply.get("error").is_none(), "an fmea timeout is a tool error (isError true), not a JSON-RPC error: {reply}");
     let fmea = reply["result"].clone();
     assert_eq!(fmea["isError"], true, "the fmea call must report its timeout as a tool error: {fmea}");
     assert_eq!(
         body_text(&fmea),
-        timeout_message(TINY_TIMEOUT_SECS),
+        timeout_message(timeout),
         "the fmea timeout error text is unchanged (the fix stops the work through its owner, not the message)"
     );
     assert!(
-        fmea_time >= Duration::from_secs_f64(TINY_TIMEOUT_SECS),
-        "the fmea call answered in {fmea_time:?}, before its {TINY_TIMEOUT_SECS} s timeout: no timeout fired, the case proves nothing"
+        fmea_time >= Duration::from_secs_f64(timeout),
+        "the fmea call answered in {fmea_time:?}, before its {timeout} s timeout: no timeout fired, the case proves nothing"
     );
 
     // The task beside it must finish normally, with the plain run's result (not a cancelled run's error).
@@ -411,7 +430,8 @@ fn an_fmea_timeout_does_not_cancel_another_fmea_run() {
     let _serial = serial();
     let mut m = Mcp::start("fmea-two-calls");
 
-    // The plain call first: the rows/summary the surviving task must return, and the length the two calls overlap on.
+    // The plain call first: the rows/summary the surviving task must return, the length the two calls overlap on, and
+    // the timeout the timed-out one gets (a quarter of that length).
     let t0 = Instant::now();
     let plain = m.result("tools/call", json!({"name": "fmea", "arguments": fixture_fmea(FMEA_STOP, None, None)}));
     let plain_time = t0.elapsed();
@@ -419,13 +439,11 @@ fn an_fmea_timeout_does_not_cancel_another_fmea_run() {
     let baseline = data_object(&plain);
     assert_eq!(baseline["faultsPlanned"], 6, "the fixture plans six R1/R2 fault rows: {baseline}");
     assert_eq!(baseline["faultsRun"], 6, "the plain call ran the six fault rows: {baseline}");
-    assert!(
-        plain_time >= MIN_RUN,
-        "the fmea workload runs in {plain_time:?}, under MIN_RUN {MIN_RUN:?}: two calls cannot be shown to overlap the timeout. Raise the stop time."
-    );
+    let timeout = timeout_for(plain_time);
+    println!("case 2: plain fmea {plain_time:?}, the timed-out fmea gets {timeout} s (a quarter of it)");
 
     // Two tasks back to back: A times out at once, B must run its six faults beside it.
-    let a = m.create_task("fmea", fixture_fmea(FMEA_LONG_STOP, Some(FMEA_LONG_MEMORY), Some(TINY_TIMEOUT_SECS)), json!({"ttl": 60000}));
+    let a = m.create_task("fmea", fixture_fmea(FMEA_LONG_STOP, Some(FMEA_LONG_MEMORY), Some(timeout)), json!({"ttl": 60000}));
     let a_id = a["taskId"].as_str().unwrap().to_string();
     assert_eq!(m.status(&a_id), "working", "the timed-out fmea task works when it is created: {a}");
     let b = m.create_task("fmea", fixture_fmea(FMEA_STOP, None, None), json!({"ttl": 60000}));
@@ -443,7 +461,7 @@ fn an_fmea_timeout_does_not_cancel_another_fmea_run() {
     assert!(reply.get("error").is_none(), "the failed task keeps its result: {reply}");
     let a_result = without_meta(reply["result"].clone());
     assert_eq!(a_result["isError"], true, "the timed-out fmea call's result is the tool error: {a_result}");
-    assert_eq!(body_text(&a_result), timeout_message(TINY_TIMEOUT_SECS), "the timed-out task's error text is unchanged");
+    assert_eq!(body_text(&a_result), timeout_message(timeout), "the timed-out task's error text is unchanged");
 
     // B: completed, with the plain call's rows and summary (its own work was never stopped).
     let seen = m.wait_status(&b_id, &["completed", "failed", "cancelled"], LIMIT);
@@ -501,9 +519,9 @@ fn an_fmea_call_without_a_timeout_finishes() {
         let diagnostic = row["diagnostic"].as_str().unwrap_or("");
         assert!(!diagnostic.contains("cancelled"), "no row carries a cancellation diagnostic: {row}");
     }
-    assert!(
-        elapsed >= MIN_RUN,
-        "the fmea workload runs in {elapsed:?}, under MIN_RUN {MIN_RUN:?}: the other cases assume it is long enough to overlap. Raise the stop time."
-    );
+    // The workload the other cases derive their timeout from: it must leave room for one (the same relation, so the
+    // control fails loudly if the workload is too short rather than on an absolute wall time of its own).
+    let timeout = timeout_for(elapsed);
+    println!("case 3: the control fmea call took {elapsed:?}; a timed call on it would get {timeout} s");
     m.finish();
 }
