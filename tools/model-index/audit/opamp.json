@@ -38277,11 +38277,6 @@
    "why": "LM139A/5_1/TI is a comparator (name family), filed as opamp"
   },
   {
-   "id": "ba04f9016c6082d1",
-   "to": "comparator",
-   "why": "LT1797MD is a comparator (name family), filed as opamp"
-  },
-  {
    "id": "bd43bef40586d3a7",
    "to": "comparator",
    "why": "LMC7225_NS is a comparator (name family), filed as opamp"
@@ -50962,7 +50957,7 @@
   "fixed": 17,
   "added": 0,
   "retired": 0,
-  "rekinded_out": 478,
+  "rekinded_out": 477,
   "dropped_into_other_kind": 84,
   "rekinded_in": 61,
   "maker": 1572,

@@ -29414,6 +29414,48 @@
    "mpn": "LT1797",
    "file": "microcap-12/linear.lib",
    "why": "Part-level correction, not tied to a line: microcap-12/linear.lib:21989 is a 5-terminal 10 MHz rail-to-rail op amp (INP 3 / INN 4 / VDD 5 / VSS 2 / OUTP 1, linear class-AB output stage). The LT1xxx regulator name rule files it regulator; the K1 audit's comparator name family was removed, and the id-keyed entry (fdfcbc30303d41c4) died on any line shift, because the id carries the line number. Keyed by the normalised part number, with the file that carries it."
+  },
+  "SI7160DP": {
+   "kind": "nmos",
+   "was": "pmos",
+   "mpn": "Si7160DP",
+   "file": "microcap-12/vishaymosfet.lib",
+   "why": "Part-level correction: the Vishay Si7160DP sheet (PRODUCT SUMMARY, PowerPAK SO-8) names it 'N-Channel 30-V (D-S) MOSFET with Schottky Diode'. microcap-12/vishaymosfet.lib:25631 is a wrapper subcircuit that holds no transistor of its own: X1 (:25632) reaches Si7160DP_mos (:25635), whose real transistor M1 is NMOS (:25636; M2 at :25637 has drain = source and is the body/capacitance trick). The name rule read the PowerPAK SO-8 package code DP as a P-channel signal and filed it pmos; keyed by the part number so a library line shift cannot drop the correction."
+  },
+  "SI7374DP": {
+   "kind": "nmos",
+   "was": "pmos",
+   "mpn": "Si7374DP",
+   "file": "microcap-12/vishaymosfet.lib",
+   "why": "Part-level correction: the Vishay Si7374DP sheet (PRODUCT SUMMARY, PowerPAK SO-8) names it 'N-Channel 30-V (D-S) MOSFET with Schottky Diode'. microcap-12/vishaymosfet.lib:26392 is a wrapper that holds only X cards: X1 (:26393) reaches Si7374DP_mos (:26396), whose real transistor M1 is NMOS (:26397; M2 at :26398 has drain = source and is the body/capacitance trick). The name rule read the package code DP as a P-channel signal and filed it pmos; keyed by the part number so a library line shift cannot drop the correction."
+  },
+  "SI7748DP": {
+   "kind": "nmos",
+   "was": "pmos",
+   "mpn": "Si7748DP",
+   "file": "microcap-12/vishaymosfet.lib",
+   "why": "Part-level correction: the Vishay Si7748DP sheet (PRODUCT SUMMARY, PowerPAK SO-8 Single) names it 'N-Channel 30 V (D-S) MOSFET with Schottky Diode'. microcap-12/vishaymosfet.lib:26891 is a wrapper that holds only X cards: X1 (:26892) reaches Si7748DP_MOS (:26895), whose real transistor M1 is NMOS (:26896; M2 at :26897 has drain = source and is the body/capacitance trick). The name rule read the package code DP as a P-channel signal and filed it pmos; keyed by the part number so a library line shift cannot drop the correction."
+  },
+  "SI7774DP": {
+   "kind": "nmos",
+   "was": "pmos",
+   "mpn": "Si7774DP",
+   "file": "microcap-12/vishaymosfet.lib",
+   "why": "Part-level correction: the Vishay Si7774DP sheet (PRODUCT SUMMARY) names it 'N-Channel 30 V (D-S) MOSFET with Schottky Diode'. microcap-12/vishaymosfet.lib:35775 is a wrapper that holds only X cards: X1 (:35776) reaches Si7774DP_nmos (:35779), whose real transistor M1 is NMOS (:35780; M2 at :35781 has drain = source and is the body/capacitance trick). The name rule read the package code DP as a P-channel signal and filed it pmos; keyed by the part number so a library line shift cannot drop the correction."
+  },
+  "SIA433EDJ": {
+   "kind": "pmos",
+   "was": "nmos",
+   "mpn": "SiA433EDJ",
+   "file": "microcap-12/vishaymosfet.lib",
+   "why": "Part-level correction: the Vishay SiA433EDJ sheet (PRODUCT SUMMARY) names it 'P-Channel 20 V (D-S) MOSFET'. microcap-12/vishaymosfet.lib:36507 is a wrapper that holds only X cards: X1 (:36508) reaches SiA433EDJ_mos (:36511), whose real transistor M1 is PMOS (:36512; M2 at :36513 has drain = source and is the body/capacitance trick). The wrapper holds no transistor of its own and the name matched no P-channel rule, so it fell through to nmos; keyed by the part number so a library line shift cannot drop the correction."
+  },
+  "SIA923EDJ": {
+   "kind": "pmos",
+   "was": "nmos",
+   "mpn": "SiA923EDJ",
+   "file": "microcap-12/vishaymosfet.lib",
+   "why": "Part-level correction: the Vishay SiA923EDJ sheet (PRODUCT SUMMARY) names it 'Dual P-Channel 20 V (D-S) MOSFET'; the library model is one channel of the pair with D/G/S pins. microcap-12/vishaymosfet.lib:36943 is a wrapper that holds only X cards: X1 (:36944) reaches SiA923EDJ_mos (:36947), whose real transistor M1 is PMOS (:36948; M2 at :36949 has drain = source and is the body/capacitance trick). The wrapper holds no transistor of its own and the name matched no P-channel rule, so it fell through to nmos; keyed by the part number so a library line shift cannot drop the correction."
   }
  },
  "about": "Entries filed under another kind than index.py's rules give them. rekind.py: entries that run in ngspice but whose kind's bench finished without finding that kind's behaviour are filed under other. rekind_rules.py (why starts with 'rule:'): zeners / TVS, capacitor models, MOSFETs and current-sense amplifiers the old rules missed. `overrides` is keyed by the catalog id (sha1 of source/file#name@line, so it carries the line number) and holds decisions for one model copy; `by_part` is keyed by the normalised part number (uppercase, non-alphanumerics removed) with an optional `file`/`source` and holds part-level knowledge that must survive a library line shift: index.py applies it when the id is not listed, and rekind_rules.py treats a hit as placed. Both use the same `was` guard. Applied by index.py."

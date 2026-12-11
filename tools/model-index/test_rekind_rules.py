@@ -7,6 +7,7 @@ diodes, Infineon MOSFETs as other), or a neighbour that must keep its kind.
 import importlib.util
 import json
 import os
+import re
 import tempfile
 import unittest
 from collections import Counter
@@ -27,6 +28,20 @@ RR = _load("rekind_rules")
 
 def kind(name, pins, inner=(), header="", el=None, hint=""):
     return IX.classify_subckt(name, pins.split(), set(inner), header, Counter(el or {}), hint)
+
+
+# A single-channel Vishay MOSFET names its channel in the last digit of the base number: even = N-channel, odd =
+# P-channel (Si2302 N / Si2301 P, SiR402 N / SiA433 P, Si7160 N / Si7145 P). The Si49xx / Si69xx / Si75xx / Si94xx /
+# Si99xx dual and complementary families do not follow it; they and every non-Si part number return None here.
+_VISHAY_SINGLE = re.compile(r"^(SI\d{4}|SI[A-Z]\d{3})(?!\d)")
+
+
+def vishay_channel(mpn):
+    """The channel a single-channel Vishay MOSFET part number names, or None when the number is not of that kind."""
+    m = _VISHAY_SINGLE.match((mpn or "").upper())
+    if not m:
+        return None
+    return "pmos" if int(m.group(1)[-1]) % 2 else "nmos"
 
 
 ZENER_BODY = """.SUBCKT {name} 1 2
@@ -648,6 +663,122 @@ M2 S GX S D PMOS W= 1839954u L= 2.515e-07
                 bad.append(f"{name}.json: counts.rekinded_out {got} != len(rekind) {want}")
         self.assertEqual(files, 6, "audit files carrying counts.rekinded_out no longer number six")
         self.assertEqual(bad, [], "; ".join(bad))
+
+
+class K1KindData(unittest.TestCase):
+    """K1's six Vishay MOSFETs and LT1797: the datasheet kind is in the part-keyed kind data, not only in the wrapper
+    rule, and the six part numbers agree with the channel the catalog files them under.
+
+    The six are the parts the datasheet part check flagged 'kind mismatch': Si7160DP / Si7374DP / Si7748DP / Si7774DP
+    (filed pmos, the sheet says N-channel: PRODUCT SUMMARY 'N-Channel 30-V (D-S) MOSFET with Schottky Diode'; the `DP`
+    PowerPAK SO-8 package code was read as a P-channel signal) and SiA433EDJ / SiA923EDJ (filed nmos, the sheet says
+    P-channel: 'P-Channel 20 V (D-S) MOSFET' / 'Dual P-Channel 20 V (D-S) MOSFET'; the wrapper holds no transistor of
+    its own so the name rule fell through to nmos). LT1797 is the 10 MHz rail-to-rail op amp filed comparator."""
+
+    # by_part key, MPN, datasheet kind, filed kind, the sheet line that names the channel/kind
+    SIX = (
+        ("SI7160DP", "Si7160DP", "nmos", "pmos", "N-Channel 30-V (D-S) MOSFET with Schottky Diode"),
+        ("SI7374DP", "Si7374DP", "nmos", "pmos", "N-Channel 30-V (D-S) MOSFET with Schottky Diode"),
+        ("SI7748DP", "Si7748DP", "nmos", "pmos", "N-Channel 30 V (D-S) MOSFET with Schottky Diode"),
+        ("SI7774DP", "Si7774DP", "nmos", "pmos", "N-Channel 30 V (D-S) MOSFET with Schottky Diode"),
+        ("SIA433EDJ", "SiA433EDJ", "pmos", "nmos", "P-Channel 20 V (D-S) MOSFET"),
+        ("SIA923EDJ", "SiA923EDJ", "pmos", "nmos", "Dual P-Channel 20 V (D-S) MOSFET"),
+    )
+    IDS = {"SI7160DP": "9864af8c2845af23", "SI7374DP": "8cb53ed799ec36ec", "SI7748DP": "852e46fd01718875",
+           "SI7774DP": "74a83d7655ddfbc2", "SIA433EDJ": "44263a7c081d1145", "SIA923EDJ": "8e00361d026c13f7"}
+
+    def setUp(self):
+        with open(os.path.join(HERE, "kind-overrides.json"), encoding="utf-8") as fh:
+            self.ov = json.load(fh)
+
+    def test_six_vishay_mosfets_are_part_keyed(self):
+        by_part = self.ov.get("by_part") or {}
+        for key, mpn, want, filed, sheet in self.SIX:
+            with self.subTest(mpn=mpn):
+                rec = by_part.get(key)
+                self.assertIsNotNone(rec, f"{mpn} has no by_part record")
+                self.assertEqual((rec["kind"], rec["was"], rec["mpn"], rec["file"]),
+                                 (want, filed, mpn, "microcap-12/vishaymosfet.lib"))
+                self.assertIn(sheet, rec["why"])                    # the datasheet line that decides the channel
+                self.assertIn("vishaymosfet.lib:", rec["why"])      # the model text that agrees with it
+                # the data alone files the shipped entry (the record's `was` is its filed kind): no model text needed
+                e = {"id": "x", "mpn": mpn, "kind": filed, "pins": ["d", "g", "s"], "type": "subckt",
+                     "file": "microcap-12/vishaymosfet.lib", "line": 1, "source": "raw", "description": ""}
+                self.assertEqual(IX.apply_kind_overrides([e], os.path.join(HERE, "kind-overrides.json")), 1)
+                self.assertEqual(e["kind"], want)
+                # the in-place check treats the part-level decision as placed, so it cannot move the entry back
+                self.assertTrue(RR.placed({"id": "p", "mpn": mpn, "kind": filed,
+                                           "file": "microcap-12/vishaymosfet.lib", "source": "raw"}, {}, set(), by_part))
+
+    def test_vishay_mosfet_kinds_match_their_part_numbers(self):
+        # every single-channel Vishay MOSFET the kind data names carries the channel its part number names
+        by_part = self.ov.get("by_part") or {}
+        checked = 0
+        for key, rec in by_part.items():
+            ch = vishay_channel(rec.get("mpn") or key)
+            if ch is None:
+                continue
+            checked += 1
+            self.assertEqual(rec["kind"], ch, f"{rec.get('mpn') or key}: kind {rec['kind']} but the part number names {ch}")
+        self.assertEqual(checked, len(self.SIX), "the six K1 MOSFETs are the single-channel Vishay part numbers in by_part")
+
+    def test_the_catalog_entries_resolve_to_the_datasheet_kind(self):
+        # the shipped catalog is built from these records: on it the six are the filed kind and the part-keyed record
+        # files them; a rebuilt catalog already carries the datasheet kind (the record's `was` guard makes it a no-op)
+        cat = os.path.join(HERE, "..", "..", "ui", "public", "catalog")
+        entries = {}
+        for kind_name in ("nmos", "pmos"):
+            with open(os.path.join(cat, "models-%s.json" % kind_name), encoding="utf-8") as fh:
+                for e in json.load(fh):
+                    entries[e["id"]] = e
+        for key, mpn, want, filed, sheet in self.SIX:
+            with self.subTest(mpn=mpn):
+                e = dict(entries.get(self.IDS[key]) or {})
+                self.assertEqual(e.get("mpn"), mpn)
+                IX.apply_kind_overrides([e], os.path.join(HERE, "kind-overrides.json"))
+                self.assertEqual(e["kind"], want, f"{mpn}: catalog kind {e['kind']} after the kind data, sheet says {sheet}")
+
+    def test_the_part_keyed_data_files_the_six_without_the_wrapper_rule(self):
+        # the wrapper rule is file-local and reaches three subcircuit levels: when an X target is defined in another
+        # file (or deeper) it cannot decide and keeps the name-rule kind. The by_part records are that fallback: with
+        # the rule blinded the base data files the six by name (pmos / nmos), the part-keyed data still files them as
+        # the sheets say.
+        body = "\n".join((K1VishayWrappers.SI7160DP, K1VishayWrappers.SI7374DP, K1VishayWrappers.SI7748DP,
+                          K1VishayWrappers.SI7774DP, K1VishayWrappers.SIA433EDJ, K1VishayWrappers.SIA923EDJ))
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "microcap-12"))
+            path = os.path.join(root, "microcap-12", "vishaymosfet.lib")
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(body)
+            saved = IX.wrapper_channels
+            IX.wrapper_channels = lambda xs, siblings, depth=3: set()
+            try:
+                out, st = [], Counter()
+                IX.scan_file("raw", root, path, out, st)
+            finally:
+                IX.wrapper_channels = saved
+        mine = {e["mpn"]: e for e in out if e["mpn"] in {mpn for _, mpn, _, _, _ in self.SIX}}
+        self.assertEqual(len(mine), 6, "the six fixtures were not all scanned")
+        self.assertEqual(IX.apply_kind_overrides(list(mine.values()), os.path.join(HERE, "kind-overrides.json")), 6)
+        for key, mpn, want, filed, sheet in self.SIX:
+            self.assertEqual(mine[mpn]["kind"], want, f"{mpn}: without the wrapper rule the kind is {mine[mpn]['kind']}")
+
+    def test_no_audit_file_files_lt1797_as_a_comparator(self):
+        # the audit's committed cross-kind decisions are applied after index, so a stale LT1797 -> comparator record
+        # would undo the op-amp kind on any rebuild (K1 removed the regulator file's record and CMP_RE's name; the
+        # inner LT1797MD subckt, a fragment of the op amp, still carried one in opamp.json)
+        audit_dir = os.path.join(HERE, "audit")
+        bad = []
+        for name in sorted(os.listdir(audit_dir)):
+            if not name.endswith(".json"):
+                continue
+            with open(os.path.join(audit_dir, name), encoding="utf-8") as fh:
+                a = json.load(fh)
+            for rec in a.get("rekind") or []:
+                if rec.get("to") == "comparator" and "LT1797" in (rec.get("why") or ""):
+                    bad.append(f"{name}: {rec.get('id')} -> comparator ({rec.get('why')})")
+        self.assertEqual(bad, [])
+        self.assertEqual(self.ov.get("by_part", {}).get("LT1797", {}).get("kind"), "opamp")
 
 
 if __name__ == "__main__":
