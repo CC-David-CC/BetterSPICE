@@ -85,3 +85,65 @@ test('a gain axis has a line every 20 dB down 80 dB from the top, and the input 
   assert.equal(sourceWords([{ type: 'res' }, { type: 'vsquare', p: { vlo: -0.5, vhi: 0.5, freq: 200 } }]), '200 Hz square in');
   assert.equal(sourceWords([{ type: 'vdc', p: { v: 12 } }]), '12 V in');
 });
+
+// ---- the background run card (the design mockup)
+import { figure, limitsText, tolChips, sensRows, sensTitle, footText, runsDone, progressLine } from '../src/viewer/mcp/cards.ts';
+
+const tol = {
+  mode: 'mc', name: 'f3db', kind: 'bw3db', unit: 'Hz', runs: 200, failed: 0, seed: 1, dist: 'gauss',
+  yieldPct: 100, pass: 200, count: 200, limitMin: 1050, limitMax: 1280,
+  nominal: 1162.1, mean: 1161.6, sigma: 23.8, min: 1091.6, max: 1226.5, minRun: 11, maxRun: 10,
+  sens: [
+    { id: 'C2', key: 'c', share: 70.1, nominal: 4.36e-9, tolPct: 10 },
+    { id: 'R2', key: 'r', share: 3.0, nominal: 10000, tolPct: 1 },
+    { id: 'R3', key: 'r', share: 0.04, nominal: 10000, tolPct: 1.0000000000000002 },
+  ],
+};
+const task = { id: 't1', state: 'done', title: 'Monte Carlo · 200 runs · f3db of V(OUT)', runs: 200, fraction: 1, message: null, async: true, tol };
+
+test('the Done card says the mockup\'s figures', () => {
+  assert.deepEqual(tolChips(tol).map(c => [c.k, c.v, c.note ?? '']), [
+    ['Yield', '100 %', '200 of 200 in 1050 to 1280 Hz'], ['Nominal', '1162.1 Hz', ''], ['Mean', '1161.6 Hz', ''], ['σ', '23.8 Hz', ''],
+    ['Lowest', '1091.6 Hz', 'run 11'], ['Highest', '1226.5 Hz', 'run 10'],
+  ]);
+  assert.equal(tolChips(tol)[0].ok, true);
+  assert.equal(tolChips({ ...tol, yieldPct: 97.5, pass: 195 })[0].ok, false);
+  assert.equal(tolChips({ ...tol, yieldPct: null, pass: null }).some(c => c.k === 'Yield'), false, 'no limits, no yield');
+  assert.equal(tolChips({ ...tol, mode: 'worst' }).some(c => c.k === 'Mean' || c.k === 'σ'), false);
+});
+
+test('limits and figures', () => {
+  assert.equal(limitsText(tol), '1050 to 1280 Hz');
+  assert.equal(limitsText({ ...tol, limitMin: null }), 'at most 1280 Hz');
+  assert.equal(limitsText({ ...tol, limitMax: null }), 'at least 1050 Hz');
+  assert.equal(figure(23.8, 'Hz', 1162.1), '23.8 Hz');
+  assert.equal(figure(4.9987, 'V', 5), '4.999 V');
+  assert.equal(figure(null, 'V', 5), '–');
+});
+
+test('what moves the corner: the parts with their value, tolerance and share', () => {
+  assert.deepEqual(sensRows(tol).map(r => [r.id, r.value, r.share]), [['C2', '4.36 nF ±10 %', '70.1 %'], ['R2', '10 kΩ ±1 %', '3.0 %'], ['R3', '10 kΩ ±1 %', '0.0 %']]);
+  assert.equal(sensRows(tol)[0].width, 70.1);
+  assert.deepEqual(sensTitle(tol), { head: 'What moves the corner', aside: 'share of the spread' });
+  assert.equal(sensTitle({ ...tol, kind: 'final', name: 'Vout' }).head, 'What moves Vout');
+});
+
+test('the footer of a collected run and of a plain one', () => {
+  assert.equal(footText(task), 'Seed 1 · Gaussian spread · failed runs 0 · the same result as the plain call, only collected later');
+  assert.equal(footText({ ...task, async: false }), 'Seed 1 · Gaussian spread · failed runs 0');
+  assert.equal(footText({ ...task, tol: { ...tol, mode: 'worst' } }), 'Worst case · failed runs 0 · the same result as the plain call, only collected later');
+});
+
+test('progress is a count of runs, a percent, or nothing', () => {
+  const w = { id: 't1', state: 'working', title: '', runs: 200, fraction: 0.42, message: null };
+  assert.equal(runsDone(w), 84);
+  assert.equal(progressLine(w), 'Run 84 of 200 · progress is shown only when the run can count it honestly');
+  assert.equal(progressLine({ ...w, runs: null }), '42 %');
+  assert.equal(progressLine({ ...w, fraction: null }), 'Starting');
+  assert.equal(runsDone({ ...w, fraction: 1.4 }), 200);
+});
+
+test('a card view with a task is read from _meta', () => {
+  const p = { v: 1, tool: 'tolerance', circuit: null, plot: null, values: null, task };
+  assert.equal(payloadOf({ _meta: { [META_KEY]: p } }), p);
+});
