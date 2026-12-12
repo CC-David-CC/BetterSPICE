@@ -176,10 +176,10 @@ fn an_out_of_range_grid_is_refused_before_the_transient_runs() {
     let c = net(&[("V1", "vsin", &["IN", "0"], r#"{"amp":1,"freq":1000,"offset":0}"#), ("R1", "res", &["IN", "OUT"], r#"{"r":1000,"tol":0}"#), ("C1", "cap", &["OUT", "0"], r#"{"c":1e-7}"#)]);
     let e = four(&c, "OUT", &FourOptions { grid: MAX_GRID_POINTS + 1, ..FourOptions::at(F0) }, -1.0, 1e-6, &SimOptions::default()).expect_err("the grid is out of range");
     assert_eq!(e[0].code, bs_engine::codes::E_PARAM, "{e:?}");
-    assert!(e[0].message.contains("at most 1048576 are taken"), "{}", e[0].message);
+    assert!(e[0].message.contains("At most 1048576 are taken"), "{}", e[0].message);
     // the window's own bound: grid × periods at most 2^20 points
     let e = four(&c, "OUT", &FourOptions { grid: MAX_GRID_POINTS, periods: 2, ..FourOptions::at(F0) }, -1.0, 1e-6, &SimOptions::default()).expect_err("the window is too large");
-    assert!(e[0].message.contains("needs 2097152 points; at most 1048576 are taken"), "{}", e[0].message);
+    assert!(e[0].message.contains("needs 2097152 points. At most 1048576 are taken"), "{}", e[0].message);
     // the control: the largest valid grid plans (the cap is not off by one), and a bad stop alone is the run's error
     four_plan(&FourOptions { grid: MAX_GRID_POINTS, ..FourOptions::at(F0) }).expect("grid 1048576 is the largest taken");
     let e = four(&c, "OUT", &FourOptions::at(F0), -1.0, 1e-6, &SimOptions::default()).expect_err("a negative stop");
@@ -214,7 +214,7 @@ fn bad_options_and_short_runs_give_a_diagnostic() {
     assert!(message(&e).contains("No Fourier signal"), "{}", message(&e));
     // an option the transient is sized from, through the plan the CLI uses
     let e = four_plan(&FourOptions { grid: 4, ..FourOptions::at(F0) }).expect_err("a 4-point grid");
-    assert!(message(&e).contains("at least 8"), "{}", message(&e));
+    assert!(message(&e).contains("At least 8"), "{}", message(&e));
     let e = four_plan(&FourOptions { periods: 0, ..FourOptions::at(F0) }).expect_err("no periods");
     assert!(message(&e).contains("one whole period"), "{}", message(&e));
 }
