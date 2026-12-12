@@ -6,7 +6,7 @@ register('./ts-hooks.mjs', import.meta.url);
 const o = await import('../src/panels/report/options.ts');
 
 test('sections are in page order with the ids the Rust builder takes', () => {
-  assert.deepEqual(o.REPORT_SECTIONS.map(s => s.id), ['summary', 'parts', 'derate', 'tran', 'ac', 'dc', 'step', 'tol', 'spectrum', 'diagnostics', 'appendix']);
+  assert.deepEqual(o.REPORT_SECTIONS.map(s => s.id), ['summary', 'parts', 'tran', 'ac', 'dc', 'step', 'tol', 'spectrum', 'derate', 'diagnostics', 'appendix']);
 });
 
 test('a transient result also makes the spectrum available', () => {
@@ -64,4 +64,12 @@ test('a plain browser can only carry out the sections of the short report, and s
   assert.match(o.choiceSummary(all, [], false), /^3 of 3 sections\. The other sections need the desktop app/);
   assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, [], false), 'Tick at least one section.');
   assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, []), '1 of 11 sections.');
+});
+
+test('the report takes the look chosen in the dialog, else the app theme', async () => {
+  const o = await import('../src/panels/report/options.ts');
+  const ch = o.defaultChoice();
+  assert.equal(o.reportOptions(ch, [], 'dark').theme, 'dark');
+  assert.equal(o.reportOptions({ ...ch, look: 'light' }, [], 'dark').theme, 'light');
+  assert.equal(o.choiceFor({ ...ch, look: 'light' }, false).look, 'light');
 });

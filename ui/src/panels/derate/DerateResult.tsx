@@ -1,17 +1,16 @@
 // The Derating tab's result: every rated stress the heaviest first with a bar against the rating (the line at the limit),
 // the count, the parts likely to smoke first, then the parts with no rating. Reads the backend's rows (derate.ts).
-import { unratedRows, shownRows, partCounts, fig, pct, barWidth, smokeList, overBy, whenText, stressName, statusText, TRACK, type DerateResult, type DerateRow, type DerateShow } from './derate';
+import { shownRows, groupedRows, rowCounts, fig, pct, barWidth, smokeList, overBy, whenText, stressName, statusText, TRACK, type DerateResult, type DerateRow, type DerateShow, type DeratePart } from './derate';
 import { eng } from '../../engine/format';
 import '../analysis/tolerance.css';
 import './derate.css';
 
 const cls = (r: DerateRow) => (r.state === 'SMOKE' ? 'der-smoke' : r.state === 'DERATE' ? 'der-near' : 'der-ok');
 
-export function DerateResultView({ result, title, show, onExportCsv, onAddToReport }: { result: DerateResult; title: string; show?: DerateShow; onExportCsv?: () => void; onAddToReport?: () => void }) {
-  const rows = shownRows(result, show);
-  const none = unratedRows(result);
-  const c = partCounts(rows);
-  const first = smokeList({ ...result, rows });
+export function DerateResultView({ result, title, show, parts, onExportCsv, onAddToReport }: { result: DerateResult; title: string; show?: DerateShow; parts?: DeratePart[]; onExportCsv?: () => void; onAddToReport?: () => void }) {
+  const rows = groupedRows(shownRows(result, show), parts);
+  const c = rowCounts(rows);
+  const first = smokeList(result, 3, rows);
   const tr = result.analysis.tran;
   const line = (result.limit / TRACK) * 100;
   return (
@@ -34,9 +33,9 @@ export function DerateResultView({ result, title, show, onExportCsv, onAddToRepo
             <thead><tr><th class="l">#</th><th class="l">Part</th><th class="l">Stress</th><th>Rating</th><th>Worst in the run</th><th>Over by</th><th class="l">When</th><th>Of rating</th><th class="bar">0 to {TRACK} %</th><th class="l">Status</th></tr></thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={r.part + r.key} class={cls(r)}>
+                <tr key={r.label + r.key} class={cls(r)}>
                   <td class="l dim">{i + 1}</td>
-                  <td class="l"><b>{r.part}</b></td>
+                  <td class="l">{r.label}</td>
                   <td class="l">{stressName(r)}</td>
                   <td>{fig(r.rating, r.unit)}</td>
                   <td>{fig(r.value, r.unit)}</td>
@@ -64,12 +63,6 @@ export function DerateResultView({ result, title, show, onExportCsv, onAddToRepo
             <div class="tol-card">
               <h3>Likely to smoke first</h3>
               <ul class="der-list">{first.map(f => <li key={f.part}><b>{f.part}</b> {f.text}</li>)}</ul>
-            </div>
-          )}
-          {none.length > 0 && (
-            <div class="tol-card">
-              <h3>No rating to check</h3>
-              <ul class="der-list">{none.map(r => <li key={r.part + r.key}><b>{r.part}</b> {r.kind}{r.note ? ` · ${r.note}` : ''}</li>)}</ul>
             </div>
           )}
         </div>

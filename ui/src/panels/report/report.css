@@ -12,4 +12,6 @@
 .report-sec:has(input:disabled) { opacity: .55; cursor: default; }
 .report-sec:has(input:disabled):hover { background: none; }
 .report-run { display: flex; align-items: center; gap: 10px; }
+.report-sec.added { background: var(--raised); }
+.report-opts { display: flex; align-items: center; gap: 20px; }
 .report-note { padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--raised); font-size: 12px; }

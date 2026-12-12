@@ -586,52 +586,48 @@ fn derate_table(cx: &Ctx) -> String {
     let (_, rows) = derate_rows(cx);
     let limit = derate_limit(cx);
     let mut b = String::new();
-    // the counts are parts, each at the state of its worst row, as in the app's Derating tab
-    let mut worst: BTreeMap<&str, St> = BTreeMap::new();
-    for r in rows.iter().filter(|r| matches!(r.state, St::Pass | St::Derate | St::Smoke)) {
-        let e = worst.entry(r.part.as_str()).or_insert(St::Pass);
-        if r.state == St::Smoke || (r.state == St::Derate && *e == St::Pass) {
-            *e = r.state;
-        }
-    }
-    let smoke = worst.values().filter(|s| **s == St::Smoke).count();
-    let near = worst.values().filter(|s| **s == St::Derate).count();
+    let rated: Vec<&bs_engine::stress::DeratingRow> = rows.iter().filter(|r| matches!(r.state, St::Pass | St::Derate | St::Smoke)).collect();
+    // identical parts under one stress are one row, as in the app's Derating tab; the counts are of parts, each at its
+    // worst stress (a transistor over its power and its current is one part beyond a rating)
+    let rated = grouped(cx.c, rated);
+    let worst_of = |id: &str| rows.iter().filter(|r| r.part == id).map(|r| match r.state { St::Smoke => 2, St::Derate => 1, _ => 0 }).max().unwrap_or(0);
+    let mut ids: Vec<&str> = rows.iter().filter(|r| matches!(r.state, St::Pass | St::Derate | St::Smoke)).map(|r| r.part.as_str()).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let smoke = ids.iter().filter(|id| worst_of(id) == 2).count();
+    let near = ids.iter().filter(|id| worst_of(id) == 1).count();
     let parts = |n: usize| if n == 1 { "1 part is".to_string() } else { format!("{n} parts are") };
-    let lead = match (smoke, near) {
-        _ if worst.is_empty() => "No rated part was checked.".to_string(),
-        (0, 0) => format!("Every rated part is within {limit} % of its rating."),
-        (0, m) => format!("{} above {limit} % of a rating.", parts(m)),
-        (n, 0) => format!("{} beyond a rating.", parts(n)),
-        (n, m) => format!("{} beyond a rating, {m} {} above {limit} %.", parts(n), if m == 1 { "is" } else { "are" }),
+    let (bold, rest) = match (smoke, near) {
+        _ if rated.is_empty() => ("No rated part was checked.".to_string(), String::new()),
+        (0, 0) => (format!("Every rated part is within {limit} % of its rating."), String::new()),
+        (0, m) => (format!("{} above {limit} % of a rating.", parts(m)), String::new()),
+        (n, 0) => (format!("{} beyond a rating", parts(n)), ".".to_string()),
+        (n, m) => (format!("{} beyond a rating", parts(n)), format!(", {m} {} above {limit} %.", if m == 1 { "is" } else { "are" })),
     };
+    let temp = bs_engine::temperature::circuit_temp(&cx.c.file).map(|t| format!(" at {} °C", num_label(t))).unwrap_or_default();
     let window = match &cx.tran {
-        Some(t) => format!(" Worst case of 0 to {}.", q(t.stop, "s")),
-        None if cx.op.is_some() => " At the operating point.".to_string(),
+        Some(t) => format!(" Worst case of 0 to {}{temp}.", q(t.stop, "s")),
+        None if cx.op.is_some() => format!(" At the operating point{temp}."),
         None => String::new(),
     };
-    b.push_str(&format!("<p>{}</p>", esc(&format!("{lead}{window}"))));
-    let mut rated: Vec<&bs_engine::stress::DeratingRow> = rows.iter().filter(|r| matches!(r.state, St::Pass | St::Derate | St::Smoke)).collect();
-    rated.sort_by(|a, b| b.percent.total_cmp(&a.percent));
+    b.push_str(&format!("<p><b>{}</b>{}</p>", esc(&bold), esc(&format!("{rest}{window}"))));
     if rated.is_empty() {
         b.push_str("<p class=\"sub\">No part has a rating to check.</p>");
     } else {
-        b.push_str("<table>");
-        b.push_str(&th(&["Part", "Stress", ">Rating", ">Worst", ">Of rating", ">Over by"]));
-        for r in &rated {
-            let floor = match r.unit {
-                "W" => P_FLOOR,
-                "V" => V_FLOOR,
-                _ => I_FLOOR,
-            };
-            let over = if r.state == St::Smoke { format!("+{}", q(r.value - r.rating, r.unit)) } else { "\u{2013}".into() };
+        b.push_str("<table class=\"der\">");
+        b.push_str(&th(&["Part", "Stress", ">Rating", ">Worst", ">Of rating", ">Over by", ""]));
+        for (label, r) in &rated {
+            let over = if r.state == St::Smoke { format!("<span class=\"fail\">+{}</span>", esc(&der_fig(r.value - r.rating, r.unit))) } else { "\u{2013}".into() };
+            let bar = format!("<span class=\"derb{}\" style=\"width:{:.0}px\"></span>", if r.state == St::Smoke { " over" } else { "" }, (r.percent / 1.2).clamp(0.0, 100.0));
             b.push_str(&format!(
-                "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
-                esc(&r.part),
-                esc(&cap_first(r.what)),
-                q(r.rating, r.unit),
-                q(nz(r.value, floor), r.unit),
-                derate_pct_cell(r.state, &pct_fine(r.percent)),
-                over
+                "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td>{}</td></tr>",
+                esc(label),
+                esc(der_stress(r.what)),
+                esc(&der_fig(r.rating, r.unit)),
+                esc(&der_fig(r.value, r.unit)),
+                derate_pct_cell(r.state, &format!("{:.0} %", r.percent)),
+                over,
+                bar
             ));
         }
         b.push_str("</table>");
@@ -647,29 +643,115 @@ fn derate_table(cx: &Ctx) -> String {
     if !not_checked.is_empty() {
         b.push_str(&format!("<p class=\"sub\"><b>Not checked ({}):</b> {}</p>", not_checked.len(), esc(&not_checked.join(", "))));
     }
-    // what to change: each part beyond a rating, with the next standard rating that keeps it under the limit
-    let fixes: Vec<String> = rated
+    // what to change: each row beyond a rating, with the next standard rating that keeps it under the limit
+    let fixes: Vec<(String, String)> = rated
         .iter()
-        .filter(|r| r.state == St::Smoke)
-        .map(|r| match next_rating(r.unit, r.value * 100.0 / limit) {
-            Some(x) => format!("{} {} on a {} part. Use {}.", r.part, q(r.value, r.unit), q(r.rating, r.unit), q(x, r.unit)),
-            None => format!("{} {} on a {} part.", r.part, q(r.value, r.unit), q(r.rating, r.unit)),
+        .filter(|(_, r)| r.state == St::Smoke)
+        .map(|(label, r)| {
+            let base = format!("{} on a {} part.", der_short(r.value, r.unit), der_short(r.rating, r.unit));
+            let text = match next_rating(r.unit, r.value * 100.0 / limit) {
+                Some(x) => format!("{base} Use {}.", der_short(x, r.unit)),
+                None => base,
+            };
+            (label.clone(), text)
         })
         .collect();
     if !fixes.is_empty() {
-        b.push_str("<h3>What to change</h3><ul>");
-        for f in &fixes {
-            b.push_str(&format!("<li>{}</li>", esc(f)));
+        b.push_str("<h3>What to change</h3><table class=\"fix\">");
+        for (part, text) in &fixes {
+            b.push_str(&format!("<tr><td><b>{}</b></td><td>{}</td></tr>", esc(part), esc(text)));
         }
-        b.push_str("</ul>");
+        b.push_str("</table>");
     }
     b
 }
 
-/// "power" -> "Power".
-fn cap_first(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+/// Rows of identical parts (same type, variant and values) under the same stress and rating as one row of the worst
+/// figure, named "D1 to D4"; the heaviest first. The app's Derating tab groups the same way (derate.ts groupedRows).
+fn grouped<'a>(c: &Circuit, rows: Vec<&'a bs_engine::stress::DeratingRow>) -> Vec<(String, &'a bs_engine::stress::DeratingRow)> {
+    let sig = |r: &bs_engine::stress::DeratingRow| match c.file.parts.iter().find(|d| d.id == r.part) {
+        Some(d) => format!("{}|{:?}|{}|{}|{}|{}", d.kind, d.variant, Value::Object(d.p.clone()), r.key, r.rating, r.unit),
+        None => format!("|{}|{}", r.part, r.key),
+    };
+    let mut groups: Vec<(String, Vec<&bs_engine::stress::DeratingRow>)> = Vec::new();
+    for r in rows {
+        let k = sig(r);
+        match groups.iter_mut().find(|(g, _)| *g == k) {
+            Some((_, v)) => v.push(r),
+            None => groups.push((k, vec![r])),
+        }
+    }
+    let mut out: Vec<(String, &bs_engine::stress::DeratingRow)> = groups
+        .into_iter()
+        .map(|(_, g)| {
+            let worst = *g.iter().max_by(|a, b| a.percent.total_cmp(&b.percent)).unwrap();
+            let label = if g.len() > 1 { part_range(&g.iter().map(|r| r.part.as_str()).collect::<Vec<_>>()) } else { worst.part.clone() };
+            (label, worst)
+        })
+        .collect();
+    out.sort_by(|a, b| b.1.percent.total_cmp(&a.1.percent).then_with(|| a.0.cmp(&b.0)));
+    out
+}
+
+/// "D1 to D4" for a run of numbered names with one prefix, else "D1, D3".
+fn part_range(ids: &[&str]) -> String {
+    let split = |s: &str| {
+        let n = s.len() - s.chars().rev().take_while(|c| c.is_ascii_digit()).count();
+        (s[..n].to_string(), s[n..].parse::<u64>().ok())
+    };
+    let parts: Vec<(String, Option<u64>)> = ids.iter().map(|s| split(s)).collect();
+    if parts.iter().all(|(p, n)| n.is_some() && *p == parts[0].0) {
+        let mut n: Vec<u64> = parts.iter().map(|(_, n)| n.unwrap()).collect();
+        n.sort_unstable();
+        if n.windows(2).all(|w| w[1] == w[0] + 1) {
+            return format!("{0}{1} to {0}{2}", parts[0].0, n[0], n[n.len() - 1]);
+        }
+        return n.iter().map(|k| format!("{}{k}", parts[0].0)).collect::<Vec<_>>().join(", ");
+    }
+    let mut v: Vec<&str> = ids.to_vec();
+    v.sort_unstable();
+    v.join(", ")
+}
+
+/// The stress in a word or two: "Power", "Voltage", "Current", "Reverse voltage".
+fn der_stress(what: &str) -> &str {
+    match what {
+        "power" => "Power",
+        "working voltage" | "maximum voltage" => "Voltage",
+        "rated current" | "forward current" | "maximum current" => "Current",
+        "reverse voltage" => "Reverse voltage",
+        "" => "\u{2013}",
+        _ => "Rating",
+    }
+}
+
+/// A derating figure as the app's Derating tab writes it: "0.125 W", "44.8 mW", "14.3 mA", "1.00 A", "10.0 V".
+fn der_fig(v: f64, unit: &str) -> String {
+    if !v.is_finite() {
+        return "\u{2013}".into();
+    }
+    let d = |x: f64| if x.abs() >= 100.0 { format!("{x:.0}") } else if x.abs() >= 10.0 { format!("{x:.1}") } else { format!("{x:.2}") };
+    let a = v.abs();
+    match unit {
+        "W" if a < 0.1 => q(v, "W"),
+        "W" if a < 1.0 => format!("{v:.3} W"),
+        "W" => format!("{} W", d(v)),
+        "A" if a >= 1.0 => format!("{} A", d(v)),
+        "A" if a >= 1e-3 => format!("{} mA", d(v * 1e3)),
+        "V" if a >= 1.0 => format!("{} V", d(v)),
+        "V" if a >= 0.01 => format!("{v:.2} V"),
+        _ => q(v, unit),
+    }
+}
+
+/// A derating figure without trailing zeros, for a sentence: "0.25 W", "10 V", "1.81 A".
+fn der_short(v: f64, unit: &str) -> String {
+    // a sentence names watts in W, as the ratings are sold: "0.1 W on a 0.05 W part"
+    let f = if unit == "W" && v.abs() >= 1e-3 && v.abs() < 0.1 { format!("{v:.3} W") } else { der_fig(v, unit) };
+    match f.split_once(' ') {
+        Some((n, u)) if n.contains('.') => format!("{} {u}", n.trim_end_matches('0').trim_end_matches('.')),
+        _ => f,
+    }
 }
 
 /// The percent cell, red beyond the rating and amber above the limit.
@@ -1776,9 +1858,6 @@ pub fn render(cx: &Ctx) -> String {
     if o.wants("parts") {
         h.push_str(&parts(cx));
     }
-    if o.wants("derate") {
-        h.push_str(&derate(cx));
-    }
     if o.wants("tran") {
         h.push_str(&tran(cx));
     }
@@ -1799,6 +1878,9 @@ pub fn render(cx: &Ctx) -> String {
     }
     if o.wants("spectrum") {
         h.push_str(&spectrum(cx));
+    }
+    if o.wants("derate") {
+        h.push_str(&derate(cx));
     }
     if o.wants("diagnostics") {
         h.push_str(&diagnostics(cx));
@@ -1847,12 +1929,36 @@ mod tests {
     fn the_derating_section_counts_parts_and_says_what_to_change() {
         let page = build(RATED, "rated.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
         let s = section(&page, "derate");
-        assert!(s.contains("1 part is beyond a rating."), "{s}");
+        assert!(s.contains("<b>1 part is beyond a rating</b>. At the operating point."), "{s}");
         let (r1, r2) = (s.find("<td>R1</td>").expect("R1 row"), s.find("<td>R2</td>").expect("R2 row"));
         assert!(r1 < r2, "largest share first: {s}");
         assert!(s.contains("Unrated parts are not listed."), "{s}");
-        assert!(s.contains("What to change") && s.contains("Use 125 mW."), "100 mW over an 80 % limit needs 125 mW: {s}");
+        assert!(s.contains("What to change") && s.contains("<td><b>R1</b></td><td>0.1 W on a 0.05 W part. Use 0.125 W.</td>"), "100 mW over an 80 % limit needs 125 mW: {s}");
         assert!(!s.contains("<td>R3</td>"), "{s}");
+    }
+
+    /// The approved section: figures as the app writes them, stresses in a word or two, identical parts as one row.
+    #[test]
+    fn the_derating_section_reads_as_the_approved_screen() {
+        assert_eq!(der_fig(0.125, "W"), "0.125 W");
+        assert_eq!(der_fig(0.0143, "A"), "14.3 mA");
+        assert_eq!(der_fig(1.0, "A"), "1.00 A");
+        assert_eq!(der_fig(10.0, "V"), "10.0 V");
+        assert_eq!(der_short(0.25, "W"), "0.25 W");
+        assert_eq!(der_short(10.0, "V"), "10 V");
+        assert_eq!(der_stress("working voltage"), "Voltage");
+        assert_eq!(der_stress("forward current"), "Current");
+        assert_eq!(part_range(&["D3", "D1", "D2", "D4"]), "D1 to D4");
+        assert_eq!(part_range(&["D3", "D1"]), "D1, D3");
+        let bridge = r#"{"bsc":1,"name":"Pair","parts":[
+        {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+        {"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":100},"prated":0.25},
+        {"id":"R2","type":"res","pins":[[0,0],[0,4]],"p":{"r":100},"prated":0.25},
+        {"id":"R3","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000},"prated":0.25},
+        {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[]}"#;
+        let page = build(bridge, "bridge.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
+        let s = section(&page, "derate");
+        assert!(s.contains("<td>R1 to R2</td>") && !s.contains("<td>R1</td>") && s.contains("<td>R3</td>"), "{s}");
     }
 
     #[test]

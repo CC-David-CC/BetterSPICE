@@ -58,7 +58,6 @@ pub struct RefRun {
 pub const SECTIONS: &[(&str, &str)] = &[
     ("summary", "Summary"),
     ("parts", "Schematic and parts"),
-    ("derate", "Derating and smoke"),
     ("tran", "Transient"),
     ("ac", "AC analysis"),
     ("dc", "DC sweep and operating point"),
@@ -66,6 +65,7 @@ pub const SECTIONS: &[(&str, &str)] = &[
     ("tol", "Tolerance"),
     ("failure", "Failure estimate"),
     ("spectrum", "Spectrum"),
+    ("derate", "Derating and smoke"),
     ("diagnostics", "Diagnostics and run notes"),
     ("appendix", "Appendix"),
 ];
@@ -669,7 +669,7 @@ mod tests {
     #[test]
     fn bad_options_are_refused_with_the_valid_ones() {
         let e = ReportOptions::from_json(&serde_json::json!({"sections": ["tran", "bogus"]})).unwrap_err();
-        assert!(e.contains("`bogus`") && e.contains("summary, parts, derate, tran"), "{e}");
+        assert!(e.contains("`bogus`") && e.contains("summary, parts, tran"), "{e}");
         assert!(ReportOptions::from_json(&serde_json::json!({"theme": "pink"})).unwrap_err().contains("dark, light or auto"));
         let o = ReportOptions::from_json(&serde_json::json!({"sections": ["all"], "runMissing": true, "ran": ["tran"], "theme": "Light"})).unwrap();
         assert!(o.sections.is_none() && o.run_missing && o.ran == Some(vec!["tran".to_string()]) && o.theme.as_deref() == Some("light"));
@@ -761,7 +761,7 @@ mod tests {
           "wires":[[0,8,2,8],[2,8,4,8]],"labels":[]})
         .to_string();
         let tran = build(&rc, "rc.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
-        assert!(tran.contains("49.99 %") && tran.contains("158.7 %"), "the derate section runs the transient: {}", body(&tran));
+        assert!(tran.contains(">50 %<") && tran.contains(">159 %<"), "the derate section runs the transient: {}", body(&tran));
     }
 
     /// W85 finding 2, reproducer 1: q2-over has three smoke rows on two rated parts. The summary tile counted rows as
@@ -787,7 +787,7 @@ mod tests {
         // the section says which analysis was judged (no transient setup here: the operating point alone)
         let section = build(doc, "q2-over.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
         assert!(section.contains("At the operating point."), "{}", body(&section));
-        assert!(section.contains("2 parts are beyond a rating."), "parts, not the 3 smoke rows: {}", body(&section));
+        assert!(section.contains("<b>2 parts are beyond a rating</b>."), "parts, not the 3 smoke rows: {}", body(&section));
         assert!(section.matches("<td>Q1</td>").count() == 3 && section.matches("<td>R1</td>").count() == 1, "one table row per rating: {}", body(&section));
     }
 
