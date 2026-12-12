@@ -68,6 +68,7 @@ This folder holds the end-to-end QA scripts. Most are Node scripts (`.mjs`) that
 | `hx2-loop-margin.mjs` | The loop-gain view's gain margin for a loop whose phase passes -180 degrees, against a hand calculation. |
 | `hx2-measure.mjs` | The Measurements panel and its editor against hand calculations on the RC charge example. |
 | `hx2-png-legend.mjs` | The PNG export of a plot carries the whole legend, also for a parameter step with many traces. |
+| `png-legend-tran-exe.mjs` | The PNG of a transient plot carries the trace chips of its pane headers as its legend. |
 | `hx2-progress.mjs` | The Simulate progress line tells the truth in the browser engine: no early time-left guess, a bar that only moves forward. |
 | `hx2-two-runs-exe.mjs` | Two simultaneous runs with different run ids keep their own progress, and Cancel stops only its own run. |
 | `hx3-adv-numbers.mjs` | Advanced calculator views against independent hand formulas and published forms, three input sets each. |

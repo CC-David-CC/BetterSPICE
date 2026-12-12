@@ -204,7 +204,10 @@ export function exportPlotPng(host: Element | null, kind: string) {
   if (!cv) { showToast('Nothing to export: run an analysis first.'); return; }
   // a plot squeezed to no width or height: drawImage of it would throw
   if (cv.width < 1 || cv.height < 1) { showToast('Plot too small to export. Make the Analysis pane larger.'); return; }
-  const names = [...(host!.querySelectorAll('.wave-legend .lg:not(.off)') as NodeListOf<HTMLElement>)].map(e => ({ text: e.textContent ?? '', colour: getComputedStyle(e.querySelector('i')!).backgroundColor }));
+  // the legend strip, or the pane headers of the transient plot (1.2.0): a chip's own text is its name, without the
+  // playhead value and the remove button
+  const names = [...(host!.querySelectorAll('.wave-legend .lg:not(.off), .wave-pane-head .lg:not(.off)') as NodeListOf<HTMLElement>)]
+    .map(e => ({ text: [...e.childNodes].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join('').trim(), colour: getComputedStyle(e.querySelector('i')!).backgroundColor }));
   const dpr = cv.width / Math.max(1, cv.clientWidth);
   const out = document.createElement('canvas');
   const g = out.getContext('2d')!;
