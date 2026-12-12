@@ -9,7 +9,8 @@ import path from 'node:path';
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
 const EMPTY_RUN = 'The schematic is empty. Place a part first, then run it.';
-const EMPTY_TOOL = 'The schematic is empty, so there is nothing to run. Add a part first (add_part or place_part), then run it.';
+// the window's answer (ui/src/agent/bridge.ts EMPTY_TOOL, the approved short text of a3c59c45f)
+const EMPTY_TOOL = 'The schematic is empty. Add a part with add_part or place_part first.';
 let fails = 0;
 const check = (ok, what, extra = '') => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + what + (extra ? '  ' + extra : '')); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
