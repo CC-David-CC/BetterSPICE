@@ -199,6 +199,15 @@ function scanTs(file, rows) {
           add(n.value, inMenu ? 'menu' : sk, t, { key });
         }
       }
+      // one-word labels in a label table (KIND_LABEL = { noise: 'Noise', pz: 'Pole-zero' }): the prose fallback needs
+      // two words, so these are read here
+      const obj = parents.get(n), decl = obj && parents.get(obj);
+      if (!sk && obj?.type === 'ObjectExpression' && decl?.type === 'VariableDeclarator' && decl.id.type === 'Identifier'
+        && /^[A-Z_]*(LABELS?|NAMES?|TITLES?)$/.test(decl.id.name) && n.value.type === 'StringLiteral' && /^[A-Z][\w-]*$/.test(n.value.value)
+        && !/^[A-Z0-9_]+$/.test(n.value.value)) {
+        add(n.value, 'label', n.value.value, { key });
+        seen.add(n.value);
+      }
     }
     // fallback: prose in any other string literal (2+ words, sentence-like)
     if ((n.type === 'StringLiteral' || n.type === 'TemplateLiteral') && !seen.has(n)) {

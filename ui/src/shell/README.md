@@ -21,7 +21,7 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `HelpDialogs.tsx` | The Keyboard shortcuts, About and Contact dialogs (Help > Contact: the four bspicesim.com addresses with Copy). |
 | `KeyBindings.tsx` | Help > Keyboard shortcuts: every command with its key, search, edit and reset. |
 | `LanguageMenu.tsx` | The Languages menu of the menu bar: the installed packs, the one in use ticked, and Manage language packs. |
-| `LanguagesDialog.tsx` | The Language packs dialog: each pack with how complete it is, the one in use, and Open packs folder. |
+| `LanguagesDialog.tsx` | The Language packs dialog: each pack with how complete it is and the one in use, Edit texts (English beside the pack, Missing only, Save), New pack (a form, a preview of the file and How to translate.txt, then the Save dialog), Check packs and Open packs folder. |
 | `LiveKickNotice.tsx` | The start-up kick offer over the schematic for circuits that could oscillate. |
 | `LiveQualityBanner.tsx` | Banner shown when the live view does not run exactly at the set timebase. |
 | `interfaceSize.ts` | View > Interface size: the saved size 90 to 150 %, applied at start (desktop: the webview zoom, web app and browser tab: CSS zoom, `uiZoom.ts`) and stepped down while the window is too small. |
