@@ -58,6 +58,11 @@ pub mod run_state {
         /// one is (`Run::drop` would forget an idle owner, and a batch spread over a pool loses the cancel in the gap
         /// between two of its runs).
         held: usize,
+        /// The steps of a plan the owner's body told ([`plan`]), and how many are done ([`step`]); 0: no plan. A pool
+        /// that starts many runs as threads free up counts them, so the share is the runs done over the runs planned:
+        /// it only goes up, and it counts runs that report no progress of their own (an AC sweep).
+        plan_total: usize,
+        plan_done: usize,
     }
     static OWNED: Mutex<Vec<Owned>> = Mutex::new(Vec::new());
     thread_local! {
@@ -103,7 +108,7 @@ pub mod run_state {
                 let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
                 match g.iter_mut().find(|o| o.owner == owner) {
                     Some(o) => o.held += 1,
-                    None => g.push(Owned { owner, runs: Vec::new(), done: 0, started: Instant::now(), cancelled: false, held: 1 }),
+                    None => g.push(Owned { owner, runs: Vec::new(), done: 0, started: Instant::now(), cancelled: false, held: 1, plan_total: 0, plan_done: 0 }),
                 }
             }
             Hold(owner)
@@ -125,10 +130,35 @@ pub mod run_state {
     /// idle, a finished one counting 1); None when it has none going.
     pub fn progress_of(owner: u64) -> Option<(f64, u64)> {
         let g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
-        let o = g.iter().find(|o| o.owner == owner && !o.runs.is_empty())?;
+        let o = g.iter().find(|o| o.owner == owner && (!o.runs.is_empty() || o.plan_total > 0))?;
+        if o.plan_total > 0 {
+            return Some(((o.plan_done as f64 / o.plan_total as f64).clamp(0.0, 1.0), o.started.elapsed().as_millis() as u64));
+        }
         let n = o.runs.len() + o.done;
         let frac = (o.runs.iter().map(|r| r.1).sum::<f64>() + o.done as f64) / n as f64;
         Some((frac.clamp(0.0, 1.0), o.started.elapsed().as_millis() as u64))
+    }
+    /// `n` more steps are coming for `owner` (the runs of a tolerance analysis, which a pool starts as threads free up):
+    /// [`progress_of`] then says the steps done ([`step`]) over the steps planned, those done so far included. No effect
+    /// without an open [`owned`] body.
+    pub fn plan(owner: u64, n: usize) {
+        if owner == 0 {
+            return;
+        }
+        let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(o) = g.iter_mut().find(|o| o.owner == owner) {
+            o.plan_total = o.plan_done + n;
+        }
+    }
+    /// One planned step of `owner` is done.
+    pub fn step(owner: u64) {
+        if owner == 0 {
+            return;
+        }
+        let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(o) = g.iter_mut().find(|o| o.owner == owner) {
+            o.plan_done += 1;
+        }
     }
     /// Ask `owner`'s runs to stop (and only them). False when it has none going and no [`owned`] body is open.
     pub fn cancel_of(owner: u64) -> bool {
@@ -256,7 +286,7 @@ pub mod run_state {
             let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
             match g.iter_mut().find(|o| o.owner == owner) {
                 Some(o) => o.runs.push((id, 0.0)),
-                None => g.push(Owned { owner, runs: vec![(id, 0.0)], done: 0, started: Instant::now(), cancelled: false, held: 0 }),
+                None => g.push(Owned { owner, runs: vec![(id, 0.0)], done: 0, started: Instant::now(), cancelled: false, held: 0, plan_total: 0, plan_done: 0 }),
             }
         }
         Run { epoch: CANCEL_EPOCH.load(Ordering::SeqCst), id, owner }
@@ -387,6 +417,39 @@ pub mod run_state {
             assert!(!later.tick(0.0), "a later body of the same owner is not cancelled by the old request");
             drop(later);
             assert!(progress_of(owner).is_none() && !cancel_of(owner), "idle again");
+        }
+    }
+    #[cfg(test)]
+    mod owner_plan_tests {
+        use super::*;
+        /// A body that told its plan: the share is the steps done over the steps planned, whether or not its runs report
+        /// progress, and it only goes up.
+        #[test]
+        fn a_planned_burst_counts_the_steps_done() {
+            let owner = new_owner();
+            owned(owner, || {
+                assert!(progress_of(owner).is_none(), "nothing going, no plan");
+                plan(owner, 4);
+                assert_eq!(progress_of(owner).map(|p| p.0), Some(0.0), "a plan with nothing done says 0");
+                step(owner);
+                assert_eq!(progress_of(owner).map(|p| p.0), Some(0.25));
+                // a run in flight does not change the count
+                let a = begin();
+                a.tick(0.9);
+                assert_eq!(progress_of(owner).map(|p| p.0), Some(0.25));
+                drop(a);
+                step(owner);
+                step(owner);
+                // more steps are told later (a second phase): counted against all of them
+                plan(owner, 2);
+                assert_eq!(progress_of(owner).map(|p| p.0), Some(3.0 / 5.0));
+                step(owner);
+                step(owner);
+                assert_eq!(progress_of(owner).map(|p| p.0), Some(1.0));
+                step(0);
+                plan(0, 3);
+            });
+            assert!(progress_of(owner).is_none(), "forgotten when the body ends");
         }
     }
     pub(crate) fn cancelled() -> Vec<crate::diag::Diag> {
