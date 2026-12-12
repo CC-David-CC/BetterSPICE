@@ -20,6 +20,8 @@ args_version_commit() {
   COMMIT="$(git -C "$BS_REPO" rev-parse --verify --quiet "$COMMIT^{commit}")" || die "commit not found in $BS_REPO"
   need BS_WORK
   mkdir -p "$BS_WORK/out" "$BS_WORK/tmp"
+  # no installer is built while a tracker item of this release is open (tools/release/tracker_check.py)
+  python -I "$BS_REPO/tools/release/tracker_check.py" "$VERSION" || die "tracker items of $VERSION are open"
 }
 # the notes of this release: $BS_WORK/notes-<version>.txt (own changes only)
 notes_file() { echo "$BS_WORK/notes-$VERSION.txt"; }

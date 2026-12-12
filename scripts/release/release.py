@@ -305,6 +305,10 @@ def cmd_publish(a):
     if a.dry_run:
         print('dry run: running the same checks as a publish; nothing will be uploaded or signed')
     check_version_sweep(a.version, a.allow_stale_version)
+    root = pathlib.Path(__file__).resolve().parents[2]
+    r = subprocess.run([sys.executable, '-I', str(root / 'tools' / 'release' / 'tracker_check.py'), a.version], timeout=60)
+    if r.returncode != 0:
+        sys.exit('tracker items of ' + a.version + ' are open: finish them before publishing')
     check_verification_run(a.version)
     m = manifest(a.version, a.commit[:8], a.dir, notes, a.min_from)
     check_no_token(m, a.dir)
