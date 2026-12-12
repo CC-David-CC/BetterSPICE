@@ -47,6 +47,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `decimate.test.mjs` | Pixel-column envelopes of zoomed-out plots cover only what the line through the samples covers. |
 | `decoders-more.test.mjs` | CAN, 1-Wire, PWM and Manchester decoders of the logic analyzer on good and broken synthetic frames. |
 | `decoders.test.mjs` | UART and the other protocol decoders, timing measurements and trigger patterns of the logic analyzer. |
+| `derate-view.test.mjs` | The Derating tab's rows: sorting, counts and states. |
 | `diagtag.test.mjs` | The note tag fill is darkened until white text reads at a contrast of 4.5 to 1. |
 | `disk-change.test.mjs` | A file touched on disk never reloads, a real change reloads a clean tab, and unsaved edits stay with a notice. |
 | `docs-cli-commands.test.mjs` | The docs name `bspice <command>` only for commands the command line really has. |
@@ -76,6 +77,8 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `geometry-big-graphic.test.mjs` | A huge circle, long line or diagonal wire does not slow label placement, and labels still clear big graphics. |
 | `golden-values.test.mjs` | The UI reader of value text (`engineValue`, `partNum`) reads every text in `tests/fixtures/values.json` to the same number as the Rust reader. |
 | `measure-summary-agree.test.mjs` | The window's agent tools on the Sallen-Key example: the summary's -3 dB point is `bw3db`'s, `allPass` is never true on missing values, `at` reads an AC sweep. |
+| `model-import-card.test.mjs` | The Model found card's figures from real `bspice models import` output. |
+| `model-import-save.test.mjs` | What the Model found card saves and assigns, and how the part reaches a circuit. |
 | `parity-sources.test.mjs` | Audit item 1.6: the JS engine's sources and `engine/sourcewave.ts` give every sample of `tests/fixtures/parity-sources.json`, the file `devices/sources.rs` is checked against too. |
 | `parity-measure.test.mjs` | Audit item 1.6: `panels/measure/measure.ts` (and the scope's `traceStats` for frequency and duty) give every value, unit and verdict of `tests/fixtures/parity-measure.json`, the file `measure.rs` is checked against too. |
 | `parity-hier.test.mjs` | Audit item 1.6: `editor/flatten.ts` and `engine/topology.ts` give the nets of every document in `tests/fixtures/parity-hier.json`, the file `hier.rs` is checked against too. |
@@ -193,9 +196,6 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `physical-signals.test.mjs` | A quantity probe reads a part's readout live and as the engine series `@part[q]` in Simulate. |
 | `pinclean.test.mjs` | Pin list cleanup of subcircuit headers: comments are not pins and real names are kept. |
 | `pin-cards.test.mjs` | Pinned live values cards (P27): `part.card` adds no undo step, stays through Undo / Redo, delete + Undo, copy / paste and save. Capacitor energy and 555 Output rows. New cards placed clear of the others. |
-| `model-import-card.test.mjs` | The Model found card's figures from the real `bspice models import` output for the qdemo and plain MOSFET piles. |
-| `derate-view.test.mjs` | The Derating tab's sorting, counts and smoke list from the backend's rows. |
-| `model-import-save.test.mjs` | What the card saves and assigns, and how the saved part reaches a circuit through My parts and Assign model. |
 | `pl-text-polish.test.mjs` | A POLY source shows POLY, tours name keys through `{key:command}` and tour prose has no semicolons. |
 | `placement.test.mjs` | Pin-role placement rules shared with `bspice mcp`, checked against golden cases. |
 | `power-flag-rename.test.mjs` | A power flag named after its voltage follows the voltage set in the Inspector, as one undo step. |

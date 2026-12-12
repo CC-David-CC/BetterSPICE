@@ -15,7 +15,6 @@ The docked tools and dialogs of the app, one subfolder each. `shell/App.tsx` mou
 | `activity/` | The Activity panel. |
 | `analysis/` | The Analysis view: Simulate, plots, analyses, setup, tolerance, noise. |
 | `console/` | The Console panel. |
-| `derate/` | The Derating tab's result. |
 | `diagnostics/` | The Diagnostics panel. |
 | `examples/` | The Examples menu and dialog. |
 | `export/` | File > Export image. |
@@ -26,6 +25,7 @@ The docked tools and dialogs of the app, one subfolder each. `shell/App.tsx` mou
 | `measurements/` | Live V, I, P table of the parts. |
 | `model/` | The Assign model dialog and model comparison. |
 | `modules/` | Module (sheet box) dialog and pin window. |
+| `derate/` | Analysis > Derating: parts against their ratings. |
 | `report/` | File > Generate report. |
 | `scope/` | The bottom dock: live scope, FFT, probe suggestions, pop-out windows. |
 | `share/` | File > Share link. |
