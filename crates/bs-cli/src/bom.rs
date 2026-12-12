@@ -42,9 +42,9 @@
 //! - `package`: `p.package` / `p.footprint`, else the `package.name` of that part library entry; empty when unknown;
 //! - `tolerance`: `p.tol` in percent (`1 %`); empty when the part does not set one (the engine's per-kind default is not
 //!   an ordering tolerance);
-//! - `notes`: the part's own `note`/`notes` text, `not fitted (bypass open|short)` for a bypassed part (docs/
+//! - `notes`: the part's own `note`/`notes` text, `not fitted, bypass open|short` for a bypassed part (docs/
 //!   ARCHITECTURE.md keeps a bypassed part in the BOM), `vendor model: <p.lib>` for a part with a model library file,
-//!   `no part chosen (model <name>)` (or `(title <name>)` when the part has only a title) for a part whose model names
+//!   `no part chosen, model <name>` (or `, title <name>` when the part has only a title) for a part whose model names
 //!   no library part, and `no part chosen` for a part with no value and no part number either.
 //!
 //! The part library is the shipped `parts/` tree (`BSPICE_PARTS`, else next to the executable, else above the working
@@ -157,8 +157,8 @@ pub fn not_real(kind: &str) -> Option<&'static str> {
     match kind {
         "gnd" => Some("a ground symbol"),
         "label" => Some("a net label"),
-        "probe" => Some("a probe (an ideal meter)"),
-        "net_tie" => Some("a net tie (a drawing aid)"),
+        "probe" => Some("a probe, an ideal meter"),
+        "net_tie" => Some("a net tie, a drawing aid"),
         "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "idc" | "isin" | "ifunc" => Some("an ideal source used as stimulus"),
         "vcvs" | "vccs" | "ccvs" | "cccs" | "bsrc" => Some("an ideal controlled source"),
         _ => None,
@@ -308,7 +308,7 @@ pub fn build(text: &str, base: &Path, shown: &str, lib: Option<&Library>) -> Res
 /// The BOM of a `.bsc` file on disk: its sheet files are read from its folder.
 pub fn from_path(path: &Path) -> Result<Bom, Vec<DiagJson>> {
     let text = crate::fsx::read_text(path).map_err(|m| {
-        vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc circuit file (paths are relative to the current directory).")]
+        vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc circuit file.")]
     })?;
     let base = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
     let shown = path.to_string_lossy().replace('\\', "/");
@@ -427,9 +427,9 @@ fn row_of(p: &bs_engine::PartDef, lib: Option<&Library>) -> BomRow {
     // nothing to order by: name the model, or say plainly that no part is chosen
     if c.part_number.is_empty() {
         let note = match text_of(&p.p, &p.extra, &["model"]) {
-            Some(model) => Some(format!("no part chosen (model {model})")),
+            Some(model) => Some(format!("no part chosen, model {model}")),
             None => match text_of(&p.p, &p.extra, &["title"]) {
-                Some(title) => Some(format!("no part chosen (title {title})")),
+                Some(title) => Some(format!("no part chosen, title {title}")),
                 None if c.value.is_empty() => Some("no part chosen".to_string()),
                 None => None,
             },
@@ -581,9 +581,9 @@ fn notes_of(p: &Map<String, Value>, extra: &Map<String, Value>) -> Vec<String> {
         }
     };
     match extra.get("bypass") {
-        Some(Value::String(m)) if m == "open" => push("not fitted (bypass open)".into()),
-        Some(Value::String(m)) if m == "short" => push("not fitted (bypass short: replaced by a wire)".into()),
-        Some(Value::String(m)) => push(format!("not fitted (bypass {m})")),
+        Some(Value::String(m)) if m == "open" => push("not fitted, bypass open".into()),
+        Some(Value::String(m)) if m == "short" => push("not fitted, bypass short".into()),
+        Some(Value::String(m)) => push(format!("not fitted, bypass {m}")),
         Some(v) if !v.is_null() => push(format!("bypass: {v}")),
         _ => {}
     }
@@ -636,8 +636,8 @@ mod tests {
         let cases = [
             ("gnd", "a ground symbol"),
             ("label", "a net label"),
-            ("probe", "a probe (an ideal meter)"),
-            ("net_tie", "a net tie (a drawing aid)"),
+            ("probe", "a probe, an ideal meter"),
+            ("net_tie", "a net tie, a drawing aid"),
             ("vdc", "an ideal source used as stimulus"),
             ("vsin", "an ideal source used as stimulus"),
             ("vpulse", "an ideal source used as stimulus"),
@@ -680,8 +680,8 @@ mod tests {
             json!([
                 {"type": "gnd", "quantity": 1, "reason": "a ground symbol"},
                 {"type": "label", "quantity": 1, "reason": "a net label"},
-                {"type": "net_tie", "quantity": 1, "reason": "a net tie (a drawing aid)"},
-                {"type": "probe", "quantity": 1, "reason": "a probe (an ideal meter)"},
+                {"type": "net_tie", "quantity": 1, "reason": "a net tie, a drawing aid"},
+                {"type": "probe", "quantity": 1, "reason": "a probe, an ideal meter"},
                 {"type": "vdc", "quantity": 1, "reason": "an ideal source used as stimulus"}
             ]),
             "grouped by type, in type-name order"
@@ -711,7 +711,7 @@ mod tests {
         assert_eq!(b.rows[2].designators, ["R4", "R6"], "tol 1 and 1% are the same tolerance");
         assert_eq!(b.rows[2].tolerance, "1 %");
         assert_eq!(b.rows[3].designators, ["R5"]);
-        assert_eq!(b.rows[3].notes, ["not fitted (bypass open)"], "a bypassed part stays in the BOM");
+        assert_eq!(b.rows[3].notes, ["not fitted, bypass open"], "a bypassed part stays in the BOM");
         assert_eq!(b.rows[4].designators, ["C1", "C2"]);
         assert_eq!(b.rows[4].value, "100 nF");
     }
@@ -769,7 +769,7 @@ mod tests {
         assert_eq!(rows[2]["partNumber"], json!(""), "a model name is not a part number");
         assert_eq!(rows[2]["manufacturer"], json!(""));
         assert_eq!(rows[2]["package"], json!(""));
-        assert_eq!(rows[2]["notes"], json!(["no part chosen (model no-such-part)"]), "the model is named in the notes");
+        assert_eq!(rows[2]["notes"], json!(["no part chosen, model no-such-part"]), "the model is named in the notes");
     }
 
     /// A vendor model's `.subckt` name often carries the model flavour: the orderable part is the name without it.
@@ -835,7 +835,7 @@ mod tests {
         let b = build(&text, Path::new("."), "test.bsc", Some(&lib)).unwrap();
         let rows = rows(&b);
         assert_eq!(rows[0]["partNumber"], json!(""), "an unknown vendor model is not a part number");
-        assert_eq!(rows[0]["notes"], json!(["vendor model: microcap-12/On_Semi.lib", "no part chosen (model SFH615A_4)"]));
+        assert_eq!(rows[0]["notes"], json!(["vendor model: microcap-12/On_Semi.lib", "no part chosen, model SFH615A_4"]));
         assert_eq!(rows[1]["notes"], json!(["no part chosen"]), "no value and no part");
         assert_eq!(rows[2]["notes"], json!([]), "the value orders the part");
         assert_eq!(rows[3]["partNumber"], json!("LM5116_AVG"), "a part's own MPN is used as written, never suffix-stripped");

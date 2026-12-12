@@ -97,8 +97,8 @@ impl FourPlan {
         if !(stop.is_finite() && stop > 0.0) || !(max_step.is_finite() && max_step > 0.0) {
             return Err(vec![Diag::error(
                 codes::E_PARAM,
-                format!("The Fourier window of {} period(s) at {} Hz needs a transient of {stop} s, which is not a finite time.", o.periods, o.f0),
-                "Use a lower frequency, fewer periods, or pass the stop time and maximum step of the transient yourself.",
+                format!("The Fourier window of {} period(s) at {} Hz needs a transient of {stop} s, which is not finite.", o.periods, o.f0),
+                "Use a lower frequency, fewer periods, or pass the stop time and max step yourself.",
             )]);
         }
         Ok(FourPlan { stop, max_step })
@@ -201,7 +201,7 @@ fn signal_values<'a>(w: &'a Waves, signal: &str) -> Result<SignalValues<'a>, Vec
         return Err(vec![Diag::error(
             codes::E_PARAM,
             "No Fourier signal is chosen.",
-            "Name the signal to analyse, for example --output OUT, V(OUT) or V(OUT,REF) for a difference.",
+            "Name the signal to analyse: --output OUT, V(OUT) or V(OUT,REF).",
         )]);
     }
     // an exact series name of the run (V(OUT), I(R1), @M1[rpm]), in any case
@@ -243,7 +243,7 @@ fn signal_values<'a>(w: &'a Waves, signal: &str) -> Result<SignalValues<'a>, Vec
     Err(vec![Diag::error(
         codes::E_PARAM,
         format!("There is no signal {asked} in the analysis' transient."),
-        format!("Name one of the transient's signals (V(OUT)), a net (OUT), or a difference (V(OUT,REF)) for two nets. {hint}"),
+        format!("Name a signal (V(OUT)), a net (OUT), or two nets for a difference (V(OUT,REF)). {hint}"),
     )])
 }
 
@@ -298,7 +298,7 @@ fn check_points(stop: f64, max_step: f64) -> Result<(), Vec<Diag>> {
     let fits = stop / MAX_POINTS as f64;
     Err(vec![Diag::error(
         codes::E_PARAM,
-        format!("The Fourier analysis needs a stop of {stop} s at a maximum step of {max_step} s: more transient points than the 5,000,000 a run allows."),
+        format!("The Fourier analysis needs a stop of {stop} s at max step {max_step} s, over the 5,000,000 points a run allows."),
         format!("Raise the maximum step to {fits} s or more, or shorten the stop time."),
     )])
 }
@@ -378,7 +378,7 @@ mod tests {
         let e = check_points(1.0, 1e-8).expect_err("over the cap");
         assert_eq!(e.len(), 1);
         assert_eq!(e[0].code, codes::E_PARAM);
-        assert!(e[0].message.contains("more transient points than the 5,000,000"), "{}", e[0].message);
+        assert!(e[0].message.contains("over the 5,000,000 points a run allows"), "{}", e[0].message);
         assert!(e[0].fix.contains("0.0000002"), "the step that fits: {}", e[0].fix);
         // at the cap is fine, one point over it is not
         check_points(5.0, 1e-6).expect("exactly the cap");
@@ -390,7 +390,7 @@ mod tests {
         // through the analysis: the transient is never run (a 1 s stop at a 10 ns step would take far too long)
         let c = crate::parse(r#"{"bsc":1,"name":"t","parts":[{"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":1,"freq":1000}},{"id":"G","type":"gnd","pins":[[0,4]]},{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000}}],"wires":[],"labels":[]}"#).unwrap();
         let e = four(&c, "V(OUT)", &FourOptions::at(1e3), 1.0, 1e-8, &SimOptions::for_circuit(&c)).expect_err("refused");
-        assert!(e[0].message.contains("more transient points than the 5,000,000"), "{}", e[0].message);
+        assert!(e[0].message.contains("over the 5,000,000 points a run allows"), "{}", e[0].message);
         assert_eq!(MAX_POINTS, 5_000_000, "the message states the cap as a literal");
         assert!(e[0].fix.contains("0.0000002"), "{}", e[0].fix);
     }

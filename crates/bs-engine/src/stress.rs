@@ -48,8 +48,8 @@ fn unphysical(c: &Circuit, worst_v: Option<(f64, usize, Option<f64>)>, worst_i: 
     }
     let mut d = Diag::warning(
         codes::W_UNPHYSICAL,
-        format!("The result is not physical: {}. This happens when a loop has no resistance in it (a voltage source across diodes only, or a near-zero ohm short), so nothing limits the current.", what.join(" and ")),
-        "Put the resistance a real source and wire have into the loop (a series resistor), or remove the short, and run again.",
+        format!("The result is not physical: {}. A loop has no resistance, so nothing limits the current.", what.join(" and ")),
+        "Add a series resistor to the loop, or remove the short.",
     )
     .with_parts(parts);
     d.time = v.and_then(|w| w.2).or(i.and_then(|w| w.2));
@@ -247,11 +247,11 @@ fn run(s: &Sampler) -> Vec<Diag> {
                     mk(
                         codes::W_DIODE_ACROSS_SOURCE,
                         if pi_[1] >= 1e6 {
-                            format!("{} sits straight across {}: nothing limits its forward current, so the model lets it grow past {}.", p.id, q.id, eng(1e6, "A"))
+                            format!("{} sits straight across {}. Nothing limits its forward current past {}.", p.id, q.id, eng(1e6, "A"))
                         } else {
                             format!("{} sits straight across {}: nothing limits its forward current, which reaches {}.", p.id, q.id, eng(pi_[1], "A"))
                         },
-                        format!("Put a resistor in series with {}, or move it so it does not touch both pins of {}.", p.id, q.id),
+                        format!("Put a resistor in series with {}, or move it off {}.", p.id, q.id),
                     )
                     .with_parts([q.id.clone()]),
                 );
@@ -542,7 +542,7 @@ pub fn check_waves(c: &Circuit, w: &Waves) -> Vec<Diag> {
         out.push(
             Diag::warning(
                 codes::W_UNPHYSICAL,
-                format!("{id}'s {key} ({}) is not a finite number from t = {}: a parameter of {id} is near 1e308 or 1e-308.", ser.name, eng(t, "s")),
+                format!("{id}'s {key} ({}) is not finite from t = {}. A parameter of {id} is near 1e308 or 1e-308.", ser.name, eng(t, "s")),
                 format!("Check the parameters of {id}."),
             )
             .with_parts([id.to_string()])

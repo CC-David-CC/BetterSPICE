@@ -10,7 +10,7 @@ export function UpdateNote() {
   return (
     <div class="tut-privacy" data-testid="update-note">
       <label><input type="checkbox" checked={autoCheck.value} onChange={e => setAutoCheck((e.currentTarget as HTMLInputElement).checked)} /> Check for updates automatically</label>
-      <span class="muted"> At most once a day, BetterSPICE reads a signed file on bspicesim.com that names the newest version. If that site does not answer, it asks GitHub instead. The request carries no circuit, file or personal data, only the program name BetterSPICE-Update. Change it any time in Help. Nothing else leaves this PC, except a bug report you send yourself: Help &gt; Report a problem shows everything in it first and sends it to report.bspicesim.com only when you press Send.</span>
+      <span class="muted"> Once a day BetterSPICE checks bspicesim.com (or GitHub) for a new version. No circuit or personal data is sent. Turn it off in Help.</span>
     </div>
   );
 }

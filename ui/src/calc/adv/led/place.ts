@@ -6,7 +6,7 @@ import { VT, ledEg, ledPart, degC, rangeA } from './model';
 import type { VRow } from '../pcbui';
 
 type Pt = [number, number];
-const ENGINE_NOTE = 'Engine 0.8.1 or later sets this band gap by default for an LED. The placed LED carries eg anyway, so an older engine gives the same result.';
+const ENGINE_NOTE = 'Engine 0.8.1 or later sets this band gap by default. The placed LED carries eg anyway.';
 
 /** the placed resistor value of a corner (tolerance direction and tempco applied), the supply and the LED parameters */
 export function cornerParts(r: any, c: any) {
@@ -96,7 +96,7 @@ export function ledVerify(r: any, ci: number): VRow[] {
   const near = (a: number, b: number, tol: number) => (Math.abs(a / b - 1) < tol ? 'ok' : 'warn') as 'ok' | 'warn';
   const t1 = { ...r.cor[1], s: 0, dev: 0 }, sw = [L.vsMin, L.vsMax].map(v => ledEngine(r, { ...t1, vs: v }).I), swc = [L.vsMin, L.vsMax].map(v => r.K.drv(L.driver, v, 0, L.taNom, r.K.tfOf(0), r.d).I);
   const what = res ? 'the resistor' : L.driver === 'sink' ? 'the sense resistor' : 'the source';
-  const how = res ? `Operating point of the placed circuit at the ${r.cor[ci].name.toLowerCase()} corner. ${ENGINE_NOTE}` : L.driver === 'sink' ? 'Operating point of the placed sink: an op-amp holds the NMOS source at Vref across the sense resistor, I = Vref / Rs' : 'Operating point of the placed circuit with an ideal current source as the regulator. Its headroom is not modelled, a drop-out shows in the calculator only';
+  const how = res ? `Operating point of the placed circuit at the ${r.cor[ci].name.toLowerCase()} corner. ${ENGINE_NOTE}` : L.driver === 'sink' ? 'Operating point of the placed sink: I = Vref / Rs' : 'Operating point with an ideal current source as the regulator. A drop-out shows in the calculator only';
   const rows: VRow[] = [
     { check: 'LED current (op)', calc: eng(c.I, 'A'), sim: eng(e.I, 'A'), st: near(c.I, e.I, 0.03), how },
     { check: 'Vf each', calc: eng(c.vf, 'V'), sim: eng(e.vf, 'V'), st: Math.abs(c.vf - e.vf) < 0.03 ? 'ok' : 'warn', how: 'LED part with vf, if_test, vf_dev for the bin, and eg for the tempco' },

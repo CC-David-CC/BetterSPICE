@@ -222,7 +222,7 @@ pub fn tolerance(doc: &Value, path: Option<&Path>, a: &Value, accurate: bool) ->
                 bs_engine::Diag::warning(
                     bs_engine::diag::codes::W_FOUR_STEP,
                     format!(
-                        "The transient is sampled too coarsely for the THD measurement: the maximum step is {} s, and the Fourier window needs {} s or less.",
+                        "The transient is too coarse for the THD measurement. Max step is {} s, the window needs {} s or less.",
                         max_step, n.step_bound
                     ),
                     format!("Set the transient maximum step to {} s or less.", n.step_bound),

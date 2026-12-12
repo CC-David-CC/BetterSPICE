@@ -160,8 +160,8 @@ export function TolView({ r }: { r: Extract<import('./types').AnalysisResult, { 
         <button class="btn2 sm" onClick={() => saveCsv('tolerance.csv', toleranceCsv(res))}>Export CSV</button>
       </div>
       {res.failed > 0 && <p class="tol-note" role="alert">{res.failed} of {res.runs.length} runs failed in the engine and count as failures{firstErr ? `: ${firstErr}` : ''}.</p>}
-      {!res.saved && <p class="tol-note">No saved measurement fits this analysis, so these automatic ones are used. Add measurements below the plot of a normal run to judge the circuit by its own limits.</p>}
-      {worst && <p class="tol-note">Worst case runs corners, not a random sample, so the mean, sigma and yield below describe the corners only. The minimum and maximum are the worst values.</p>}
+      {!res.saved && <p class="tol-note">No saved measurement fits this analysis, so these are automatic. Add your own below the plot of a normal run.</p>}
+      {worst && <p class="tol-note">Worst case runs corners only, so mean, sigma and yield describe the corners. Minimum and maximum are the worst values.</p>}
       <div class="tol-grid">
         {res.curves.length > 0 && res.x && (
           <div class="tol-card">

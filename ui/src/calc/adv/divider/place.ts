@@ -83,7 +83,7 @@ export function placeOpen(r: DividerResult): CalcOpen {
   return {
     view: 'split', analysis: { kind: 'op', args: {} },
     measurements: [{ name: 'Divider output', kind: 'value', signal: 'V(OUT)', min: p6(v * 0.999), max: p6(v * 1.001) }],
-    note: `Placed the divider (${eng(r.r1, 'Ω')} over ${eng(r.r2, 'Ω')}${r.o.load === 'adc' ? ', Cf and the pin leakage' : r.o.load === 'res' ? ' and the load' : ''}) and ran the operating point. OUT must read ${eng(v, 'V', 5)}.`,
+    note: `Placed the divider and ran the operating point. OUT must read ${eng(v, 'V', 5)}.`,
   };
 }
 /** the output at its tolerance corners with the tempco fixed in the raising direction at T max (what the placed
@@ -103,7 +103,7 @@ export function worstOpen(r: DividerResult): CalcOpen {
   return {
     view: 'split', analysis: { kind: 'tol', args: { mode: 'worst', base: 'op', runs: 200, seed: 1 } },
     measurements: [{ name: `Divider output at ${r.o.tmax} °C, worst case`, kind: 'value', signal: 'V(OUT)', min: p6(h.min - m), max: p6(h.max + m) }],
-    note: `Placed the divider at ${r.o.tmax} °C with the tempco raising the output and ran the worst case of the tolerance. The highest output must read ${eng(h.max, 'V', 5)}.`,
+    note: `Placed the divider at ${r.o.tmax} °C with the tempco raising the output and ran the worst case. The highest output must read ${eng(h.max, 'V', 5)}.`,
   };
 }
 /** the sampling run: the time to the steady state (6 time constants of Rth·Cf) and the sampled voltage on Cs at the
@@ -120,6 +120,6 @@ export function sampleOpen(r: DividerResult): CalcOpen {
   return {
     view: 'split', analysis: { kind: 'tran', args: { stop: tm.stop, maxStep: tm.maxStep } },
     measurements: [{ name: 'Sampled value (on Cs)', kind: 'at', signal: 'V(CS)', args: { at: tm.at }, min: p6(v - tol), max: p6(v + tol) }],
-    note: `Placed the ADC's sampling switch and Cs at ${eng(r.o.fsamp, 'Hz')} and ran ${tm.n} samples. Cs must hold ${eng(v, 'V', 5)} at the end of the last sample, ${(se / r.lsb).toFixed(2)} LSB under the pin's DC level.`,
+    note: `Placed the ADC switch and Cs at ${eng(r.o.fsamp, 'Hz')} and ran ${tm.n} samples. Cs must hold ${eng(v, 'V', 5)} at the end, ${(se / r.lsb).toFixed(2)} LSB under the pin's DC level.`,
   };
 }

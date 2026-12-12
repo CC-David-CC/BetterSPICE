@@ -526,7 +526,7 @@ pub fn parse_file(json: &str) -> Result<BscFile, Vec<Diag>> {
         return Err(vec![Diag::error(
             codes::E_PARSE,
             format!("graphics[{i}] needs \"kind\" and an [x, y] \"at\"."),
-            "Give each graphics entry a \"kind\" (text, line, rect, circle, arc or polyline) and an [x, y] \"at\", or remove it.",
+            "Give each graphics entry a \"kind\" and an [x, y] \"at\", or remove it.",
         )]);
     }
     Ok(file)
@@ -538,7 +538,7 @@ fn parse_json(json: &str) -> Result<BscFile, Vec<Diag>> {
         if let Some(i) = text.find(VERSION_ERR) {
             // the message without serde's " at line 1 column 12"
             let msg = &text[i..text.rfind(" at line ").filter(|&j| j > i).unwrap_or(text.len())];
-            return vec![Diag::error(codes::E_PARSE, msg.to_string(), "Set \"bsc\": 1 at the top of the file (the only format version), or re-save the file from BetterSPICE.")];
+            return vec![Diag::error(codes::E_PARSE, msg.to_string(), "Set \"bsc\": 1 at the top of the file, or re-save the file from BetterSPICE.")];
         }
         vec![Diag::error(
             codes::E_PARSE,

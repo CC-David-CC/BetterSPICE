@@ -16,7 +16,7 @@ export const BIG_DOWNLOAD = 100 * 1000 * 1000;
 /** The sentence for a download of `bytes` (null when small enough). */
 export function bigDownloadNote(bytes: number): string | null {
   if (!(bytes >= BIG_DOWNLOAD)) return null;
-  return `This file is ${Math.round(bytes / 1e6).toLocaleString('en-US')} MB and is built in memory before it downloads, which can fail in this browser. Chrome and Edge write big files straight to disk.`;
+  return `This file is ${Math.round(bytes / 1e6).toLocaleString('en-US')} MB and may fail to download in this browser. Use Chrome or Edge for big files.`;
 }
 
 /** What Save wrote last: 'place' (back to the file) or 'download' (a copy), null before the first save. The Save command words

@@ -34,6 +34,6 @@ test('an empty source field takes the circuit\'s only source; a chosen one stays
   assert.equal(sourceToFill('dc', { source: '' }, [{ id: 'S1', type: 'vsin' }, { id: 'B1', type: 'vdc' }]), 'B1', 'DC prefers a dc source');
 });
 test('with no source chosen the run says what to do, not a blank name', () => {
-  for (const k of ['ac', 'dc']) assert.match(setupProblem(k, { source: '', fStart: '1', fStop: '1k', ppd: '10', start: '0', stop: '5', step: '1' }), /Pick the input source in Setup/);
+  for (const k of ['ac', 'dc']) assert.match(setupProblem(k, { source: '', fStart: '1', fStop: '1k', ppd: '10', start: '0', stop: '5', step: '1' }), /Pick the input source\. If there is none, add one first\./);
   assert.match(setupProblem('noise', { source: '', out: 'OUT', fStart: '1', fStop: '1k', ppd: '10' }), /Pick the input source/);
 });

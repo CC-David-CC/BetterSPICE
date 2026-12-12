@@ -4561,7 +4561,7 @@ class Bvd extends Dev {
       const fmt = (x: number) => (x === 0 || (Math.abs(x) >= 1e-3 && Math.abs(x) < 1e6) ? String(Math.round(x * 1e9) / 1e9) : x.toExponential().replace('e+', 'e'));
       const both = xtal ? 'c0 + cl' : 'c0 + cl_int / 2';
       this.ok = false;
-      this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (${this.part.type}) parameter cm = ${fmt(cm)} must be below ${both} = ${fmt(c0 + cl)}: the motional capacitance is a small part of the shunt capacitance.`, fix: `Set ${this.id} cm below ${fmt(c0 + cl)} (crystals have a few fF, ceramic resonators a few pF), or raise c0 or ${xtal ? 'cl' : 'cl_int'}.`, severity: 'error' }];
+      this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (${this.part.type}) parameter cm = ${fmt(cm)} must be below ${both} = ${fmt(c0 + cl)}.`, fix: `Set ${this.id} cm below ${fmt(c0 + cl)}: a few fF for crystals, a few pF for ceramic resonators. Or raise c0 or ${xtal ? 'cl' : 'cl_int'}.`, severity: 'error' }];
       return errs;
     }
     this.ok = true; this.loadDiags = [];

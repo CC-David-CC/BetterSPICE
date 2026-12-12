@@ -91,7 +91,7 @@ function slideEnd(e: PointerEvent) {
 export function Timebase() {
   const u = tbUnit.value, hi = tbSpan(u);
   return (
-    <div class="speedgrp" role="group" aria-label="Simulation speed" title="Timebase: simulated time per real second (drag the slider, past its ends into the next unit, pick the unit, or type a value)">
+    <div class="speedgrp" role="group" aria-label="Simulation speed" title="Timebase: simulated time per real second">
       <small>Timebase</small>
       <input type="range" class="speed-range" aria-label="Timebase slider" min={0} max={hi} step={0.005}
         value={Math.log10(speed.value / u)} onPointerDown={slideStart} onPointerMove={slideMove} onPointerUp={slideEnd} onPointerCancel={slideEnd} onInput={e => setTimebase(snapMant(Number((e.currentTarget as HTMLInputElement).value)) * u, u)} />
@@ -109,16 +109,16 @@ export function Timebase() {
 
 /** Live quality (engine/live/core.ts): what the live view may give up to keep the timebase. Simulate never changes. */
 export const QUALITIES: [LiveQuality, string, string][] = [
-  ['exact', 'Exact', 'Exact (default): the circuit as drawn, at its own step. If this computer cannot run it at the timebase, the view runs slower and says by how much (circuit time per second, and as a multiple of the timebase).'],
-  ['balanced', 'Balanced', 'Balanced: keeps the timebase by raising the live step above the circuit\'s own. Fast edges, ringing and MHz ripple are drawn coarser.'],
-  ['fast', 'Fast', 'Fast: as Balanced, and sine sources too fast for the timebase are held at their average (each one is marked). The fastest and the least exact.'],
+  ['exact', 'Exact', 'Exact: the circuit as drawn. Runs slower if this computer can\'t keep up.'],
+  ['balanced', 'Balanced', 'Balanced: keeps the timebase. Fast edges are drawn coarser.'],
+  ['fast', 'Fast', 'Fast: keeps the timebase, holds fast sine sources at their average. Least exact.'],
 ];
 export const qualityName = (q: LiveQuality) => QUALITIES.find(x => x[0] === q)?.[1] ?? 'Exact';
 
 function QualitySelect() {
   const q = liveQuality.value;
   return <select class={'simfield tb-quality' + (q !== 'exact' ? ' tb-reduced' : '')} aria-label="Live quality" value={q}
-    title={'Live quality: what the live view may give up to keep the timebase.\n' + QUALITIES.map(x => x[2]).join('\n') + `\nSimulate${hotkeyParen('sim.simulate')} always runs the full circuit.`}
+    title={'Live quality: what the live view gives up to keep the timebase.\n' + QUALITIES.map(x => x[2]).join('\n') + `\nSimulate${hotkeyParen('sim.simulate')} is always exact.`}
     onChange={e => setLiveQuality((e.currentTarget as HTMLSelectElement).value as LiveQuality)}>
     {QUALITIES.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
   </select>;
@@ -137,7 +137,7 @@ function TimebaseNote() {
   if (!running.value) return null;
   const s = liveState();
   if (s.behind) {
-    return <span class="tb-note tb-behind" title={`The live view runs at ${runSpeedLong(s.rate, s.sp)}, not the full timebase: this circuit needs more engine steps per second than this computer can run (fast sources, switching edges or ringing keep each step short).` + (s.q === 'exact' ? ' Live quality Balanced or Fast keeps the timebase with reduced accuracy.' : ' Lower the timebase, or run Simulate (F5) for the full time.')}>{runSpeedShort(s.rate, s.sp)}</span>;
+    return <span class="tb-note tb-behind" title={`Live view runs at ${runSpeedLong(s.rate, s.sp)}, below the timebase.` + (s.q === 'exact' ? ' Balanced or Fast keeps up, less exact.' : ' Lower the timebase, or Simulate (F5).')}>{runSpeedShort(s.rate, s.sp)}</span>;
   }
   if (s.reduced) {
     const parts = [s.raised ? `step ${eng(s.d, 's', 2)}` : '', s.held.list.length ? `${s.held.list.length} averaged` : ''].filter(Boolean).join(' · ');

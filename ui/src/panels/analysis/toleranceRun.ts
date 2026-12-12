@@ -63,7 +63,7 @@ export async function runTolerance(ctx: TolCtx): Promise<TolResult> {
   if (typeof m.tolParts !== 'function' || typeof m.tolPlan !== 'function') throw new TolError('The engine package is older than this app. Rebuild it with scripts/build-wasm.ps1.');
   let parts: TolPart[];
   try { parts = m.tolParts(JSON.stringify(doc)); } catch (e) { throw new TolError(toDiags(e)[0]?.message ?? 'The engine could not read the circuit.'); }
-  if (!parts.length) throw new TolError('No part has a tolerance. Resistors, capacitors and inductors count as 1 %, 10 % and 20 % unless a part sets its own: select a part and set Tolerance in the Inspector.');
+  if (!parts.length) throw new TolError('No part has a tolerance. Select a part and set Tolerance in the Inspector.');
   const partsJson = JSON.stringify(parts);
   const plan = (kind: string, n = 0, seed = 0, effect?: number[]): number[][] => m.tolPlan(partsJson, kind, n, seed, effect);
 
@@ -127,7 +127,7 @@ export async function runTolerance(ctx: TolCtx): Promise<TolResult> {
   const nd = nominalRaw.data;
   if (!nd) throw new TolError('The nominal run returned no data.');
   const names = nd.kind === 'op' ? nd.rows.map(r => r.name) : nd.series.map(s => s.name);
-  if (nd.kind !== 'op' && !names.length) throw new TolError('The circuit has no probe, so there is nothing to measure. Press P and click a net to add one.');
+  if (nd.kind !== 'op' && !names.length) throw new TolError('No probe to measure. Press P and click a net.');
   const savedFit = applicable(ctx.saved, setup.base);
   const fMid = nd.kind === 'ac' && nd.f.length ? Math.sqrt(nd.f[0] * nd.f[nd.f.length - 1]) : undefined;
   if (savedFit.length) { defs = savedFit; saved = true; } else defs = autoMeasures(setup.base, names, fMid);

@@ -98,7 +98,7 @@ export function fasterOffer(method: string, maxStep: number): Offer | null {
   return {
     method: 'gear',
     maxStep: maxStep * 4,
-    saves: 'It takes up to 4 times fewer steps where the maximum step sets them. A switching circuit takes most of its steps at its edges, and those stay, so it can save much less.',
+    saves: 'Up to 4 times fewer steps where the maximum step sets them. A switching circuit saves much less.',
     drawbacks: [
       'Gear is less accurate than the trapezoidal rule and damps real ringing.',
       'A maximum step four times larger can miss a pulse or a ripple shorter than the new step.',

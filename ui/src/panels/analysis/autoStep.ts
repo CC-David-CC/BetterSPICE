@@ -304,8 +304,8 @@ export function autoMaxStep(parts: StepPart[], stop: number, opts: { ngspice?: b
   }
   const cap038 = !!opts.ngspice && stop / PTS_PER_RUN > STEP_038_APP;
   let best: Cand = { step: cap038 ? STEP_038_APP : stop / PTS_PER_RUN, kind: 'stop', parts: [],
-    reason: cap038 ? `${t(STEP_038_APP)}, the step 0.3.8 used: no source in the circuit asks for a finer one, and ngspice takes smaller steps where the vendor models need them`
-      : opts.ngspice ? `${PTS_PER_RUN} points over the stop time: no source in the circuit is faster, and ngspice takes smaller steps where the vendor models need them`
+    reason: cap038 ? `${t(STEP_038_APP)}, the step 0.3.8 used: no source needs a finer one, and ngspice steps finer where vendor models need it`
+      : opts.ngspice ? `${PTS_PER_RUN} points over the stop time: no source is faster, and ngspice steps finer where vendor models need it`
       : `${PTS_PER_RUN} points over the stop time: no source or time constant in the circuit is faster` };
   let limited = false;
   for (const c of cands) {

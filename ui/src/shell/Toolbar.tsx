@@ -115,7 +115,7 @@ const GROUPS: Group[] = [
         value={Math.log10(currentSpeed.value)} onInput={e => { const lg = Number((e.currentTarget as HTMLInputElement).value); setCurrentSpeed(Math.abs(lg) < 0.04 ? 1 : Number(Math.pow(10, lg).toPrecision(2))); }}
         onDblClick={() => setCurrentSpeed(1)} />
       <span class="speed-val">{currentSpeed.value >= 10 ? Math.round(currentSpeed.value) : currentSpeed.value.toPrecision(2)}×</span>
-      <button class="mini-btn" title="Fit the dot speed to the selected parts (or the whole circuit): pick a part to study its current" onClick={fitCurrentSpeed}>Fit</button>
+      <button class="mini-btn" title="Fit dot speed to the selection" onClick={fitCurrentSpeed}>Fit</button>
     </div>) },
   { id: 'energy', prio: 9.3, cmds: ['view.energy'], render: () => <TB cmd="view.energy" icon="energy" on={energyView.value} /> },
   { id: 'dt', prio: 2, cmds: [], render: () => <div class="read" style={{ minWidth: '76px' }}><small>Timestep</small><span class="figure">{dtText}</span></div> },

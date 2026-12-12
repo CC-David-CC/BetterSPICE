@@ -40,8 +40,8 @@ test('the faster choice is offered for trapezoidal only, with its drawbacks and 
   // a quarter of the time was promised ("Gear with a maximum step of 800 ns, about 8 s" for the flyback that takes
   // 639 s with Gear): a switching circuit's steps at its edges stay, so only the steps the maximum step sets are cut
   assert.equal(o.seconds, undefined);
-  assert.match(o.saves, /up to 4 times fewer steps where the maximum step sets them/);
-  assert.match(o.saves, /can save much less/);
+  assert.match(o.saves, /^Up to 4 times fewer steps where the maximum step sets them/);
+  assert.match(o.saves, /A switching circuit saves much less/);
   assert.equal(o.drawbacks.length, 2);
   assert.match(o.drawbacks[0], /less accurate/);
   assert.match(o.drawbacks[0], /damps real ringing/);

@@ -304,8 +304,8 @@ export class JsEngine implements LiveEngine {
       this.ring.last = t;
       if (this.ring.windows === 1) {
         const who = this.ring.part ? ` (first in ${this.ring.part})` : '';
-        this.notes.push(diag('W_TRAP_GEAR', `Trapezoidal ringing detected at ${fmtS(t)}${who}: switched to Gear for ${RING_GEAR_STEPS} steps. The trapezoidal rule leaves a stiff node (a switching transistor or diode with its capacitance) alternating from step to step instead of settling. That is numerical, not the circuit, and it can upset a control loop or shift averages. Gear integration damps it, and the trapezoidal rule resumes after it.`,
-          'Nothing to do. To run Gear throughout, set the integration method to Gear in Setup (F6).', this.ring.part ? [this.ring.part] : [], [], 'warning', t));
+        this.notes.push(diag('W_TRAP_GEAR', `Trapezoidal ringing at ${fmtS(t)}${who}: switched to Gear for ${RING_GEAR_STEPS} steps. This is numerical, not the circuit.`,
+          'Nothing to do. For Gear throughout, pick Gear as the integration method in Setup (F6).', this.ring.part ? [this.ring.part] : [], [], 'warning', t));
       }
     }
   }
@@ -391,8 +391,8 @@ export class JsEngine implements LiveEngine {
         // as engine.rs op_from (HX4-9): the point is the solution of the states before this accept, so the parts go back to
         // them; their pin currents and the transient's start then agree with the node voltages, and JS starts where WASM does
         disc.forEach((d, k) => d.restore(solvedWith[k]));
-        diags.push(diag('W_DC_CYCLE', `${who.join(', ')} keep switching at the DC operating point: the circuit has no stable DC state (an oscillator). The point uses the last state.`,
-          'Use a transient analysis for this circuit, or break the feedback loop for the DC analysis.', who, [], 'warning', 0));
+        diags.push(diag('W_DC_CYCLE', `${who.join(', ')} keep switching at the DC point: no stable DC state. The point uses the last state.`,
+          'Use a transient analysis, or break the feedback loop for DC.', who, [], 'warning', 0));
         break;
       }
       seen.push(now);
@@ -431,8 +431,8 @@ export class JsEngine implements LiveEngine {
             // there so every part's iteration state is the solution's
             this.x.set(good); set(g0, true); ok = this.dcSolve(OP_DT);
             if (ok) {
-              diags.push(diag('W_GMIN_SHUNT', `The operating point converged only with ${fmtSiemens(g0)} from every net to ground (like ngspice rshunt). Nets held only by open or no-model pins sit near 0 V.`,
-                'Give the open nets a real DC path (a resistor or a model for the ICs on them).', [], [], 'warning', 0));
+              diags.push(diag('W_GMIN_SHUNT', `The operating point converged only with ${fmtSiemens(g0)} from every net to ground. Nets held only by open or no-model pins sit near 0 V.`,
+                'Give the open nets a DC path: a resistor, or a model for their ICs.', [], [], 'warning', 0));
               return true;
             }
           }
@@ -681,7 +681,7 @@ export class JsEngine implements LiveEngine {
     for (const [type, ids] of unsupported) {
       // the MCU language (pins by name, PWM, ADC, timers, buses) runs only in the Rust engine: it is not ported to this fallback
       if (type === 'mcu') {
-        diags.push(diag('E_MODEL', `The code of ${ids.join(', ')} does not run in the JS live engine: the MCU language runs only in the WASM engine. ${ids.length > 1 ? 'They are' : 'It is'} left open here. If the WASM engine refused the program, fix the error shown with its code first.`,
+        diags.push(diag('E_MODEL', `The code of ${ids.join(', ')} runs only in the WASM engine. ${ids.length > 1 ? 'They are' : 'It is'} left open here.`,
           'Rebuild ui/src/engine/wasm/pkg with scripts/build-wasm.ps1, or run Simulate in the desktop app.', ids, [], 'warning'));
         continue;
       }
@@ -792,7 +792,7 @@ export class JsEngine implements LiveEngine {
       if (ra === rb) {
         const others = loopMembers.filter(x => x !== p.id);
         diags.push(diag('E_VSRC_LOOP', `${p.id} closes a loop made only of voltage sources and inductors (with ${others.slice(0, 4).join(', ') || 'itself'}).`,
-          `Add a small series resistance (e.g. 10 mΩ) in the loop, or remove ${p.id}.`, [p.id, ...others.slice(0, 4)], p.pins.slice(0, 2)));
+          `Add a small series resistance, about 10 mΩ, in the loop, or remove ${p.id}.`, [p.id, ...others.slice(0, 4)], p.pins.slice(0, 2)));
       } else par.set(ra, rb);
     });
     // floating nets: union over DC-conducting pin groups
@@ -1360,7 +1360,7 @@ export class JsEngine implements LiveEngine {
       if (r === null) {
         const why = first.message.replace(/\.$/, '');
         const auto = this.gmin === saved.gmin && this.gear2 === saved.gear2 && this.msCap === saved.cap;
-        return diag('W_CONVERGENCE_AIDS', `The first run stopped (${why}). Simulate ran it again with ${words} and that converged. The result shown is from that second run.`,
+        return diag('W_CONVERGENCE_AIDS', `The first run stopped (${why}). Simulate ran it again with ${words}. The result is from that run.`,
           auto ? 'These settings are automatic and are not saved in the circuit.' : 'To run this way from the start, press Fix convergence in the WASM engine or Simulate.', first.parts, first.at, 'warning', this.t);
       }
       if (r === 'restart') return null;

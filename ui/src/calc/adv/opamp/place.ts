@@ -123,7 +123,7 @@ export function worstOpen(r: OpampResult): CalcOpen {
   return {
     view: 'split', analysis: { kind: 'tol', args: { mode: 'worst', base: 'op', runs: 200, seed: 1 } },
     measurements: [{ name: 'Output, worst case', kind: 'value', signal: 'V(OUT)', min: p6(w.min - m), max: p6(w.max + m) }],
-    note: `Placed the stage with ${eng(w.vin, 'V')} DC in, R1 and Rf at ±${r.o.rtol} % and the offset at ±${eng(r.o.vos, 'V')} (bias currents off), and ran the worst case. OUT must stay within ${eng(w.min, 'V', 5)} to ${eng(w.max, 'V', 5)}.`,
+    note: `Placed the stage with ${eng(w.vin, 'V')} DC in, R1 and Rf at ±${r.o.rtol} % and the offset at ±${eng(r.o.vos, 'V')}, and ran the worst case. OUT must stay within ${eng(w.min, 'V', 5)} to ${eng(w.max, 'V', 5)}.`,
   };
 }
 

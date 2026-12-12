@@ -523,7 +523,7 @@ const MOS_TRANSFER: Fitter = {
     const vto = -r.icpt / r.slope, kp = 2 * r.slope * r.slope;
     const model = (v: number) => { const a = Math.abs(v) - vto; return a > 0 ? 0.5 * kp * a * a : 0; };
     const rms = relRms(use, model);
-    const warning = rms > 0.25 ? 'The square law is more than 25 % away from the points. A real power MOSFET is close to linear at high current. Use the points up to the current you need, or keep the values from the datasheet fields.' : undefined;
+    const warning = rms > 0.25 ? 'Square law is over 25 % off. Use points up to your current, or the datasheet fields.' : undefined;
     return { params: { vto: ctx.pch ? -vto : vto, kp }, model, error: pct(rms), errorValue: rms, warning, note: 'Fits I_D = kp/2·(V_GS − V_TO)² above 10 % of the largest current.' };
   },
 };

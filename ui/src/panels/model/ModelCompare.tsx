@@ -99,7 +99,7 @@ export function ModelCompare({ list, onAssign, onRemove, onClear }: { list: Mode
       </div>
       {!loaded ? <div class="insp-note">Loading the models…</div> : <>
         {charts.map(c => <Chart key={c.id} spec={c} rows={loaded.map((l, i) => ({ color: COMPARE_COLORS[i], mpn: l.m.mpn, s: seriesFor(c, l.m.kind, l.params, l.bench) }))} />)}
-        {charts.length > 0 && <p class="cmp-note">Lines are the live-view model of each part, from its fitted parameters. Dots are bench results measured on the vendor model in ngspice.{loaded.map(l => ({ l, n: charts.map(c => seriesFor(c, l.m.kind, l.params, l.bench).note).find(Boolean) })).filter(x => x.n).map(x => ` ${x.l.m.mpn}: ${x.n}.`).join('')}</p>}
+        {charts.length > 0 && <p class="cmp-note">Lines: live-view model. Dots: vendor model in ngspice.{loaded.map(l => ({ l, n: charts.map(c => seriesFor(c, l.m.kind, l.params, l.bench).note).find(Boolean) })).filter(x => x.n).map(x => ` ${x.l.m.mpn}: ${x.n}.`).join('')}</p>}
         {!charts.length && <p class="cmp-note">{fam ? 'These models are of different kinds, so no curves are drawn.' : 'No curves for this kind of part.'} Their key figures are below.</p>}
         <table class="cmp-tab">
           <thead><tr><th />{loaded.map((l, i) => <th key={i} style={{ borderTopColor: COMPARE_COLORS[i] }}>{l.m.mpn}</th>)}</tr></thead>
