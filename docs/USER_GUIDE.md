@@ -315,6 +315,13 @@ included, alone or in a selection, and keeps its turn when copied.
   for Add probe, Add to logic analyzer…, Rename net… / Add net label…, Highlight net and Select connected.
 - **View**: wheel zooms at the cursor. Middle or right drag pans, and so does a two-finger scroll. **F** fits.
   The **Overview** button opens a minimap.
+- **Mouse wheel on numbers**: hold the pointer over a number field or slider (the Timebase too) and turn the wheel.
+  - **Wheel**: one step, 10, 20, 50, 100 (10 ms/s to 20 ms/s).
+  - **Shift + wheel**: a fine step in the second digit (10 to 11).
+  - **Alt + wheel**: ×10 or ÷10 (10 to 100).
+  - **Alt + wheel over a part** steps its value through standard values: E12, or E24 when its tolerance is 5 % and E96
+    when it is 1 % or better (resistors, capacitors, inductors; other parts step 1, 2, 5). A small tile above the part
+    shows the new value and its series. One **Ctrl+Z** undoes the whole turn. Plain wheel on the schematic still zooms.
 - **Hierarchy**: select parts, then **Ctrl+G** makes a sheet. Double-click a sheet to open it in a tab. **Alt+P** places
   a sheet port.
 
