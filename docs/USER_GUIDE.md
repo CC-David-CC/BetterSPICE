@@ -1109,12 +1109,12 @@ Setup:
 - **THD+N bandwidth** (Hz): the top of the band for THD+N, 20k by default. Empty: the whole spectrum.
 - **Show**: **dB and %**, **dB** or **%**.
 - **Highest THD** (dB): the limit, -40 dB by default. The result passes at or below it. Empty: no limit.
-- **Run time**: Auto. The run lasts the settle and analysed periods, with a step of T/256 or finer when many
+- **Run time**: Auto. The run lasts the settle and analysed periods, with a step of T/800 or finer when many
   harmonics are asked. The row shows the stop time, the step and the number of steps.
 
 The result has three views, **Spectrum**, **Harmonics** and **Sweeps**. Spectrum shows the probe's spectrum in dB with
 the fundamental (F) and each harmonic (H2, H3, ...) marked in dBc. Harmonics shows one line per harmonic at its
-frequency, with its amplitude in volts (peak). Beside the plot, **Result** gives THD and THD+N, the fundamental, the
+frequency, with its peak amplitude in the probe's unit. Beside the plot, **Result** gives THD and THD+N, the fundamental, the
 level, the periods used and the largest step. With a Highest THD set, the header shows Pass or Fail and the result
 shows the margin in dB. **All harmonics** lists every harmonic with its frequency, level, dBc and % of the
 fundamental. **Export CSV** saves the table and the two figures.
