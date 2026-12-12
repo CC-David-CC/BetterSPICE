@@ -12,7 +12,7 @@ import { eng as engUnit } from '../shell/format';
 import { readoutLabel } from '../panels/inspector/ext-readouts';
 import { buildTopology, type Topology } from '../engine/topology';
 import { wheelDir, partWheelStep } from '../shell/wheelStep';
-import { showWheelBadge } from '../shell/wheelNumbers';
+import { showWheelBadge, wheelBadgeOn } from '../shell/wheelNumbers';
 import { MAIN_PARAM } from './menu';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
@@ -1083,7 +1083,7 @@ export class Editor {
       if (ex && !(pv === null && id === graphicId(editingNote()))) markRect(ex.box, solid);
     };
     for (const id of sel) { mark(id, true); marked.add(id); }
-    if (!ex && this.hover && !marked.has(this.hover) && !this.drag) mark(this.hover, false);
+    if (!ex && this.hover && !marked.has(this.hover) && !this.drag && !wheelBadgeOn()) mark(this.hover, false);
 
     // net / part emphasised from the waveform viewer (trace hover)
     const nh = ex ? null : C.netHighlight.peek();
@@ -1948,7 +1948,7 @@ export class Editor {
       this.placeTip(m);
       return null;
     }
-    if (!h || !m || this.drag || !f || this.preview) { if (tip.classList.contains('on')) tip.classList.remove('on'); return null; }
+    if (!h || !m || this.drag || !f || this.preview || wheelBadgeOn()) { if (tip.classList.contains('on')) tip.classList.remove('on'); return null; }
     let html = '', mv: number | null = null;
     if (/^(pw|g|po):/.test(h)) {
       const m = /^(pw|g|po):(.*)@(-?\d+),(-?\d+)$/.exec(h);

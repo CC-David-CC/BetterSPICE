@@ -467,6 +467,61 @@ pub fn lang_packs() -> Result<Vec<LangFile>, String> {
     read_lang_dir(&lang_dir())
 }
 
+/// Languages > Edit texts > Save: writes the pack `<id>.json` into the packs folder (a shipped pack edited this way is
+/// then read from the folder, which wins over the shipped copy).
+#[tauri::command]
+pub fn save_lang_pack(id: String, text: String) -> Result<String, String> {
+    write_lang_pack(&lang_dir(), &id, &text).map(|p| p.display().to_string())
+}
+
+/// Write `<id>.json` into `dir`. The id is letters, digits, `-` and `_` only, and the text must be a JSON object.
+pub fn write_lang_pack(dir: &Path, id: &str, text: &str) -> Result<PathBuf, String> {
+    if id.is_empty() || id.len() > 32 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err(format!("{id} is not a pack name. Use letters, digits, - and _."));
+    }
+    if !matches!(serde_json::from_str::<Value>(text), Ok(Value::Object(_))) {
+        return Err(format!("{id}.json is not a JSON object."));
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("Cannot make the folder {}: {e}", dir.display()))?;
+    let p = dir.join(format!("{id}.json"));
+    crate::commands::write_text_file(&p, text)?;
+    Ok(p)
+}
+
+/// Languages > Make a new pack > Save pack…: the Save dialog, in the packs folder, then the pack and
+/// "How to translate.txt" next to it. Resolves the pack's path, or null on cancel.
+#[tauri::command]
+pub async fn save_new_lang_pack<R: Runtime>(app: tauri::AppHandle<R>, name: String, text: String, how_to: String) -> Result<Option<String>, String> {
+    let dir = lang_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let target = match crate::testdialog::take("save_lang_pack", "Save pack as", Some(&name)) {
+        Some(t) => t,
+        None => app
+            .dialog()
+            .file()
+            .set_title("Save pack as")
+            .set_directory(&dir)
+            .set_file_name(&name)
+            .add_filter("Language pack", &["json"])
+            .blocking_save_file()
+            .map(|fp| fp.into_path().map_err(|e| format!("The chosen location is not a local path ({e}). Save to a local or mapped drive.")))
+            .transpose()?,
+    };
+    let Some(target) = target else { return Ok(None) };
+    write_new_lang_pack(&target, &text, &how_to).map(|p| Some(p.display().to_string()))
+}
+
+/// Write a new pack at `target` and "How to translate.txt" in the same folder.
+pub fn write_new_lang_pack(target: &Path, text: &str, how_to: &str) -> Result<PathBuf, String> {
+    if !matches!(serde_json::from_str::<Value>(text), Ok(Value::Object(_))) {
+        return Err("The new pack is not a JSON object.".into());
+    }
+    crate::commands::write_text_file(target, text)?;
+    let folder = target.parent().unwrap_or(Path::new("."));
+    crate::commands::write_text_file(&folder.join("How to translate.txt"), how_to)?;
+    Ok(target.to_path_buf())
+}
+
 /// Every `<id>.json` of `dir` up to 32 MB, at most 64, sorted by id. A name other than letters, digits, `-` and `_`,
 /// a folder or an unreadable file is left out.
 pub fn read_lang_dir(dir: &Path) -> Result<Vec<LangFile>, String> {
@@ -641,6 +696,21 @@ mod tests {
     use super::*;
 
     /// The packs folder: every <id>.json is read and sorted, other files, odd names and folders are left out.
+    #[test]
+    fn a_pack_is_written_into_the_packs_folder_and_a_new_one_with_its_instructions() {
+        let dir = std::env::temp_dir().join(format!("bs-lang-write-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let p = write_lang_pack(&dir, "de", "{\"File\": \"Datei\"}").unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "{\"File\": \"Datei\"}");
+        assert!(write_lang_pack(&dir, "../x", "{}").is_err(), "a name with a path");
+        assert!(write_lang_pack(&dir, "de", "[1]").is_err(), "not an object");
+        let n = write_new_lang_pack(&dir.join("fr.json"), "{\"_code\": \"fr\"}", "How to translate").unwrap();
+        assert!(n.ends_with("fr.json"));
+        assert_eq!(std::fs::read_to_string(dir.join("How to translate.txt")).unwrap(), "How to translate");
+        assert_eq!(read_lang_dir(&dir).unwrap().iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), ["de", "fr"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_packs_folder_lists_json_packs_only() {
         let dir = std::env::temp_dir().join(format!("bs-lang-{}", std::process::id()));

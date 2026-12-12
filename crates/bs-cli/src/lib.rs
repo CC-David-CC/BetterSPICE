@@ -12,6 +12,7 @@ pub mod fsx;
 pub mod hub;
 pub mod kicad_export;
 pub mod mcp;
+pub mod mcp_apps;
 pub mod mcp_skills;
 pub mod ngloop;
 pub mod ngnoise;

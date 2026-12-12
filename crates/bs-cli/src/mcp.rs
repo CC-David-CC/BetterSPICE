@@ -92,7 +92,7 @@ pub fn tools() -> Vec<Value> {
         tool(
             "simulate",
             "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q), loopgain {at, fStart, fStop, ptsPerDec} (loop gain T(f) of a feedback loop broken at `at` by double injection: crossover, phase margin, gain margin), tf {out, source} (DC transfer function: gain V(out)/source, input resistance at the source, output resistance at the output node, V(out) at the operating point), sens {out, param} (DC sensitivity of the output to every part parameter: sensitivity = the output unit per parameter unit, normalized_relative = per unit relative change, the part, its value and unit, param keeps only the rows naming that part or parameter), four {out, freq, harmonics, grid, periods, settle} (Fourier analysis at `freq` of the last whole periods of the transient, ngspice .four: harmonics with magnitude, phase and THD). Numbers may be SI strings ('10m'). tran {predictor: true}: the Newton predictor (off by default), faster, results differ slightly from the exact run. Returns a summary. Use get_waveform / get_measurements for data.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain", "tf", "sens", "four"]}, "stop": {}, "maxStep": {}, "predictor": {"type": "boolean", "description": "tran: start each step's Newton solve from a point extrapolated from the last two steps (off by default)"}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz / tf / sens / four: the output net, e.g. OUT or V(OUT,REF). Sens also takes a part current, I(V1)"}, "param": {"type": "array", "items": {"type": "string"}, "description": "sens: keep only the rows naming this part or parameter (R1, R1.r or r)"}, "at": {"type": "string", "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "freq": {"description": "four: the fundamental frequency in Hz, a number or text with an SI suffix ('1k'). Default the first source's frequency"}, "harmonics": {"type": "integer", "description": "four: highest harmonic, 1 to 50, default 9"}, "grid": {"type": "integer", "description": "four: uniform-grid points per period, default 200"}, "periods": {"type": "integer", "description": "four: whole periods of the last part of the run, default 1"}, "settle": {"description": "four: seconds after which the window must start, default 0"}, "maxMemory": {"description": "headless tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg', a bare 'm' is refused). Default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"}, "timeout": {"description": "headless tran: stop the run after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h'. A bare 'm' is refused, it is milli in SPICE values)"}, "probes": {"type": "array", "items": {"type": "string"}, "description": "headless tran: keep only these signals (V(OUT), I(L1)), every step of them"}}),
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain", "tf", "sens", "four"]}, "stop": {}, "maxStep": {}, "predictor": {"type": "boolean", "description": "tran: start each step's Newton solve from a point extrapolated from the last two steps (off by default)"}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz / tf / sens / four: the output net, e.g. OUT or V(OUT,REF). Sens also takes a part current, I(V1)"}, "param": {"type": "array", "items": {"type": "string"}, "description": "sens: keep only the rows naming this part or parameter (R1, R1.r or r)"}, "at": {"type": "string", "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "freq": {"description": "four: the fundamental frequency in Hz, a number or text with an SI suffix ('1k'). Default the first source's frequency"}, "harmonics": {"type": "integer", "description": "four: highest harmonic, 1 to 50, default 9"}, "grid": {"type": "integer", "description": "four: uniform-grid points per period, default 200"}, "periods": {"type": "integer", "description": "four: whole periods of the last part of the run, default 1"}, "settle": {"description": "four: seconds after which the window must start, default 0. tran: start of each signal's settled block, default the last 10 %"}, "maxMemory": {"description": "headless tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg', a bare 'm' is refused). Default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"}, "timeout": {"description": "headless tran: stop the run after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h'. A bare 'm' is refused, it is milli in SPICE values)"}, "probes": {"type": "array", "items": {"type": "string"}, "description": "headless tran: keep only these signals (V(OUT), I(L1)), every step of them"}}),
             &["analysis"],
         ),
         tool(
@@ -862,6 +862,12 @@ pub struct Headless {
     /// one's edits although both had answered "applied" (HO5; `bspice app --file` takes a lock, D02, a session holds its
     /// document between calls, so a lock alone cannot help).
     pub disk: std::cell::RefCell<Option<(PathBuf, String)>>,
+    /// The circuit an upload of this call ran on (M3): the MCP App view shows it beside its run, not the open one.
+    pub view_doc: Option<Value>,
+    /// The page's last plot per analysis and the last net voltages, each with the circuit they ran on: a card shows
+    /// the runs of the circuit it shows (its Bode and Transient tabs), never a run of another circuit.
+    pub view_runs: Vec<(String, u64, Value)>,
+    pub view_nets: Option<(u64, Value)>,
 }
 
 /// The last `simulate` result of a headless session: `v` is the result object with each long number column (the time
@@ -922,7 +928,7 @@ impl Last {
     }
 
     /// The numbers of a column: a marker's, or a plain array's (null = NaN).
-    fn col<'a>(&'a self, x: Option<&'a Value>) -> std::borrow::Cow<'a, [f64]> {
+    pub(crate) fn col<'a>(&'a self, x: Option<&'a Value>) -> std::borrow::Cow<'a, [f64]> {
         if let Some(k) = x.and_then(bs_cols::marker_of) {
             return std::borrow::Cow::Borrowed(self.cols.get(k).map(|c| c.as_slice()).unwrap_or_default());
         }
@@ -1088,10 +1094,12 @@ impl Headless {
         let r = one.call("simulate", a)?;
         self.last = one.last.take();
         self.last_seq = one.last_seq;
+        self.view_doc = one.doc.take();
         Ok(r)
     }
 
     pub fn call(&mut self, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
+        self.view_doc = None;
         // M3: `content` or `base64` plus `name` is a file uploaded for this one call. It is decoded into a private
         // temporary directory (removed when this call returns) and the arguments are stripped of it before any arm
         // sees them, so every existing argument keeps its meaning and a tool that takes no upload refuses one by name.
@@ -1272,7 +1280,7 @@ impl Headless {
                 let cols = scope.take();
                 drop(scope);
                 let last = Last::new(r, cols);
-                let summary = sim_summary(&last);
+                let summary = sim_summary_for(&last, self.doc.as_ref(), a);
                 self.last = Some(last);
                 self.last_seq = next_last_write_seq();
                 Ok(summary)
@@ -2686,18 +2694,40 @@ fn accurate_engine_shape_owned(analysis: &str, w: crate::ngspice::NgWaves, diags
 }
 
 fn sim_summary(last: &Last) -> Value {
+    sim_summary_with(last, None)
+}
+
+/// The summary of a run. `settle`: where a transient's settled block starts, default the last 10 % of the run.
+fn sim_summary_with(last: &Last, settle: Option<f64>) -> Value {
     let r = &last.v;
     let analysis = r.get("analysis").cloned().unwrap_or(Value::Null);
     let mut out = json!({"analysis": analysis});
     if let (Some(names), Some(v)) = (r.get("net_names").and_then(|x| x.as_array()), r.get("node_v").and_then(|x| x.as_array())) {
         let m: serde_json::Map<String, Value> = names.iter().zip(v.iter()).map(|(n, v)| (format!("V({})", n.as_str().unwrap_or("?")), v.clone())).collect();
         out["nodeVoltages"] = Value::Object(m);
+        if let Some(c) = op_currents(r) {
+            out["currents"] = c;
+        }
     }
     if let Some(series) = r.get("series").and_then(|x| x.as_array()) {
         out["signals"] = json!(series.iter().map(|s| s["name"].clone()).collect::<Vec<_>>());
         let n = last.len(r.get("t").or(r.get("f"))).unwrap_or(0);
         out["points"] = json!(n);
         out["measurements"] = measurements(last, None)["measurements"].clone();
+        match r.get("analysis").and_then(|a| a.as_str()) {
+            Some("ac") => {
+                if let Some(m) = out["measurements"].as_object_mut() {
+                    ac_details(last, series, m);
+                }
+                out["unit"] = json!("dB, phase in degrees, f in Hz");
+            }
+            Some("tran") => {
+                if let Some(m) = out["measurements"].as_object_mut() {
+                    settled_blocks(last, series, m, settle);
+                }
+            }
+            _ => {}
+        }
     }
     // noise: the totals and the largest shares; pole-zero: the roots (no waveform series)
     if let Some(on) = r.get("onoise").and_then(|x| x.as_array()) {
@@ -2757,6 +2787,125 @@ fn sim_summary(last: &Last) -> Value {
         out["diags"] = d.clone();
     }
     out
+}
+
+/// The op's currents: every two-pin part's (a voltage source's too), into its first pin, as `I(id)`. The ngspice path
+/// already names its own.
+fn op_currents(r: &Value) -> Option<Value> {
+    if let Some(c) = r.get("currents").and_then(|c| c.as_object()).filter(|c| !c.is_empty()) {
+        return Some(Value::Object(c.clone()));
+    }
+    let (ids, pins) = (r.get("part_ids")?.as_array()?, r.get("pin_i")?.as_array()?);
+    let m: serde_json::Map<String, Value> = ids
+        .iter()
+        .zip(pins)
+        .filter_map(|(id, p)| {
+            let p = p.as_array().filter(|p| p.len() == 2)?;
+            Some((format!("I({})", id.as_str()?), p[0].clone()))
+        })
+        .collect();
+    (!m.is_empty()).then_some(Value::Object(m))
+}
+
+/// AC: a 0 V signal (every point at the -300 dB floor) becomes "0 V, no AC". Every other signal gets its gain at the
+/// lowest frequency, the -3 dB frequency below that, the phase there, the peak with its frequency, and the phase at
+/// both ends.
+fn ac_details(last: &Last, series: &[Value], m: &mut serde_json::Map<String, Value>) {
+    let f = last.col(last.v.get("f"));
+    for s in series {
+        let Some(name) = s["name"].as_str() else { continue };
+        let Some(entry) = m.get_mut(name) else { continue };
+        let db = last.col(s.get("mag_db"));
+        let ph = last.col(s.get("phase_deg"));
+        if !db.iter().any(|v| v.is_finite() && *v > -290.0) {
+            *entry = json!(if name.starts_with("I(") { "0 A, no AC" } else { "0 V, no AC" });
+            continue;
+        }
+        let pts: Vec<(f64, f64, f64)> = (0..db.len().min(f.len())).filter(|&k| db[k].is_finite() && f[k].is_finite()).map(|k| (f[k], db[k], ph.get(k).copied().unwrap_or(f64::NAN))).collect();
+        let (Some(first), Some(lastp)) = (pts.first(), pts.last()) else { continue };
+        let low = first.1;
+        let peak = pts.iter().fold(*first, |a, p| if p.1 > a.1 { *p } else { a });
+        // the first crossing of low - 3 dB, between two points: log f and phase interpolated linearly
+        let mut f3 = Value::Null;
+        let mut ph3 = Value::Null;
+        for w in pts.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            if a.1 > low - 3.0 && b.1 <= low - 3.0 {
+                let u = (low - 3.0 - a.1) / (b.1 - a.1);
+                let fx = if a.0 > 0.0 && b.0 > 0.0 { a.0 * (b.0 / a.0).powf(u) } else { a.0 + u * (b.0 - a.0) };
+                f3 = json!(fx);
+                ph3 = json!(a.2 + u * (b.2 - a.2));
+                break;
+            }
+        }
+        let num = |x: f64| if x.is_finite() { json!(x) } else { Value::Null };
+        if let Some(o) = entry.as_object_mut() {
+            o.insert("lowDb".into(), num(low));
+            o.insert("f3dB".into(), f3);
+            o.insert("phaseAtF3dB".into(), ph3);
+            o.insert("peakDb".into(), num(peak.1));
+            o.insert("fPeak".into(), num(peak.0));
+            o.insert("phaseFirst".into(), num(first.2));
+            o.insert("phaseLast".into(), num(lastp.2));
+        }
+    }
+}
+
+/// Transient: each signal's `settled` block, from `from` (default the last 10 % of the run) to the end: time-weighted
+/// mean, pp, min and max, so a regulator's steady ripple reads without a measurement.
+fn settled_blocks(last: &Last, series: &[Value], m: &mut serde_json::Map<String, Value>, from: Option<f64>) {
+    let t = last.col(last.v.get("t"));
+    let (Some(&t0), Some(&t1)) = (t.iter().find(|x| x.is_finite()), t.iter().rev().find(|x| x.is_finite())) else { return };
+    let from = from.filter(|x| x.is_finite()).unwrap_or(t1 - 0.1 * (t1 - t0));
+    let start = t.partition_point(|x| !(*x >= from));
+    for s in series {
+        let Some(name) = s["name"].as_str() else { continue };
+        let Some(o) = m.get_mut(name).and_then(|e| e.as_object_mut()) else { continue };
+        let v = last.col(s.get("values"));
+        let (mut ts, mut vs) = (vec![], vec![]);
+        for k in start..v.len().min(t.len()) {
+            if t[k].is_finite() && v[k].is_finite() {
+                ts.push(t[k]);
+                vs.push(v[k]);
+            }
+        }
+        let b = stats(&vs, Some(&ts));
+        o.insert("settled".into(), if b.is_null() { b } else { json!({"from": from, "mean": b["mean"], "pp": b["pp"], "min": b["min"], "max": b["max"]}) });
+    }
+}
+
+/// `simulate`'s summary: [`sim_summary_with`] at the call's `settle`, a note when the call's stop is shorter than the
+/// circuit's own, and each unlabelled net named by its pins (`netNames`: `N@13,36` -> `R1.b/C1.a`).
+fn sim_summary_for(last: &Last, doc: Option<&Value>, a: &Value) -> Value {
+    let mut out = sim_summary_with(last, crate::sim::num(a, &["settle"]));
+    let r = &last.v;
+    if r.get("analysis").and_then(|x| x.as_str()) == Some("tran") {
+        let saved = doc.and_then(|d| crate::sim::num(&d["sim"]["simulate"], &["stop"]));
+        if let (Some(given), Some(own)) = (crate::sim::num(a, &["stop", "tstop"]), saved) {
+            if given < own * (1.0 - 1e-9) {
+                out["note"] = json!(format!("The circuit's own stop time is {}.", bs_engine::diag::eng(own, "s")));
+            }
+        }
+    }
+    let named: Vec<String> = match (r.get("net_names").and_then(|x| x.as_array()), r.get("series").and_then(|x| x.as_array())) {
+        (Some(n), _) => n.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+        (None, Some(s)) => s.iter().filter_map(|x| x["name"].as_str()?.strip_prefix("V(")?.strip_suffix(')').map(String::from)).collect(),
+        _ => vec![],
+    };
+    if let Some(doc) = doc.filter(|_| named.iter().any(|n| unlabelled(n))) {
+        if let Ok(c) = bs_engine::load(&doc.to_string()) {
+            let m: serde_json::Map<String, Value> = c.unlabelled_net_pins().into_iter().filter(|(n, _)| named.contains(n)).map(|(n, p)| (n, json!(p))).collect();
+            if !m.is_empty() {
+                out["netNames"] = Value::Object(m);
+            }
+        }
+    }
+    out
+}
+
+/// A net no label names: `N@x,y`, also inside a sheet (`sub/N@x,y`) or a second one (`N@x,y#2`).
+fn unlabelled(n: &str) -> bool {
+    n.rsplit('/').next().is_some_and(|b| b.starts_with("N@"))
 }
 
 fn measurements(last: &Last, names: Option<&Value>) -> Value {
@@ -2995,6 +3144,8 @@ pub struct Session {
     /// (never an earlier `initialize` or request), as the revision requires.
     request_caps: ElicitCaps,
     input_responses: Option<Map<String, Value>>,
+    /// MCP Apps (mcp_apps.rs): the client declared `io.modelcontextprotocol/ui`. The latest declaration wins.
+    apps: bool,
 }
 
 #[cfg(test)]
@@ -3021,6 +3172,7 @@ impl Session {
             modern_request: false,
             request_caps: ElicitCaps::default(),
             input_responses: None,
+            apps: false,
         }
     }
 
@@ -3055,6 +3207,104 @@ impl Session {
     /// per-request `_meta[".../clientCapabilities"]`, replaces it (a session that mixes eras keeps the latest).
     fn set_client_caps(&mut self, caps: &Value) {
         self.caps = ElicitCaps { form: elicitation_form(caps) };
+        self.apps = crate::mcp_apps::declared(caps);
+    }
+
+    /// The MCP Apps view is on for this client (its declaration, or BSPICE_MCP_APPS).
+    pub(crate) fn apps_on(&self) -> bool {
+        crate::mcp_apps::on(self.apps)
+    }
+
+    /// The view data of a linked tool's result (mcp_apps.rs): the open circuit, and after `simulate` the plot of the run
+    /// or its operating point. Built from the session's own state, so a failure here never fails the tool.
+    fn view_for(&mut self, name: &str, args: &Value, v: &Value, mode: &str) -> Value {
+        use crate::mcp_apps as ma;
+        // an uploaded circuit ran in this call: show it, not the session's open one
+        let upload_doc = self.headless.view_doc.take();
+        let uploaded = upload_doc.is_some();
+        let circuit = if mode == "app" && !uploaded { self.doc_now() } else { upload_doc.or_else(|| self.headless.doc.clone()) };
+        let (mut plot, mut values, mut volts) = (None, None, Vec::new());
+        if matches!(name, "simulate" | "run_analysis") {
+            if mode == "app" {
+                let analysis = v.get("analysis").and_then(Value::as_str).unwrap_or("").to_string();
+                let names: Vec<String> = v.get("signals").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+                let names = ma::plot_order(&names, circuit.as_ref());
+                let more = names.len().saturating_sub(8);
+                let source = args.get("source").and_then(Value::as_str).map(String::from).or_else(|| circuit.as_ref().and_then(|d| d["sim"]["dc"]["source"].as_str().map(String::from))).unwrap_or_default();
+                let unit = ma::sweep_unit(circuit.as_ref(), &source);
+                let mut waves = Vec::new();
+                // one budget for every signal: a window that stops answering costs one wait, not eight, and the result
+                // still carries the circuit
+                let end = Instant::now() + Duration::from_secs(10);
+                if let Some(app) = self.app() {
+                    for n in names.iter().take(8) {
+                        let wait = end.saturating_duration_since(Instant::now()).min(Duration::from_secs(5));
+                        if wait.is_zero() {
+                            break;
+                        }
+                        let t = Instant::now();
+                        match app.call("get_waveform", json!({"name": n, "maxPoints": 2000}), wait) {
+                            Ok(w) => waves.push(w),
+                            // no answer in time: stop asking
+                            Err(_) if t.elapsed() + Duration::from_millis(100) >= wait => break,
+                            Err(_) => {}
+                        }
+                    }
+                }
+                plot = ma::plot_from_waveforms(&analysis, unit, &waves, more);
+                if let Some(p) = plot.as_mut() {
+                    p["probed"] = json!(ma::probed_count(&names, circuit.as_ref()).min(waves.len()));
+                }
+                if plot.is_none() {
+                    values = ma::values_from_answer(v);
+                }
+                volts = ma::volts_of(plot.as_ref(), values.as_ref());
+            } else if let Some(last) = &self.headless.last {
+                plot = ma::plot_of(last, circuit.as_ref());
+                if plot.is_none() {
+                    values = ma::values_of(last);
+                }
+                volts = ma::volts_of_last(last);
+            }
+        } else if name == "get_waveform" {
+            let analysis = self.headless.last.as_ref().and_then(|l| l.v.get("analysis").and_then(Value::as_str).map(String::from)).unwrap_or_default();
+            let unit = v.get("unit").and_then(Value::as_str).filter(|_| analysis == "dc").map(|u| if u == "A" { "A" } else { "V" });
+            let source = v.get("xName").and_then(Value::as_str).unwrap_or("");
+            let sweep = unit.unwrap_or_else(|| ma::sweep_unit(circuit.as_ref(), source));
+            plot = ma::plot_from_waveforms(if analysis.is_empty() { "tran" } else { &analysis }, sweep, std::slice::from_ref(v), 0);
+        }
+        let file = ma::file_name(args, v, self.headless.path.as_deref(), circuit.as_ref());
+        let rows = ma::rows_of(name, v);
+        let mut nets = circuit.as_ref().filter(|_| !volts.is_empty()).and_then(|d| ma::net_view(d, &volts));
+        // the other runs of this circuit (an upload's runs are its own: not kept)
+        let mut plots = serde_json::Map::new();
+        if let Some(fp) = circuit.as_ref().map(ma::fingerprint) {
+            let h = &mut self.headless;
+            if !uploaded {
+                if let Some(p) = &plot {
+                    let a = p["analysis"].as_str().unwrap_or("").to_string();
+                    h.view_runs.retain(|r| r.0 != a);
+                    h.view_runs.push((a, fp, p.clone()));
+                }
+                match &nets {
+                    Some(n) => h.view_nets = Some((fp, n.clone())),
+                    None => nets = h.view_nets.as_ref().filter(|n| n.0 == fp).map(|n| n.1.clone()),
+                }
+                let now = plot.as_ref().and_then(|p| p["analysis"].as_str()).unwrap_or("");
+                for (a, f, p) in &h.view_runs {
+                    if *f == fp && a != now {
+                        plots.insert(a.clone(), p.clone());
+                    }
+                }
+            }
+        }
+        let mut p = ma::payload(name, mode, circuit, plot, values);
+        p["plots"] = Value::Object(plots);
+        p["file"] = file.map(Value::from).unwrap_or(Value::Null);
+        p["rows"] = rows.unwrap_or(Value::Null);
+        p["nets"] = nets.unwrap_or(Value::Null);
+        p["upload"] = json!(uploaded);
+        p
     }
 
     /// Write one JSON-RPC message (a reply or a notification). Dropped when the session has no writer.
@@ -5155,7 +5405,7 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
     let result: Result<Value, hub::RpcError> = match method {
         "server/discover" => Ok(json!({
             "supportedVersions": [MODERN],
-            "capabilities": server_capabilities(true),
+            "capabilities": server_capabilities(true, srv.apps_on()),
             "instructions": instructions()
         })),
         "initialize" => {
@@ -5176,14 +5426,15 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
             }
             Ok(json!({
                 "protocolVersion": pv,
-                "capabilities": server_capabilities(false),
+                "capabilities": server_capabilities(false, srv.apps_on()),
                 "serverInfo": {"name": "bspice", "title": "BetterSPICE", "version": env!("CARGO_PKG_VERSION")},
                 "instructions": instructions()
             }))
         }
         "notifications/initialized" | "initialized" | "notifications/cancelled" => return None,
         "ping" => Ok(json!({})),
-        "tools/list" => Ok(json!({"tools": tools()})),
+        // MCP Apps: a client that declared the extension sees the page linked on the tools that show a circuit
+        "tools/list" => Ok(json!({"tools": if srv.apps_on() { crate::mcp_apps::link_tools(tools()) } else { tools() }})),
         "tools/call" => {
             // M2b: the retry's answers travel in `params.inputResponses` (modern era). Validate the member before
             // anything runs, then scope the era, this request's capabilities and the answers to this one call; a
@@ -5207,11 +5458,20 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
         },
         "tasks/cancel" => task_cancel(srv, &params),
         // the skill files (crates/bs-cli/skills), as resources for every client and through the Skills extension
-        "resources/list" => Ok(crate::mcp_skills::resources()),
+        "resources/list" => {
+            let mut r = crate::mcp_skills::resources();
+            if srv.apps_on() {
+                if let Some(a) = r["resources"].as_array_mut() {
+                    a.insert(0, crate::mcp_apps::resource());
+                }
+            }
+            Ok(r)
+        }
         "resources/templates/list" => Ok(json!({"resourceTemplates": []})),
         "resources/read" => {
             let u = uri_param();
-            crate::mcp_skills::read(&u).ok_or_else(|| hub::RpcError::new(hub::E_PARAMS, format!("Unknown resource `{u}`. resources/list names them.")))
+            // the page only for a client that declared the extension: others keep today's answers
+            srv.apps_on().then(|| crate::mcp_apps::read(&u)).flatten().or_else(|| crate::mcp_skills::read(&u)).ok_or_else(|| hub::RpcError::new(hub::E_PARAMS, format!("Unknown resource `{u}`. resources/list names them.")))
         }
         "skills/list" => Ok(crate::mcp_skills::list()),
         "skills/get" => {
@@ -5252,7 +5512,15 @@ fn tools_call(srv: &mut Session, params: &Value) -> Result<Value, hub::RpcError>
         };
     }
     match srv.call_tool(&name, &args) {
-        Ok((v, mode)) => Ok(tool_ok_result(&name, &v, mode, srv.app_problem.as_deref(), has_upload(&args) && mode == "headless" && srv.app_connected())),
+        Ok((v, mode)) => {
+            let mut r = tool_ok_result(&name, &v, mode, srv.app_problem.as_deref(), has_upload(&args) && mode == "headless" && srv.app_connected());
+            // MCP Apps: the page's data rides in `_meta`, which the model does not read; other clients get none
+            if srv.apps_on() && crate::mcp_apps::linked(&name) {
+                let view = srv.view_for(&name, &args, &v, mode);
+                crate::mcp_apps::attach(&mut r, view);
+            }
+            Ok(r)
+        }
         Err(e) if e.code == E_INPUT_REQUIRED => Ok(input_required_result(e.data)),
         // M2b: a modern request that needed a question it did not declare the capability for is MissingRequiredClient
         // Capability, a JSON-RPC error (the old era keeps its isError refusal plus the note).
@@ -5276,10 +5544,16 @@ pub const SKILLS_EXTENSION: &str = "io.modelcontextprotocol/skills";
 /// What the server offers: tools, the task capability, the skill files as resources, and the Skills extension (no
 /// directory reads). With BSPICE_MCP_SKILLS=0 (mcp_skills::enabled) neither the extension nor the resources. The `tasks`
 /// object is the same in both protocol eras (M1), and deliberately has no `list`.
-fn server_capabilities(modern: bool) -> Value {
+///
+/// MCP Apps (`apps`, a client that declared `io.modelcontextprotocol/ui`): the page is a resource, so `resources` is
+/// offered even with the skill switched off.
+fn server_capabilities(modern: bool, apps: bool) -> Value {
     let tools = if modern { json!({}) } else { json!({"listChanged": false}) };
     let tasks = tasks_capability();
     if !crate::mcp_skills::enabled() {
+        if apps {
+            return json!({"tools": tools, "tasks": tasks, "resources": {}});
+        }
         return json!({"tools": tools, "tasks": tasks});
     }
     json!({"tools": tools, "tasks": tasks, "resources": {}, "extensions": {SKILLS_EXTENSION: {}}})
@@ -5920,7 +6194,7 @@ mod platform_tests {
         let doc = h.doc.as_ref().unwrap().to_string();
         let mut plain: Last = crate::sim::simulate_in(&doc, None, "tran", &args).unwrap().into();
         assert!(plain.v["t"].is_array(), "no scope, a plain result");
-        assert_eq!(summary, sim_summary(&plain));
+        assert_eq!(summary, sim_summary_for(&plain, h.doc.as_ref(), &args));
         for w in [json!({"name": "V(OUT)", "maxPoints": 50}), json!({"name": "I(R1)", "from": 5e-4, "to": 1.5e-3}), json!({"name": "v(out)", "maxPoints": 100000})] {
             let mut got = h.call("get_waveform", &w).unwrap();
             got.as_object_mut().unwrap().remove("mode");
@@ -6289,6 +6563,184 @@ mod platform_tests {
                 assert!(d["drawingJustified"].as_array().is_some_and(|j| j.iter().any(|x| x["rule"] == rule && x["reason"] == "the user asked for a net-label drawing")), "{rule}: {}", d["drawingJustified"]);
             }
         }
+    }
+
+    /// M4 MCP Apps: a client that declares io.modelcontextprotocol/ui gets the page linked on the circuit tools, the
+    /// `ui://` resource and the view data in `_meta`; a client that does not gets none of it, its answers unchanged.
+    /// Review F1 and F7: an uploaded `simulate` shows the uploaded circuit beside its run (not the session's open one, not
+    /// a blank sheet), and a client that never declared the extension cannot read the page either.
+    #[test]
+    fn mcp_apps_view_of_an_upload_and_a_plain_read() {
+        use crate::mcp_apps as ma;
+        if ma::env_mode().is_some() {
+            return;
+        }
+        let ui_caps = json!({"extensions": {ma::EXTENSION: {"mimeTypes": [ma::MIME]}}});
+        let init = |caps: Value| json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": caps, "clientInfo": {"name": "x"}}});
+        let req = |id: i64, method: &str, params: Value| json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        let b: Value = serde_json::from_str(include_str!("../tests/fixtures/rc.bsc")).unwrap();
+        let mut a = b.clone();
+        a["name"] = json!("A");
+        let up = json!({"name": "simulate", "arguments": {"analysis": "op", "content": b.to_string(), "name": "b.bsc"}});
+        for open_first in [true, false] {
+            let mut ui = Server::new("t".into(), 1);
+            handle(&mut ui, &init(ui_caps.clone()));
+            if open_first {
+                handle(&mut ui, &req(2, "tools/call", json!({"name": "open_circuit", "arguments": {"json": a}})));
+            }
+            let r = handle(&mut ui, &req(3, "tools/call", up.clone())).unwrap()["result"].clone();
+            let v = &r["_meta"][ma::META_KEY];
+            assert_eq!(v["circuit"]["name"], b["name"], "open first: {open_first}");
+            assert_eq!(v["circuit"]["parts"].as_array().map(Vec::len), b["parts"].as_array().map(Vec::len));
+            assert!(v["values"].as_array().is_some_and(|x| !x.is_empty()), "{v}");
+            // the next call shows the session's circuit again
+            let g = handle(&mut ui, &req(4, "tools/call", json!({"name": "get_circuit", "arguments": {}}))).unwrap()["result"].clone();
+            let name = g["_meta"][ma::META_KEY]["circuit"]["name"].clone();
+            // the session's own circuit (A, or the blank one), not the upload
+            assert!(if open_first { name == json!("A") } else { name != b["name"] }, "open first: {open_first}: {name}");
+        }
+        let mut plain = Server::new("t".into(), 1);
+        handle(&mut plain, &init(json!({})));
+        let r = handle(&mut plain, &req(2, "resources/read", json!({"uri": ma::URI}))).unwrap();
+        assert_eq!(r["error"]["code"], json!(-32602), "{}", r.to_string().chars().take(200).collect::<String>());
+    }
+
+    /// run_analysis and get_waveform show the card too; an AC summary gives the phase beside the gain; a run colours
+    /// the wires (net voltages on the schematic's points) and names the file.
+    #[test]
+    fn mcp_apps_run_analysis_and_get_waveform_show_the_card() {
+        use crate::mcp_apps as ma;
+        if ma::env_mode().is_some() {
+            return;
+        }
+        let ui_caps = json!({"extensions": {ma::EXTENSION: {"mimeTypes": [ma::MIME]}}});
+        let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": ui_caps, "clientInfo": {"name": "x"}}});
+        let req = |id: i64, name: &str, args: Value| json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": name, "arguments": args}});
+        let doc: Value = serde_json::from_str(include_str!("../tests/fixtures/rc.bsc")).unwrap();
+        let mut ui = Server::new("t".into(), 1);
+        handle(&mut ui, &init);
+        let listed = handle(&mut ui, &json!({"jsonrpc": "2.0", "id": 9, "method": "tools/list"})).unwrap();
+        let linked = |n: &str| listed["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == n && t["_meta"]["ui"]["resourceUri"] == ma::URI);
+        assert!(linked("run_analysis") && linked("get_waveform"), "run_analysis and get_waveform carry the page");
+        let says = |n: &str| listed["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == n && t["description"].as_str().is_some_and(|d| d.ends_with(ma::SHOWN)));
+        assert!(says("simulate") && says("run_analysis") && !says("add_part"), "the descriptions name the card");
+        handle(&mut ui, &req(2, "open_circuit", json!({"json": doc})));
+        let r = handle(&mut ui, &req(3, "run_analysis", json!({"analysis": "tran", "stop": "5m", "maxStep": "10u"}))).unwrap()["result"].clone();
+        let v = &r["_meta"][ma::META_KEY];
+        assert!(v["plot"]["series"].as_array().is_some_and(|s| !s.is_empty()), "run_analysis plot: {v}");
+        assert!(v["circuit"]["parts"].is_array(), "run_analysis circuit");
+        let nets = &v["nets"];
+        assert!(nets["at"].as_array().is_some_and(|a| a.len() >= 3) && nets["v"].as_array().is_some_and(|a| a.iter().any(|x| x.as_f64().is_some_and(|x| x > 0.5))), "wires coloured by the run: {nets}");
+        let w = handle(&mut ui, &req(4, "get_waveform", json!({"name": "V(OUT)"}))).unwrap()["result"].clone();
+        let wv = &w["_meta"][ma::META_KEY];
+        assert_eq!(wv["plot"]["series"][0]["name"], json!("V(OUT)"), "get_waveform plot: {wv}");
+        assert_eq!(wv["plot"]["xUnit"], json!("s"));
+        let ac = handle(&mut ui, &req(5, "run_analysis", json!({"analysis": "ac", "fStart": "10", "fStop": "100k", "ptsPerDec": 20}))).unwrap()["result"].clone();
+        let raw = ac["content"][0]["text"].as_str().unwrap();
+        let text: Value = serde_json::from_str(&raw[raw.find('{').unwrap()..=raw.rfind('}').unwrap()]).unwrap();
+        let ph = &text["measurements"]["V(OUT)"]["phaseLast"];
+        assert!(ph.as_f64().is_some_and(|m| m < -80.0 && m > -91.0), "AC phase in the summary: {text}");
+        assert_eq!(ac["_meta"][ma::META_KEY]["plot"]["xLog"], json!(true));
+        // the card of this circuit carries its other runs and the run's wire colours; another circuit gets none
+        assert!(ac["_meta"][ma::META_KEY]["plots"]["tran"]["series"].is_array(), "the AC card has the transient run");
+        let g = handle(&mut ui, &req(6, "get_circuit", json!({}))).unwrap()["result"].clone();
+        let gv = &g["_meta"][ma::META_KEY];
+        assert!(gv["plots"]["tran"].is_object() && gv["plots"]["ac"].is_object() && gv["nets"]["at"].is_array(), "get_circuit after runs: {}", gv["plots"].to_string().chars().take(200).collect::<String>());
+        let mut other = doc.clone();
+        other["parts"][1]["p"]["r"] = json!(2200);
+        handle(&mut ui, &req(7, "open_circuit", json!({"json": other})));
+        let o = handle(&mut ui, &req(8, "get_circuit", json!({}))).unwrap()["result"].clone();
+        let ov = &o["_meta"][ma::META_KEY];
+        assert!(ov["plots"].as_object().is_some_and(|m| m.is_empty()) && ov["nets"].is_null(), "a changed circuit shows no old run: {}", ov["plots"]);
+    }
+
+    #[test]
+    fn mcp_apps_only_for_a_client_that_declares_the_extension() {
+        use crate::mcp_apps as ma;
+        if ma::env_mode().is_some() {
+            return; // BSPICE_MCP_APPS set for the whole run decides by itself
+        }
+        let ui_caps = json!({"extensions": {ma::EXTENSION: {"mimeTypes": [ma::MIME]}}});
+        let init = |caps: Value| json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": caps, "clientInfo": {"name": "x"}}});
+        let req = |id: i64, method: &str, params: Value| json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        let doc: Value = serde_json::from_str(include_str!("../tests/fixtures/rc.bsc")).unwrap();
+        let open = json!({"name": "open_circuit", "arguments": {"json": doc}});
+        let tran = json!({"name": "simulate", "arguments": {"analysis": "tran", "stop": "5m", "maxStep": "10u"}});
+        let op = json!({"name": "simulate", "arguments": {"analysis": "op"}});
+
+        // without the extension: today's answers
+        let mut plain = Server::new("t".into(), 1);
+        let i = handle(&mut plain, &init(json!({}))).unwrap()["result"].clone();
+        let tl = handle(&mut plain, &req(2, "tools/list", json!({}))).unwrap()["result"]["tools"].clone();
+        assert!(tl.as_array().unwrap().iter().all(|t| t.get("_meta").is_none()), "no tool _meta");
+        let rl = handle(&mut plain, &req(3, "resources/list", json!({}))).unwrap()["result"]["resources"].clone();
+        assert!(rl.as_array().unwrap().iter().all(|r| r["uri"] != ma::URI));
+        let o = handle(&mut plain, &req(4, "tools/call", open.clone())).unwrap()["result"].clone();
+        let s = handle(&mut plain, &req(5, "tools/call", tran.clone())).unwrap()["result"].clone();
+        assert!(o.get("_meta").is_none() && s.get("_meta").is_none() && s.get("structuredContent").is_none(), "{o}");
+        assert_eq!(i["capabilities"], server_capabilities(false, false));
+
+        // with it
+        let mut ui = Server::new("t".into(), 1);
+        let i = handle(&mut ui, &init(ui_caps.clone())).unwrap()["result"].clone();
+        assert!(i["capabilities"]["resources"].is_object());
+        let tl = handle(&mut ui, &req(2, "tools/list", json!({}))).unwrap()["result"]["tools"].clone();
+        let meta = |n: &str| tl.as_array().unwrap().iter().find(|t| t["name"] == n).unwrap().get("_meta").cloned();
+        for n in ma::LINKED {
+            assert_eq!(meta(n), Some(json!({"ui": {"resourceUri": ma::URI}, "ui/resourceUri": ma::URI})), "{n}");
+        }
+        for n in ["add_part", "add_wire", "set_param", "measure", "screenshot"] {
+            assert_eq!(meta(n), None, "{n}");
+        }
+        let rl = handle(&mut ui, &req(3, "resources/list", json!({}))).unwrap()["result"]["resources"].clone();
+        assert_eq!(rl[0]["uri"], ma::URI);
+        assert_eq!(rl[0]["mimeType"], ma::MIME);
+        assert!(rl.as_array().unwrap().iter().any(|r| r["uri"].as_str().unwrap().starts_with("skill://")), "the skill stays");
+        let rr = handle(&mut ui, &req(4, "resources/read", json!({"uri": ma::URI}))).unwrap()["result"]["contents"][0].clone();
+        assert_eq!((rr["uri"].as_str(), rr["mimeType"].as_str()), (Some(ma::URI), Some(ma::MIME)));
+        assert_eq!(rr["text"].as_str().map(str::len), Some(ma::PAGE.len()));
+        assert_eq!(rr["_meta"]["ui"]["csp"], json!({"connectDomains": [], "resourceDomains": []}));
+        let bad = handle(&mut ui, &req(5, "resources/read", json!({"uri": "ui://betterspice/nope"}))).unwrap();
+        assert_eq!(bad["error"]["code"], json!(-32602));
+
+        let o = handle(&mut ui, &req(6, "tools/call", open)).unwrap()["result"].clone();
+        let v = &o["_meta"][ma::META_KEY];
+        assert_eq!((v["v"].as_i64(), v["tool"].as_str()), (Some(1), Some("open_circuit")));
+        assert_eq!(v["circuit"]["parts"].as_array().map(Vec::len), doc["parts"].as_array().map(Vec::len));
+        assert!(v["plot"].is_null() && v["values"].is_null());
+        // the model's text is the same as without the extension
+        let s = handle(&mut ui, &req(7, "tools/call", tran)).unwrap()["result"].clone();
+        assert_eq!(s["content"], {
+            let mut p2 = Server::new("t".into(), 1);
+            handle(&mut p2, &init(json!({})));
+            handle(&mut p2, &req(4, "tools/call", json!({"name": "open_circuit", "arguments": {"json": doc}})));
+            handle(&mut p2, &req(5, "tools/call", json!({"name": "simulate", "arguments": {"analysis": "tran", "stop": "5m", "maxStep": "10u"}}))).unwrap()["result"]["content"].clone()
+        });
+        let p = &s["_meta"][ma::META_KEY]["plot"];
+        assert_eq!(p["analysis"], "tran");
+        assert_eq!(p["xUnit"], "s");
+        let n = p["x"].as_array().unwrap().len();
+        assert!(n > 10 && n <= 6000, "{n}");
+        assert!(!p["series"].as_array().unwrap().is_empty());
+        for sr in p["series"].as_array().unwrap() {
+            assert_eq!(sr["y"].as_array().unwrap().len(), n, "{}", sr["name"]);
+        }
+        assert!(s["_meta"][ma::META_KEY]["circuit"].is_object());
+        let o = handle(&mut ui, &req(8, "tools/call", op)).unwrap()["result"].clone();
+        let vals = o["_meta"][ma::META_KEY]["values"].as_array().cloned().unwrap_or_default();
+        assert!(vals.iter().any(|r| r["name"].as_str().is_some_and(|x| x.starts_with("V(")) && r["value"].is_number()), "{vals:?}");
+        // a single-part edit carries no view
+        let a = handle(&mut ui, &req(9, "tools/call", json!({"name": "set_param", "arguments": {"id": "R1", "key": "r", "value": 2000}}))).unwrap()["result"].clone();
+        assert!(a.get("_meta").is_none(), "{a}");
+
+        // the modern era reads the declaration on each request
+        let mut m = Server::new("t".into(), 1);
+        let mut with = modern(1, "tools/list", json!({}));
+        with["params"]["_meta"]["io.modelcontextprotocol/clientCapabilities"] = ui_caps;
+        let t1 = handle(&mut m, &with).unwrap()["result"]["tools"].clone();
+        let t2 = handle(&mut m, &modern(2, "tools/list", json!({}))).unwrap()["result"]["tools"].clone();
+        assert!(t1.as_array().unwrap().iter().any(|t| t["name"] == "simulate" && t["_meta"]["ui"]["resourceUri"] == ma::URI));
+        assert!(t2.as_array().unwrap().iter().all(|t| t.get("_meta").is_none()));
     }
 
     /// BSPICE_MCP_SKILLS=0 (the bench's "noskill" arm): no extension, no skill files, the instructions do not name the

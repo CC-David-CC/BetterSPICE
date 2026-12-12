@@ -1223,7 +1223,7 @@ impl Filter {
                 p,
                 format!("{} (filter, kind {}) coeffs {}.", p.id, kind, what),
                 match kind {
-                    "fir" => format!("Set {} coeffs to a list of taps, e.g. [0.25, 0.5, 0.25].", p.id),
+                    "fir" => format!("Set {} coeffs to a list of taps like [0.25, 0.5, 0.25].", p.id),
                     "iir" => format!("Set {} coeffs to {{\"b\": [...], \"a\": [1, ...]}}.", p.id),
                     _ => format!("Set {} coeffs to [b0, b1, b2, a1, a2] or a list of such sections.", p.id),
                 },

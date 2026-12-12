@@ -7,6 +7,13 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '1.2.0',
+    items: [
+      { title: "Export Faust", text: "File > Export Faust program writes an audio circuit as a Faust plugin. Linear, nonlinear or wave digital, with pots as sliders." },
+      { title: "Language packs", text: "The app speaks Chinese (Simplified). Languages > Manage language packs edits a pack, makes a new one and checks what is missing." },
+    ],
+  },
+  {
     version: '1.1.0',
     items: [
       { title: "Suggest a feature", text: "Help > Suggest a feature sends what you would like to the developer, with up to 3 pictures. You see everything before you press Send." },

@@ -334,7 +334,7 @@ mod tests {
         for (o, needle) in [
             (FourOptions::at(0.0), "not a positive number"),
             (FourOptions { harmonics: 0, ..FourOptions::at(1e3) }, "1 to 50"),
-            (FourOptions { grid: 4, ..FourOptions::at(1e3) }, "at least 8"),
+            (FourOptions { grid: 4, ..FourOptions::at(1e3) }, "At least 8"),
             (FourOptions { grid: 20, harmonics: 10, ..FourOptions::at(1e3) }, "grid points per period"),
             (FourOptions { periods: 0, ..FourOptions::at(1e3) }, "one whole period"),
             (FourOptions { settle: Some(-1.0), ..FourOptions::at(1e3) }, "settling time"),
@@ -357,8 +357,8 @@ mod tests {
         assert!(p.stop > 0.0 && p.max_step > 0.0, "{p:?}");
         FourPlan::of(&FourOptions { grid: fourier::MAX_GRID_POINTS / 2, periods: 2, ..FourOptions::at(1e3) }).expect("a product at the cap is valid");
         for (o, needle) in [
-            (FourOptions { grid: fourier::MAX_GRID_POINTS + 1, ..FourOptions::at(1e3) }, "at most 1048576 are taken"),
-            (FourOptions { grid: 524_288, periods: 3, ..FourOptions::at(1e3) }, "needs 1572864 points; at most 1048576 are taken"),
+            (FourOptions { grid: fourier::MAX_GRID_POINTS + 1, ..FourOptions::at(1e3) }, "At most 1048576 are taken"),
+            (FourOptions { grid: 524_288, periods: 3, ..FourOptions::at(1e3) }, "needs 1572864 points. At most 1048576 are taken"),
             (FourOptions { grid: 1048576, periods: 2, ..FourOptions::at(1e3) }, "needs 2097152 points"),
             // the core's resolving rule: the grid must be more than 2 × the highest harmonic
             (FourOptions { grid: 18, harmonics: 9, ..FourOptions::at(1e3) }, "grid points per period"),
