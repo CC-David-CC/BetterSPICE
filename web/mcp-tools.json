@@ -29,7 +29,7 @@
  },
  {
   "name": "apply",
-  "description": "Apply a batch of document ops as one undo step. Ops: {op:'add',part}, {op:'wire',a,b}, {op:'move',ids,dx,dy}, {op:'rotate',ids}, {op:'mirror',ids}, {op:'set',id,key,value}, {op:'del',ids}, {op:'bypass',ids,mode:'open'|'short'|null} (leaves parts out of the simulation without deleting them: open as if not fitted, short as a wire between the two pins of a two-pin part, null puts them back; get_circuit shows each part's bypass), {op:'label',name,at}, {op:'probe',probe:{label,kind:'v'|'i'|'vd',at?,part?,pin?,quantity?:'v'|'i'|'vi'}} (quantity 'vi' shows the voltage at `at` and the current of two-pin `part` as one probe; get_circuit lists each probe's quantity; `pin` is the index, in docs/DEVICES.md order, of the pin of a multi-pin part whose current an 'i' probe reads, 0 when left out); {op:'doc',key,value} sets name, description, category, sim.<key> or logic (the Logic tab's saved decoders: {decoders:[...]}, docs/ARCHITECTURE.md); {op:'pindir',sheet:'S1',pin:'IN1',dir:'in'|'out'|'io'|null} sets a module pin's direction (also headless; 'S1/S2' for a module inside one); modules (sheet boxes) with the app open: {op:'subcircuit',ids,name,pins?:[{net,name,dir:'in'|'out'|'io',side:'l'|'r'|'t'|'b'}]} and {op:'modpins',sheet:'S1',pins:[{from?,name,dir?,side?,tie?:[x,y]}]} (the whole pin list: add, remove, rename, direction, side, tie to a net inside). A pin's dir is a label for drawing, sorting and monitoring; it never changes the solved circuit. Grid units; pins in docs/DEVICES.md order. Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part.",
+  "description": "Apply a batch of document ops as one undo step. Ops: {op:'add',part}, {op:'wire',a,b}, {op:'move',ids,dx,dy}, {op:'rotate',ids}, {op:'mirror',ids}, {op:'set',id,key,value}, {op:'del',ids}, {op:'bypass',ids,mode:'open'|'short'|null} (leaves parts out of the simulation without deleting them: open as if not fitted, short as a wire between the two pins of a two-pin part, null puts them back, get_circuit shows each part's bypass), {op:'label',name,at}, {op:'probe',probe:{label,kind:'v'|'i'|'vd',at?,part?,pin?,quantity?:'v'|'i'|'vi'}} (quantity 'vi' shows the voltage at `at` and the current of two-pin `part` as one probe, get_circuit lists each probe's quantity, `pin` is the index, in docs/DEVICES.md order, of the pin of a multi-pin part whose current an 'i' probe reads, 0 when left out); {op:'doc',key,value} sets name, description, category, sim.<key> or logic (the Logic tab's saved decoders: {decoders:[...]}, docs/ARCHITECTURE.md); {op:'pindir',sheet:'S1',pin:'IN1',dir:'in'|'out'|'io'|null} sets a module pin's direction (also headless; 'S1/S2' for a module inside one). Modules (sheet boxes) with the app open: {op:'subcircuit',ids,name,pins?:[{net,name,dir:'in'|'out'|'io',side:'l'|'r'|'t'|'b'}]} and {op:'modpins',sheet:'S1',pins:[{from?,name,dir?,side?,tie?:[x,y]}]} (the whole pin list: add, remove, rename, direction, side, tie to a net inside). A pin's dir is a label for drawing, sorting and monitoring. It never changes the solved circuit. Grid units. Pins in docs/DEVICES.md order. Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -373,7 +373,7 @@
  },
  {
   "name": "simulate",
-  "description": "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q), loopgain {at, fStart, fStop, ptsPerDec} (loop gain T(f) of a feedback loop broken at `at` by double injection: crossover, phase margin, gain margin). Numbers may be SI strings ('10m'). tran {predictor: true}: the Newton predictor (off by default), faster, results differ slightly from the exact run. Returns a summary; use get_waveform / get_measurements for data.",
+  "description": "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q), loopgain {at, fStart, fStop, ptsPerDec} (loop gain T(f) of a feedback loop broken at `at` by double injection: crossover, phase margin, gain margin). Numbers may be SI strings ('10m'). tran {predictor: true}: the Newton predictor (off by default), faster, results differ slightly from the exact run. Returns a summary. Use get_waveform / get_measurements for data.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -415,6 +415,9 @@
      "type": "array"
     },
     "ptsPerDec": {},
+    "settle": {
+     "description": "tran: start of each signal's settled block, default the last 10 %"
+    },
     "source": {
      "type": "string"
     },
@@ -432,7 +435,7 @@
  },
  {
   "name": "tolerance",
-  "description": "Tolerance analysis of the open circuit: repeat an analysis with the part values varied inside their tolerances. mode mc (Monte Carlo, `runs` runs, reproducible `seed`) or worst (every part at its extremes: all corners up to 8 parts, else sensitivity-ordered corners). Parts: p.tol in percent and p.tolDist gauss (3-sigma, default) or uniform. Resistors default to 1 %, capacitors 10 %, inductors 20 %, other parts are exact unless they set tol. Returns per measurement the nominal value, mean, sigma, min, max, yield against its min/max limits, the overall yield and a sensitivity share per part. Measurements come from `measurements` or the circuit's saved ones.",
+  "description": "Tolerance analysis of the open circuit: repeat an analysis with the part values varied inside their tolerances. mode mc (Monte Carlo, `runs` runs, reproducible `seed`) or worst (every part at its extremes: all corners up to 8 parts, else sensitivity-ordered corners). Parts: p.tol in percent and p.tolDist gauss (3-sigma, default) or uniform. Resistors default to 1 %, capacitors 10 %, inductors 20 %, other parts are exact unless they set tol. Returns per measurement the nominal value, mean, sigma, min, max, yield against its min/max limits, the overall yield and a sensitivity share per part. Measurements come from `measurements` or the circuit's saved ones. A transient with no stop or maxStep is sized from its thd/thdn measurements (settling time plus the window plus three run-up periods). A stop that is too short for the Fourier window is refused with the stop to use, and a step coarser than the guard's bound adds a W_FOUR_STEP warning in `diags`.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -450,25 +453,47 @@
     "fStop": {},
     "maxStep": {},
     "measurements": {
-     "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, min, max.",
+     "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, f0, fund, harmonics, periods, settle, unit, bw, high_pass, min, max. thd sums harmonics 2..N over the fundamental (N default 9, at most 50) and thdn (also written thd+n) counts every non-fundamental component above DC, limited to the bw/high_pass band when one is given. Both read percent by default or decibels with unit. The fundamental is f0 in Hz when given, else fund (a frequency, auto, or a signal whose frequency is measured), else the run's own dominant tone, so a measurement on an existing run needs no frequency.",
      "items": {
       "properties": {
        "at": {
+        "description": "at, gain, phase: the time, swept value or frequency in Hz",
         "type": "number"
        },
        "band": {
         "type": "number"
        },
+       "bw": {
+        "description": "thdn: the upper end of the noise band in Hz (a brickwall bin sum of the analysed window). Absent: every non-fundamental component counts",
+        "type": "number"
+       },
        "edge": {
         "type": "string"
+       },
+       "f0": {
+        "description": "thd/thdn: the fundamental frequency in Hz. Optional, see fund and the run's dominant tone",
+        "type": "number"
        },
        "from": {
         "type": "number"
        },
+       "fund": {
+        "description": "thd/thdn, when f0 is absent: a frequency in Hz ('1k'), auto (the signal's own repeating frequency, at least 3 periods), or a signal name whose frequency is measured. Absent too: the run's dominant tone",
+        "type": "string"
+       },
+       "harmonics": {
+        "description": "thd: highest harmonic summed (harmonics 2..N), 1 to 50, default 9",
+        "type": "integer"
+       },
        "high": {
         "type": "number"
        },
+       "high_pass": {
+        "description": "thdn: the lower end of the noise band in Hz, default 0 (the DC bin is never counted). Must be below bw",
+        "type": "number"
+       },
        "kind": {
+        "description": "a kind of docs/AGENT_API.md, Measurements: thd, thdn (thd+n), ...",
         "type": "string"
        },
        "level": {
@@ -486,6 +511,14 @@
        "name": {
         "type": "string"
        },
+       "periods": {
+        "description": "thd/thdn: whole periods at the end of the run, default 1",
+        "type": "integer"
+       },
+       "settle": {
+        "description": "thd/thdn: seconds after which the Fourier window must start, default none",
+        "type": "number"
+       },
        "signal": {
         "type": "string"
        },
@@ -494,6 +527,14 @@
        },
        "to": {
         "type": "number"
+       },
+       "unit": {
+        "description": "thd/thdn: the unit of the value and of min/max, percent (default) or decibels (20 log10 of the fraction, floored at -200 dB)",
+        "enum": [
+         "%",
+         "dB"
+        ],
+        "type": "string"
        }
       },
       "required": [
@@ -536,7 +577,7 @@
  },
  {
   "name": "temp_sweep",
-  "description": "Run an analysis of the open circuit once per circuit temperature (degC), or once per corner of supply value and temperature: op, tran, ac, dc or noise, with that analysis' own arguments (stop, maxStep, source, fStart, fStop, ptsPerDec, start, step, out). `temps`: a list [-40, 25, 85] or text \"-40, 25, 85\" or \"-40 to 125 step 25\" (default -40, 25, 85; at most 12 runs). `corners`: {supply: 'VIN', values: [10.8, 12, 13.2]} crosses the supply values with the temperatures (values left out: the source's value and 10 % either side; supply left out: the first DC source). Every part whose model depends on temperature runs at it (diodes, transistors, resistors with tc1/tc2, references, regulators, thermistors); The runs go side by side on the Threads setting. Returns each run's label ('85 °C', 'VIN 10.8 V, -40 °C'), temperature, supply, summary and named measurements (`measurements`, or the circuit's saved ones), one table per run. Afterwards get_waveform reads every signal once per run ('V(OUT) · 85 °C'). In the app the run shows as a parameter step in the Analysis view, curves overlaid in one colour shade per run.",
+  "description": "Run an analysis of the open circuit once per circuit temperature (degC), or once per corner of supply value and temperature: op, tran, ac, dc or noise, with that analysis' own arguments (stop, maxStep, source, fStart, fStop, ptsPerDec, start, step, out). `temps`: a list [-40, 25, 85] or text \"-40, 25, 85\" or \"-40 to 125 step 25\" (default -40, 25, 85, at most 12 runs). `corners`: {supply: 'VIN', values: [10.8, 12, 13.2]} crosses the supply values with the temperatures (values left out: the source's value and 10 % either side, supply left out: the first DC source). Every part whose model depends on temperature runs at it (diodes, transistors, resistors with tc1/tc2, references, regulators, thermistors). Vendor models run in ngspice at .temp. The runs go side by side on the Threads setting. Returns each run's label ('85 °C', 'VIN 10.8 V, -40 °C'), temperature, supply, summary and named measurements (`measurements`, or the circuit's saved ones), one table per run. Afterwards get_waveform reads every signal once per run ('V(OUT) · 85 °C'). In the app the run shows as a parameter step in the Analysis view, curves overlaid in one colour shade per run.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -565,25 +606,47 @@
     "fStop": {},
     "maxStep": {},
     "measurements": {
-     "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, min, max.",
+     "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, f0, fund, harmonics, periods, settle, unit, bw, high_pass, min, max. thd sums harmonics 2..N over the fundamental (N default 9, at most 50) and thdn (also written thd+n) counts every non-fundamental component above DC, limited to the bw/high_pass band when one is given. Both read percent by default or decibels with unit. The fundamental is f0 in Hz when given, else fund (a frequency, auto, or a signal whose frequency is measured), else the run's own dominant tone, so a measurement on an existing run needs no frequency.",
      "items": {
       "properties": {
        "at": {
+        "description": "at, gain, phase: the time, swept value or frequency in Hz",
         "type": "number"
        },
        "band": {
         "type": "number"
        },
+       "bw": {
+        "description": "thdn: the upper end of the noise band in Hz (a brickwall bin sum of the analysed window). Absent: every non-fundamental component counts",
+        "type": "number"
+       },
        "edge": {
         "type": "string"
+       },
+       "f0": {
+        "description": "thd/thdn: the fundamental frequency in Hz. Optional, see fund and the run's dominant tone",
+        "type": "number"
        },
        "from": {
         "type": "number"
        },
+       "fund": {
+        "description": "thd/thdn, when f0 is absent: a frequency in Hz ('1k'), auto (the signal's own repeating frequency, at least 3 periods), or a signal name whose frequency is measured. Absent too: the run's dominant tone",
+        "type": "string"
+       },
+       "harmonics": {
+        "description": "thd: highest harmonic summed (harmonics 2..N), 1 to 50, default 9",
+        "type": "integer"
+       },
        "high": {
         "type": "number"
        },
+       "high_pass": {
+        "description": "thdn: the lower end of the noise band in Hz, default 0 (the DC bin is never counted). Must be below bw",
+        "type": "number"
+       },
        "kind": {
+        "description": "a kind of docs/AGENT_API.md, Measurements: thd, thdn (thd+n), ...",
         "type": "string"
        },
        "level": {
@@ -601,6 +664,14 @@
        "name": {
         "type": "string"
        },
+       "periods": {
+        "description": "thd/thdn: whole periods at the end of the run, default 1",
+        "type": "integer"
+       },
+       "settle": {
+        "description": "thd/thdn: seconds after which the Fourier window must start, default none",
+        "type": "number"
+       },
        "signal": {
         "type": "string"
        },
@@ -609,6 +680,14 @@
        },
        "to": {
         "type": "number"
+       },
+       "unit": {
+        "description": "thd/thdn: the unit of the value and of min/max, percent (default) or decibels (20 log10 of the fraction, floored at -200 dB)",
+        "enum": [
+         "%",
+         "dB"
+        ],
+        "type": "string"
        }
       },
       "required": [
@@ -639,12 +718,12 @@
  },
  {
   "name": "measure",
-  "description": "Evaluate named measurements with optional pass/fail limits on the last simulate result: rise, fall, overshoot, settling, ripple, delay, freq, duty, min, max, mean, rms, pp, final, at, efficiency, and on an AC sweep gain, phase, bw3db, ugf, phase_margin, gain_margin, and at (gain in dB at `at` Hz, with phase). Uses `measurements` or the ones saved in the circuit (`save: true` stores the given ones as the circuit's `measurements`). Returns results [{name, kind, value, unit, pass, min, max, note, phase}] and allPass (false when a value is missing).",
+  "description": "Evaluate named measurements with optional pass/fail limits on the last simulate result: rise, fall, overshoot, settling, ripple, delay, freq, duty, min, max, mean, rms, pp, final, at, efficiency, thd and thdn (also written thd+n): THD and THD+N are period-locked Fourier measurements of the last whole periods (harmonics 2..N, default 9, percent by default, decibels with unit: dB; THD+N limited to a bw/high_pass band when given), and the fundamental is f0, else fund, else the run's own dominant tone. Uses `measurements` or the ones saved in the circuit (`save: true` stores the given ones as the circuit's `measurements`). On an AC sweep: gain, phase, bw3db, ugf, phase_margin, gain_margin, and at (gain in dB at `at` Hz, with phase). Returns results [{name, kind, value, unit, pass, min, max, note, phase}], allPass (false when a value is missing), and diags: the Fourier guards W_FOUR_WINDOW (the run does not reach the window, `apply` = the stop time to use) and W_FOUR_STEP (the run is sampled too coarsely for the harmonics asked, `apply` = the maximum step to use).",
   "inputSchema": {
    "type": "object",
    "properties": {
     "measurements": {
-     "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, min, max.",
+     "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, f0, fund, harmonics, periods, settle, unit, bw, high_pass, min, max. thd sums harmonics 2..N over the fundamental (N default 9, at most 50) and thdn (also written thd+n) counts every non-fundamental component above DC, limited to the bw/high_pass band when one is given. Both read percent by default or decibels with unit. The fundamental is f0 in Hz when given, else fund (a frequency, auto, or a signal whose frequency is measured), else the run's own dominant tone, so a measurement on an existing run needs no frequency.",
      "items": {
       "properties": {
        "at": {
@@ -654,16 +733,37 @@
        "band": {
         "type": "number"
        },
+       "bw": {
+        "description": "thdn: the upper end of the noise band in Hz (a brickwall bin sum of the analysed window). Absent: every non-fundamental component counts",
+        "type": "number"
+       },
        "edge": {
         "type": "string"
+       },
+       "f0": {
+        "description": "thd/thdn: the fundamental frequency in Hz. Optional, see fund and the run's dominant tone",
+        "type": "number"
        },
        "from": {
         "type": "number"
        },
+       "fund": {
+        "description": "thd/thdn, when f0 is absent: a frequency in Hz ('1k'), auto (the signal's own repeating frequency, at least 3 periods), or a signal name whose frequency is measured. Absent too: the run's dominant tone",
+        "type": "string"
+       },
+       "harmonics": {
+        "description": "thd: highest harmonic summed (harmonics 2..N), 1 to 50, default 9",
+        "type": "integer"
+       },
        "high": {
         "type": "number"
        },
+       "high_pass": {
+        "description": "thdn: the lower end of the noise band in Hz, default 0 (the DC bin is never counted). Must be below bw",
+        "type": "number"
+       },
        "kind": {
+        "description": "a kind of docs/AGENT_API.md, Measurements: thd, thdn (thd+n), ...",
         "type": "string"
        },
        "level": {
@@ -681,6 +781,14 @@
        "name": {
         "type": "string"
        },
+       "periods": {
+        "description": "thd/thdn: whole periods at the end of the run, default 1",
+        "type": "integer"
+       },
+       "settle": {
+        "description": "thd/thdn: seconds after which the Fourier window must start, default none",
+        "type": "number"
+       },
        "signal": {
         "type": "string"
        },
@@ -689,6 +797,14 @@
        },
        "to": {
         "type": "number"
+       },
+       "unit": {
+        "description": "thd/thdn: the unit of the value and of min/max, percent (default) or decibels (20 log10 of the fraction, floored at -200 dB)",
+        "enum": [
+         "%",
+         "dB"
+        ],
+        "type": "string"
        }
       },
       "required": [
@@ -953,7 +1069,7 @@
  },
  {
   "name": "import_file",
-  "description": "Import a KiCad, EasyEDA Pro, LTspice or Multisim schematic or a SPICE netlist given as `name` (with its extension) + `base64` (the file bytes) or `text`, and open it. Returns the import report.",
+  "description": "Import a KiCad, EasyEDA Pro, LTspice or Multisim schematic or a SPICE netlist given as `name` (with its extension) + `base64` (the file bytes) or `content` (its text), and open it. Returns the import report.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -961,13 +1077,19 @@
      "type": "boolean"
     },
     "base64": {
-     "type": "string"
+     "type": "string",
+     "description": "the file bytes as standard base64"
+    },
+    "content": {
+     "type": "string",
+     "description": "the file as UTF-8 text"
     },
     "flat": {
      "type": "boolean"
     },
     "name": {
-     "type": "string"
+     "type": "string",
+     "description": "the file name with its extension, at most 128 characters"
     },
     "newTab": {
      "type": "boolean"

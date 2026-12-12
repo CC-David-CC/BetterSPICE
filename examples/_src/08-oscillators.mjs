@@ -9,31 +9,32 @@ export default function (def) {
   def({ slug: 'wien-bridge', category: cat, name: 'Wien-bridge oscillator with diode amplitude control',
     description: 'The R1-C1 / R2-C2 network has zero phase shift at f = 1/(2πRC) ≈ 1 kHz with a loss of 3. The amplifier gain starts at 3.5 so oscillation builds up from C1’s small initial charge. D1 and D2 then shunt RF2 and settle the gain at 3. The output is a clean sine of about 3.2 V peak (2.4 V peak at the + input).',
     sim: { dt: 5e-7, speed: 2e-3, vRange: 4, simulate: { stop: 0.05, maxStep: 1e-6 } } }, c => {
-    c.wire([8, 2], [14, 2]);
-    horz(c, 'C1', 'cap', 2, 14, 20, { c: 16e-9, ic: 0.5 });
-    horz(c, 'R1', 'res', 2, 20, 28, { r: 10000 });
-    c.wire([28, 2], [28, 9]);
-    vert(c, 'R2', 'res', 8, 2, 18, { r: 10000 });
-    c.add('C2', 'cap', [[11, 2], [11, 6]], { c: 16e-9 });
-    c.wire([11, 6], [11, 18]);
-    c.sym('U1', 'opamp', [23, 9], 'mx', TL072, '5pin'); // in+ (20,8), in- (20,10), out (26,9)
-    c.wire([14, 2], [14, 8], [20, 8]);
+    // the Wien network below the op-amp into the + input, the gain network above it on the - input
+    c.wire([8, 14], [14, 14]);
+    horz(c, 'C1', 'cap', 14, 14, 20, { c: 16e-9, ic: 0.5 });
+    horz(c, 'R1', 'res', 14, 20, 28, { r: 10000 });
+    c.wire([28, 14], [28, 9]);
+    vert(c, 'R2', 'res', 8, 14, 18, { r: 10000 });
+    c.add('C2', 'cap', [[11, 14], [11, 18]], { c: 16e-9 });
+    c.sym('U1', 'opamp', [23, 9], 'r', TL072, '5pin'); // in- (20,8) top, in+ (20,10), out (26,9), v+ (23,7) top
+    c.wire([14, 14], [14, 10], [20, 10]);
     c.wire([26, 9], [28, 9], [32, 9], [34, 9]);
-    c.wire([20, 10], [20, 13], [18, 13]);
-    vert(c, 'RG', 'res', 18, 13, 18, { r: 10000 });
-    horz(c, 'RF1', 'res', 13, 20, 26, { r: 15000 });
-    horz(c, 'RF2', 'res', 13, 26, 32, { r: 10000 });
-    c.wire([26, 13], [26, 11]); c.wire([32, 13], [32, 11]);
-    horz(c, 'D1', 'diode', 11, 26, 32, D1N4148, { variant: 'signal' });
-    c.wire([26, 13], [26, 15]); c.wire([32, 13], [32, 15]);
-    horz(c, 'D2', 'diode', 15, 26, 32, D1N4148, { variant: 'signal', flip: true });
-    c.wire([32, 11], [32, 9]);
+    c.wire([20, 8], [20, 4], [18, 4]);
+    c.add('RG', 'res', [[18, 4], [14, 4]], { r: 10000 });
+    horz(c, 'RF1', 'res', 4, 20, 26, { r: 15000 });
+    horz(c, 'RF2', 'res', 4, 26, 32, { r: 10000 });
+    c.wire([26, 4], [26, 6]); c.wire([32, 4], [32, 6]);
+    horz(c, 'D1', 'diode', 6, 26, 32, D1N4148, { variant: 'signal' });
+    c.wire([26, 4], [26, 2]); c.wire([32, 4], [32, 2]);
+    horz(c, 'D2', 'diode', 2, 26, 32, D1N4148, { variant: 'signal', flip: true });
+    c.wire([32, 6], [32, 9]);
     opampRails(c, 'U1');
-    c.wire([8, 18], [18, 18]);
+    c.wire([8, 18], [14, 18]);
     c.gnd([14, 18]);
     splitSupply(c, 38, 6, 12);
+    c.gnd([14, 4]);
     c.label('VOUT', [34, 9]);
-    c.v('V out', [34, 9]).v('V in+', [20, 8]);
+    c.v('V out', [34, 9]).v('V in+', [20, 10]);
   });
 
   def({ slug: 'rc-phase-shift', category: cat, name: 'RC phase-shift oscillator',

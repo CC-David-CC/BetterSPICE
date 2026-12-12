@@ -82,12 +82,25 @@ function segInRect([a, b], r) {
 }
 const rectsOverlap = (r, s) => Math.min(r[2], s[2]) > Math.max(r[0], s[0]) && Math.min(r[3], s[3]) > Math.max(r[1], s[1]);
 
+/** Op-amps and comparators drawn with V+ below V- (pins 4 and 5 one above the other, V+ lower): a mirrored symbol that
+ *  puts VCC at the bottom. One message per part. */
+export function supplyFlips(c) {
+  const out = [];
+  for (const p of Array.isArray(c?.parts) ? c.parts : []) {
+    if ((p.type !== 'opamp' && p.type !== 'comparator') || !Array.isArray(p.pins) || p.pins.length < 5) continue;
+    const [vp, vn] = [p.pins[3], p.pins[4]];
+    if (vp[0] === vn[0] && vp[1] > vn[1]) out.push(`part ${p.id} (${p.type}): V+ is drawn below V-. Draw it unmirrored, V+ on top`);
+  }
+  return out;
+}
+
 export function checkCircuit(c) {
   const errors = [], warnings = [];
   const E = (m) => errors.push(m), W = (m) => warnings.push(m);
   const parts = Array.isArray(c.parts) ? c.parts : [];
   const wires = Array.isArray(c.wires) ? c.wires : [];
   const labels = Array.isArray(c.labels) ? c.labels : [];
+  for (const m of supplyFlips(c)) E(m);
 
   // ---- ids, types, pin counts, params
   const ids = new Map();
