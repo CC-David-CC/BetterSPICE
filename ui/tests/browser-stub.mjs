@@ -95,6 +95,8 @@ export async function childMain(checks) {
   const stub = installBrowser();
   const M = await import(pathToFileURL(process.env.BSPICE_CHECK_CHILD).href);
   const data = await checks(M, stub);
-  console.log('##CHECKS##' + JSON.stringify(data));
-  process.exit(0);
+  // exit once the line is handed to the pipe: on Linux a pipe is written asynchronously, and process.exit right after
+  // console.log dropped the line when the pipe was busy ("the child check did not finish (status 0 ...)" in WSL)
+  // (never resolves: the test file's own tests must not run in the child)
+  await new Promise(() => process.stdout.write('##CHECKS##' + JSON.stringify(data) + '\n', () => process.exit(0)));
 }
