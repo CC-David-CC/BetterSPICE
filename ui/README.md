@@ -23,6 +23,7 @@ The `predev`, `prebuild` and `prebuild:*` scripts run `scripts/ensure-wasm.mjs`,
 | `package-lock.json` | The locked npm dependency tree. |
 | `package.json` | The package manifest: scripts (`dev`, `build`, `build:web`, `build:viewer`, `typecheck`, `tauri`) and dependencies (Preact, Preact signals, Tauri API, Vite, TypeScript, `puppeteer-core`). |
 | `tsconfig.json` | TypeScript settings: ES2022, strict, Preact JSX, the `@/` alias for `src/`, includes `src` only. |
+| `mcp-app.html` | The page of the MCP App view, with the entry script `src/viewer/mcp/main.tsx` (see `src/viewer/mcp/README.md`). |
 | `viewer.html` | The page of the read-only viewer, with the circuit placeholder and the entry script `src/viewer/main.tsx`. |
 | `vite-web.ts` | The Vite plugin of the hosted web build: filters the model catalog to sources the licence ledger allows, drops encrypted models and writes the notices page. |
 | `vite.config.ts` | The Vite configuration with one config per mode (main, viewer, single, web), including plugins that stub desktop-only modules in the viewer and inline the engine and fonts in the single file. |
