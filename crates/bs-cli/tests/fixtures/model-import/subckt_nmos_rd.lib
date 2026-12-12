@@ -1,0 +1,10 @@
+* N-channel power MOSFET with numbered nodes: drain and source resistors, a body diode
+.SUBCKT NPWR 1 2 3
+M1 9 7 8 8 MM L=100u W=100u
+RD 9 1 30m
+RS 8 3 0.006
+RG 2 7 3.4
+DSD 3 1 DSUB
+.MODEL MM NMOS LEVEL=1 VTO=3.1 KP=24
+.MODEL DSUB D IS=1e-10 N=1.5 RS=0.01 BV=100
+.ENDS

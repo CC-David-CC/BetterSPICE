@@ -18,9 +18,12 @@ import { loadWasmModule, noWasmMessage, onWasmLoadFailure, wasmAvailable } from 
 import { isDesktop } from '@/agent/desktop';
 import type { BscDoc } from '@/engine/types';
 import './autostep.css';
+import { thdPlan, planText, sineSource } from './thdSweep';
+/** The sine source's frequency in hertz. */
+const sineFreq = (x: { p?: Record<string, unknown> }) => { const v = x.p?.freq; return typeof v === 'number' ? v : parseEng(String(v ?? '')); };
 import { predictorOn, predictorNote, predictorDetail } from '@/state/predictor';
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'tol', 'sens', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'noise', 'pz', 'loop'];
 /** The analyses that have no built-in JavaScript path (the JS fallback engine runs the live view and the operating point only). */
 const NEEDS_WASM: Partial<Record<AnalysisKind, string>> = { ac: 'The AC analysis', dc: 'The DC sweep', tol: 'The tolerance analysis', noise: 'The noise analysis', pz: 'The pole-zero analysis', tf: 'The transfer function', sens: 'The sensitivity analysis', loop: 'The loop-gain analysis' };
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
@@ -83,6 +86,7 @@ export function SimSetup() {
   // its key runs this analysis directly once the circuit has a setup for it (QL-13); F6 comes back here
   const key = getCommand(`analysis.${kind}`)?.hotkey;
   const d = analysisDoc().doc, opts = picks(d);
+  const sine = kind === 'thd' ? sineSource(d as never) : null;
   // a DC sweep of a current source is in amperes
   const srcType = d.parts.find(x => x.id === (p.source ?? '').trim())?.type ?? '';
   const unitOf = (u: string | undefined) => (kind === 'dc' && u === 'V' && srcType.startsWith('i') ? 'A' : u);
@@ -117,23 +121,25 @@ export function SimSetup() {
                     </select>;
                   })() : f.options ? (
                     <select id={`s-${f.key}`} class="input" value={v} onChange={e => setParam(kind, f.key, (e.currentTarget as HTMLSelectElement).value)}>
-                      {f.options.map(o => <option key={o} value={o}>{f.labels?.[o] ?? o}</option>)}
+                      {f.options.map(o => <option key={o} value={o}>{kind === 'thd' && f.key === 'f0mode' && o === 'source' && sine ? `From source ${sine.id}` : f.labels?.[o] ?? o}</option>)}
                     </select>
                   ) : (
-                    <input id={`s-${f.key}`} class={'input' + (invalid ? ' bad' : '') + (isStep && autoOn ? ' auto' : '')} value={isStep && autoOn ? '' : v} placeholder={ph} spellcheck={false} list={f.pick ? `dl-${f.key}` : undefined} onInput={e => setParam(kind, f.key, (e.currentTarget as HTMLInputElement).value)} />
+                    <input id={`s-${f.key}`} class={'input' + (invalid ? ' bad' : '') + (isStep && autoOn ? ' auto' : '')} value={isStep && autoOn ? '' : v} placeholder={ph} spellcheck={false} list={f.pick && !f.pickText ? `dl-${f.key}` : undefined} onInput={e => setParam(kind, f.key, (e.currentTarget as HTMLInputElement).value)} />
                   )}
-                  {f.pick && <datalist id={`dl-${f.key}`}>{opts[f.pick].map(o => <option key={o} value={o} />)}</datalist>}
-                  {f.pick && f.pick !== 'param' && <button class="btn2 sm setup-pick" title={`Pick on the schematic: click ${f.pick === 'source' ? 'a source' : f.pick === 'node' ? 'a net' : f.pick === 'break' ? 'a wire of the loop' : 'a probed net or part'}`} aria-label={`Pick ${f.label} on the schematic`} onClick={() => startPick(kind, f.key, f.pick as 'source' | 'node' | 'probe' | 'break')}><Icon name="probe" size={14} /></button>}
+                  {f.pick && !f.pickText && <datalist id={`dl-${f.key}`}>{opts[f.pick].map(o => <option key={o} value={o} />)}</datalist>}
+                  {f.pick && f.pick !== 'param' && <button class="btn2 sm setup-pick" title={`Pick on the schematic: click ${f.pick === 'source' ? 'a source' : f.pick === 'node' ? 'a net' : f.pick === 'break' ? 'a wire of the loop' : 'a probed net or part'}`} aria-label={`Pick ${f.label} on the schematic`} onClick={() => startPick(kind, f.key, f.pick as 'source' | 'node' | 'probe' | 'break')}>{f.pickText ? 'Pick' : <Icon name="probe" size={14} />}</button>}
+                  {kind === 'thd' && f.key === 'f0mode' && v === 'source' && sine && <span class="unit" style="min-width:60px">{eng(sineFreq(sine), 'Hz', 4)}</span>}
                   {f.unit && <span class="unit">{unitOf(f.unit)}</span>}
                 </div>
                 <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use values like 200m, 1u, 10k, 1Meg.</b> : refused[f.key] ? <b class="badtxt">{refused[f.key]}</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
-                  : f.pick && f.pick !== 'node' && f.pick !== 'break' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === v.trim().toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `. Pick one: ${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''}` : ''}.</b>
+                  : f.pick && f.pick !== 'node' && f.pick !== 'break' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === (f.pickText ? v.trim().replace(/^[vi]\((.*)\)$/i, '$1') : v.trim()).toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `. Pick one: ${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''}` : ''}.</b>
                   : isStep && auto ? <AutoWords on={autoOn} reason={auto.reason} value={auto.value} />
                   : f.key === 'from' && fftLate ? <b class="badtxt">Past the first half of the transient (stop {eng(tStop, 's')}): the FFT uses data from {eng(tStop / 2, 's')}.</b> : f.help}</span>
               </div>
             );
           })}
           {kind === 'tran' && <PredictorRow />}
+          {kind === 'thd' && <ThdRunRow p={p} />}
           <TempRow stepped={kind === 'step' && (p.mode === 'temp' || p.mode === 'corners')} />
         </div>
         <div class="dlg-f">
@@ -145,6 +151,14 @@ export function SimSetup() {
       </div>
     </div>
   );
+}
+
+/** THD: the run time follows the fundamental, shown here and never typed. */
+function ThdRunRow({ p }: { p: Record<string, string> }) {
+  let words: string;
+  try { words = planText(thdPlan(root.value as unknown as { parts: { id: string; type: string; p?: Record<string, unknown> }[] }, p)); }
+  catch (e) { words = String((e as Error).message ?? e); }
+  return <div class="setup-row"><span class="setup-lab">Run time</span><div class="setup-in"><b>Auto</b></div><span class="setup-exp">{words}</span></div>;
 }
 
 /** The circuit temperature (sim.temp, °C): every analysis and the live view run at it. Empty: each part's default

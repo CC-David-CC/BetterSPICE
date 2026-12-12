@@ -24,6 +24,7 @@ import { SensView } from './SensView';
 import { tfCsv } from './tfResult';
 import { sensCsv } from './sensResult';
 import { LoopView } from './LoopView';
+import { ThdView } from './ThdView';
 import { refTraces, refBode } from './reference';
 import { MeasurePanel } from '@/panels/measure/MeasurePanel';
 import { fmtDuration } from './estimate';
@@ -47,6 +48,9 @@ import { tranReadoutInfo, sameCircuit } from './tranReadout';
 import { placeTraces, planCustom, seedFromPlans, moveToPane, removePaneAt, type Placement, type PaneChoice } from './panes';
 import { NO_PROBES_HINT, acLive } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
+import { thdSub } from './thdRun';
+/** The run button: "Run sweeps" on the THD sweeps view. */
+const runWords = () => (analysisKind.value === 'thd' && thdSub.value === 'Sweeps' ? 'Run sweeps' : `Run ${kindInText(analysisKind.value)}`);
 import { ScrollTabs } from '@/shell/ScrollTabs';
 import { analysisProgress, analysisCount } from './engineRun';
 import type { AnalysisKind, BodeResult, Series, Waves } from './types';
@@ -299,7 +303,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   );
 }
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'tol', 'sens', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'noise', 'pz', 'loop'];
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
   if (!popout && analysisOut.value) {
@@ -691,7 +695,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup{hotkeyOf('sim.setup') && <> <kbd>{hotkeyOf('sim.setup')}</kbd></>}</button>
         {analysisBusy.value
           ? <button class="btn2 sm" onClick={cancelAnalysis} title="Stop the running simulation">Cancel</button>
-          : <button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button>}
+          : <button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{runWords()}</button>}
       </div>
       {analysisBusy.value && (() => {
         const s = runStatus.value;
@@ -795,7 +799,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         );
       })()}
       {!analysisBusy.value && analysisError.value && <EngineErrorBox message={analysisError.value} />}
-      <div class="an-tools" style={analysisKind.value === 'sens' || analysisKind.value === 'tf' ? { display: 'none' } : undefined}>
+      {/* the THD view fills the whole area under the tab row: no plot tools */}
+      <div class="an-tools" hidden={r?.kind === 'thd'} style={analysisKind.value === 'sens' || analysisKind.value === 'tf' ? { display: 'none' } : undefined}>
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
@@ -885,7 +890,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
                 <div class={'an-run-bar big' + (st.frac == null ? ' indet' : '')}><i style={{ width: st.frac == null ? '30%' : `${(st.frac * 100).toFixed(1)}%` }} /></div>
                 <span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>;
             })()
-          : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button></span></div>)}
+          : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{runWords()}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r?.kind === 'tol' && <TolView r={r} />}
         {r?.kind === 'noise' && <NoiseView r={r} />}
@@ -893,8 +898,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {r?.kind === 'tf' && <TfView r={r.tf} circuit={docTitle.value.replace(/[.]bsc$/i, '')} onExportCsv={() => saveCsv('transfer-function.csv', tfCsv(r.tf))} />}
         {r?.kind === 'sens' && <SensView r={r.sens} circuit={docTitle.value.replace(/[.]bsc$/i, '')} wtol={analysisParams.value.sens.wtol} parts={root.value.parts} onExportCsv={() => saveCsv('sensitivity.csv', sensCsv(r.sens))} />}
         {r?.kind === 'loop' && <LoopView r={r} />}
+        {r?.kind === 'thd' && <ThdView r={r} />}
         {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}
-        {r && r.kind !== 'tol' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'tf' && r.kind !== 'sens' && r.kind !== 'loop' && !listMode && shown && !shown.series.length && (
+        {r && r.kind !== 'tol' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'tf' && r.kind !== 'sens' && r.kind !== 'loop' && r.kind !== 'thd' && !listMode && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.map(missingText).join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}

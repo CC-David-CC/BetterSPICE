@@ -91,15 +91,15 @@ function viewerSite(): Plugin {
 
 /** The single file: the page, its script, its styles, the engine (deflated, base64) in one .html with a place for the
  *  circuit. Fonts: the six Latin faces the UI uses, inline. */
-function viewerSingle(): Plugin {
+function viewerSingle(page = 'viewer.html', out = 'viewer-single.html', engine = true): Plugin {
   const wasmPath = join(here, 'src', 'engine', 'wasm', 'pkg', 'bs_wasm_bg.wasm');
   return {
     name: 'betterspice-viewer-single',
     apply: 'build',
     enforce: 'post',
     generateBundle(_o, bundle) {
-      const h = bundle['viewer.html'];
-      if (!h || h.type !== 'asset') throw new Error('viewer.html missing from the bundle');
+      const h = bundle[page];
+      if (!h || h.type !== 'asset') throw new Error(page + ' missing from the bundle');
       let html = String(h.source);
       const icon = 'data:image/svg+xml;base64,' + readFileSync(join(here, 'public', 'favicon.svg')).toString('base64');
       html = html.replace('href="./favicon.svg"', () => `href="${icon}"`);
@@ -109,19 +109,21 @@ function viewerSingle(): Plugin {
           const tag = new RegExp(`<script[^>]*src="[^"]*${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}"[^>]*></script>`);
           if (!tag.test(html)) throw new Error('entry script tag not found for ' + name);
           html = html.replace(tag, () => '');
-          html = html.replace('</body>', () => `<script>window.__bsNoWorker = true;</script>\n<script type="module">${esc(f.code.replace(/__VITE_PRELOAD__/g, 'void 0'))}</script>\n</body>`);
+          html = html.replace('</body>', () => `${engine ? '<script>window.__bsNoWorker = true;</script>\n' : ''}<script type="module">${esc(f.code.replace(/__VITE_PRELOAD__/g, 'void 0'))}</script>\n</body>`);
         } else if (f.type === 'asset' && name.endsWith('.css')) {
           const tag = new RegExp(`<link[^>]*href="[^"]*${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}"[^>]*>`);
           html = html.replace(tag, () => `<style>${String(f.source)}</style>`);
         }
       }
       // every chunk and asset is in the page now
-      for (const name of Object.keys(bundle)) if (name !== 'viewer.html') delete bundle[name];
-      const wasm = readFileSync(wasmPath);
-      const packed = deflateRawSync(wasm, { level: 9 }).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      html = html.replace('<!--BS_CIRCUIT-->', () => `<script type="application/octet-stream" id="bs-wasm">${packed}</script>\n<!--BS_CIRCUIT-->`);
-      delete bundle['viewer.html'];
-      this.emitFile({ type: 'asset', fileName: 'viewer-single.html', source: html });
+      for (const name of Object.keys(bundle)) if (name !== page) delete bundle[name];
+      if (engine) {
+        const wasm = readFileSync(wasmPath);
+        const packed = deflateRawSync(wasm, { level: 9 }).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        html = html.replace('<!--BS_CIRCUIT-->', () => `<script type="application/octet-stream" id="bs-wasm">${packed}</script>\n<!--BS_CIRCUIT-->`);
+      }
+      delete bundle[page];
+      this.emitFile({ type: 'asset', fileName: out, source: html });
     },
   };
 }
@@ -135,7 +137,7 @@ function singleFonts(): Plugin {
     load(i) {
       if (i !== id) return null;
       const dir = join(here, 'public', 'fonts');
-      const faces = readFileSync(join(dir, 'fonts.css'), 'utf8').split(/(?=\/\* [a-z-]+-normal \*\/)/).filter(b => SINGLE_FONT_FACES.some(n => b.startsWith(`/* ${n}-normal */`)));
+      const faces = readFileSync(join(dir, 'fonts.css'), 'utf8').split(/(?=\/\* [a-z0-9-]+-normal \*\/)/).filter(b => SINGLE_FONT_FACES.some(n => b.startsWith(`/* ${n}-normal */`)));
       const css = faces.map(b => b.replace(/url\(\.\/([^)]+)\)/, (_m, f) => `url(data:font/woff2;base64,${readFileSync(join(dir, f)).toString('base64')})`)).join('\n');
       return `const s = document.createElement('style'); s.textContent = ${JSON.stringify(css)}; document.head.appendChild(s);`;
     },
@@ -159,7 +161,45 @@ function viewerConfig(single: boolean): UserConfig {
   };
 }
 
+/** The MCP App page (`npm run build:mcp-app`): the viewer's canvas and the Analysis plot in one self-contained file that
+ *  `bspice mcp` serves as `ui://betterspice/view` (crates/bs-cli/src/mcp_apps.rs). No engine: the live client is an empty
+ *  class, so the page starts no worker and fetches nothing. */
+const MCP_STUBS: [RegExp, string][] = [
+  [/[\/]src[\/]engine[\/]live[\/]client\.ts$/, 'export class LiveClient { mode = "inline"; ready = true; send() {} }'],
+];
+function mcpStubs(): Plugin {
+  return {
+    name: 'betterspice-mcp-stubs',
+    enforce: 'pre',
+    async resolveId(source, importer, opts) {
+      if (!importer || !/^(\.|@\/)/.test(source)) return null;
+      const r = await this.resolve(source, importer, { ...opts, skipSelf: true });
+      const i = r ? MCP_STUBS.findIndex(([re]) => re.test(r.id)) : -1;
+      return i >= 0 ? `\0bs-mcp-stub-${i}` : null;
+    },
+    load(id) { const m = /^\0bs-mcp-stub-(\d+)$/.exec(id); return m ? MCP_STUBS[Number(m[1])][1] : null; },
+  };
+}
+function mcpConfig(): UserConfig {
+  return {
+    base: './',
+    publicDir: false,
+    define: { __BS_VERSION__: JSON.stringify(VERSION) },
+    plugins: [viewerStubs(), mcpStubs(), preact(), singleFonts(), viewerSingle('mcp-app.html', 'mcp-app.html', false)],
+    resolve: { alias: { '@': alias['@'] } },
+    clearScreen: false,
+    build: {
+      // straight into the crate that serves it: `cargo build` needs no UI build
+      target: 'es2022', outDir: join(here, '..', 'crates', 'bs-cli', 'assets'), emptyOutDir: false, chunkSizeWarningLimit: 4000,
+      rollupOptions: { input: join(here, 'mcp-app.html'), output: { codeSplitting: false } },
+      assetsInlineLimit: 0, cssCodeSplit: false, modulePreload: false,
+    },
+    worker: { format: 'es' },
+  };
+}
+
 export default defineConfig(({ mode }) => {
+  if (mode === 'mcp') return mcpConfig();
   if (mode === 'viewer') return viewerConfig(false);
   if (mode === 'single') return viewerConfig(true);
   // the hosted web app (`npm run build:web`, ui/.env.web sets VITE_BS_WEB=1): the main build with a licence-filtered

@@ -7,7 +7,7 @@ import type { AnalysisKind } from './types';
 import { isAutoText } from './autoStep';
 
 /** A field left empty on purpose: the transient's maximum step is then Auto (chosen from the circuit). */
-const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => kind === 'tran' && key === 'maxStep' && isAutoText(text);
+const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => (kind === 'tran' && key === 'maxStep' && isAutoText(text)) || (kind === 'thd' && (key === 'f0' || key === 'bw' || key === 'max') && !(text ?? '').trim());
 
 const SOURCE_MISSING = 'Pick the input source. If there is none, add one first.';
 
@@ -43,11 +43,16 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
     if (!(v('fStop') > v('fStart'))) out.fStop = 'Must be above the start frequency.';
     if (!(v('ppd') >= 1)) out.ppd = 'A whole number of 1 or more, such as 20.';
+  } else if (kind === 'thd') {
+    if (p.f0mode === 'given' && !(v('f0') > 0)) out.f0 = 'Must be above zero.';
+    if (!(v('harmonics') >= 2 && v('harmonics') <= 50)) out.harmonics = 'A whole number from 2 to 50.';
+    if (!(v('settleP') >= 0)) out.settleP = 'A whole number of 0 or more.';
+    if (!(v('periods') >= 1)) out.periods = 'A whole number of 1 or more.';
   } else if (kind === 'sens') {
     if (!(p.output ?? '').trim()) out.output = 'Name the output net.';
     if (p.scope === 'pick' && !(p.param ?? '').trim()) out.param = 'Name the parts.';
   } else if (kind === 'noise' || kind === 'pz' || kind === 'tf') {
-    if (!(p.out ?? '').trim()) out.out = 'Name the output net.';
+    if (!(p.out ?? '').trim()) out.out = 'Name the output net, for example OUT.';
     if (!(p.source ?? '').trim()) out.source = SOURCE_MISSING;
     if (kind === 'noise') {
       if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';

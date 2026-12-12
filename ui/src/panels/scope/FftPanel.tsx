@@ -22,8 +22,10 @@ const FFT_MAX = 1 << 16;
 export interface FftSettings {
   window: string; avg: AvgMode; avgCount: number; unit: FftUnit; load: number; log: boolean;
   peaks: boolean; harmonics: boolean; readouts: boolean;
+  /** harmonics counted in THD (2 to this one), up to 9 */ maxH: number;
+  /** top of the THD+N band: '20k', '100k' or 'all' (the whole spectrum) */ band: string;
 }
-const DEFAULTS: FftSettings = { window: 'hann', avg: 'exp', avgCount: 4, unit: 'dBV', load: 50, log: true, peaks: true, harmonics: false, readouts: true };
+const DEFAULTS: FftSettings = { window: 'hann', avg: 'exp', avgCount: 4, unit: 'dBV', load: 50, log: true, peaks: true, harmonics: false, readouts: true, maxH: 9, band: '20k' };
 /** Kept between sessions (bs.prefs "fft"). */
 export const fftSettings = signal<FftSettings>(DEFAULTS);
 rememberPref('fft', fftSettings, v => {
@@ -32,7 +34,13 @@ rememberPref('fft', fftSettings, v => {
 });
 /** Frozen: the picture stays (Space). Not kept. */
 const frozen = signal(false);
+/** THD of the last spectra, in dB (the small trend beside the figures) */
+const thdTrail: number[] = [];
+/** the frequency range the plot shows (null: the whole spectrum) */
+export const fftRange = signal<[number, number] | null>(null);
 const restart = signal(0);
+/** the top of the THD+N band in Hz (undefined: the whole spectrum) */
+const BAND_HZ: Record<string, number | undefined> = { '20k': 20e3, '100k': 100e3, all: undefined };
 const set = (p: Partial<FftSettings>) => { fftSettings.value = { ...DEFAULTS, ...fftSettings.value, ...p }; };
 
 /** Samples [i0, i1) of a trace for the live spectrum, box-averaged down to at most `max` points (resampling more
@@ -90,6 +98,24 @@ function Sel<T extends string | number>({ label, value, opts, on, title }: { lab
   );
 }
 
+
+/** The figures beside the spectrum: THD and THD+N with the trend of THD over the last spectra, and the harmonics as a short list. A lookup on the spectrum already computed. */
+function Side({ d }: { d: Distortion }) {
+  const W = 220, H = 34, hist = thdTrail.slice(-60);
+  const mid = (Math.min(...hist) + Math.max(...hist)) / 2, span = Math.max(3, Math.max(...hist) - Math.min(...hist));
+  const lo = mid - span / 2 - 0.5, hi = mid + span / 2 + 0.5;
+  const pts = hist.map((v, i) => `${(i / Math.max(1, hist.length - 1) * W).toFixed(1)},${(H - 3 - (v - lo) / (hi - lo || 1) * (H - 6)).toFixed(1)}`).join(' ');
+  const dbc = (rms: number) => { const v = 20 * Math.log10(rms / d.rms); return v < -120 ? '< −120' : v.toFixed(1).replace('-', '−'); };
+  return (
+    <aside class="fft-side" aria-label="Distortion">
+      <div class="fft-chips"><span class="fft-chip"><i>THD</i><b>{pct(d.thd)}</b><em>{dbText(d.thd)}</em></span><span class="fft-chip"><i>THD+N</i><b>{pct(d.thdn)}</b><em>{dbText(d.thdn)}</em></span></div>
+      <div class="fft-trend" title="THD over the last spectra"><i>THD, last seconds</i><svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none"><polyline points={pts} fill="none" stroke="var(--accent)" stroke-width="1.5" /></svg></div>
+      <table class="fft-hl"><thead><tr><th>Harmonic</th><th>Frequency</th><th>dBc</th></tr></thead>
+        <tbody><tr><td>F</td><td>{eng(d.f0, 'Hz', 4)}</td><td>0.0</td></tr>{d.harmonics.map(h => <tr key={h.h}><td>H{h.h}</td><td>{eng(h.h * d.f0, 'Hz', 4)}</td><td>{dbc(h.rms)}</td></tr>)}</tbody></table>
+    </aside>
+  );
+}
+
 /** Live spectrum of a scope trace. Recomputed at most 10 times a second (less often when one transform is slow) and
  *  averaged over time in power (like a spectrum analyser's averaging), with the stable auto scale. */
 export function FftPanel({ stable }: { stable: (key: string, now: [number, number] | null, instant?: boolean) => [number, number] | null }) {
@@ -106,7 +132,7 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
   if (s0 && n >= 64) {
     const now = performance.now();
     // settings that change the picture recompute at once; the running spectrum follows the clock
-    const cfg = `${s0.name}|${s.window}|${s.avg}|${s.avgCount}|${s.unit}|${s.load}|${s.harmonics}|${rs}`;
+    const cfg = `${s0.name}|${s.window}|${s.avg}|${s.avgCount}|${s.unit}|${s.load}|${s.harmonics}|${s.maxH}|${s.band}|${rs}`;
     const changed = cfg !== m.key;
     if (rs !== m.seen) { m.avg.reset(); m.seen = rs; }
     if (fz ? !m.out : (!m.out || changed || now - m.at > m.interval)) {
@@ -131,10 +157,11 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
         m.out = {
           f: lv.f, y: lv.y, sp, amp, quantity, name: s0.name,
           peaks: keep ? m.out!.peaks : s.peaks ? findPeaks(amp, sp.df, sp.enbw, info.lobe, 5, 4, 1e-3) : [],
-          dist: keep ? m.out!.dist : s.readouts || s.harmonics ? distortion(amp, sp.df, sp.enbw, info.lobe) : null,
+          dist: keep ? m.out!.dist : s.readouts || s.harmonics ? distortion(amp, sp.df, sp.enbw, info.lobe, s.maxH, BAND_HZ[s.band]) : null,
           done: m.avg.done, cost: 0, span: sp.n * sp.dt,
         };
         m.out.cost = performance.now() - t0;
+        if (!keep && m.out.dist && Number.isFinite(m.out.dist.thd) && m.out.dist.thd > 0) { thdTrail.push(20 * Math.log10(m.out.dist.thd)); if (thdTrail.length > 60) thdTrail.shift(); }
         // one slow transform: wait longer before the next, so the page keeps its frame rate
         m.interval = Math.max(100, m.out.cost * 6);
       }
@@ -201,6 +228,8 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
             <span>Ω</span>
           </label>
         )}
+        <Sel label="Harmonics shown" value={s.maxH} opts={[3, 5, 7, 9].map(c => ({ id: c, label: String(c) }))} on={v => set({ maxH: Number(v) })} title="Harmonics counted in THD, 2 up to this one. A lookup on the spectrum already computed." />
+        <Sel label="THD+N band" value={s.band} opts={[{ id: '20k', label: 'to 20 kHz' }, { id: '100k', label: 'to 100 kHz' }, { id: 'all', label: 'Whole spectrum' }]} on={v => set({ band: String(v) })} title="Top of the noise counted in THD+N." />
         {ctl('log', s.log, 'Log f', 'Logarithmic frequency axis (L). Off: linear.')}
         {ctl('peaks', s.peaks, 'Peaks', 'Mark the strongest tones with frequency and level (P)')}
         {ctl('harmonics', s.harmonics, 'Harmonics', 'Mark the fundamental and its harmonics (H)')}
@@ -208,8 +237,11 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
         <button class={'chip' + (fz ? ' on' : '')} aria-pressed={fz} title="Freeze the picture (Space)" onClick={() => { frozen.value = !fz; }}>{fz ? 'Frozen' : 'Freeze'}</button>
         <button class="chip" title="Start the averaging and max hold again (R)" onClick={() => { restart.value++; }}>Restart</button>
       </div>
+      <div class="fft-main">
       <div class="fft-plot">
-        <WaveView x={r.f} xUnit="Hz" xLog={s.log} panes={[{ series, yRange }]} marks={marks} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />
+        <WaveView x={r.f} xUnit="Hz" xLog={s.log} fullRange={fftRange.value ?? undefined} panes={[{ series, yRange }]} marks={marks} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />
+      </div>
+      {s.readouts && r.dist && <Side d={r.dist} />}
       </div>
       <div class="fft-read" aria-label="Distortion figures and record">
         {s.readouts && <Readouts d={r.dist} r={r} s={s} />}
