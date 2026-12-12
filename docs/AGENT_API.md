@@ -79,29 +79,42 @@ comparing agents with and without it.
 
 ### The schematic and plot in Claude (MCP Apps)
 
-In a host with MCP Apps (`io.modelcontextprotocol/ui`, spec 2026-01-26), such as Claude, a tool that opens, edits or
-simulates a circuit shows the schematic and the plot in the chat. Zoom and pan both, hover the plot for values.
+In a host with MCP Apps (`io.modelcontextprotocol/ui`, spec 2026-01-26), such as Claude, a tool that opens, imports,
+edits or simulates a circuit shows a BetterSPICE card in the chat (`the design mockup`,
+`mcp-upload-in-claude.html`): the lettering, the file and its parts, Open in BetterSPICE, and tabs for the schematic
+(wires coloured by the last run), each run of the circuit (Bode with its -3 dB marker, Transient, DC sweep, with chips)
+and the parts. An import shows its summary table. The card is always dark and fits 400 px at 600 px wide.
 
-- **Tools.** `open_circuit`, `open_example`, `import_file`, `get_circuit`, `apply` and `simulate` carry
-  `_meta.ui.resourceUri: "ui://betterspice/view"` (and the older flat `_meta["ui/resourceUri"]`). Single-part edits
-  (`add_part`, `add_wire`, `set_param`, ...) do not, so a circuit built part by part opens no panel per call.
+- **Tools.** `open_circuit`, `open_example`, `import_file`, `import_model`, `get_circuit`, `apply`, `simulate`,
+  `run_analysis` and `get_waveform` carry `_meta.ui.resourceUri: "ui://betterspice/view"` (and the older flat
+  `_meta["ui/resourceUri"]`), and their description ends "The chat shows the result as a BetterSPICE card.".
+  Single-part edits (`add_part`, `add_wire`, `set_param`, ...) do not, so a circuit built part by part opens no card per
+  call.
 - **The page.** `resources/read ui://betterspice/view` answers one self-contained HTML file, MIME
-  `text/html;profile=mcp-app`, with `_meta.ui.csp` empty (no network, no outside scripts, styles or fonts). It is the
-  viewer's canvas and the Analysis plot (`ui/src/viewer/mcp`), built by `npm run build:mcp-app` in `ui/` into
-  `crates/bs-cli/assets/mcp-app.html` and compiled into bspice. It runs no engine.
+  `text/html;profile=mcp-app`, with `_meta.ui.csp` empty (no network, no outside scripts, styles or fonts) and
+  `prefersBorder: false` (the card draws its own). It is built from `ui/src/viewer/mcp` by `npm run build:mcp-app` in
+  `ui/` into `crates/bs-cli/assets/mcp-app.html` and compiled into bspice. It runs no engine. Open in BetterSPICE sends
+  `ui/message`; Run again (an AC card) calls the tool again through the host.
 - **The data.** A linked tool's result carries `_meta["betterspice/view"]`:
-  `{v: 1, tool, mode, circuit, plot, values}`. `circuit` is the open document. After `simulate`, `plot` is
-  `{analysis, xUnit, xLog, x, series: [{name, unit, y}], more}` (tran and dc as values, ac as dB and phase, the probed
-  signals first, at most 8, peaks and edges kept on one shared x axis) and an operating point is `values`
-  (`[{name, value, unit}]`). The model reads `content` only; `_meta` is for the page.
+  `{v: 1, tool, mode, circuit, plot, plots, values, nets, file, rows, upload}`. `circuit` is the open document, or the
+  uploaded one a `simulate` ran on. After a run, `plot` is `{analysis, xName, xUnit, xLog, x, series: [{name, unit, y}],
+  more, probed}` (tran and dc as values, ac as dB and phase, the probed signals first, at most 8, peaks and edges kept
+  on one shared x axis, x ascending, a current sweep in A); `get_waveform` sends its one signal. `plots` holds the
+  circuit's other runs by analysis (only while the parts and wires are the same). `nets` is
+  `{at: [[x, y, k]], v: [volts]}`, the run's net voltage at each schematic point. An operating point is `values`
+  (`[{name, value, unit}]`, no ground row). `rows` is an import's summary (`[{k, v, tone}]`). `upload` marks an uploaded
+  file's run: its operating point shows no card. The model reads `content` only; `_meta` is for the page.
 - **Who gets it.** Only a client that declares the extension: `capabilities.extensions["io.modelcontextprotocol/ui"]`
   in `initialize`, or on each request in the `2026-07-28` era, with `text/html;profile=mcp-app` among its `mimeTypes`
   when it lists them. Every other client gets today's output unchanged. `BSPICE_MCP_APPS=1` turns it on for any
-  client, `0` turns it off. A task-augmented call (`params.task`) carries no view.
-- **Tests:** `cargo test -p bs-cli --lib mcp_apps` and `cargo test -p bs-cli --lib apps` (resource list, read, tool
-  metadata, the data), `node --test ui/tests/mcp-app-view.test.mjs`, and `node tools/qa/mcp-app-check.mjs --bspice
-  <bspice.exe>`: a client with the extension opens an example, runs tran and op, and headless Chrome draws the results in a
-  sandboxed frame with a no-network CSP (screenshots in `target/qa/mcp-app`).
+  client, `0` turns it off. Other clients cannot read the page. A task-augmented call (`params.task`) carries no view.
+- **Tests:** `cargo test -p bs-cli --lib apps` (resource list, read, tool metadata, the data, uploads, runs per
+  circuit) and `cargo test -p bs-cli --test mcp_apps_view` (through a fake window), `node --test
+  ui/tests/mcp-app-view.test.mjs` (axes, chips, titles), and `node tools/qa/mcp-app-check.mjs --bspice <bspice.exe>`:
+  the page in a host that follows the MCP Apps reference host's flow (sandboxed frame, full hostContext, the input
+  and the whole result after `initialized`, `size-changed` sets the height, `tools/call` through the host) builds the
+  two mockup screens from real results and checks each card at 600 x 400 with a light host (screenshots in
+  `target/qa/mcp-app`).
 
 ### Raw WebSocket
 
