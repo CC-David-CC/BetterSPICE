@@ -52,6 +52,10 @@ export function recState(c: Ctx, o: LteRec, q: number, cq: number, flux = false)
  *  the charges of the last two accepted points and c1 the derivative at the last one (engine.rs LoadCtx::integrate):
  *  trapezoidal 2 / h, backward Euler 1 / h, Gear-2 its weights. */
 export function ag0(c: Ctx) { return c.gear ? c.gear[0] : c.trap ? 2 / c.dt : 1 / c.dt; }
+/** osc.rs tuned_ag0 as a step: the dt with 2 / dt = w / tan(w dt / 2) under the trapezoidal rule, so an L and a C at w
+ *  ring at exactly w at any step (plain trapezoidal is (w dt)^2 / 12 slow); the plain dt off the trapezoidal rule or for
+ *  w dt / 2 of 1 or more. */
+export function tunedDt(c: Ctx, w: number) { if (c.dc || !c.trap || c.gear) return c.dt; const x = w * c.dt / 2; return x > 0 && x < 1 ? 2 * Math.tan(x) / w : c.dt; }
 export function qhist(c: Ctx, q1: number, q2: number, c1: number) { return c.gear ? c.gear[1] * q1 + c.gear[2] * q2 : -ag0(c) * q1 - (c.trap ? c1 : 0); }
 
 export const nv = (c: Ctx, n: number) => (n > 0 ? c.x[n - 1] : 0);
@@ -4536,7 +4540,7 @@ class DcMotor extends Dev {
  *  motional branch esr + Lm (a branch from a to an internal node) and Cm to b, the shunt C0 from a to b; fs = freq (1 + ppm
  *  1e-6) / (1 + cm / (2 (c0 + cl))), Lm = 1 / ((2 pi fs)^2 cm). A start-up kick, an EMF i0 Lm pi fs sin(pi t / th) in the
  *  motional branch during the first half period th = 0.5 / fs, gives the oscillator its start (a breakpoint at th); the
- *  step is at most 1 / (40 fs). The 4-pin crystal's case capacitors (ccase) and the 3-pin resonator's load capacitors
+ *  step is at most 1 / (40 fs), and Lm and Cm use the trapezoidal rule tuned to fs (tunedDt, osc.rs tuned_ag0). The 4-pin crystal's case capacitors (ccase) and the 3-pin resonator's load capacitors
  *  (cl_int) each carry 1 nS. The drive level (esr i^2 over a period) is measured and warned above drive_max. */
 class Bvd extends Dev {
   spec: ParamSpec = {};
@@ -4582,20 +4586,21 @@ class Bvd extends Dev {
   get m() { return this.internal[0]; }
   /** the start-up EMF at time t (none at the DC point) */
   emf(c: Ctx) { const th = 0.5 / this.fs; return !c.dc && c.t > 0 && c.t < th ? this.kick * Math.sin(Math.PI * c.t / th) : 0; }
+  /** f run with the step of osc.rs tuned_ag0: Lm and Cm use the trapezoidal rule tuned to fs (2/dt becomes w / tan(w dt / 2)) */
+  tuned<T>(c: Ctx, f: () => T): T { const dt = c.dt; c.dt = tunedDt(c, 2 * Math.PI * this.fs); try { return f(); } finally { c.dt = dt; } }
   stampA(c: Ctx) {
     if (!this.ok) return;
     const a = row(this.a), m = row(this.m), br = this.br;
     at(c, a, br, 1); at(c, m, br, -1); at(c, br, a, 1); at(c, br, m, -1);
-    at(c, br, br, -(Math.max(this.esr, 1e-6) + ag0(c) * this.Lm));
-    stG(c, this.m, this.b, this.cm.k(c) * this.cmv);
+    this.tuned(c, () => { at(c, br, br, -(Math.max(this.esr, 1e-6) + ag0(c) * this.Lm)); stG(c, this.m, this.b, this.cm.k(c) * this.cmv); });
     stG(c, this.a, this.b, this.c0.k(c) * this.c0v);
     this.extraDef.forEach(([p, q, cv], k) => stG(c, this.n[p], this.n[q], this.ex[k].k(c) * cv + 1e-9));
   }
   stampZ(c: Ctx) {
     if (!this.ok) return;
     // V(a) - V(m) - esr i - (ag0 Lm i + hist) = emf
-    c.z[this.br] += qhist(c, this.Lm * this.iL, this.Lm * this.i2, this.vL) + this.emf(c);
-    stI(c, this.m, this.b, this.cm.hist(c, this.cmv * this.cm.v));
+    this.tuned(c, () => { c.z[this.br] += qhist(c, this.Lm * this.iL, this.Lm * this.i2, this.vL); stI(c, this.m, this.b, this.cm.hist(c, this.cmv * this.cm.v)); });
+    c.z[this.br] += this.emf(c);
     stI(c, this.a, this.b, this.c0.hist(c, this.c0v * this.c0.v));
     this.extraDef.forEach(([p, q, cv], k) => stI(c, this.n[p], this.n[q], this.ex[k].hist(c, cv * this.ex[k].v)));
   }
@@ -4608,7 +4613,7 @@ class Bvd extends Dev {
     const i = c.x[this.br];
     const vm = nv(c, this.m) - nv(c, this.b), v0 = nv(c, this.a) - nv(c, this.b);
     this.vL = this.vLm(c); this.i2 = this.iL; this.iL = i;
-    this.cm.accept(c, this.cmv * vm, this.cmv * this.cm.v, vm);
+    this.tuned(c, () => this.cm.accept(c, this.cmv * vm, this.cmv * this.cm.v, vm));
     this.c0.accept(c, this.c0v * v0, this.c0v * this.c0.v, v0);
     const pin = this.n.map(() => 0);
     pin[0] += i + this.c0.i; pin[this.bpin] -= i + this.c0.i;
@@ -4636,7 +4641,7 @@ class Bvd extends Dev {
   lte(c: Ctx, o: LteRec) {
     if (!this.ok) return;
     recState(c, o, this.Lm * (c.dc ? this.iL : c.x[this.br]), this.vLm(c), true);
-    this.cm.rec(c, o, this.cmv * (nv(c, this.m) - nv(c, this.b)), this.cmv * this.cm.v);
+    this.tuned(c, () => this.cm.rec(c, o, this.cmv * (nv(c, this.m) - nv(c, this.b)), this.cmv * this.cm.v));
     this.c0.rec(c, o, this.c0v * (nv(c, this.a) - nv(c, this.b)), this.c0v * this.c0.v);
     this.extraDef.forEach(([p, q, cv], k) => this.ex[k].rec(c, o, cv * (nv(c, this.n[p]) - nv(c, this.n[q])), cv * this.ex[k].v));
   }

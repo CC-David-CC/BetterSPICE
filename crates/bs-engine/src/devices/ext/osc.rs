@@ -5,9 +5,9 @@
 //! branch: R + L as a branch current, cm on an internal node).
 //! fs = freq (1 + ppm 1e-6) / (1 + cm / (2 (c0 + cl))) so the part
 //! oscillates at `freq` with its load capacitance; Lm = 1 / ((2 pi fs)^2 cm).
-//! The step is limited to 1/(300 fs): 40 points per period bound the start-up, but the
-//! trapezoidal phase error at 40 points pulls a 16 MHz Pierce oscillation about 200 ppm
-//! below its loaded resonance, so the bound follows the frequency the part claims.
+//! The step is limited to 1/(40 fs). Lm and Cm use the trapezoidal rule tuned to fs
+//! ([`tuned_ag0`]): plain trapezoidal turns the series resonance by 2 atan(w h / 2) per step
+//! instead of w h, which put a 16 MHz Pierce oscillation about 200 ppm low at a 500 ps step (B7).
 //! A start-up kick (half-sine EMF in the
 //! motional branch over the first half period) gives the motional current
 //! `i0` (A; 0 = 1 uA "noise" start). Readouts: measured oscillation
@@ -135,6 +135,18 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
 
 // --------------------------------------------------------------------- BVD
 
+/// The trapezoidal coefficient for a resonance at angular frequency `w`: `w / tan(w h / 2)` in place of
+/// `2 / h` (`ag0` = 2/h, so w h / 2 = w / ag0). An L and a C integrated with it ring at exactly `w` at any
+/// step; for w h / 2 near pi/2 or above (a step near half a period) it falls back to the plain rule.
+pub fn tuned_ag0(w: f64, ag0: f64) -> f64 {
+    let x = w / ag0;
+    if x > 0.0 && x < 1.0 {
+        w / x.cr_tan()
+    } else {
+        ag0
+    }
+}
+
 pub struct Bvd {
     id: String,
     a: usize,
@@ -190,13 +202,22 @@ impl Device for Bvd {
         }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
+        // The motional Lm and Cm are integrated with the trapezoidal rule tuned to fs: 2/h becomes
+        // w / tan(w h / 2), w = 2 pi fs, so the series resonance turns by exactly w h per step at any step
+        // (plain trapezoidal turns it by 2 atan(w h / 2), (w h)^2 / 12 slow: 204 ppm at 500 ps for 16 MHz).
+        let ag = cx.ag0;
+        let tuned = !cx.dc() && cx.trap && cx.gear[0] == 0.0 && ag > 0.0;
+        if tuned {
+            cx.ag0 = tuned_ag0(2.0 * PI * self.fs, ag);
+        }
         self.lm.load(cx);
+        self.cm.load(cx, self.cmv);
+        cx.ag0 = ag;
         // start-up kick: EMF in the motional branch during the first half period
         let th = 0.5 / self.fs;
         if !cx.dc() && cx.t > 0.0 && cx.t < th {
             cx.rhs[self.lm.br] += self.kick * (PI * cx.t / th).cr_sin();
         }
-        self.cm.load(cx, self.cmv);
         self.c0.load(cx, self.c0v);
         for (c, v, _, _) in &self.extra {
             c.load(cx, *v);
@@ -205,7 +226,7 @@ impl Device for Bvd {
         }
     }
     fn max_step(&self) -> f64 {
-        1.0 / (300.0 * self.fs)
+        1.0 / (40.0 * self.fs)
     }
     fn has_breakpoints(&self) -> bool {
         true

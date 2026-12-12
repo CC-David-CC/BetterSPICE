@@ -17,10 +17,12 @@
 //! lets a 500 ps maximum step through, and the trapezoidal phase error puts the oscillation at
 //! 15 996 654.2 Hz, -204.4 ppm from fL and -209.2 ppm from ngspice. At 200 ps the same run reads
 //! -37.5 ppm: the error does shrink with the step, but the part never asks for a step small enough
-//! to keep its frequency inside 60 ppm. The fix sets the crystal step cap to 1/(300 fs) = 208.37 ps;
-//! the 500 ps request then reads 15 999 283.7 Hz (-40.0 ppm from fL, -44.8 ppm from ngspice) and
-//! the 200 ps request, already finer than the cap, 15 999 324.7 Hz (-37.5 ppm from fL, -42.3 ppm
-//! from ngspice), 2.5 ppm apart.
+//! to keep its frequency inside 60 ppm. The trapezoidal rule turns an LC by 2 atan(w h / 2) per step
+//! instead of w h, (w h)^2 / 12 slow. The fix integrates the crystal's Lm and Cm with the rule tuned to
+//! fs (2/h becomes w / tan(w h / 2), osc.rs tuned_ag0) and keeps the step cap at 1/(40 fs): 500 ps reads
+//! 15 999 885.9 Hz (-2.4 ppm from fL, -7.2 ppm from ngspice), 200 ps 15 999 854.9 Hz (-4.3 ppm, -9.1 ppm),
+//! and a 5 ns request, stepped at the 1.56 ns cap, 16 000 150.8 Hz (+14.2 ppm, +9.4 ppm). (A first fix,
+//! a 1/(300 fs) cap, read -40.0 ppm at 500 ps and made every crystal run 7.5 times longer.)
 use crate::common;
 use bs_engine::measure::freq_duty;
 use bs_engine::*;
