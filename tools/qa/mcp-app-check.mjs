@@ -8,6 +8,7 @@
 // Run: node tools/qa/mcp-app-check.mjs --bspice <path to bspice.exe> [--shots <dir>] [--compare <dir>]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import zlib from 'node:zlib';
@@ -22,7 +23,10 @@ const check = (name, ok, detail = '') => { total++; if (!ok) failed++; console.l
 
 // ---- the server, as an MCP client that declares the extension
 const UI = 'io.modelcontextprotocol/ui', MIME = 'text/html;profile=mcp-app', KEY = 'betterspice/view', URI = 'ui://betterspice/view';
-const srv = spawn(bspice, ['mcp'], { env: { ...process.env, BSPICE_PORT: '1', BSPICE_HEADLESS: '1', BSPICE_MCP_APPS: '' }, stdio: ['pipe', 'pipe', 'inherit'] });
+// the folder bspice looks in for the desktop app: empty first, then a fake (a copy of bspice), never the real app
+const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bspice-app-'));
+const fakeApp = path.join(appDir, process.platform === 'win32' ? 'betterspice.exe' : 'betterspice');
+const srv = spawn(bspice, ['mcp'], { env: { ...process.env, BSPICE_PORT: '1', BSPICE_HEADLESS: '1', BSPICE_MCP_APPS: '', BSPICE_APP_DIR: appDir }, stdio: ['pipe', 'pipe', 'inherit'] });
 const waits = new Map();
 readline.createInterface({ input: srv.stdout }).on('line', l => { let m; try { m = JSON.parse(l); } catch { return; } const w = waits.get(m.id); if (w) { waits.delete(m.id); w(m); } });
 let seq = 0;
@@ -187,13 +191,21 @@ try {
   const nets = await tran.frame.evaluate(() => window.__bsMcp.status().nets);
   check('the run colours the schematic', nets > 3, String(nets));
   await tran.el.screenshot({ path: path.join(shots, 'tran-schematic-tab.png') });
-  // Open in BetterSPICE asks the chat; Run again calls the tool through the host
+  // Open in BetterSPICE calls the app-only open_in_app through the host; Run again calls the tool through the host
   await (await bode.frame.$('.c-btn.c-pri')).click();
+  await sleep(1200);
+  const note = await bode.frame.$eval('.c-note', e => e.textContent).catch(() => '');
+  check('no app beside bspice: the card says so', note === 'BetterSPICE app not found', note);
+  await bode.el.screenshot({ path: path.join(shots, 'open-no-app.png') });
+  fs.copyFileSync(bspice, fakeApp);
+  await (await bode.frame.$('.c-btn.c-pri')).click();
+  await sleep(1200);
+  check('with the app: the line goes and nothing else shows', !(await bode.frame.$('.c-note')));
   const again = await bode.frame.$('.c-btn:not(.c-pri)');
   if (again) await again.click();
   await sleep(2500);
   const hb = await a.evaluate(() => window.__hosts.bode);
-  check('Open in BetterSPICE sends a chat message', hb.messages.some(m => /^Open .* in BetterSPICE\.$/.test(m.content?.text ?? '')), JSON.stringify(hb.messages));
+  check('Open in BetterSPICE calls open_in_app, no chat message', hb.calls.filter(n => n === 'open_in_app').length === 2 && !hb.messages.length, hb.calls.join(',') + ' ' + JSON.stringify(hb.messages));
   check('Run again calls the tool through the host', hb.calls.includes('run_analysis'), hb.calls.join(','));
 
   // ---- screen 2: mcp-upload-in-claude (import_file, import_model, an uploaded op run)
@@ -262,6 +274,7 @@ try {
   check('run', false, String(e?.stack ?? e));
 } finally {
   srv.kill();
+  try { fs.rmSync(appDir, { recursive: true, force: true }); } catch { /* the fake may still be closing */ }
 }
 console.log(`${total - failed}/${total} passed. Shots: ${shots}`);
 process.exit(failed ? 1 : 0);

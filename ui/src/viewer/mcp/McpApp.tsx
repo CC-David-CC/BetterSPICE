@@ -129,8 +129,28 @@ function Logo() { return <span class="c-logo" role="img" aria-label="BetterSPICE
 
 const fileName = () => view.value?.file || circuit.value?.name || 'circuit';
 
+/** One line under the card's header when Open in BetterSPICE did not open it. */
+const openNote = signal('');
+const opening = signal(false);
+
+/** Open in BetterSPICE: the server starts the desktop app with the card's circuit (an app-only tool). */
 function openInApp() {
-  void bridge?.request('ui/message', { role: 'user', content: { type: 'text', text: `Open ${fileName()} in BetterSPICE.` } }).catch(() => {});
+  if (!bridge || opening.peek()) return;
+  const v = view.peek();
+  opening.value = true;
+  openNote.value = '';
+  bridge.callTool('open_in_app', { ...(v?.circuit ? { circuit: v.circuit } : {}), name: fileName() })
+    .then(r => { if (r?.isError) openNote.value = r.content?.find(c => c.type === 'text')?.text || 'BetterSPICE app not found'; })
+    .catch(() => { openNote.value = 'Host error.'; })
+    .finally(() => { opening.value = false; });
+}
+
+function OpenButton() {
+  return <button class="c-btn c-pri" disabled={opening.value} onClick={openInApp}>Open in BetterSPICE</button>;
+}
+
+function OpenNote() {
+  return openNote.value ? <div class="c-note">{openNote.value}</div> : null;
 }
 
 function runAgain() {
@@ -147,7 +167,7 @@ function Head({ title, again }: { title: string; again?: boolean }) {
       <span class="c-name" title={title}>{title}</span>
       <span class="c-grow" />
       {again && <button class="c-btn" disabled={busy.value} onClick={runAgain}>Run again</button>}
-      <button class="c-btn c-pri" onClick={openInApp}>Open in BetterSPICE</button>
+      <OpenButton />
     </div>
   );
 }
@@ -239,7 +259,8 @@ function ImportCard() {
   const v = view.value!;
   return (
     <div class="c-card">
-      <div class="c-hd"><Logo /><span class="c-name">{v.tool}{v.file ? ` · ${v.file}` : ''}</span><span class="c-grow" /><button class="c-btn c-pri" onClick={openInApp}>Open in BetterSPICE</button></div>
+      <div class="c-hd"><Logo /><span class="c-name">{v.tool}{v.file ? ` · ${v.file}` : ''}</span><span class="c-grow" /><OpenButton /></div>
+      <OpenNote />
       <Rows rows={v.rows ?? []} />
     </div>
   );
@@ -287,6 +308,7 @@ export function McpApp() {
     <div class="c-app">
       {/* Run again: an AC sweep of this result (quick to repeat), as the mockup's Bode card */}
       <Head title={title()} again={!!lastInput && (v.tool === 'simulate' || v.tool === 'run_analysis') && shownPlot() === v.plot && v.plot?.analysis === 'ac'} />
+      <OpenNote />
       <Tabs />
       {/* the canvas stays mounted: switching tabs keeps the view */}
       <div style={{ display: t === 'sch' ? '' : 'none' }}><Schematic /></div>

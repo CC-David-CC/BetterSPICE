@@ -93,8 +93,13 @@ and the parts. An import shows its summary table. The card is always dark and fi
 - **The page.** `resources/read ui://betterspice/view` answers one self-contained HTML file, MIME
   `text/html;profile=mcp-app`, with `_meta.ui.csp` empty (no network, no outside scripts, styles or fonts) and
   `prefersBorder: false` (the card draws its own). It is built from `ui/src/viewer/mcp` by `npm run build:mcp-app` in
-  `ui/` into `crates/bs-cli/assets/mcp-app.html` and compiled into bspice. It runs no engine. Open in BetterSPICE sends
-  `ui/message`; Run again (an AC card) calls the tool again through the host.
+  `ui/` into `crates/bs-cli/assets/mcp-app.html` and compiled into bspice. It runs no engine. Run again (an AC card) calls the tool again
+  through the host.
+- **Open in BetterSPICE.** The button calls `open_in_app`, an app-only tool (`_meta.ui.visibility: ["app"]`, so the
+  host keeps it off the model's list; listed only for a client that shows the card). It starts the desktop app
+  beside bspice (`betterspice`, `.exe` on Windows; `BSPICE_APP_DIR` names another folder) with the card's circuit:
+  the open file when it has the same parts and wires, else a copy in a temp folder. A running window takes the file
+  over. Without the app the card shows "BetterSPICE app not found".
 - **The data.** A linked tool's result carries `_meta["betterspice/view"]`:
   `{v: 1, tool, mode, circuit, plot, plots, values, nets, file, rows, upload}`. `circuit` is the open document, or the
   uploaded one a `simulate` ran on. After a run, `plot` is `{analysis, xName, xUnit, xLog, x, series: [{name, unit, y}],
