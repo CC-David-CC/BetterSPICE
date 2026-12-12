@@ -22,6 +22,7 @@ import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import { leadDiag } from '@/panels/analysis/engineError';
 import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
 import type { BscProbe } from '@/engine/types';
+import type { DerateResult } from '@/panels/derate/derate';
 import { probeColour, probeName } from '@/engine/probeName';
 import { probeColoured } from '@/panels/analysis/probeColours';
 import { runTolerance, TolError } from '@/panels/analysis/toleranceRun';
@@ -298,6 +299,7 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   if (kind === 'tran' && n(params.stop, 0.2) > 0 && n(params.start, 0) >= n(params.stop, 0.2)) throw new Error('"Start saving at" must be earlier than the stop time, or nothing is kept. Fix it in the setup (F6).');
   const probes = plotted(d, extra);
   if (kind === 'tol') return engineTolerance(d, params, tran, extra, probes, opts.tol);
+  if (kind === 'derate') return derating(d, params, tran);
   if (kind === 'noise' || kind === 'pz' || kind === 'tf') return noisePz(kind, params, d);
   if (kind === 'sens') return sensitivity(params, d);
   if (kind === 'loop') return loopGain(params, d);
@@ -391,6 +393,26 @@ export const setMeasureOverride = (m: MeasureDef[] | null) => { measureOverride 
 
 /** Tolerance analysis on the built-in engine (the WASM pool, like a parameter step: a circuit with vendor models runs with their
  *  fitted models). The runs of the chosen analysis come from toleranceRun.ts; the AC, DC and operating-point runs are made here. */
+/** Derating: the desktop command derate_circuit (the same rows as bspice derate) over the setup's window, at the
+ *  temperature around the parts when one is set. */
+async function derating(d: Doc, p: Params, tran: Params): Promise<AnalysisResult> {
+  if (!D.isDesktop()) throw new Error('Derating runs in the desktop app.');
+  const t0 = performance.now();
+  const num = (s: string | undefined) => { const t = (s ?? '').trim(); const v = t ? parseEng(t) : NaN; return isFinite(v) ? v : undefined; };
+  const temp = num(p.temp);
+  const doc = temp === undefined ? d : { ...d, sim: { ...(d.sim ?? {}), temp } };
+  const params: Record<string, number> = { limit: num(p.limit) ?? 80 };
+  const stop = num(p.stop) ?? num(tran.stop), step = num(tran.maxStep), start = num(p.start);
+  if (stop !== undefined) params.stop = stop;
+  if (step !== undefined) params.maxStep = step;
+  if (start !== undefined && start > 0) params.start = start;
+  const { invoke } = await import('@tauri-apps/api/core');
+  let derate: DerateResult;
+  try { derate = await invoke<DerateResult>('derate_circuit', { json: JSON.stringify(doc), path: C.filePath.peek() ?? undefined, params }); }
+  catch (e) { throw new Error(Array.isArray(e) ? e.map((x: any) => x?.message ?? String(x)).join(' ') : String(e)); }
+  return { kind: 'derate', waves: { t: new Float64Array(0), series: [] }, derate: { ...derate, temp: temp ?? null }, elapsedMs: performance.now() - t0 };
+}
+
 async function engineTolerance(d: Doc, p: Params, tran: Params, extra: BscProbe[], probes: BscProbe[], setups?: { ac: Params; dc: Params; op: Params }): Promise<AnalysisResult> {
   const t0 = performance.now();
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };

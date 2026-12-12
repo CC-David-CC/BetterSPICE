@@ -58,7 +58,6 @@ pub struct RefRun {
 pub const SECTIONS: &[(&str, &str)] = &[
     ("summary", "Summary"),
     ("parts", "Schematic and parts"),
-    ("derate", "Derating and smoke"),
     ("tran", "Transient"),
     ("ac", "AC analysis"),
     ("dc", "DC sweep and operating point"),
@@ -66,6 +65,7 @@ pub const SECTIONS: &[(&str, &str)] = &[
     ("tol", "Tolerance"),
     ("failure", "Failure estimate"),
     ("spectrum", "Spectrum"),
+    ("derate", "Derating and smoke"),
     ("diagnostics", "Diagnostics and run notes"),
     ("appendix", "Appendix"),
 ];
@@ -669,7 +669,7 @@ mod tests {
     #[test]
     fn bad_options_are_refused_with_the_valid_ones() {
         let e = ReportOptions::from_json(&serde_json::json!({"sections": ["tran", "bogus"]})).unwrap_err();
-        assert!(e.contains("`bogus`") && e.contains("summary, parts, derate, tran"), "{e}");
+        assert!(e.contains("`bogus`") && e.contains("summary, parts, tran"), "{e}");
         assert!(ReportOptions::from_json(&serde_json::json!({"theme": "pink"})).unwrap_err().contains("dark, light or auto"));
         let o = ReportOptions::from_json(&serde_json::json!({"sections": ["all"], "runMissing": true, "ran": ["tran"], "theme": "Light"})).unwrap();
         assert!(o.sections.is_none() && o.run_missing && o.ran == Some(vec!["tran".to_string()]) && o.theme.as_deref() == Some("light"));
@@ -738,11 +738,11 @@ mod tests {
         let at80 = build(&doc, "d.bsc", &opts(serde_json::json!({"sections": ["derate"], "limit": 80}))).unwrap();
         assert!(at80.contains("id=\"derate\""), "{}", body(&at80));
         assert!(at80.contains("Derating and smoke") && at80.contains("85 %"), "{}", body(&at80));
-        assert!(at80.contains("DERATE") && at80.contains("80 %"), "{}", body(&at80));
+        assert!(at80.contains("1 part is above 80 % of a rating."), "{}", body(&at80));
         assert!(!at80.contains("id=\"parts\""), "the section stands alone");
         // the same figures under a 90 % limit pass, and the page says 90 %
         let at90 = build(&doc, "d.bsc", &opts(serde_json::json!({"sections": ["derate"], "limit": 90}))).unwrap();
-        assert!(at90.contains(">PASS<") && at90.contains("90 %") && !at90.contains("DERATE"), "{}", body(&at90));
+        assert!(at90.contains("Every rated part is within 90 % of its rating.") && !at90.contains("class=\"warn\""), "{}", body(&at90));
         // a limit outside 0 < limit <= 1000 is refused, not silently taken as the default; SI text from --limit is read
         for bad in [serde_json::json!({"limit": 0}), serde_json::json!({"limit": -1}), serde_json::json!({"limit": "x"}), serde_json::json!({"limit": 5000})] {
             assert!(ReportOptions::from_json(&bad).is_err(), "{bad} must be refused");
@@ -761,7 +761,7 @@ mod tests {
           "wires":[[0,8,2,8],[2,8,4,8]],"labels":[]})
         .to_string();
         let tran = build(&rc, "rc.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
-        assert!(tran.contains("49.99 %") && tran.contains("158.7 %"), "the derate section runs the transient: {}", body(&tran));
+        assert!(tran.contains(">50 %<") && tran.contains(">159 %<"), "the derate section runs the transient: {}", body(&tran));
     }
 
     /// W85 finding 2, reproducer 1: q2-over has three smoke rows on two rated parts. The summary tile counted rows as
@@ -786,8 +786,9 @@ mod tests {
         assert!(!t.contains("3 parts over a rating"), "{t}");
         // the section says which analysis was judged (no transient setup here: the operating point alone)
         let section = build(doc, "q2-over.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
-        assert!(section.contains("Analysis: the operating point alone."), "{}", body(&section));
-        assert!(section.contains("5 parts: 2 with a rating. Rows: 1 pass, 0 derate over the 80 % limit, 3 smoke over 100 %, 3 no rating, 0 not checked."), "{}", body(&section));
+        assert!(section.contains("At the operating point."), "{}", body(&section));
+        assert!(section.contains("<b>2 parts are beyond a rating</b>."), "parts, not the 3 smoke rows: {}", body(&section));
+        assert!(section.matches("<td>Q1</td>").count() == 3 && section.matches("<td>R1</td>").count() == 1, "one table row per rating: {}", body(&section));
     }
 
     /// W85 finding 2, reproducer 2: a bypassed part with no rating must never give a green "every rated part" claim
@@ -804,9 +805,9 @@ mod tests {
         assert!(!t.contains("Every rated part is under"), "a part that was not checked cannot give a pass: {t}");
         assert!(t.contains("No rated part was checked"), "{t}");
         assert!(t.contains("1 part is not checked; 1 has no rating"), "{t}");
-        // the same circuit, judged by the derating section: the counts are rows, the not-checked part is listed
+        // the same circuit, judged by the derating section: no pass is claimed, the not-checked part is listed
         let section = build(doc, "bypassed-unrated.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
-        assert!(section.contains("2 parts: 0 with a rating. Rows: 0 pass, 0 derate over the 80 % limit, 0 smoke over 100 %, 1 no rating, 1 not checked."), "{}", body(&section));
+        assert!(section.contains("No rated part was checked.") && !section.contains("Every rated part"), "{}", body(&section));
         assert!(section.contains("Not checked (1):") && section.contains("R1 (res): bypassed"), "{}", body(&section));
     }
 
@@ -823,10 +824,10 @@ mod tests {
         let html = build(doc, "multi-pass.bsc", &opts(serde_json::json!({"sections": ["summary"]}))).unwrap();
         let t = body(&html);
         assert!(t.contains("Every rated part is under the 80 % limit") && t.contains("1 rated parts checked"), "{t}");
-        // the derating section: the row counts are labelled rows, both D1 rows pass
+        // the derating section: one part within the limit, with a table row for each of its two ratings
         let section = build(doc, "multi-pass.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
-        assert!(section.contains("3 parts: 1 with a rating. Rows: 2 pass, 0 derate over the 80 % limit, 0 smoke over 100 %, 2 no rating, 0 not checked."), "{}", body(&section));
-        assert_eq!(section.matches(">PASS<").count(), 2, "D1 has two passing rating rows: {}", body(&section));
+        assert!(section.contains("Every rated part is within 80 % of its rating."), "{}", body(&section));
+        assert_eq!(section.matches("<td>D1</td>").count(), 2, "D1 has two passing rating rows: {}", body(&section));
     }
 
     #[test]

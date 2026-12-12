@@ -35,6 +35,7 @@ svg.chart .mk{font-size:10px;font-weight:600;paint-order:stroke;stroke:var(--sco
 .v.pass span{color:var(--ok)}.v.warn span{color:var(--warn)}.v.fail span{color:var(--danger)}
 .v small{display:block;color:var(--muted);font-size:12px;margin-top:2px;font-weight:400}
 .na{color:var(--muted)}
+.derb{display:inline-block;height:9px;background:var(--accent);vertical-align:middle}.derb.over{background:var(--danger)}
 .note{border:1px solid var(--rule);border-left:4px solid var(--accent);padding:8px 12px;margin:10px 0;background:var(--surface)}
 .note.notrun{border-left-color:var(--faint);color:var(--muted)}
 .stats{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}

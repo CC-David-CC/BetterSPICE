@@ -11,10 +11,12 @@ export interface Field {
   when?: (p: Params) => boolean;
   /** a list to choose from: the circuit's nets as V(NET), with part currents I(PART) for 'vi', or its sources */ choose?: 'v' | 'vi' | 'source';
   /** a value the engine sets: shown, not edited */ fixed?: string;
+  /** a second field shown in this row after the first (a window's start and end) */ to?: string;
+  /** drawn in the row of the field that names it in `to`, never on a row of its own */ inRow?: boolean;
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
-  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain', thd: 'THD', tf: 'Transfer function', sens: 'Sensitivity',
+  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', derate: 'Derating', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain', thd: 'THD', tf: 'Transfer function', sens: 'Sensitivity',
 };
 /** Label inside a sentence ("Run AC sweep", "Ran transient"): acronyms keep their case. */
 export function kindInText(k: AnalysisKind): string {
@@ -30,6 +32,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   step: 'Repeats the chosen analysis per part value, temperature or worst-case corner, all on one plot.',
   fft: 'Turns a transient result into a spectrum.',
   tol: 'Monte Carlo or worst case over the part tolerances. Shows how a measurement spreads and how many runs meet its limits.',
+  derate: 'Lists the parts near or past a rating.',
   noise: 'Noise at an output over frequency: the density, each part\'s share, the input-referred noise and the total over a band.',
   tf: 'Gain and resistances at the operating point.',
   sens: 'Ranks the parts by how much they move the output.',
@@ -79,6 +82,15 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'runs', label: 'Runs', unit: '', def: '200', help: 'Monte Carlo runs, 1 to 20000. Worst case ignores it.' },
     { key: 'seed', label: 'Seed', unit: '', def: '1', help: 'The same seed gives the same runs, here and in the bspice command line.' },
     { key: 'metric', label: 'Order corners by', def: '', pick: 'measure', ph: 'empty: the first measurement', help: 'Over 8 toleranced parts, worst case ranks the parts by how much they move this measurement.' },
+  ],
+  derate: [
+    { key: 'limit', label: 'Allowed share of rating', unit: '%', def: '80', help: 'Parts above this are marked.' },
+    { key: 'temp', label: 'Temperature around the parts', unit: '°C', def: '', help: 'Empty: the circuit temperature.' },
+    { key: 'power', label: 'Power', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: '' },
+    { key: 'voltage', label: 'Voltage', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: '' },
+    { key: 'current', label: 'Current', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: '' },
+    { key: 'start', label: 'Window', unit: 's', def: '', ph: '0', to: 'stop', help: 'Empty: the whole run.' },
+    { key: 'stop', label: 'Window end', unit: 's', def: '', ph: 'Stop time', inRow: true, help: 'Empty: the whole run.' },
   ],
   noise: [
     { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The net whose noise is measured: OUT, or V(OUT,REF) between two nets.' },
