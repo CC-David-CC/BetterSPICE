@@ -102,6 +102,32 @@ def find_bspice():
     return max(cands, key=os.path.getmtime) if cands else os.path.join(t, 'release', 'bspice.exe')
 
 
+def pid_alive(pid):
+    """True while process `pid` runs. Never os.kill(pid, 0): on Windows that ends the process."""
+    if pid <= 0:
+        return False
+    if os.name == 'nt':
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
+    return os.path.exists(f'/proc/{pid}')
+
+
+def pin_in_use(d):
+    """A pinned folder whose run (owner.pid) is still going. A second run on the same target folder (a WSL lane beside a
+    weekly run) removed the first run's copy while none of its bspice calls ran, and the first run's later entries found
+    no bspice (perf-full: 6 x WinError 2)."""
+    try:
+        return pid_alive(int(open(os.path.join(d, 'owner.pid')).read().strip()))
+    except (OSError, ValueError):
+        return False
+
+
 def pin_bspice(b, stamp, log=print):
     """A copy of the checked bspice for the whole run, at the same depth in the target folder ({target}/pinned/<stamp>/),
     so the exe-relative lookups (repo, examples, ngspice) find what target/quick/bspice.exe finds. cargo-workspace builds
@@ -119,8 +145,10 @@ def pin_bspice(b, stamp, log=print):
     except OSError as ex:
         log(f'warn   pinned bspice: cannot copy {b} ({ex}): the run uses it in place')
         return b
-    for old in os.listdir(root):  # earlier runs' copies; one still in use stays
-        if old != stamp:
+    with open(os.path.join(d, 'owner.pid'), 'w') as f:
+        f.write(str(os.getpid()))
+    for old in os.listdir(root):  # earlier runs' copies; one whose run is still going stays
+        if old != stamp and not pin_in_use(os.path.join(root, old)):
             shutil.rmtree(os.path.join(root, old), ignore_errors=True)
     log(f'ok     pinned bspice: {dst} (a copy of {b}) for the whole run')
     return dst.replace('\\', '/')
