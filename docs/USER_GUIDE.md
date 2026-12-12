@@ -1588,6 +1588,38 @@ right side becomes **Compare N models**:
 - **Assign** on a model's line assigns it. **Remove** takes it out of the comparison and **Clear** ends it. A fourth
   tick box stays greyed until you remove one.
 
+### Add a maker's model file
+
+When the library has no model for your part, add the maker's file. In the model dialog (**Assign model…**), open the
+**Library** tab and click **Add model file…**. Pick the SPICE model file (.lib, .mod, .sub, .cir or a .zip), with
+its .asy symbol if you have it.
+
+**Model found** shows what was read, with the file name beside **From**:
+
+- **Pins**: the pin names, matched by name or in SPICE order. **Edit** lists each pin of the SPICE line with a choice of
+  pin name. Set them to the datasheet's pinout and click **Done**. A pin name picked twice stops the add until each pin
+  is picked once.
+- **Model**: the model or subcircuit name and its syntax (LTspice, PSpice or SPICE). **Show text** shows the model
+  text, read-only; **Hide text** closes it.
+- **Symbol**: **Built-in**, or the maker's drawing when the files hold one. **Edit** picks between **Symbol from the
+  maker** and **Built-in symbol**.
+- **Stored**: in the part, so the circuit opens on any computer.
+- Files that are not used are listed as **Left out**.
+- **Live view values, from the model card**: the figures the live view uses.
+- **Datasheet values**: how many are filled. **Add missing values** opens a field for each (for example Vds max, Id
+  max, Rds(on) max for a MOSFET); type the datasheet's value. **Hide** closes them.
+
+The part is saved in **My parts**, under its type's shelf. The buttons:
+
+- **Use for** *part*: adds it and assigns it to the part the dialog was opened for.
+- **Add part**: adds it to My parts only.
+- **Add and place** (when no part was picked): adds it and puts one on the schematic.
+- **Cancel** adds nothing.
+
+The **My models** chip of the Library tab lists your own models of the part's type, each with **Use for** *part*.
+
+**No model found** means the files hold no model BetterSPICE can read. Each line says what is wrong and what to do.
+
 ### How vendor models are filed
 
 The catalog files each model under the kind of part it is. Zener and TVS diodes are filed as Zeners even when their
