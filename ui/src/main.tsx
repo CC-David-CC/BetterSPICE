@@ -11,6 +11,7 @@ import { startOverstress } from './state/overstress'; // standing overstress war
 import { IS_WEB_APP } from './web/mode';
 import { installWheelNumbers } from './shell/wheelNumbers'; // the mouse wheel over a slider or number field steps it
 import { installTutorial } from './tutorial'; // Help > Quick intro / Full tour and the first-open welcome
+import { startPacks } from './i18n/packs'; // Languages: the packs and the language chosen last time
 import './tutorial/tutorial.css';
 
 // No browser / WebView2 context menu (the white "Back, Reload, Inspect" popup): the app has its own menus. On Windows
@@ -35,6 +36,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
   setTimeout(() => sp.remove(), 320);
 }));
 installTutorial();
+void startPacks();
 // the hosted web app only (npm run build:web): opens share links, tells an open tab about a new build. Never imported elsewhere.
 if (IS_WEB_APP) {
   void import('./web/updateNotice').then(m => m.startUpdateWatch());

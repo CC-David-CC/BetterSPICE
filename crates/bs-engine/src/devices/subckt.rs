@@ -353,7 +353,7 @@ pub fn diags(p: &Part, out: &mut Vec<Diag>) {
                 format!("{} (vendor model {m}) runs in the live view as an approximation: {how}. Simulate runs the vendor model.", p.id),
                 match e.get("type").and_then(|v| v.as_str()) {
                     Some(NPORT) => "Press Simulate for the vendor model itself. The live view only loads the pins (supply current, input conductance) and does not compute the part's function.".to_string(),
-                    t => format!("Press Simulate for the vendor model itself. The live view's {} is a fit to it, not the model.", t.unwrap_or("equivalent")),
+                    t => format!("Press Simulate for the vendor model. The live view's {} is only a fit to it.", t.unwrap_or("equivalent")),
                 },
             );
             out.push(d.with_parts([p.id.clone()]).with_at(p.pins.first().copied()));
@@ -365,7 +365,7 @@ pub fn diags(p: &Part, out: &mut Vec<Diag>) {
         let desc = e["desc"].as_str().unwrap_or("equivalent");
         let d = Diag::warning(
             "W_LIVE_GENERIC",
-            format!("{} (vendor model {m}) runs in the live view as a generic {desc} with default thresholds and timing. Simulate runs the vendor model.", p.id),
+            format!("{} (vendor model {m}) runs live as a generic {desc} with default thresholds and timing. Simulate runs the vendor model.", p.id),
             format!("Press Simulate for the vendor model's own timing, or set {}'s equiv parameters to match its datasheet.", p.id),
         );
         out.push(d.with_parts([p.id.clone()]).with_at(p.pins.first().copied()));

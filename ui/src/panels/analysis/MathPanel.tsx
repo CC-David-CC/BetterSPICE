@@ -5,13 +5,13 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { Icon } from '@/shell/icons';
 import { toCss } from '@/shell/uiZoom';
-import { TEMPLATES, PALETTE, suggestions, type MathRow, type RowResult, type Sig, type Suggest } from './mathExpr';
+import { TEMPLATES, PALETTE, suggestions, fftPaneRange, type MathRow, type RowResult, type Sig, type Suggest } from './mathExpr';
 import { WaveView } from './WaveView';
 import { DigitsControl } from '@/shell/DigitsControl';
 import { eng } from '@/engine/format';
 import { WINDOWS } from '@/panels/scope/spectrum';
 import { TraceChip } from '@/panels/scope/TraceChip';
-import { addMathRow, setMathRow, dropMathRow, openMathRow, mathFocus, mathTyping, winOpen, winPos, templateExpr, fftOpts, type MathStore } from './mathState';
+import { addMathRow, setMathRow, dropMathRow, openMathRow, mathBadge, mathFocus, mathTyping, winOpen, winPos, templateExpr, fftOpts, type MathStore } from './mathState';
 import './math.css';
 
 /** The Templates menu: each entry makes a new row. `trace`: the trace a right-click came from (it replaces V(OUT) in the template). */
@@ -49,8 +49,7 @@ export function TemplatesMenu({ at, doc, store, fft, onClose }: { at: { x: numbe
 /** The Math button of the plot toolbar (the Analysis plot and the live scope carry the same one). */
 export function MathButton({ store, fft }: { store: MathStore; cls?: string; fft: boolean }) {
   const [at, setAt] = useState<{ x: number; y: number; doc: Document } | null>(null);
-  // the badge counts the math traces drawn (the live scope draws no FFT: that is its FFT tab)
-  const n = store.rows.value.filter(r => !(store.live && /^\s*fft\(/i.test(r.expr))).length, open = store.open.value;
+  const n = mathBadge(store), open = store.open.value;
   return (
     <>
       <button class={'mathp-btn' + (open ? ' on' : '')} aria-haspopup="menu" aria-expanded={!!at} aria-pressed={open}
@@ -71,6 +70,8 @@ function MathField({ row, store, sigs, focus }: { row: MathRow; store: MathStore
   const [sug, setSug] = useState<{ from: number; list: Suggest[] } | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number; w: number } | null>(null);
   const [hi, setHi] = useState(0);
+  // the window the field is in: the Analysis pop-out and a popped-out dock are other windows
+  const own = () => inp.current?.ownerDocument ?? document;
   useEffect(() => {
     if (!focus || !inp.current) return;
     inp.current.focus();
@@ -95,7 +96,7 @@ function MathField({ row, store, sigs, focus }: { row: MathRow; store: MathStore
       <input ref={inp} class="input mathp-in" spellcheck={false} autocomplete="off" aria-label={`Expression of M${row.n}`} placeholder="d/dt(V(OUT))" value={row.expr}
         data-row={row.id}
         onInput={e => { const el = e.currentTarget as HTMLInputElement; update(el.value, el.selectionStart ?? el.value.length); }}
-        onBlur={() => setTimeout(() => { if (!document.hasFocus()) return; /* the window lost focus, not the field */ setSug(null); if (mathTyping.peek() === row.id) mathTyping.value = null; }, 120)}
+        onBlur={() => setTimeout(() => { if (!own().hasFocus()) return; /* the window lost focus, not the field */ setSug(null); if (mathTyping.peek() === row.id) mathTyping.value = null; }, 120)}
         onKeyDown={e => {
           if (!sug) return;
           if (e.key === 'ArrowDown') { e.preventDefault(); setHi((hi + 1) % sug.list.length); }
@@ -112,7 +113,7 @@ function MathField({ row, store, sigs, focus }: { row: MathRow; store: MathStore
             </button>
           ))}
         </div>
-      , document.body)}
+      , own().body)}
     </div>
   );
 }
@@ -159,7 +160,7 @@ export function MathFftPane({ store, results, pane }: { store: MathStore; result
   const r = results.find(x => x.fft && x.row.on);
   if (!r || !r.fft) return null;
   const { f, y, unit } = r.fft;
-  let hi = -300; for (let i = 0; i < y.length; i++) if (isFinite(y[i]) && y[i] > hi) hi = y[i];
+  let hi = -Infinity; for (let i = 0; i < y.length; i++) if (isFinite(y[i]) && y[i] > hi) hi = y[i];
   const top = Math.min(f[f.length - 1], 10000);
   const chip = (
     <TraceChip key={r.name} math={{ title: `${r.label}: click to open its row in the Math panel`, tip: `Click to edit ${r.name}`, onClick: () => openMathRow(store, r.name) }} label={r.label} color={r.row.colour}
@@ -167,16 +168,16 @@ export function MathFftPane({ store, results, pane }: { store: MathStore; result
   );
   return (
     <div class="mfft" aria-label="FFT of a math trace">
-      <WaveView x={f} xUnit="Hz" xLog={false} panes={[{ series: [{ name: r.name, unit, values: y, color: r.row.colour }], yRange: [Math.max(-160, hi - 110), hi + 6] }]}
+      <WaveView x={f} xUnit="Hz" xLog={false} panes={[{ series: [{ name: r.name, unit, values: y, color: r.row.colour }], yRange: fftPaneRange(hi, unit) }]}
         fullRange={[0, top]} readout={false} nameOf={() => r.label}
         paneHead={() => <>
           <span class="sp-name">Pane {pane}</span><div class="sp-legend">{chip}</div>
           <span class="mfft-note">{Math.round(f[1] - f[0])} Hz per bin</span>
           <span class="mfft-win">
-            <button class="input mfft-sel mfft-winb" aria-haspopup="listbox" aria-expanded={winOpen.value} title="Window" onClick={e => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); winPos.value = { x: b.right, y: b.top }; winOpen.value = !winOpen.value; }}>{WINDOWS.find(w => w.id === fftOpts.value.window)?.label}<span class="mathp-caret">▾</span></button>
-            {winOpen.value && createPortal(<div class="mfft-winl" role="listbox" aria-label="FFT window" style={{ right: `${window.innerWidth - winPos.value.x}px`, bottom: `${window.innerHeight - winPos.value.y + 2}px` }}>
+            <button class="input mfft-sel mfft-winb" aria-haspopup="listbox" aria-expanded={winOpen.value} title="Window" onClick={e => { const el = e.currentTarget as HTMLElement, b = el.getBoundingClientRect(); winPos.value = { x: b.right, y: b.top, doc: el.ownerDocument ?? document }; winOpen.value = !winOpen.value; }}>{WINDOWS.find(w => w.id === fftOpts.value.window)?.label}<span class="mathp-caret">▾</span></button>
+            {winOpen.value && createPortal(<div class="mfft-winl" role="listbox" aria-label="FFT window" style={{ right: `${(winPos.value.doc.defaultView ?? window).innerWidth - winPos.value.x}px`, bottom: `${(winPos.value.doc.defaultView ?? window).innerHeight - winPos.value.y + 2}px` }}>
               {WINDOWS.map(w => <button key={w.id} role="option" aria-selected={w.id === fftOpts.value.window} class={w.id === fftOpts.value.window ? 'hi' : ''} onClick={() => { fftOpts.value = { ...fftOpts.value, window: w.id }; winOpen.value = false; }}>{w.label}</button>)}
-            </div>, document.body)}
+            </div>, winPos.value.doc.body)}
           </span>
           <select class="input mfft-sel" aria-label="FFT unit" title="Unit" value={fftOpts.value.unit} onChange={e => { fftOpts.value = { ...fftOpts.value, unit: (e.currentTarget as HTMLSelectElement).value as 'dBV' | 'Vrms' }; }}>
             <option value="dBV">dBV</option><option value="Vrms">V rms</option></select>

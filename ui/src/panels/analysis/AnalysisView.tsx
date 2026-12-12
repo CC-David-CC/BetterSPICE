@@ -48,7 +48,7 @@ import { analysisProgress, analysisCount } from './engineRun';
 import type { AnalysisKind, BodeResult, Series, Waves } from './types';
 import { AnalysisMenu, type MenuTrace } from './AnalysisMenu';
 import { anMathStore, addMathRow, dropMathRow, openMathRow, mathOnly, fftOpts } from './mathState';
-import { evalRows, aliases, type Sig } from './mathExpr';
+import { evalRows, aliases, mathSigsOf, type Sig } from './mathExpr';
 import { MathButton, MathPanel, MathFftPane, MathXyPane } from './MathPanel';
 import { KickNotice } from './KickNotice';
 import type { Limits } from '@/panels/scope/scale-limits';
@@ -347,7 +347,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
   // what the list plots before the user picks: the engine signals of the probes (V(OUT) for probe "V OUT"), in probe order
   const probeSigs = useMemo(() => (listWaves ? probeSignalNames(listWaves.series, listWaves.all!, sigProbe) : []), [listWaves, sigProbe]);
   // waveform math: the rows of the Math panel worked out from this run (the signals the plot shows, and every saved signal)
-  const mathSigs = useMemo<Sig[]>(() => (r?.kind === 'tran' ? [...r.waves.series, ...(r.waves.all ?? []).filter(a => !r.waves.series.some(s => s.name === a.name))] : []), [r]);
+  const mathSigs = useMemo<Sig[]>(() => (r?.kind === 'tran' ? mathSigsOf(r.waves as Parameters<typeof mathSigsOf>[0]) : []), [r]);
   const mathRows = anMathStore.rows.value;
   const mathRes = useMemo(() => (r?.kind === 'tran' ? evalRows(mathRows, { t: r.waves.t, sigs: mathSigs, fft: fftOpts.value }) : []), [r, mathSigs, mathRows, fftOpts.value]);
   const shown = useMemo(() => {

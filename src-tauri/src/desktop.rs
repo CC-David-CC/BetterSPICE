@@ -449,6 +449,122 @@ pub fn open_log_folder() -> Result<String, String> {
     Ok(log_path().display().to_string())
 }
 
+/// The language packs folder (`lang` in the settings folder). Users drop `<code>.json` packs here.
+fn lang_dir() -> PathBuf {
+    config_dir().join("lang")
+}
+
+/// One language pack file: its name without `.json` and its text.
+#[derive(Serialize, Debug)]
+pub struct LangFile {
+    pub id: String,
+    pub text: String,
+}
+
+/// Languages: the packs in the packs folder (made on first use), sorted by name.
+#[tauri::command]
+pub fn lang_packs() -> Result<Vec<LangFile>, String> {
+    read_lang_dir(&lang_dir())
+}
+
+/// Languages > Edit texts > Save: writes the pack `<id>.json` into the packs folder (a shipped pack edited this way is
+/// then read from the folder, which wins over the shipped copy).
+#[tauri::command]
+pub fn save_lang_pack(id: String, text: String) -> Result<String, String> {
+    write_lang_pack(&lang_dir(), &id, &text).map(|p| p.display().to_string())
+}
+
+/// Write `<id>.json` into `dir`. The id is letters, digits, `-` and `_` only, and the text must be a JSON object.
+pub fn write_lang_pack(dir: &Path, id: &str, text: &str) -> Result<PathBuf, String> {
+    if id.is_empty() || id.len() > 32 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err(format!("{id} is not a pack name. Use letters, digits, - and _."));
+    }
+    if !matches!(serde_json::from_str::<Value>(text), Ok(Value::Object(_))) {
+        return Err(format!("{id}.json is not a JSON object."));
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("Cannot make the folder {}: {e}", dir.display()))?;
+    let p = dir.join(format!("{id}.json"));
+    crate::commands::write_text_file(&p, text)?;
+    Ok(p)
+}
+
+/// Languages > Make a new pack > Save pack…: the Save dialog, in the packs folder, then the pack and
+/// "How to translate.txt" next to it. Resolves the pack's path, or null on cancel.
+#[tauri::command]
+pub async fn save_new_lang_pack<R: Runtime>(app: tauri::AppHandle<R>, name: String, text: String, how_to: String) -> Result<Option<String>, String> {
+    let dir = lang_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let target = match crate::testdialog::take("save_lang_pack", "Save pack as", Some(&name)) {
+        Some(t) => t,
+        None => app
+            .dialog()
+            .file()
+            .set_title("Save pack as")
+            .set_directory(&dir)
+            .set_file_name(&name)
+            .add_filter("Language pack", &["json"])
+            .blocking_save_file()
+            .map(|fp| fp.into_path().map_err(|e| format!("The chosen location is not a local path ({e}). Save to a local or mapped drive.")))
+            .transpose()?,
+    };
+    let Some(target) = target else { return Ok(None) };
+    write_new_lang_pack(&target, &text, &how_to).map(|p| Some(p.display().to_string()))
+}
+
+/// Write a new pack at `target` and "How to translate.txt" in the same folder.
+pub fn write_new_lang_pack(target: &Path, text: &str, how_to: &str) -> Result<PathBuf, String> {
+    if !matches!(serde_json::from_str::<Value>(text), Ok(Value::Object(_))) {
+        return Err("The new pack is not a JSON object.".into());
+    }
+    crate::commands::write_text_file(target, text)?;
+    let folder = target.parent().unwrap_or(Path::new("."));
+    crate::commands::write_text_file(&folder.join("How to translate.txt"), how_to)?;
+    Ok(target.to_path_buf())
+}
+
+/// Every `<id>.json` of `dir` up to 32 MB, at most 64, sorted by id. A name other than letters, digits, `-` and `_`,
+/// a folder or an unreadable file is left out.
+pub fn read_lang_dir(dir: &Path) -> Result<Vec<LangFile>, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("Cannot make the folder {}: {e}", dir.display()))?;
+    let rd = std::fs::read_dir(dir).map_err(|e| format!("Cannot read {}: {e}", dir.display()))?;
+    let mut out = Vec::new();
+    for e in rd.flatten() {
+        let p = e.path();
+        if !p.extension().and_then(|x| x.to_str()).is_some_and(|x| x.eq_ignore_ascii_case("json")) {
+            continue;
+        }
+        let Some(id) = p.file_stem().and_then(|s| s.to_str()) else { continue };
+        if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+            continue;
+        }
+        let Ok(meta) = e.metadata() else { continue };
+        if !meta.is_file() || meta.len() > 32 << 20 {
+            continue;
+        }
+        if let Ok(text) = std::fs::read_to_string(&p) {
+            out.push(LangFile { id: id.to_string(), text });
+        }
+    }
+    out.sort_by(|a, b| a.id.cmp(&b.id));
+    out.truncate(64);
+    Ok(out)
+}
+
+/// Languages > Open packs folder: opens the packs folder in the system's file manager. Only that folder.
+#[tauri::command]
+pub fn open_lang_folder() -> Result<String, String> {
+    let dir = lang_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot make the folder {}: {e}", dir.display()))?;
+    #[cfg(windows)]
+    let mut cmd = std::process::Command::new("explorer");
+    #[cfg(target_os = "macos")]
+    let mut cmd = std::process::Command::new("open");
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = std::process::Command::new("xdg-open");
+    cmd.arg(&dir).spawn().map_err(|e| format!("Cannot open {}: {e}", dir.display()))?;
+    Ok(dir.display().to_string())
+}
+
 /// Help > Report a problem: the last `lines` lines (at most 500) of `betterspice.log`, for the diagnostics the user reads
 /// and copies. Nothing is sent anywhere; an unreadable or missing log is an empty answer.
 #[tauri::command]
@@ -578,6 +694,42 @@ pub async fn app_info<R: Runtime>(app: tauri::AppHandle<R>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The packs folder: every <id>.json is read and sorted, other files, odd names and folders are left out.
+    #[test]
+    fn a_pack_is_written_into_the_packs_folder_and_a_new_one_with_its_instructions() {
+        let dir = std::env::temp_dir().join(format!("bs-lang-write-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let p = write_lang_pack(&dir, "de", "{\"File\": \"Datei\"}").unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "{\"File\": \"Datei\"}");
+        assert!(write_lang_pack(&dir, "../x", "{}").is_err(), "a name with a path");
+        assert!(write_lang_pack(&dir, "de", "[1]").is_err(), "not an object");
+        let n = write_new_lang_pack(&dir.join("fr.json"), "{\"_code\": \"fr\"}", "How to translate").unwrap();
+        assert!(n.ends_with("fr.json"));
+        assert_eq!(std::fs::read_to_string(dir.join("How to translate.txt")).unwrap(), "How to translate");
+        assert_eq!(read_lang_dir(&dir).unwrap().iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), ["de", "fr"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_packs_folder_lists_json_packs_only() {
+        let dir = std::env::temp_dir().join(format!("bs-lang-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub.json")).unwrap();
+        std::fs::write(dir.join("zh-CN.json"), r#"{"File":"文件"}"#).unwrap();
+        std::fs::write(dir.join("de.JSON"), r#"{"File":"Datei"}"#).unwrap();
+        std::fs::write(dir.join("notes.txt"), "x").unwrap();
+        std::fs::write(dir.join("bad name.json"), "{}").unwrap();
+        let got = read_lang_dir(&dir).unwrap();
+        let ids: Vec<&str> = got.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(ids, ["de", "zh-CN"]);
+        assert_eq!(got[1].text, r#"{"File":"文件"}"#);
+        std::fs::remove_dir_all(&dir).unwrap();
+        // a folder that is not there yet is made, and empty
+        assert!(read_lang_dir(&dir).unwrap().is_empty());
+        assert!(dir.is_dir());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn the_log_tail_keeps_the_last_lines() {

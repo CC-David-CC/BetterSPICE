@@ -744,7 +744,7 @@ class McuRun extends Dev {
       const i = bus.pins[3], v = this.v(c, i);
       if (v > VIL * vdd && v < VIH * vdd) {
         const n = this.pins[i].name;
-        this.diags.push({ code: 'W_MCU_BUS', message: `${this.id} bus ${bus.name}: chip select ${n} floats at ${eng(v, 'V')} during reset. The SPI target may be selected at power-up.`, fix: `Add a 10 kΩ pull-up from ${n} to VDD.`, severity: 'warning', time: 0 });
+        this.diags.push({ code: 'W_MCU_BUS', message: `${this.id} bus ${bus.name}: chip select ${n} floats at ${eng(v, 'V')} during reset. The SPI target may be selected at power-up.`, fix: `Pull ${n} up to VDD with a 10 kΩ resistor to keep the target deselected.`, severity: 'warning', time: 0 });
       }
     }
   }

@@ -2,7 +2,7 @@
 //!
 //! The file is a zip (possibly appended to the bs-patch program, a zip reader doesn't mind):
 //!   patch.json   Manifest: version, platform, the lowest version it applies to, every file with size and SHA-256, and
-//!                the program in front (size and SHA-256), so no byte of the file is unsigned
+//!                the program in front (size and SHA-256); the file must end where the zip ends
 //!   patch.sig    Ed25519 signature of patch.json's exact bytes
 //!   files/...    the new files
 //!
@@ -297,29 +297,62 @@ pub fn read(path: &Path, public_key: &str) -> Result<Manifest, String> {
     if m.app != APP {
         return Err(format!("this patch is for another program ({})", m.app));
     }
-    if !front_signed(path, &mut z, m.runner.as_ref()) {
-        return Err("the patch file was changed after it was signed. Nothing was installed".into());
-    }
+    whole_file_signed(path, &mut z, m.runner.as_ref())?;
     Ok(m)
 }
 
 /// Are the bytes in front of the zip exactly the program the signed list names (none when it names none)? The zip's
 /// first entry starts where the front ends.
-fn front_signed(path: &Path, z: &mut zip::ZipArchive<fs::File>, runner: Option<&Runner>) -> bool {
+fn whole_file_signed(path: &Path, z: &mut zip::ZipArchive<fs::File>, runner: Option<&Runner>) -> Result<(), String> {
+    const CHANGED: &str = "the patch file was changed after it was signed. Nothing was installed";
     let mut front = u64::MAX;
     for i in 0..z.len() {
         match z.by_index_raw(i) {
             Ok(e) => front = front.min(e.header_start()),
-            Err(_) => return false,
+            Err(_) => return Err(CHANGED.into()),
         }
     }
-    match runner {
-        None => front == 0,
+    let ok = match runner {
+        None if front > 0 => return Err("this patch is from before 1.2.0 and can't be checked. Nothing was installed. Use the full setup".into()),
+        None => true,
         Some(r) => {
             front == r.size
                 && fs::File::open(long_path(path).unwrap_or_else(|_| path.to_path_buf())).and_then(|f| sha256_reader(&mut f.take(r.size))).is_ok_and(|h| h == r.sha256)
         }
+    };
+    if ok && ends_where_the_zip_ends(path) { Ok(()) } else { Err(CHANGED.into()) }
+}
+
+/// Does the file end with the zip's end record (no comment), right after the central directory it names?
+fn ends_where_the_zip_ends(path: &Path) -> bool {
+    use std::io::SeekFrom;
+    let Ok(mut f) = fs::File::open(long_path(path).unwrap_or_else(|_| path.to_path_buf())) else { return false };
+    let mut at = |pos: u64, n: usize| -> Option<Vec<u8>> {
+        let mut b = vec![0u8; n];
+        f.seek(SeekFrom::Start(pos)).ok()?;
+        f.read_exact(&mut b).ok()?;
+        Some(b)
+    };
+    let le = |b: &[u8]| b.iter().rev().fold(0u64, |a, &x| a << 8 | x as u64);
+    let Ok(len) = fs::metadata(long_path(path).unwrap_or_else(|_| path.to_path_buf())).map(|m| m.len()) else { return false };
+    let Some(end) = len.checked_sub(22).and_then(|p| at(p, 22)) else { return false };
+    if end[..4] != *b"PK" || le(&end[20..22]) != 0 {
+        return false;
     }
+    let (size, off) = (le(&end[12..16]), le(&end[16..20]));
+    if size != 0xFFFF_FFFF && off != 0xFFFF_FFFF {
+        return off.checked_add(size) == Some(len - 22);
+    }
+    // zip64: the locator sits right before the end record and names a zip64 end record that ends at the locator
+    let Some(loc) = len.checked_sub(42).and_then(|p| at(p, 20)) else { return false };
+    if loc[..4] != *b"PK" {
+        return false;
+    }
+    let z64 = le(&loc[8..16]);
+    let Some(r) = at(z64, 56) else { return false };
+    r[..4] == *b"PK"
+        && z64.checked_add(12).and_then(|x| x.checked_add(le(&r[4..12]))) == Some(len - 42)
+        && le(&r[48..56]).checked_add(le(&r[40..48])) == Some(z64)
 }
 
 /// The folder an install keeps its working files in: on Linux the install is `/usr`, and the app's own folder is the

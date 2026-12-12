@@ -9,10 +9,11 @@
 | `accurate.rs` | Simulate with vendor models: runs the accurate ngspice deck and returns the result in the native engine's shape. |
 | `agent_api.rs` | The agent control API on 127.0.0.1:47800: forwards requests to the window as events and takes the answers back (`agent_reply`, `agent_emit`, `agent_info`). |
 | `browser.rs` | Browser mode (`--browser`): a loopback HTTP server that hands the page's calls to a hidden host webview. |
+| `browser_trust_tests.rs` | Browser mode checks: the token goes only to a server that proved it holds it and never on a command line, a request without the token is answered before its body, a chunk size that overflows, a token file of another account. |
 | `bom.rs` | `bom_build`: the bill of materials of the open circuit (`bs_cli::bom`): the table as JSON and the CSV `bspice bom` writes. |
 | `bugreport.rs` | `send_report`: posts the Report a problem dialog's text through `bs_update::bugreport`. |
 | `commands.rs` | Core commands: open, save and read files, `simulate` with progress and cancel, `set_threads`, `validate`, examples, manual, user parts folder, `verify_circuit`. |
-| `desktop.rs` | Recent files, files opened from Explorer or the command line, window state, unsaved-changes prompt, autosave recovery, log folder, About info. |
+| `desktop.rs` | Recent files, files opened from Explorer or the command line, window state, unsaved-changes prompt, autosave recovery, log folder, language packs folder (list, open, save a pack and a new pack with How to translate.txt), About info. |
 | `hotkeys.rs` | Finds keys that another program holds as a global hotkey (Windows), so the UI can warn. |
 | `import.rs` | The `import_file` and `pick_import_file` commands over `bs-import`. |
 | `lib.rs` | App setup and the command list. |

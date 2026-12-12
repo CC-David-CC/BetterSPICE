@@ -10,7 +10,7 @@ a row ngspice cannot compute is a `knownDifferences` entry with its proof, never
 tolerance). The rows, tolerances and sidecar JSON are in
 [docs/VERIFICATION.md](../../docs/VERIFICATION.md#analyses-rows-and-tolerances). `tf` is covered both by a
 controlled-source stage (`verification/circuits/tf_opamp.bsc`) and by the built-in 3-pin op-amp part
-(`tf_opamp_device.bsc`); a `.sens` instance parameter is matched to ngspice's `<part>_<param>` vector
+(`tf_opamp_device.bsc`). A `.sens` instance parameter is matched to ngspice's `<part>_<param>` vector
 (`<part>_m` for the multiplier) and a model parameter to `<part>:<param>`. The `four`
 comparison drives ngspice through `bs_ngspice::Session` (shared-library ngspice does not execute a
 `.four` card), and `tf` / `sens` read ngspice's `tf1` / `sens1` plots through the same bridge.

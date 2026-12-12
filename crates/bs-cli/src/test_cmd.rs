@@ -96,7 +96,7 @@ fn plan(doc: &Value, defs: &[Value], forced: Option<&str>) -> Result<(String, Va
                         let stop = x.as_f64().unwrap_or(f64::NAN);
                         if stop + 1e-12 * n.min_stop < n.min_stop {
                             return Err(PlanErr(format!(
-                                "The THD measurement's Fourier window needs a transient that runs to at least {} s; this circuit's stop is {} s. Run the transient to at least {} s, or leave the stop out and size it from the measurements.",
+                                "The THD measurement's Fourier window needs a transient that runs to at least {} s. This circuit's stop is {} s. Run the transient to at least {} s, or leave the stop out and size it from the measurements.",
                                 n.min_stop, stop, n.min_stop
                             )));
                         }

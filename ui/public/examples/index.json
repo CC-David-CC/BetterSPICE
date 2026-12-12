@@ -343,6 +343,19 @@
     "file": "basics/battery-internal-resistance-voltage-sag-alkaline-vs-nimh.bsc"
   },
   {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "redundant-supply-reliability",
+    "name": "A redundant supply leg: one dropper and two parallel loads",
+    "description": "12 V through a 100 ohm dropper (R1) into two 1 k loads in parallel (R2, R3). Nominal: 500 ohm load, 20 mA from the source, 10 mA per leg, 10 V out. R1 open takes the output to 0 V. One leg open lets the output rise to 10.91 V while that leg's current falls to 0. The sim.failure block declares R2 and R3 as one parallel group over a 100000 h mission at 55 C with a factor-of-two input bracket: each leg's own current is its failure evidence, and the output stays in limits when one leg opens.",
+    "tags": [
+      "redundancy",
+      "failure estimate",
+      "reliability"
+    ],
+    "file": "basics/redundant-supply-reliability.bsc"
+  },
+  {
     "category": "Filters",
     "family": "analog",
     "slug": "rc-low-pass",
@@ -5664,6 +5677,20 @@
       "smoothing"
     ],
     "file": "power-management/bridge-rectifier-smoothing-capacitor.bsc"
+  },
+  {
+    "category": "Power management",
+    "family": "power",
+    "slug": "high-side-shunt-failure-estimate",
+    "name": "High-side shunt monitor: the failure estimate of the load losing power",
+    "description": "A 12 V battery feeds a 12 ohm load through a 2 A fuse, two 10 mohm shunts in parallel (5 mohm) and a single-contact connector. A bidirectional current-sense amplifier (gain 50, REF 1.65 V) reads the shunt pair: at 1 A its output is 1.85 V. The sim.failure block estimates the chance that the load current leaves 0.9..1.1 A over 10 years at 55 C. The two shunts are declared one parallel group: each leg's current is measured, so one leg failing is caught while the load stays powered, and only both legs failing take the load down. The IC only senses, so its failure rows leave the load current unchanged.",
+    "tags": [
+      "csa",
+      "shunt",
+      "failure",
+      "reliability"
+    ],
+    "file": "power-management/high-side-shunt-failure-estimate.bsc"
   },
   {
     "category": "Protection",

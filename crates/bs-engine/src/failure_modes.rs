@@ -341,7 +341,7 @@ fn check_overstress_source(what: &str, source: &str) -> Result<(), TableError> {
 /// One overstress entry: a known transform, the pins it needs, and (in the table) a source.
 fn check_overstress_row(what: &str, row: &OverstressRow, pins: &[&str], require_source: bool) -> Result<(), TableError> {
     if !OVERSTRESS_MODES.contains(&row.mode.as_str()) {
-        return err(format!("{what}: \"{}\" is not an overstress transform; use open, short or pin_short", row.mode));
+        return err(format!("{what}: \"{}\" is not an overstress transform. Use open, short or pin_short", row.mode));
     }
     if require_source {
         check_overstress_source(what, &row.source)?;
@@ -358,7 +358,7 @@ fn check_overstress_row(what: &str, row: &OverstressRow, pins: &[&str], require_
                 return err(format!("{what}: \"short\" takes no pins"));
             }
             if pins.len() != 2 {
-                return err(format!("{what}: \"short\" needs a two-pin part, but this kind has {} pins; use pin_short", pins.len()));
+                return err(format!("{what}: \"short\" needs a two-pin part, but this kind has {} pins. Use pin_short", pins.len()));
             }
         }
         _ => {
