@@ -24,12 +24,12 @@
     "1.2.0": {
       "date": "2026-12-12",
       "models": 160784,
-      "datasheet_records": 14843,
-      "datasheet_pass": 3528,
-      "datasheet_partial": 10781,
-      "datasheet_flagged": 534,
-      "unverified": 145941,
-      "corrected": 305,
+      "datasheet_records": 21538,
+      "datasheet_pass": 5976,
+      "datasheet_partial": 15205,
+      "datasheet_flagged": 357,
+      "unverified": 139246,
+      "corrected": 988,
       "examples": 1002
     }
   }
