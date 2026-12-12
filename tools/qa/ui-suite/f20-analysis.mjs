@@ -14,7 +14,7 @@ const sim = async (t, p) => { const r = await agent(t, 'simulate', p); t.ok(r.ok
 check({ id: 'B3-20', tier: 'quick', prio: 'P0', family: 'b3-20', timeout: 240000 }, async t => {
   // closed forms
   await t.openDoc(DIVIDER());
-  { const r = await sim(t, { analysis: 'op' }); const v = r.measurements?.['V(OUT)'];
+  { const r = await sim(t, { analysis: 'op' }); const v = r.nodeVoltages?.['V(OUT)']; // the op summary's node voltages (crates/bs-cli/tests/fixtures/sim-summary-shape.json)
     t.sub('B3-20/op-divider', typeof v === 'number' && Math.abs(v - 2.5) < 1e-6, `V(OUT) = ${v}, want 2.5`); }
   await t.openDoc(RC());
   { const r = await sim(t, { analysis: 'tran', stop: '5m', maxStep: '10u' }); const m = r.measurements?.['V(OUT)'];
