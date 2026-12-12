@@ -31,9 +31,10 @@ test('x y, x y on one line is several points, x, y is one, a bad chunk is refuse
   assert.ok(parseCurveText('1 2, 3 x', spec).bad);
   assert.deepEqual(parseCurveText('1 2, 3 4 5', spec).pts, []);
 });
-test('the Place menu offers all five rails of the library', () => {
+test('the Place menu has one power entry, Power flag, and the rails stay in the library', () => {
   const core = src('shell/coreCommands.ts');
-  for (const r of ['+5V', '+3.3V', '+12V', '-12V', '-5V']) assert.ok(core.includes(`menuPath: 'Place/Power: ${r}'`), r);
+  assert.ok(core.includes("menuPath: 'Place/Power flag'"));
+  assert.ok(!core.includes("menuPath: 'Place/Power: "));
 });
 test('Keyboard shortcuts says when a canvas key applies', () => {
   const k = src('shell/KeyBindings.tsx');

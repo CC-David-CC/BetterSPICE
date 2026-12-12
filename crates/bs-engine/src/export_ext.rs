@@ -68,7 +68,7 @@ pub(crate) fn export(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
             let lv = z / (2.0 * PI * 100e6);
             let fsrf = p.num("f_srf", 1e9);
             let m = nd("bead");
-            out.push_str(&format!("* {id} (ferrite bead): exported at zero DC bias; the engine derates L and Rp with the DC current\n"));
+            out.push_str(&format!("* {id} (ferrite bead): exported at zero DC bias, without DC derating\n"));
             r("dcr", &n(0), &m, p.num("dcr", 0.15).max(1e-6), out);
             l("l", &m, &n(1), lv, out);
             r("rp", &m, &n(1), 1.5 * z, out);
@@ -89,7 +89,7 @@ pub(crate) fn export(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
             let lm = 1.0 / ((2.0 * PI * fs).cr_powi(2) * cm);
             let three = !xtal && var != Some("2pin");
             let (a, b) = if three { (n(0), n(2)) } else { (n(0), n(1)) };
-            out.push_str(&format!("* {id} ({}): BVD model, series resonance {} Hz; the engine's start-up kick is not exported\n", p.kind, num(fs)));
+            out.push_str(&format!("* {id} ({}): BVD model, series resonance {} Hz, no start-up kick\n", p.kind, num(fs)));
             let (m, mm) = (nd("rm"), nd("lm"));
             r("esr", &a, &m, esr, out);
             l("lm", &m, &mm, lm, out);
@@ -119,7 +119,7 @@ pub(crate) fn export(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
             // exponent cut at 80 as there; ngspice's exp() is linear above 14, so it goes through sp_exp_capped)
             let (v1, alpha, rb, cv) = (p.num("v1ma", 470.0), p.num("alpha", 30.0), p.num("r_bulk", 1.0), p.num("c", 100e-12));
             let m = nd("core");
-            out.push_str(&format!("* {id} (varistor): bulk resistance, power-law branch, capacitance (the energy account is the engine's)\n"));
+            out.push_str(&format!("* {id} (varistor): bulk resistance, power-law branch, capacitance\n"));
             r("rb", &n(0), &m, rb, out);
             let vv = format!("(V({m}) - {})", if n(1) == "0" { "0".to_string() } else { format!("V({})", n(1)) });
             out.push_str(&format!(

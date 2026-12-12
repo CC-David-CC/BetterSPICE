@@ -259,7 +259,7 @@ fn validate_tree(doc: &BscFile, path: &str, depth: usize, diags: &mut Vec<Diag>)
             diags.push(Diag::error(
                 codes::E_MODEL,
                 format!("A sheet on {parent} has no id."),
-                "Give every sheet an id such as S1 (the id names its parts and nets inside the parent).".to_string(),
+                "Give every sheet an id such as S1.".to_string(),
             ));
             continue;
         }
@@ -268,7 +268,7 @@ fn validate_tree(doc: &BscFile, path: &str, depth: usize, diags: &mut Vec<Diag>)
             diags.push(Diag::error(
                 codes::E_MODEL,
                 format!("Two sheets on {parent} have the id {id}."),
-                "Give one of the two sheets another id; every part and net inside carries the id as its prefix.".to_string(),
+                "Give one of the two sheets another id.".to_string(),
             ));
         }
         let Some(child) = sh.doc.as_deref() else {
@@ -290,7 +290,7 @@ fn validate_tree(doc: &BscFile, path: &str, depth: usize, diags: &mut Vec<Diag>)
                 diags.push(Diag::error(
                     codes::E_MODEL,
                     format!("Sheet {title} has a pin with no name."),
-                    "Give the pin a name (it connects to the port or label of the same name inside the sheet).".to_string(),
+                    "Give the pin a name.".to_string(),
                 ));
             } else if !pins.insert(nm.to_string()) {
                 diags.push(Diag::error(
@@ -305,7 +305,7 @@ fn validate_tree(doc: &BscFile, path: &str, depth: usize, diags: &mut Vec<Diag>)
         if depth >= 16 {
             diags.push(Diag::error(
                 codes::E_MODEL,
-                format!("Sheet {title} is nested more than 16 levels deep (a sheet that contains itself?)."),
+                format!("Sheet {title} is nested more than 16 levels deep."),
                 format!("Remove the recursive sheet {title}."),
             ));
             continue;
@@ -328,7 +328,7 @@ fn check_parts(doc: &BscFile, sheet: Option<&str>, diags: &mut Vec<Diag>) {
             Diag::error(
                 codes::E_MODEL,
                 format!("{msg} Hierarchical export does not write vendor models."),
-                "Export the flat netlist for this circuit (without --hier); the accurate deck path stays flat.".to_string(),
+                "Export without --hier.".to_string(),
             )
             .with_parts([p.id.clone()])
             .with_at(p.pins.clone()),
@@ -386,7 +386,7 @@ fn check_ports(doc: &BscFile, sheet: &str, diags: &mut Vec<Diag>) {
             diags.push(Diag::error(
                 codes::E_MODEL,
                 format!("Sheet {sheet} has the pin {nm}, which is also a global label or power flag inside the sheet."),
-                format!("Rename the pin or the global label {nm}: inside the sheet they would be one node, and a .subckt pin cannot be a global."),
+                format!("Rename the pin or the global label {nm}. A .subckt pin cannot be a global."),
             ));
         }
     }
@@ -502,7 +502,7 @@ fn faces_of(sh: &SheetDef, child: &BscFile, title: &str, diags: &mut Vec<Diag>) 
             diags.push(Diag::error(
                 codes::E_MODEL,
                 format!("Sheet {title} has the pin {nm}, which is also a global label or power flag inside the sheet."),
-                format!("Rename the pin or the global label {nm}: inside the sheet they would be one node, and a .subckt pin cannot be a global."),
+                format!("Rename the pin or the global label {nm}. A .subckt pin cannot be a global."),
             ));
             continue;
         }
@@ -1121,7 +1121,7 @@ impl Builder {
         Diag::error(
             codes::E_MODEL,
             format!("Sheet {title} has an open-input tie on the net {net} that has no single level in the hierarchy ({why})."),
-            "Export the flat netlist for this circuit (without --hier): the flat deck writes that tie.".to_string(),
+            "Export without --hier. The flat deck writes that tie.".to_string(),
         )
     }
 

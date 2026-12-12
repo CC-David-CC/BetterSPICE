@@ -736,7 +736,7 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
                                 lib.files[fid].features.dialect(),
                                 rules_text(&conv.rules, &text)
                             ),
-                            "Nothing to do. docs/MODELS.md (converter rules) lists what is rewritten.",
+                            "Nothing to do. docs/MODELS.md lists what is rewritten.",
                         ).with_parts([p.id.clone()]));
                         (conv.deck.clone(), conv.inst_model.clone())
                     }
@@ -1365,8 +1365,8 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
         Ok(mut v) => {
             let d = Diag::warning(
                 W_AUTO_STEP_FALLBACK,
-                format!("The Auto maximum step ({}) failed in ngspice, so the run was repeated at {}, the step BetterSPICE 0.3.8 used.", eng(step, "s"), eng(old, "s")),
-                "Nothing to do if the result looks right. A maximum step typed in Setup (F6) is used as it is.",
+                format!("The Auto maximum step ({}) failed in ngspice, so the run repeated at {}.", eng(step, "s"), eng(old, "s")),
+                "Nothing to do if the result looks right.",
             );
             if let Some(a) = v.get_mut("diags").and_then(|x| x.as_array_mut()) {
                 a.insert(0, serde_json::to_value(&d).unwrap_or(serde_json::Value::Null));
@@ -1380,7 +1380,7 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
             let why = again.iter().find(|d| d.severity == bs_engine::Severity::Error).or(again.first()).map(|d| d.message.clone()).unwrap_or_default();
             out.push(Diag::error(
                 W_AUTO_STEP_FALLBACK,
-                format!("The Auto maximum step ({}) failed in ngspice, and the run repeated at {}, the step BetterSPICE 0.3.8 used, failed too: {why}", eng(step, "s"), eng(old, "s")),
+                format!("The Auto maximum step ({}) failed in ngspice, and the run repeated at {} failed too: {why}", eng(step, "s"), eng(old, "s")),
                 "The first error above names the cause.",
             ));
             Err(out)
@@ -1595,13 +1595,13 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
         diags.push(Diag::warning(
             "W_SAVE_PROBES",
             format!("Keep less: only the {} probed signals were kept, each at every step, not all {total} nets and currents.", list.len()),
-            "Click a net or part to add its trace (the run repeats with it). To keep every signal, shorten the run or raise the maximum step.",
+            "Click a net or part to add its trace. To keep every signal, shorten the run or raise the maximum step.",
         ));
     } else if narrowed {
         diags.push(Diag::warning(
             "W_SAVE_PROBES",
-            format!("Long run (about {} points): only the {} probed signals were kept, not all {total} nets and currents, so the result stays small.", points.round(), list.len()),
-            "Click a net or part to add its trace (the run repeats with it), or shorten the run / raise the maximum step to keep everything.",
+            format!("Long run (about {} points): only the {} probed signals were kept, not all {total} nets and currents.", points.round(), list.len()),
+            "Click a net or part to add its trace, or shorten the run or raise the maximum step to keep everything.",
         ));
     }
     deck.push_str(&cards(&list));
@@ -1636,8 +1636,8 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                 diags.extend(kept);
                 diags.push(Diag::warning(
                     bs_engine::codes::E_MODEL,
-                    "PSpice digital U-devices ran as XSPICE digital primitives with their IO models (BetterSPICE conversion).".to_string(),
-                    "Nothing to do. docs/MODELS.md (converter rules) lists what is rewritten.",
+                    "PSpice digital U-devices ran as XSPICE digital primitives with their IO models.".to_string(),
+                    "Nothing to do. docs/MODELS.md lists what is rewritten.",
                 ));
                 return Ok(ng_result(analysis, conv, w, diags));
             }
@@ -1692,7 +1692,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                             rules_text(&rules, &conv),
                             first_failure(&e)
                         ),
-                        "Nothing to do. docs/MODELS.md (converter rules) lists what is rewritten.",
+                        "Nothing to do. docs/MODELS.md lists what is rewritten.",
                     ));
                     // the raw text failed on its operating point: when the converted text's comes from ngspice's
                     // fallback, the DC state is looked for in both (settled_op)
@@ -1745,8 +1745,8 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                                     }
                                     diags.push(Diag::warning(
                                         bs_engine::codes::E_MODEL,
-                                        "ngspice found no DC operating point, so Simulate started the transient from 0 V (all capacitors discharged, like a power-up).".to_string(),
-                                        "Nothing to do. To start from 0 V every time, set Start from initial conditions to yes (or sim.simulate.uic in the file).",
+                                        "ngspice found no DC operating point, so Simulate started the transient from 0 V.".to_string(),
+                                        "Nothing to do. To start from 0 V every time, set Start from initial conditions to yes.",
                                     ));
                                     return Ok(ng_result(analysis, retry, w, diags));
                                 }
@@ -1784,7 +1784,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                                 };
                                 let mut d = Diag::warning(
                                     W_CONVERGENCE_AIDS,
-                                    format!("ngspice stopped on the first run ({why}), so Simulate ran it again with convergence aids: {}. The result shown is from that second run.", words.join(", ")),
+                                    format!("ngspice stopped on the first run ({why}), so Simulate ran it again with convergence aids: {}. The result is from that run.", words.join(", ")),
                                     format!("Nothing to do if the result looks right. {setup}"),
                                 )
                                 .with_parts(parts);
@@ -1842,8 +1842,8 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                     Ok(w2) => {
                         diags.push(Diag::warning(
                             W_TRAP_RINGING,
-                            format!("ngspice's trapezoidal integration rang at {node} (it reversed at every time step, {n} steps in a row: a numerical artefact, not the circuit), so Simulate ran it again with Gear integration. The result shown is from that run."),
-                            "Nothing to do. To run this way from the start, set the integration method to Gear in Setup (F6).",
+                            format!("ngspice's trapezoidal integration rang at {node}, reversing at every time step, {n} steps in a row. That is numerical, not the circuit. Simulate ran it again with Gear. The result is from that run."),
+                            "Nothing to do. To always use Gear, set the integration method in Setup (F6).",
                         ));
                         return Ok(ng_result(analysis, retry, w2, diags));
                     }
@@ -1857,7 +1857,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                         };
                         diags.push(Diag::warning(
                             W_TRAP_RINGING,
-                            format!("ngspice's trapezoidal integration rang at {node} (it reversed at every time step, {n} steps in a row): that oscillation is numerical, not the circuit. A Gear re-run failed, so the result shown still has it."),
+                            format!("ngspice's trapezoidal integration rang at {node}, reversing at every time step, {n} steps in a row. That is numerical, not the circuit. A Gear re-run failed, so the result still has it."),
                             "Set the integration method to Gear and a smaller maximum step in Setup (F6).",
                         ));
                         return Ok(ng_result(analysis, deck, w, diags));
@@ -2416,10 +2416,10 @@ fn settled_op(deck: String, card: &str, w: bs_ngspice::NgWaves, raw_head: Option
         Diag::warning(
             W_OP_SETTLED,
             format!(
-                "ngspice found no DC operating point by Newton iteration, gmin stepping or source stepping. The result shown starts from its fallback, the state 10 µs after power-up, and it is not a DC state: {id} still carries {}. Simulate could not find the DC state from a power-up of the circuit either.",
+                "ngspice found no DC operating point. The result starts from the state 10 µs after power-up, not a DC state: {id} still carries {}. Simulate found no DC state from power-up either.",
                 eng(i, "A")
             ),
-            "Treat the start as unsettled. A transient from power-up (Start from initial conditions yes) shows where the circuit goes.",
+            "Treat the start as unsettled. A transient from power-up shows where the circuit goes.",
         )
         .with_parts([id])
     });

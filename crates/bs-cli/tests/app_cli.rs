@@ -670,7 +670,8 @@ fn a_wrong_token_refuses_edits_with_the_reason() {
     for args in [vec!["add-part", "res", "--at", "0,0"], vec!["get-circuit"], vec!["simulate", "op"], vec!["open-circuit", "--json", "{\"bsc\":1}"], vec!["get-report"], vec!["apply", "--ops", "[]"]] {
         let o = env.run(&args);
         o.expect(4);
-        assert!(o.stderr.contains("cannot reach its window") && o.stderr.contains("Not authenticated") && o.stderr.contains("Nothing was done"), "{args:?}: {}", o.stderr);
+        // a wrong token never leaves this side: the server cannot prove it holds it
+        assert!(o.stderr.contains("cannot reach its window") && o.stderr.contains("did not prove it holds the token") && o.stderr.contains("Nothing was done"), "{args:?}: {}", o.stderr);
         assert!(o.stderr.contains("--headless"), "{}", o.stderr);
         assert!(o.stdout.is_empty());
     }

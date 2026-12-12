@@ -464,7 +464,7 @@ pub fn validate(part: &Part) -> Vec<Issue> {
                 .is_some_and(|s| !s.file.trim().is_empty() || s.text.as_deref().is_some_and(|t| !t.trim().is_empty()));
             if has_model {
                 out.push(Issue::warn(&path, format!(
-                    "missing. The vendor model runs in Simulate; the live view uses the engine's default {}. Add the datasheet value to show the maker's figure",
+                    "missing. The vendor model runs in Simulate. The live view uses the engine's default {}. Add the datasheet value to show the maker's figure",
                     f.symbol.replace('_', ""))));
             } else {
                 out.push(Issue::err(&path, format!(

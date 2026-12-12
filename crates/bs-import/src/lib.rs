@@ -213,7 +213,7 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
     if is_asy(name, bytes) {
         return Err(vec![Diag::error(
             diag::codes::E_IMPORT_FORMAT,
-            format!("{name} is an LTspice symbol, not a schematic. It has no circuit to import. Import it with the model file: bspice models import <model.lib> <symbol.asy>, or import the maker's zip."),
+            format!("{name} is an LTspice symbol, not a schematic. Import it with its model file: bspice models import <model.lib> <symbol.asy>."),
             "Run `bspice models import <model.lib> <symbol.asy>` to build the part, or import the maker's zip.",
         )]);
     }
@@ -294,10 +294,10 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
                 format!("Run `bspice models import {name}` to build the part, or import a schematic project with `bspice import`."),
             )]);
         }
-        return Err(vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name}: the archive has no .kicad_sch file, no LTspice .asc file and no EasyEDA project.json."), "Zip the KiCad project folder (with every .kicad_sch), the LTspice folder (with every .asc), or export the EasyEDA Pro project as .epro.")]);
+        return Err(vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name}: the archive has no .kicad_sch file, no LTspice .asc file and no EasyEDA project.json."), "Zip the KiCad project folder, the LTspice folder, or export the EasyEDA Pro project as .epro.")]);
     }
     if bytes.starts_with(b"SQLite format 3 ") {
-        let p = easyeda::project_from_eprj(bytes).map_err(|e| vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name}: this .eprj could not be read ({e})."), "Close the project in EasyEDA Pro (so the database is written out), or export it as .epro, and import again.")])?;
+        let p = easyeda::project_from_eprj(bytes).map_err(|e| vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name}: this .eprj could not be read ({e})."), "Close the project in EasyEDA Pro, or export it as .epro, and import again.")])?;
         return easyeda::to_ir(&p, name, "easyeda-eprj", pick(&p)?);
     }
     if let Some(hint) = model_file_hint(name, bytes) {
@@ -305,7 +305,7 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
     }
     Err(vec![Diag::error(
         diag::codes::E_IMPORT_FORMAT,
-        format!("{name} is not a schematic this importer reads (expected .kicad_sch, .kicad_pro, .asc, .SchDoc, .PrjPcb, .zip, .epro, .epro2, .eprj, .eprj2, a Multisim .ms11 to .ms14 or a SPICE netlist .cir / .net / .sp)."),
+        format!("{name} is not a schematic this importer reads."),
         "Export the schematic from KiCad 6+, EasyEDA Pro, LTspice or Multisim and import that file.",
     )])
 }
@@ -458,7 +458,7 @@ pub fn read_circuit(name: &str, bytes: &[u8], files: &dyn Files) -> Option<Resul
         return Some(multisim::read(name, bytes, files));
     }
     if ext == "msjs" {
-        return Some(Err(vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name} is a Multisim Live design (.msjs). This version reads Multisim's desktop files (.ms11 to .ms14) and SPICE netlists, not .msjs yet."), "If the design was also exported as 'NI Multisim 14' (.ms14) or as a SPICE netlist, import that file.")]));
+        return Some(Err(vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name} is a Multisim Live design, which is not supported yet. Multisim .ms11 to .ms14 files and SPICE netlists are."), "Export the design as .ms14 or as a SPICE netlist and import that.")]));
     }
     if NETLIST_EXTS.contains(&ext.as_str()) {
         return Some(spice::read(name, bytes, files));
@@ -535,7 +535,7 @@ pub fn import(name: &str, bytes: &[u8], files: &dyn Files, opts: &Options) -> Re
     }
     let added = missing.len();
     for (rf, lib) in missing {
-        let d = Diag::warning(diag::codes::W_MODEL, format!("{rf}: model library '{lib}' named in the project's simulation fields was not found next to the schematic."), "Put the library file next to the schematic (or import the project folder as a .zip) so Simulate can use it.").part(&rf);
+        let d = Diag::warning(diag::codes::W_MODEL, format!("{rf}: model library '{lib}' named in the project's simulation fields was not found next to the schematic."), "Put the library file next to the schematic, or import the project folder as a .zip.").part(&rf);
         if let Some(w) = r.report["warnings"].as_array_mut() {
             w.push(serde_json::to_value(&d).unwrap_or_default());
         }

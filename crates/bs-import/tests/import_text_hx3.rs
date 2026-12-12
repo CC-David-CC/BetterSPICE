@@ -15,7 +15,7 @@ fn err_of(name: &str, bytes: &[u8]) -> String {
 #[test]
 fn no_message_lists_multisim_10_as_read() {
     let unknown = err_of("x.foo", b"hello, not a schematic");
-    assert!(unknown.contains(".ms11 to .ms14") && !unknown.contains(".ms10"), "{unknown}");
+    assert!(unknown.contains("not a schematic this importer reads") && !unknown.contains(".ms10"), "{unknown}");
     let live = err_of("x.msjs", b"{}");
     assert!(live.contains(".ms11 to .ms14") && !live.contains(".ms10"), "{live}");
 }

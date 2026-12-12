@@ -176,7 +176,7 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
   const again = await t.waitFor(() => document.querySelector('[data-testid="pre-run"]')?.innerText, [], 20000);
   await t.shot('f19-pre-run-measured');
   const n = await t.ev(() => window.__bs.A.preRun.value);
-  t.sub('B3-20-mem/pre-run-measured', !!again && n?.ratio > 4 && !n.lowerBound && /(as the last ngspice run of this circuit made|the last ngspice run of this circuit was heading for that many when it stopped)/.test(again) && !!(await t.ev(() => document.querySelector('[data-testid="pre-run-thin"]'))), (again ?? 'no notice').slice(0, 300));
+  t.sub('B3-20-mem/pre-run-measured', !!again && n?.ratio > 4 && !n.lowerBound && /(as the last ngspice run of this circuit made|from the last ngspice run, which stopped early)/.test(again) && !!(await t.ev(() => document.querySelector('[data-testid="pre-run-thin"]'))), (again ?? 'no notice').slice(0, 300));
   await t.ev(() => window.__bs.A.cancelPreRun());
 });
 

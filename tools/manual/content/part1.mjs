@@ -127,7 +127,7 @@ ${tbl(['Item', 'Shows'], [
 ${tbl(['The tab reads', 'It is'], [
   ['<b>rc-lowpass.bsc</b>', 'A circuit saved in a file.'],
   ['<b>untitled · not saved</b>, <b>untitled 2 · not saved</b>, …', 'A new circuit that was never saved. Each new one gets the next number, so tabs never share a name. ' + m('File', 'New') + ' reuses an untouched empty untitled tab instead of opening another.'],
-  ['<b>RC low-pass, 1.6 kHz · example</b>', 'An example, named by its title. It\'s not your file: ' + m('File', 'Save as') + ' keeps a copy, and the first Save asks for a name. The menu bar says <i>example (Save as to keep a copy)</i> until you do.'],
+  ['<b>RC low-pass, 1.6 kHz · example</b>', 'An example, named by its title. It\'s not your file: ' + m('File', 'Save as') + ' keeps a copy, and the first Save asks for a name. The menu bar says <i>an example: Save as keeps a copy</i> until you do.'],
 ])}
 ${fig('tabs-list', 'Five open circuits, three examples and two untitled ones, with the list open from the arrow at the right end.', '', { crop: [350, 0, 650, 191], width: 136 })}
 <p>Double-click the tab of an unsaved circuit or an example to rename the circuit in place (one undo step). With many tabs, ‹ and › arrows appear at the ends of the tab strip and the active tab always scrolls into view. The down-arrow button (▾) at the right end of the strip lists every open circuit with its state and unsaved dot: pick one to switch to it.</p>

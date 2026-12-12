@@ -592,12 +592,12 @@ impl<'a> Reader<'a> {
             }
             let found = if file.is_empty() { None } else { self.doc_by_file(&file, &doc_file) };
             let Some(cd) = found else {
-                self.ir.notes.push(Diag::warning(codes::E_IMPORT_MISSING, format!("{doc_file}: sheet symbol '{shown}' opens {} which was not found next to the schematic. The box is kept without its sheet.", if file.is_empty() { "no file".to_string() } else { file.clone() }), "Import the .PrjPcb (or a .zip of the project folder) so every sheet is available."));
+                self.ir.notes.push(Diag::warning(codes::E_IMPORT_MISSING, format!("{doc_file}: sheet symbol '{shown}' opens {} which was not found next to the schematic. The box is kept without its sheet.", if file.is_empty() { "no file".to_string() } else { file.clone() }), "Import the .PrjPcb or a .zip of the project folder so every sheet is available."));
                 self.ir.graphics.push((si, g("rect", vec![(at.0 as f64, at.1 as f64), ((at.0 + size.0) as f64, (at.1 + size.1) as f64)], &shown, 0.0)));
                 continue;
             };
             if self.stack.contains(&cd) || self.ir.sheets.len() > 2000 {
-                self.ir.notes.push(Diag::warning(codes::E_IMPORT_FORMAT, format!("{doc_file}: sheet symbol '{shown}' opens {file}, which is already on the way down from the top sheet (a sheet that includes itself). Skipped."), "Check the sheet hierarchy in Altium."));
+                self.ir.notes.push(Diag::warning(codes::E_IMPORT_FORMAT, format!("{doc_file}: sheet symbol '{shown}' opens {file}, which is already open above it. Skipped."), "Check the sheet hierarchy in Altium."));
                 continue;
             }
             let child = self.add_sheet(cd, Some(si), format!("{path}{}/", shown.trim()), shown.clone());
@@ -1051,7 +1051,7 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
                     }
                     Err(e) => r.ir.notes.push(Diag::warning(codes::E_IMPORT_PARSE, format!("{p} (in {base}) could not be read: {e}."), "Open and save the sheet in Altium Designer, then import again.")),
                 },
-                None => r.ir.notes.push(Diag::warning(codes::E_IMPORT_MISSING, format!("{p}, a sheet of {base}, was not found next to the project file."), "Import the project folder (or a .zip of it) so every sheet is available.")),
+                None => r.ir.notes.push(Diag::warning(codes::E_IMPORT_MISSING, format!("{p}, a sheet of {base}, was not found next to the project file."), "Import the project folder or a .zip of it so every sheet is available.")),
             }
         }
         if project_docs.is_empty() {

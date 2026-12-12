@@ -1013,7 +1013,7 @@ impl Engine {
                 format!("The circuit equations are singular at net {} ({}): its voltage is not determined.", self.net_names[net], pins.join(", ")),
                 if self.parts.iter().any(|p| p.iso) {
                     format!(
-                        "Connect net {} to ground through a resistor or a source. On an isolated ground's side, give that ground more isolation capacitance (c_iso) or less isolation resistance (r_iso).",
+                        "Connect net {} to ground through a resistor or a source. On an isolated ground, raise c_iso or lower r_iso.",
                         self.net_names[net]
                     )
                 } else {
@@ -1246,8 +1246,8 @@ impl Engine {
                     self.node_shunt = g0;
                     self.diags.push(Diag::warning(
                         "W_GMIN_SHUNT",
-                        format!("The operating point converged only with {} from every net to ground (like ngspice rshunt). Nets held only by open or no-model pins sit near 0 V.", eng(g0, "S")),
-                        "Give the open nets a real DC path (a resistor or a model for the ICs on them).",
+                        format!("The operating point converged only with {} from every net to ground. Nets held only by open or no-model pins sit near 0 V.", eng(g0, "S")),
+                        "Give the open nets a DC path: a resistor, or a model for the ICs on them.",
                     ));
                 }
             }
@@ -1425,10 +1425,10 @@ impl Engine {
                         Diag::warning(
                             "W_DC_CYCLE",
                             format!(
-                                "{} keep switching at the DC operating point: the circuit has no stable DC state (an oscillator). The point uses the last state.",
+                                "{} keep switching at the DC point: no stable DC state. The point uses the last state.",
                                 crate::checks::join_and(&ids)
                             ),
-                            "Use a transient analysis for this circuit, or break the feedback loop for the DC analysis.",
+                            "Use a transient analysis, or break the feedback loop for DC.",
                         )
                         .with_parts(ids),
                     );
@@ -1822,10 +1822,10 @@ impl Engine {
         let d = Diag::warning(
             "W_TRAP_GEAR",
             format!(
-                "Trapezoidal ringing detected at {}{who}: switched to Gear for {RING_GEAR_STEPS} steps.{more} The trapezoidal rule leaves a stiff node (a switching transistor or diode with its capacitance) alternating from step to step instead of settling. That is numerical, not the circuit, and it can upset a control loop or shift averages. Gear integration damps it, and the trapezoidal rule resumes after it.",
+                "Trapezoidal ringing detected at {}{who}: switched to Gear for {RING_GEAR_STEPS} steps.{more} A stiff node alternates from step to step instead of settling. That is numerical, not the circuit.",
                 eng(r.first, "s")
             ),
-            "Nothing to do. To run Gear throughout, set the integration method to Gear in Setup (F6).",
+            "Nothing to do. To always use Gear, set the integration method in Setup (F6).",
         );
         Some(match r.part {
             Some(p) => d.with_parts(std::iter::once(self.parts[p].id.clone())),
@@ -2117,10 +2117,10 @@ impl Engine {
         Some(Diag::warning(
             "W_PREDICTOR",
             format!(
-                "Newton predictor: the predicted start did not converge at {} of {} steps{at}. Those steps started again from the exact start, so the run went on as without the predictor.",
+                "Newton predictor: the predicted start did not converge at {} of {} steps{at}. Those steps restarted from the exact start.",
                 self.pred_fallbacks, self.pred_steps
             ),
-            "Nothing to do. To always use the exact start, turn the Newton predictor off in the Simulate menu.",
+            "Nothing to do. Turn the Newton predictor off in the Simulate menu to always start exact.",
         ))
     }
 
@@ -2199,7 +2199,7 @@ impl Engine {
             return Some(at_t(Diag::error(
                 codes::E_NUMERIC,
                 format!("The voltage of net {} is not a finite number.", self.net_names[n]),
-                "Check the parameters of the parts on that net for values near 1e308 or 1e-308.",
+                "Check parts on that net for values near 1e308 or 1e-308.",
             )));
         }
         for (i, pi) in pin_i.iter().enumerate() {
@@ -2209,7 +2209,7 @@ impl Engine {
                     Diag::error(
                         codes::E_NUMERIC,
                         format!(
-                            "The current of {} pin {} is not a finite number ({}): a parameter of {} is too large or too small to compute with.",
+                            "The current of {} pin {} is not finite ({}). A parameter of {} is too large or too small.",
                             p.id,
                             p.pin_names.name(k),
                             pi[k],

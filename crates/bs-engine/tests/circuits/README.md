@@ -8,7 +8,7 @@ places `amp.bsc` twice (one `.subckt`, two `X` lines), `nested.bsc` has a sheet 
 in a sheet in a sheet, `file-nested.bsc` the same three levels loaded from the sheet files under `files/` (a relative
 path into a subfolder at each level), `global-in-sheet.bsc` and
 `power-in-sheet.bsc` have a global label and a power flag inside a sheet, `same-name-twice.bsc` has two different sheets
-named Stage, `vendor-in-sheet.bsc` and `port-name-collides.bsc` are the two refusal cases (a vendor part; a pin that
+named Stage, `vendor-in-sheet.bsc` and `port-name-collides.bsc` are the two refusal cases (a vendor part, a pin that
 shadows a global), and `flat-plain.bsc` is the flat control. `semi/` holds semiconductor test circuits with
 `.verify.json` sidecars, which the semiconductor tests compare with ngspice. `p2/` holds the `.sens` fixtures of P2 part 2 (the divider, the difference
 output, the VCCS, the diode, the op-amp stage and the capacitor deck, translated from W43/W89's ngspice decks).
