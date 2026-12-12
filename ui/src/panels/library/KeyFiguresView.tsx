@@ -7,6 +7,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { isDesktop } from '@/agent/desktop';
 import type { Model } from './catalog';
 import { toCss, viewCss } from '@/shell/uiZoom';
+import { ModelSymbolCard } from '@/panels/model/ModelSymbol';
 
 const MARK: Record<Source, string> = { bench: 'bench', measured: 'measured', fit: 'fit', card: 'card', datasheet: 'sheet' };
 const READ_TEXT = { fetched: 'read from the maker PDF', audit: 'read from the maker PDF in the model audit', remembered: 'typical value from memory of the datasheet, not re-read' } as const;
@@ -87,6 +88,7 @@ export function ModelHoverCard({ m, x, y }: { m: Model; x: number; y: number }) 
   return (
     <div class="kf-card" style={{ left: `${left}px`, top: `${top}px` }} data-kf-card role="tooltip">
       <h4>{m.mpn}</h4>
+      <ModelSymbolCard m={m} />
       <KeyFiguresBody d={descOfModel(m)} auto={false} hover />
     </div>
   );

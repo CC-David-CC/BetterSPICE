@@ -262,6 +262,7 @@ async function assign(part: Part, picked: Model) {
 
 import { mismatchOfModel, mismatchSentence, MARK_TEXT } from '@/panels/library/datasheetMismatch';
 import { ModelKeyFigures } from '@/panels/library/KeyFiguresView';
+import { ModelSymbolBlock } from './ModelSymbol';
 import { DatasheetNote } from '@/panels/library/DatasheetNote';
 import { CheckMark, CheckPanel, CorrectedMark, UnverifiedFor } from '@/panels/library/DatasheetCheck';
 import { checkOfModel, ensureChecks } from '@/panels/library/dsCheckStore';
@@ -349,6 +350,7 @@ function LibraryTab({ part }: { part: Part }) {
           <h3>{pick.mpn}<UnverifiedFor m={pick} /><CorrectedMark m={pick} /></h3>
           <p class="muted">{pick.desc}</p>
           <CheckPanel c={checkOfModel(pick)} quiet />
+          <ModelSymbolBlock m={pick} />
           {pick.dialect !== 'BSPART' && <><h4 class="kf-h">Key figures</h4><ModelKeyFigures m={pick} /></>}
           <table class="meas spec"><tbody>{specRows(pick).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{v}</td></tr>)}</tbody></table>
           {mismatchOfModel(pick) && <DatasheetNote rec={mismatchOfModel(pick)!} />}

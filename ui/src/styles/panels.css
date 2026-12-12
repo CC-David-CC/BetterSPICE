@@ -567,6 +567,7 @@ p.fmsg { margin: 4px 0 8px; display: flex; flex-wrap: wrap; gap: 6px; align-item
 .md-prev h3 { margin: 0; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
 .md-prev p { margin: 0; line-height: 1.45; }
 table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
+table.meas.spec td.m-id { white-space: nowrap; overflow-wrap: normal; width: 1%; padding-right: 12px; }
 .md-qf { padding: 14px 22px; overflow: auto; border-right: 1px solid var(--rule); min-width: 0; }
 .md-qf p { margin: 0 0 8px; line-height: 1.45; }
 .qrow { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--rule); }
@@ -1162,6 +1163,14 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .kf-meas { color: var(--accent-text, var(--text)); }
 .kf-card { position: fixed; z-index: 60; width: 320px; max-width: calc(100vw - 24px); max-height: 70vh; overflow: auto; padding: 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border, rgba(127,127,127,.4)); box-shadow: 0 6px 24px rgba(0,0,0,.35); border-radius: var(--radius-surface); pointer-events: none; }
 .kf-card h4 { margin: 0 0 4px; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.msym-b { display: flex; gap: 14px; align-items: flex-start; margin-top: 6px; }
+.msym-pic { flex: none; background: var(--ground); border: 1px solid var(--rule); border-radius: var(--radius-surface); padding: 4px; display: grid; place-items: center; }
+.msym-pic svg { display: block; max-width: 100%; height: auto; }
+.msym-pic.wide { margin-bottom: 8px; }
+.msym-t { display: grid; gap: 6px; min-width: 0; font-size: 12.5px; }
+.msym-t p, .msym-card p { margin: 0; line-height: 1.4; }
+.msym-card { margin: 6px 0 8px; display: grid; }
+.msym-card .muted { font-size: 11.5px; margin-top: 4px; }
 .kf-h { margin: 6px 0 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .kf-more { align-self: flex-start; margin-top: 2px; }
 .kf-sc { margin-left: .3em; }
