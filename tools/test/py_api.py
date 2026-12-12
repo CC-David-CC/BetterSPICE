@@ -8,7 +8,7 @@ The first form is what the prerelease and weekly tiers run. It
   1. finds a CPython 3.9+ interpreter: `BSPICE_PYTHON`, else the `bspice_python` key of the git-ignored `local-tests.txt`,
      else `python` on PATH;
   2. builds the extension module (`cargo build -p bs-py --release --features extension-module`) and packs the wheel with
-     `tools/py/wheel.py build`, then verifies it with `wheel.py check`;
+     `tools/py/wheel.py build`, then verifies it with `wheel.py check` and the Rust test `wheel_record`;
   3. makes a venv with `--system-site-packages` and installs the wheel with `pip install --no-index --find-links`: the
      base interpreter's numpy is the only dependency, so nothing is downloaded;
   4. runs the suite with that venv's python and prints one JSON line per check (`{"id","ok","skip","ms","msg"}`, the
@@ -332,6 +332,22 @@ def main(argv: list) -> int:
         wheel_started,
         f"{wheel.name} ({wheel.stat().st_size} bytes), {info.strip()}, built in {seconds + seconds2:.1f} s",
     )
+
+    # the Rust check of the same wheel (crates/bs-py/tests/wheel_record.rs): it needs the wheel this step built, so it runs
+    # here and the cargo-workspace entry leaves it out (cargo_tests.py)
+    record_started = time.time()
+    env_rec = dict(env, BSPICE_PY_WHEEL=str(wheel), BSPICE_PYTHON=str(python))
+    code, out, seconds = run_tool(
+        ["cargo", "test", "--profile", "quick", "-p", "bs-py", "--test", "wheel_record", "--", "--nocapture"],
+        cwd=REPO,
+        env=env_rec,
+        timeout=CARGO_TIMEOUT,
+        log_path=work / "logs" / "wheel-record.log",
+    )
+    if code != 0 or "test result: ok. 1 passed" not in (out or ""):
+        emit("python-api/wheel-record", False, record_started, f"cargo test -p bs-py --test wheel_record failed ({code}): {tail(out)}")
+        return 1
+    emit("python-api/wheel-record", True, record_started, f"wheel_record passed on {wheel.name} in {seconds:.0f} s")
 
     venv_started = time.time()
     venv = work / "venv"
