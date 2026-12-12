@@ -22,6 +22,7 @@
 | `models.rs` | Vendor model commands: `simulate_accurate`, `needs_accurate`, `export_accurate_deck`, `model_text`, `model_symbol` (the LTspice symbol of a library model) and `model_measure`. |
 | `packed.rs` | Compact binary results for long transients: `simulate_packed`, `simulate_chunk`, `memory_available`, `simulate_live`, CSV export. |
 | `report.rs` | The `report` command (File > Generate report) with progress and cancel, and `verification_status`. |
+| `schexport.rs` | File > Export EasyEDA Pro project and KiCad schematic: the preview counts and Save, over the `bspice` exporters. |
 | `testdialog.rs` | Test hook that answers native file dialogs from an environment variable. Compiled only with the `test-dialogs` feature. |
 | `tests.rs` | Calls every command with normal, edge and malformed input on the mock runtime, with the settings folder redirected to a temporary one. |
 | `testscale.rs` | Display scaling hook for test builds, on the WebView2 controller. |

@@ -62,8 +62,10 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `error-boundary.test.mjs` | A panel that throws shows Reload panel, its sibling keeps updating, and Reload mounts it again. |
 | `estimate.test.mjs` | The runtime estimate and the faster-choice offer: steps times the measured step cost, part count when unmeasured. |
 | `examples-text.test.mjs` | Notes on the example sheets have a sensible size in grid units and stay short. |
+| `examples-supplies.test.mjs` | Every example draws op-amps and comparators with V+ on top. |
 | `export-name.test.mjs` | Export dialogs suggest the open file's own name, not the circuit's inner name. |
 | `export-bom.test.mjs` | The bill of materials dialog turns the desktop BOM answer into shown columns, left-out counts and one warning line. |
+| `export-schematic.test.mjs` | The file name the EasyEDA Pro and KiCad export offers. |
 | `failure-setup.test.mjs` | The Failure estimate tab reads and writes sim.failure, and Reset tab gives the defaults. |
 | `live-fault.test.mjs` | Fail this part in the live view: the modes a part offers and the circuit the live engine runs. |
 | `fail-rates.test.mjs` | The failure estimate's rates table: groups, share and rate edits, CSV import, Property, Fails at and hours. |
