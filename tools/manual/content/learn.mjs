@@ -305,7 +305,7 @@ const tour = () => `
 <p class="lead">One window holds everything. There's no settings dialog: what you change is remembered.</p>
 ${windowFigure()}
 ${tbl(['', 'Area', 'What it\'s for'], [
-  [pinCell(1), '<b>Menu bar</b>', 'File, Edit, View, Place, Simulate, Analysis, Tools, Examples, Help. On the right: the <b>Follow AI</b> switch, the circuit name with <b>saved</b>, <b>edited</b>, <b>not saved</b> or <b>example (Save as to keep a copy)</b>, and the view switch.'],
+  [pinCell(1), '<b>Menu bar</b>', 'File, Edit, View, Place, Simulate, Analysis, Tools, Examples, Help. On the right: the <b>Follow AI</b> switch, the circuit name with <b>saved</b>, <b>edited</b>, <b>not saved</b> or <b>an example: Save as keeps a copy</b>, and the view switch.'],
   [pinCell(2), '<b>Toolbar</b>', 'File, undo, drawing tools, <b>Run</b> / <b>Pause</b>, Step, Reset, the circuit time, the timebase and the current dots.'],
   [pinCell(3), '<b>Simulate group</b>', '<b>Simulate for</b> (stop time), <b>max step</b> and the <b>Simulate</b> button (' + k('F5') + ').'],
   [pinCell(4), '<b>View switch</b>', 'Schematic, Analysis or Split.'],

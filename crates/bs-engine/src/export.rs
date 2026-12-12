@@ -516,13 +516,13 @@ pub(crate) fn part_lines(names: &[String], p: &Part, out: &mut String, models: &
             let thermal = matches!(p.variant.as_deref(), Some("thermal" | "thermostat"));
             let open = p.num("blown", 0.0) >= 0.5 || (thermal && p.num("t_amb", 25.0) >= p.num("t_open", if p.variant.as_deref() == Some("thermostat") { 70.0 } else { 98.0 }));
             let cold = p.num("r", if p.variant.is_none() { 0.01 } else { 0.1 / p.num("irated", 1.0).cr_powf(1.3) });
-            out.push_str(&format!("* {} ({}): exported at its {} resistance; ngspice does not blow it\n", id, p.kind, if open { "open" } else { "cold" }));
+            out.push_str(&format!("* {} ({}): exported at its {} resistance, ngspice does not blow it\n", id, p.kind, if open { "open" } else { "cold" }));
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(if open { p.num("roff", 1e9) } else { cold })));
         }
         "pptc" => {
             let rmin = p.num("r_min", 0.15);
             let r = 0.5 * (rmin + p.num("rmax", (1.8 * rmin).min(p.num("r1max", 0.6))));
-            out.push_str(&format!("* {} (pptc): exported at its untripped resistance; ngspice does not trip it\n", id));
+            out.push_str(&format!("* {} (pptc): exported at its untripped resistance, ngspice does not trip it\n", id));
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(r)));
         }
         "vsin" | "isin" if behavioural_wave(p).is_some() => {

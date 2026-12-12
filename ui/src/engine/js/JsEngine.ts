@@ -391,8 +391,8 @@ export class JsEngine implements LiveEngine {
         // as engine.rs op_from (HX4-9): the point is the solution of the states before this accept, so the parts go back to
         // them; their pin currents and the transient's start then agree with the node voltages, and JS starts where WASM does
         disc.forEach((d, k) => d.restore(solvedWith[k]));
-        diags.push(diag('W_DC_CYCLE', `${who.join(', ')} keep switching at the DC operating point: no stable DC state. The point uses the last state.`,
-          'Use a transient analysis, or break the feedback loop for the DC analysis.', who, [], 'warning', 0));
+        diags.push(diag('W_DC_CYCLE', `${who.join(', ')} keep switching at the DC point: no stable DC state. The point uses the last state.`,
+          'Use a transient analysis, or break the feedback loop for DC.', who, [], 'warning', 0));
         break;
       }
       seen.push(now);
@@ -1360,7 +1360,7 @@ export class JsEngine implements LiveEngine {
       if (r === null) {
         const why = first.message.replace(/\.$/, '');
         const auto = this.gmin === saved.gmin && this.gear2 === saved.gear2 && this.msCap === saved.cap;
-        return diag('W_CONVERGENCE_AIDS', `The first run stopped: ${why}. Simulate ran it again with ${words}, and the result shown is from that run.`,
+        return diag('W_CONVERGENCE_AIDS', `The first run stopped (${why}). Simulate ran it again with ${words}. The result is from that run.`,
           auto ? 'These settings are automatic and are not saved in the circuit.' : 'To run this way from the start, press Fix convergence in the WASM engine or Simulate.', first.parts, first.at, 'warning', this.t);
       }
       if (r === 'restart') return null;

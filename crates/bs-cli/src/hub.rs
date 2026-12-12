@@ -450,7 +450,7 @@ impl Hub {
         let Some(link) = link.filter(|_| self.ui_ready.load(Ordering::SeqCst)) else {
             return Err(RpcError::new(
                 E_NO_UI,
-                format!("No BetterSPICE window is connected to the control API, so `{method}` cannot run in the UI. Open the desktop app (or a browser tab on the dev server with `bspice serve` running) and wait for the agent bridge to load."),
+                format!("No BetterSPICE window is connected, so `{method}` cannot run. Open the desktop app and retry."),
             ));
         };
         let rid = self.next.fetch_add(1, Ordering::SeqCst);
@@ -467,7 +467,7 @@ impl Hub {
                 lock(&self.pending).remove(&rid);
                 Err(RpcError::new(
                     E_TIMEOUT,
-                    format!("The BetterSPICE window did not answer `{method}` within {} s. It may be busy or the agent bridge (ui/src/agent/bridge.ts) is not loaded. Reload the window and retry.", timeout.as_secs()),
+                    format!("The BetterSPICE window did not answer `{method}` within {} s. Reload it and retry.", timeout.as_secs()),
                 ))
             }
         }

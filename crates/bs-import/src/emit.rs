@@ -179,7 +179,7 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
         diags.push(Diag::warning(
             codes::W_NET,
             format!("{}: {conflicts} connection points of different nets fall on the same grid point even at {:.3} mm per grid unit. The import check below names any net that merged.", ir.file, g as f64 / ir.iu_per_mm),
-            "Move the off-grid items onto the 50 mil (1.27 mm) grid in the source schematic and import again.",
+            "Move the off-grid items onto the 50 mil grid in the source schematic and import again.",
         ));
     }
     let n_sheets = ir.sheets.len();
@@ -525,7 +525,7 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
             }
             let new = format!("{}_{k}", p.id);
             if !p.id.starts_with('#') {
-                diags.push(Diag::warning(codes::W_APPROX, format!("{} is used by two parts on one sheet: the second one is named {new} here.", p.id), "Give the parts their own references in the source design.").part(&new));
+                diags.push(Diag::warning(codes::W_APPROX, format!("{} is used by two parts on one sheet. The second is named {new} here.", p.id), "Give the parts their own references in the source design.").part(&new));
             }
             taken.insert(new.clone());
             seen.insert(new.clone());
@@ -798,7 +798,7 @@ fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>)
         spread(&mut driven, net);
         root.parts.push(EPart { id: format!("#GND_{id}"), ty: "gnd".into(), variant: None, pins: vec![bot], nets: vec![GND_NET], p: Map::new(), src: Map::new() });
         out.push(format!("{id} = {v} V on {nm}"));
-        diags.push(Diag::warning(codes::W_NET, format!("Added {id}: {v} V on rail {nm}, because nothing in the schematic drives it (in the real board it comes from a connector or another board)."), "Delete it, or replace it with your real supply, if the rail is driven some other way.").part(&id));
+        diags.push(Diag::warning(codes::W_NET, format!("Added {id}: {v} V on rail {nm}, because nothing in the schematic drives it."), "Delete it, or replace it with your real supply.").part(&id));
     }
     out
 }

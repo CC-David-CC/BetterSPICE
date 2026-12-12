@@ -365,7 +365,7 @@ pub fn base_of(cx: &Ctx, base: &str, tran: Option<(f64, f64)>) -> Result<Base, S
             Base::Ac { source: a.source, f_start: a.fstart, f_stop: a.fstop, ppd: a.ppd }
         }
         "dc" => {
-            let d = dc_from(cx, block(cx.c, "dc")).ok_or("The DC sweep needs a swept source (a DC voltage or current source) and a step that moves from start to stop.")?;
+            let d = dc_from(cx, block(cx.c, "dc")).ok_or("The DC sweep needs a DC voltage or current source and a step that moves from start to stop.")?;
             Base::Dc { source: d.source, start: d.start, stop: d.stop, step: d.step }
         }
         _ => {
@@ -537,7 +537,7 @@ pub fn run_all(cx: &mut Ctx) {
             }
         }
     } else if want("tran") {
-        cx.note("tran", false, "The transient", "Run a transient in the app first, or tick \"run what is missing\" when you generate the report.");
+        cx.note("tran", false, "The transient", "Run a transient first, or tick \"run what is missing\".");
     }
     // AC
     if prog::stop_now() {
@@ -556,10 +556,10 @@ pub fn run_all(cx: &mut Ctx) {
                     cx.run_diags.extend(d);
                 }
             },
-            None => cx.note("ac", false, "The AC analysis", "The circuit has no input source to drive it. Add a source or set the AC input in the simulation setup."),
+            None => cx.note("ac", false, "The AC analysis", "The circuit has no input source. Add one or set the AC input in the simulation setup."),
         }
     } else if want("ac") {
-        cx.note("ac", false, "The AC analysis", "Run an AC sweep in the app first, or tick \"run what is missing\" when you generate the report.");
+        cx.note("ac", false, "The AC analysis", "Run an AC sweep first, or tick \"run what is missing\".");
     }
     // DC sweep
     if prog::stop_now() {
@@ -582,7 +582,7 @@ pub fn run_all(cx: &mut Ctx) {
             None => cx.note("dc", false, "The DC sweep", "The circuit has no DC source to sweep, or the sweep range is not valid."),
         }
     } else if want("dc") {
-        cx.note("dc", false, "The DC sweep", "Run a DC sweep in the app first, or tick \"run what is missing\" when you generate the report. The operating point below needs no sweep.");
+        cx.note("dc", false, "The DC sweep", "Run a DC sweep first, or tick \"run what is missing\". The operating point below needs no sweep.");
     }
     // parameter step
     if prog::stop_now() {
@@ -593,7 +593,7 @@ pub fn run_all(cx: &mut Ctx) {
             prog::stage(STEP_STEP);
             run_step(cx);
         } else {
-            cx.note("step", false, "The parameter step", "Run a parameter step in the app first, or tick \"run what is missing\" when you generate the report.");
+            cx.note("step", false, "The parameter step", "Run a parameter step first, or tick \"run what is missing\".");
         }
     }
     // tolerance
@@ -604,7 +604,7 @@ pub fn run_all(cx: &mut Ctx) {
         prog::stage(STEP_TOL);
         run_tol(cx);
     } else if want("tol") {
-        cx.note("tol", false, "The tolerance analysis", "Run a tolerance analysis in the app first, or tick \"run what is missing\" when you generate the report.");
+        cx.note("tol", false, "The tolerance analysis", "Run a tolerance analysis first, or tick \"run what is missing\".");
     }
     // named measurements on the runs that exist (before the spectrum, so its coherent line reads them)
     let defs = cx.defs.clone();
@@ -640,10 +640,10 @@ pub fn run_all(cx: &mut Ctx) {
             if !cx.msgs.contains_key("tran") {
                 cx.note("spectrum", false, "The spectrum", "It needs a transient result, and none was available.");
             } else {
-                cx.note("spectrum", false, "The spectrum", "It needs a transient result, and the transient did not run (see the transient section).");
+                cx.note("spectrum", false, "The spectrum", "It needs a transient result, which did not run.");
             }
         } else {
-            cx.note("spectrum", false, "The spectrum", "Open the FFT in the app first, or tick \"run what is missing\" when you generate the report.");
+            cx.note("spectrum", false, "The spectrum", "Open the FFT first, or tick \"run what is missing\".");
         }
     }
 }
@@ -673,13 +673,13 @@ fn temp_runs(cx: &Ctx, get: &dyn Fn(&str) -> Option<String>, corners: bool) -> R
                     let k = ((b - a).abs() / s + 1e-9).floor() as usize + 1;
                     (0..k.min(12)).map(|i| a + (if b >= a { 1.0 } else { -1.0 }) * i as f64 * s).collect()
                 }
-                _ => return Err(format!("The temperatures \"{t}\" are not a list or a range such as -40 to 125 step 25.")),
+                _ => return Err(format!("The temperatures \"{t}\" are not a list or a range. Write -40 to 125 step 25.")),
             }
         }
         _ => temps,
     };
     if temps.is_empty() || temps.iter().any(|t| !(-273.0..=1000.0).contains(t)) {
-        return Err("The step setup has no usable temperatures. Write them as -40, 25, 85 (degrees C).".into());
+        return Err("The step setup has no usable temperatures. Write degrees C: -40, 25, 85.".into());
     }
     if !corners {
         return Ok((temps.iter().map(|&t| (format!("{} °C", num_label(t)), t, bs_engine::temperature::at(cx.c, t))).collect(), String::new(), String::new()));
@@ -701,7 +701,7 @@ fn temp_runs(cx: &Ctx, get: &dyn Fn(&str) -> Option<String>, corners: bool) -> R
         values = vec![0.9 * nominal, nominal, 1.1 * nominal];
     }
     if values.is_empty() {
-        return Err(format!("Give the supply values of the corners (min, nominal, max of {src})."));
+        return Err(format!("Give the supply corners: min, nominal, max of {src}."));
     }
     let unit = if key == "i" { "A" } else { "V" };
     let mut out = vec![];
@@ -758,7 +758,7 @@ fn run_step(cx: &mut Ctx) {
         return;
     };
     let Some((part, key)) = param.split_once('.') else {
-        cx.note("step", true, "The parameter step", format!("The parameter \"{param}\" is not written as part.key, for example R1.r."));
+        cx.note("step", true, "The parameter step", format!("The parameter \"{param}\" must be part.key, like R1.r."));
         return;
     };
     if !cx.c.parts.iter().any(|p| p.id == part) {
@@ -767,7 +767,7 @@ fn run_step(cx: &mut Ctx) {
     }
     let values = parse_values(&get("values").unwrap_or_else(|| "100, 220, 470, 1k, 2.2k".into()));
     if values.is_empty() {
-        cx.note("step", true, "The parameter step", "The step setup has no readable values. Write them separated by commas, for example 1k, 2.2k, 4.7k.");
+        cx.note("step", true, "The parameter step", "The step setup has no readable values. Separate them by commas: 1k, 2.2k, 4.7k.");
         return;
     }
     let base = base_name(get("base"));
@@ -905,7 +905,7 @@ fn run_tol(cx: &mut Ctx) {
     let seed = cfg.as_ref().and_then(|v| jnum(v, "seed")).unwrap_or(1.0).max(0.0) as u64;
     let parts = tolerance::tol_parts(cx.c);
     if parts.is_empty() {
-        cx.note("tol", false, "The tolerance analysis", "No part has a tolerance. Resistors (1 %), capacitors (10 %) and inductors (20 %) have one by default, other parts need a tolerance set.");
+        cx.note("tol", false, "The tolerance analysis", "No part has a tolerance. Set one in a part's properties.");
         return;
     }
     let base = match base_of(cx, &base_s, None) {
@@ -1008,7 +1008,7 @@ fn run_tol(cx: &mut Ctx) {
         Mode::Worst => {
             corners = Some("ordered");
             if defs.is_empty() {
-                cx.note("tol", true, "The tolerance analysis", format!("Worst case with {} toleranced parts needs a measurement to order the corners by. Add one, for example the final value of the output.", parts.len()));
+                cx.note("tol", true, "The tolerance analysis", format!("Worst case with {} toleranced parts needs a measurement. Add one, like the output's final value.", parts.len()));
                 return;
             }
             let m = metric.min(defs.len() - 1);

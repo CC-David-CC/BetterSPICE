@@ -365,7 +365,7 @@ pub fn diags(p: &Part, out: &mut Vec<Diag>) {
         let desc = e["desc"].as_str().unwrap_or("equivalent");
         let d = Diag::warning(
             "W_LIVE_GENERIC",
-            format!("{} (vendor model {m}) runs in the live view as a generic {desc} (default thresholds and timing). Simulate runs the vendor model.", p.id),
+            format!("{} (vendor model {m}) runs in the live view as a generic {desc} with default thresholds and timing. Simulate runs the vendor model.", p.id),
             format!("Press Simulate for the vendor model's own timing, or set {}'s equiv parameters to match its datasheet.", p.id),
         );
         out.push(d.with_parts([p.id.clone()]).with_at(p.pins.first().copied()));
@@ -378,7 +378,7 @@ pub fn diags(p: &Part, out: &mut Vec<Diag>) {
             let lib = p.str("lib").map(|l| format!(" from {l}")).unwrap_or_default();
             Diag::warning(
                 codes::E_MODEL,
-                format!("{} (vendor model {m}{lib}) is accurate-only: the live view has no stand-in for this model, so it leaves its pins open. Simulate runs it in ngspice.", p.id),
+                format!("{} (vendor model {m}{lib}) is accurate-only. The live view leaves its pins open. Simulate runs it in ngspice.", p.id),
                 format!("Press Simulate to run {}, or give it a behavioural equivalent (equiv).", p.id),
             )
         }

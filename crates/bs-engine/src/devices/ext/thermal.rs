@@ -317,9 +317,9 @@ impl Fuse {
                     format!("{} {} at t = {} (I = {}, I²t = {}).", self.id, what, eng_s(t), eng(i.abs(), "A"), eng(self.w, "A²s"))
                 },
                 if breaker {
-                    format!("Click {} or press Reset breaker in the Inspector to close it again, or raise irated.", self.id)
+                    format!("Click {} or press Reset breaker in the Inspector, or raise irated.", self.id)
                 } else {
-                    format!("Click {} or press Replace fuse in the Inspector to put in a new one, or raise irated.", self.id)
+                    format!("Click {} or press Replace fuse in the Inspector, or raise irated.", self.id)
                 },
             )
             .with_parts([self.id.clone()])

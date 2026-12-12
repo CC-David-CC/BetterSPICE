@@ -108,7 +108,7 @@ impl ReportOptions {
             };
             match x {
                 Some(x) if x > 0.0 && x <= 1000.0 => o.derate_limit = Some(x),
-                _ => return Err(format!("The derating limit must be over 0 and at most 1000 percent (a number, or SI text such as 80), got {l}.")),
+                _ => return Err(format!("The derating limit must be over 0 and at most 1000 percent, not {l}.")),
             }
         }
         if let Some(sel) = list("sections") {
@@ -218,7 +218,7 @@ pub fn status_json(rs: &[crate::CircuitResult], approx: &[crate::approx::ApproxR
             worst: format!("approximate ±{} %", crate::approx::pct(worst)),
             date: date.clone(),
             approx_pct: if ok > 0 { Some(worst) } else { None },
-            approx_note: format!("{ok} / {n} fixtures measured; references: {}", refs.join("; ")),
+            approx_note: format!("{ok} / {n} fixtures measured. References: {}", refs.join("; ")),
         });
     }
     serde_json::to_string_pretty(&v).unwrap_or_default()
@@ -347,7 +347,7 @@ fn resolve_probes(c: &Circuit) -> (Vec<Probe>, Vec<String>) {
                 let Some(part) = c.part(id) else {
                     // a bypassed part is left out of the simulation (circuit.rs take_bypassed): no current to show
                     match c.bypassed(id) {
-                        Some(b) => problems.push(format!("Probe \"{label}\" measures {id}, which is bypassed ({}): the simulation leaves it out, so it has no current.", b.mode)),
+                        Some(b) => problems.push(format!("Probe \"{label}\" measures {id}, which is bypassed ({}). It has no current.", b.mode)),
                         None => problems.push(format!("Probe \"{label}\" measures part {id}, which is not in the circuit.")),
                     }
                     continue;
@@ -443,7 +443,7 @@ pub fn model_source(kind: &str, p: &serde_json::Map<String, Value>) -> String {
 
 /// The note under the part list about what the device classes mean.
 pub fn device_note() -> String {
-    "Exact-class parts use ngspice's own model equations and are compared with ngspice point by point. Approximate-class parts are built-in behavioural models. Vendor models are read from the library file named in the source column.".into()
+    "Exact-class parts use ngspice's model equations, compared point by point. Approximate-class parts are built-in behavioural models. Vendor models are read from the library file in the source column.".into()
 }
 
 /// Verification status of the device classes used (a table with its heading).
@@ -518,9 +518,9 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
         if !probes.iter().any(|p| &p.label == l) {
             let have: Vec<&str> = probes.iter().map(|p| p.label.as_str()).collect();
             return Err(if have.is_empty() {
-                format!("The FFT probe `{l}` does not exist: the circuit has no probes. Add a probe or drop the FFT option.")
+                format!("The FFT probe `{l}` does not exist, the circuit has no probes. Add a probe or drop the FFT.")
             } else {
-                format!("The FFT probe `{l}` is not in the circuit; probes: {}.", have.join(", "))
+                format!("The FFT probe `{l}` is not in the circuit. Probes: {}.", have.join(", "))
             });
         }
     }
@@ -787,7 +787,7 @@ mod tests {
         // the section says which analysis was judged (no transient setup here: the operating point alone)
         let section = build(doc, "q2-over.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
         assert!(section.contains("Analysis: the operating point alone."), "{}", body(&section));
-        assert!(section.contains("5 parts: 2 with a rating. Rows: 1 pass, 0 derate (over the 80 % limit), 3 smoke (over 100 % of a rating), 3 no rating, 0 not checked."), "{}", body(&section));
+        assert!(section.contains("5 parts: 2 with a rating. Rows: 1 pass, 0 derate over the 80 % limit, 3 smoke over 100 %, 3 no rating, 0 not checked."), "{}", body(&section));
     }
 
     /// W85 finding 2, reproducer 2: a bypassed part with no rating must never give a green "every rated part" claim
@@ -806,7 +806,7 @@ mod tests {
         assert!(t.contains("1 part is not checked; 1 has no rating"), "{t}");
         // the same circuit, judged by the derating section: the counts are rows, the not-checked part is listed
         let section = build(doc, "bypassed-unrated.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
-        assert!(section.contains("2 parts: 0 with a rating. Rows: 0 pass, 0 derate (over the 80 % limit), 0 smoke (over 100 % of a rating), 1 no rating, 1 not checked."), "{}", body(&section));
+        assert!(section.contains("2 parts: 0 with a rating. Rows: 0 pass, 0 derate over the 80 % limit, 0 smoke over 100 %, 1 no rating, 1 not checked."), "{}", body(&section));
         assert!(section.contains("Not checked (1):") && section.contains("R1 (res): bypassed"), "{}", body(&section));
     }
 
@@ -825,7 +825,7 @@ mod tests {
         assert!(t.contains("Every rated part is under the 80 % limit") && t.contains("1 rated parts checked"), "{t}");
         // the derating section: the row counts are labelled rows, both D1 rows pass
         let section = build(doc, "multi-pass.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
-        assert!(section.contains("3 parts: 1 with a rating. Rows: 2 pass, 0 derate (over the 80 % limit), 0 smoke (over 100 % of a rating), 2 no rating, 0 not checked."), "{}", body(&section));
+        assert!(section.contains("3 parts: 1 with a rating. Rows: 2 pass, 0 derate over the 80 % limit, 0 smoke over 100 %, 2 no rating, 0 not checked."), "{}", body(&section));
         assert_eq!(section.matches(">PASS<").count(), 2, "D1 has two passing rating rows: {}", body(&section));
     }
 

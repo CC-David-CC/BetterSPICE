@@ -60,8 +60,8 @@ pub fn check(file: &BscFile) -> Option<Diag> {
     };
     Some(Diag::warning(
         "W_TEMP",
-        format!("The circuit temperature \"{bad}\" is not a temperature from {} °C to {} °C, so every part runs at its own default (27 °C for diodes and transistors).", RANGE.0, RANGE.1),
-        "Set the circuit temperature to a number of degrees Celsius, for example 25 or -40, or clear it.".to_string(),
+        format!("The circuit temperature \"{bad}\" is not from {} °C to {} °C, so every part runs at its default.", RANGE.0, RANGE.1),
+        "Set the circuit temperature in °C, such as 25 or -40, or clear it.".to_string(),
     ))
 }
 

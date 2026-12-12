@@ -305,7 +305,7 @@ fn note_bypassed(c: &Circuit, out: &mut Vec<Diag>) {
         } else {
             format!("{} is bypassed (open): the simulation leaves it out, as if it were not fitted.", b.id)
         };
-        out.push(Diag::warning(W_BYPASSED, msg, format!("Put {} back in the circuit to simulate it (Inspector, Simulation: In circuit).", b.id)).with_parts([b.id.clone()]).with_at(b.pins.clone()));
+        out.push(Diag::warning(W_BYPASSED, msg, format!("Put {} back in the circuit: Inspector, Simulation, In circuit.", b.id)).with_parts([b.id.clone()]).with_at(b.pins.clone()));
     }
 }
 
@@ -328,7 +328,7 @@ fn check_all(c: &Circuit) -> Vec<Diag> {
             Diag::error(
                 codes::E_NO_GROUND,
                 format!("The circuit has only isolated grounds ({}) and no main ground.", names.join(", ")),
-                "Place a ground symbol with no name on the main 0 V net. Isolated grounds are referenced to it.",
+                "Place an unnamed ground symbol on the main 0 V net.",
             )
         };
         // highlight the minus pin of the first source, a natural place for ground
@@ -438,8 +438,8 @@ fn check_iso_grounds(c: &Circuit, out: &mut Vec<Diag>) {
         let d = if n == 0 {
             Diag::warning(
                 codes::W_ISO_TIED,
-                format!("Isolated ground {} is joined to the main ground, so it is not isolated.", names.join(" and ")),
-                format!("Remove the wire, label or tie that joins {} to GND, or clear the ground's name to make it the main ground.", names.join(" / ")),
+                format!("Isolated ground {} is joined to the main ground.", names.join(" and ")),
+                format!("Remove the wire, label or tie that joins {} to GND, or clear the ground's name.", names.join(" / ")),
             )
         } else if names.len() > 1 {
             Diag::warning(
@@ -468,7 +468,7 @@ pub fn check_model_values(c: &Circuit, out: &mut Vec<Diag>) {
         (&["npn", "pnp"], "nf", 1000.0, "a real transistor has about 1"),
     ];
     for p in &c.parts {
-        for (kinds, key, max, real) in LIMITS {
+        for (kinds, key, max, _real) in LIMITS {
             if !kinds.contains(&p.kind.as_str()) {
                 continue;
             }
@@ -477,8 +477,8 @@ pub fn check_model_values(c: &Circuit, out: &mut Vec<Diag>) {
                 out.push(
                     Diag::error(
                         codes::E_PARAM,
-                        format!("{} parameter {key} = {} is far outside what a real part has ({real}). The limit here is {}.", p.id, crate::diag::eng(x, "").trim(), crate::diag::eng(max, "").trim()),
-                        format!("Check {} {key}: a unit or exponent slip (1e18 for 1e-18) is the usual cause.", p.id),
+                        format!("{} parameter {key} = {} is far outside what a real part has. The limit is {}.", p.id, crate::diag::eng(x, "").trim(), crate::diag::eng(max, "").trim()),
+                        format!("Check {} {key} for a unit or exponent slip.", p.id),
                     )
                     .with_parts([p.id.clone()])
                     .with_at(p.pins.first().copied()),
@@ -635,7 +635,7 @@ fn check_shorted_parts(c: &Circuit, out: &mut Vec<Diag>) {
         out.push(
             Diag::warning(
                 codes::W_PART_SHORTED,
-                format!("{} has both pins on net {}: a wire runs across it, so it does nothing.", p.id, c.net_name(p.nets[0])),
+                format!("{} has both pins on net {}. It does nothing.", p.id, c.net_name(p.nets[0])),
                 format!("Remove the wire across {} or move one of its pins.", p.id),
             )
             .with_parts([p.id.clone()])
