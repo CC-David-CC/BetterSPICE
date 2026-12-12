@@ -836,7 +836,7 @@ fn a_path_based_call_is_unchanged() {
     let op = m.call("simulate", json!({"analysis": "op"}));
     assert_eq!(
         data_object(&op),
-        json!({"analysis": "op", "diags": [], "mode": "headless", "nodeVoltages": {"V(0)": 0.0, "V(N@0,0)": -1.0, "V(OUT)": -1.0}}),
+        json!({"analysis": "op", "diags": [], "mode": "headless", "nodeVoltages": {"V(0)": 0.0, "V(N@0,0)": -1.0, "V(OUT)": -1.0}, "currents": {"I(C1)": 0.0, "I(R1)": 0.0, "I(V1)": 0.0}, "netNames": {"N@0,0": "V1.+/R1.1"}}),
         "the path-based operating point is unchanged"
     );
     let measure = data_object(&m.call("measure", json!({"measurements": [vout_measurement()]})));
