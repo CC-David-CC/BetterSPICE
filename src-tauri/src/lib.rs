@@ -53,9 +53,15 @@ mod watcher;
 #[cfg(test)]
 mod tests;
 
+/// A new window may open `about:blank` only. The UI pops scopes out into such windows and renders into them
+/// itself (same origin, same JS state); every other request (a link with target=_blank, a script, another page) is
+/// denied.
+fn new_window_url_allowed(url: &str) -> bool {
+    url == "about:blank"
+}
+
 /// The main window is built here (not from tauri.conf.json, where it has `create: false`) so it can allow
-/// `window.open("about:blank")`: the UI pops scopes out into such windows and renders into them itself (same
-/// origin, same JS state). Any other new-window request (a link with target=_blank, a script) is denied.
+/// `window.open("about:blank")` (see [`new_window_url_allowed`]).
 fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     use std::sync::atomic::{AtomicU32, Ordering};
     use tauri::webview::NewWindowResponse;
@@ -69,7 +75,7 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
             let _ = w.set_title(&title);
         })
         .on_new_window(move |url, features| {
-            if url.as_str() != "about:blank" {
+            if !new_window_url_allowed(url.as_str()) {
                 return NewWindowResponse::Deny;
             }
             let label = format!("popout-{}", next.fetch_add(1, Ordering::Relaxed));
@@ -109,27 +115,55 @@ fn create_browser_host(app: &tauri::AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Linux only, before any WebView exists: WebKitGTK's DMA-BUF renderer aborts with "Could not create GBM EGL display:
-/// EGL_NOT_INITIALIZED" when it cannot open the GPU through the libraries it was given (NixOS running the AppImage,
-/// some NVIDIA and VM setups). With it off WebKitGTK still composites and runs WebGL on the GPU; only the zero-copy
-/// DMA-BUF path is skipped. A value the user set (e.g. `WEBKIT_DISABLE_DMABUF_RENDERER=0`) is left alone.
+/// The environment change the Linux WebView needs, as a decision a test can call: force WebKitGTK off its DMA-BUF
+/// renderer (`WEBKIT_DISABLE_DMABUF_RENDERER=1`) on Linux, and only when the user has not set the variable themselves.
+/// WebKitGTK aborts with "Could not create GBM EGL display: EGL_NOT_INITIALIZED" when it cannot open the GPU through
+/// the libraries it was given (NixOS running the AppImage, some NVIDIA and VM setups). With it off WebKitGTK still
+/// composites and runs WebGL on the GPU; only the zero-copy DMA-BUF path is skipped. A value the user set (e.g.
+/// `WEBKIT_DISABLE_DMABUF_RENDERER=0`) is left alone. None on every other system.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // called by linux_webkit_env on Linux and by the guard test
+fn webkit_dmabuf_setting(target_os: &str, current: Option<&std::ffi::OsStr>) -> Option<&'static str> {
+    if target_os != "linux" || current.is_some() {
+        return None;
+    }
+    Some("1")
+}
+
+/// Linux only, before any WebView exists: apply [`webkit_dmabuf_setting`].
 #[cfg(target_os = "linux")]
 fn linux_webkit_env() {
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+    if let Some(value) = webkit_dmabuf_setting(std::env::consts::OS, std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").as_deref()) {
         // called first thing in run(), before Tauri, GTK or any other thread is started (set_var is not thread-safe)
-        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", value);
+    }
+}
+
+/// What the command line asks this process to do, decided before any window or Tauri code exists. `--apply-patch`
+/// is the patch step under pkexec (update.rs); `--ngspice-worker` is a worker process of a parameter step. Anything
+/// else starts the app.
+#[derive(Debug, PartialEq, Eq)]
+enum StartCommand {
+    NgspiceWorker,
+    ApplyPatch,
+    App,
+}
+
+fn start_command(args: &[String]) -> StartCommand {
+    match args.get(1).map(String::as_str) {
+        Some("--ngspice-worker") => StartCommand::NgspiceWorker,
+        Some("--apply-patch") => StartCommand::ApplyPatch,
+        _ => StartCommand::App,
     }
 }
 
 pub fn run() {
-    // a worker process for parallel ngspice runs (a parameter step's values side by side): no window, no Tauri
-    if std::env::args().nth(1).as_deref() == Some("--ngspice-worker") {
-        std::process::exit(bs_ngspice::worker_main());
-    }
-    // the patch step under pkexec: no window, no Tauri (update.rs)
     let args: Vec<String> = std::env::args().collect();
-    if args.get(1).map(String::as_str) == Some("--apply-patch") {
-        std::process::exit(update::apply_patch_cli(&args));
+    match start_command(&args) {
+        // a worker process for parallel ngspice runs (a parameter step's values side by side): no window, no Tauri
+        StartCommand::NgspiceWorker => std::process::exit(bs_ngspice::worker_main()),
+        // the patch step under pkexec: no window, no Tauri (update.rs)
+        StartCommand::ApplyPatch => std::process::exit(update::apply_patch_cli(&args)),
+        StartCommand::App => {}
     }
     // browser mode while one already runs: only a new tab
     let in_browser = browser::requested();
@@ -278,4 +312,82 @@ pub fn run() {
             );
             std::process::exit(1);
         });
+}
+
+/// The guards in this file that no command test can reach. Each test fails with its guard removed and passes with it.
+#[cfg(test)]
+mod guard_tests {
+    use super::{new_window_url_allowed, start_command, update, webkit_dmabuf_setting, StartCommand};
+
+    fn args(a: &[&str]) -> Vec<String> {
+        a.iter().map(|s| (*s).to_string()).collect()
+    }
+
+    /// A new window may open `about:blank` only. The UI pops its scopes out into such windows and renders into
+    /// them itself; a link, a script or another page must be denied.
+    #[test]
+    fn a_new_window_may_open_about_blank_only() {
+        assert!(new_window_url_allowed("about:blank"), "the UI's own pop-outs must open");
+        for denied in [
+            "",
+            "about:srcdoc",
+            "about:blank?x",
+            "about:blank#x",
+            "about:blank/",
+            "https://example.com/",
+            "http://127.0.0.1:5173/",
+            "file:///C:/Windows/System32/calc.exe",
+            "javascript:window.open('about:blank')",
+            "data:text/html,<script>window.open('about:blank')</script>",
+            "blob:https://bspicesim.com/1",
+        ] {
+            assert!(!new_window_url_allowed(denied), "{denied:?} was allowed");
+        }
+    }
+
+    /// `--apply-patch` is a command of its own, decided before any window or Tauri code, and a bad call of the
+    /// patch step is refused with a non-zero exit instead of starting the app.
+    #[test]
+    fn the_patch_step_is_decided_before_any_window() {
+        assert_eq!(start_command(&args(&["betterspice"])), StartCommand::App);
+        assert_eq!(start_command(&args(&["betterspice", "circuit.bsc"])), StartCommand::App);
+        assert_eq!(start_command(&args(&["betterspice", "--apply-patch", "x.bspatch", "--from", "1.1.0"])), StartCommand::ApplyPatch);
+        assert_eq!(start_command(&args(&["betterspice", "--apply-patch"])), StartCommand::ApplyPatch);
+        assert_eq!(start_command(&args(&["betterspice", "--ngspice-worker"])), StartCommand::NgspiceWorker);
+        // only as the first argument: a file or a later flag that happens to read --apply-patch starts the app
+        assert_eq!(start_command(&args(&["betterspice", "circuit.bsc", "--apply-patch"])), StartCommand::App);
+
+        // the patch step itself refuses a bad call with exit 1, before a window could exist: no file, a missing file,
+        // and a file that is not a patch
+        let d = std::env::temp_dir().join(format!("bs-c22-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let junk = d.join("not-a-patch.bspatch");
+        std::fs::write(&junk, b"not a patch").unwrap();
+        let missing = d.join("missing.bspatch").to_string_lossy().into_owned();
+        let junk = junk.to_string_lossy().into_owned();
+        for a in [
+            args(&["betterspice", "--apply-patch"]),
+            args(&["betterspice", "--apply-patch", &missing]),
+            args(&["betterspice", "--apply-patch", &junk, "--from", "1.1.0"]),
+        ] {
+            assert_eq!(update::apply_patch_cli(&a), 1, "{a:?}");
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The Linux WebView forces WebKitGTK off its DMA-BUF renderer through the environment: only on Linux, and
+    /// only when the user has not set the variable themselves. The Linux run itself (the variable really in the
+    /// process environment) is the Linux CI GUI job; this pins the decision.
+    #[test]
+    fn the_webkit_dmabuf_fix_is_linux_only_and_leaves_a_user_value_alone() {
+        use std::ffi::OsStr;
+        assert_eq!(webkit_dmabuf_setting("linux", None), Some("1"), "Linux without the variable must get the fix");
+        for set in [OsStr::new("0"), OsStr::new("1"), OsStr::new(""), OsStr::new("false")] {
+            assert_eq!(webkit_dmabuf_setting("linux", Some(set)), None, "a value the user set is left alone: {set:?}");
+        }
+        for other in ["windows", "macos", "freebsd", "ios"] {
+            assert_eq!(webkit_dmabuf_setting(other, None), None, "{other}: the fix must not run outside Linux");
+        }
+    }
 }

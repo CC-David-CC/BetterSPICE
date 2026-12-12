@@ -16,7 +16,7 @@ import { G, valueText } from '@/editor/geometry';
 import type { BscDoc, BscPart } from '@/engine/types';
 import { HostBridge, type HostContext, type ToolResult } from './bridge';
 import { payloadOf, type ViewPayload } from './view';
-import { BOX, chips, draw, hz, partCounts, plotTab, plotTitle, si, signalOf, corner, shown, sourceWords } from './cards';
+import { BOX, chips, draw, footText, hz, partCounts, plotTab, plotTitle, progressLine, sensRows, sensTitle, si, signalOf, corner, shown, sourceWords, tolChips } from './cards';
 import type { ViewPlot } from './view';
 import letteringSvg from './lettering.svg?raw';
 
@@ -54,10 +54,12 @@ export function show(r: ToolResult) {
     return;
   }
   const keep = view.peek();
+  // a late "working" of a run that already ended (the host's copy of the creation result) does not undo its end
+  if (p.task?.id && keep?.task?.id === p.task.id && keep.task.state !== 'working' && p.task.state === 'working') return;
   const next = p.circuit || !keep ? p : { ...p, circuit: keep.circuit, file: p.file ?? keep.file };
   view.value = next;
   tab.value = ok(next.plot) ? 'plot:' + next.plot!.analysis : 'sch';
-  if (p.circuit) openCircuit(p.circuit as BscDoc);
+  if (p.circuit && !p.task) openCircuit(p.circuit as BscDoc);
   paintNets(next);
   status.value = 'ready';
 }
@@ -160,6 +162,26 @@ function runAgain() {
   bridge.callTool(t, lastInput).then(show).catch(e => { errorTitle.value = 'The tool failed'; errorText.value = String(e?.message ?? e); status.value = 'error'; }).finally(() => { busy.value = false; });
 }
 
+/** The background card's Cancel and Run again: app-only tools of the server, through the host. */
+function cancelTask() {
+  const id = view.peek()?.task?.id;
+  if (!bridge || !id || busy.peek()) return;
+  busy.value = true;
+  bridge.callTool('task_cancel', { taskId: id }).then(show).catch(() => { openNote.value = 'Host error.'; }).finally(() => { busy.value = false; });
+}
+
+function runTaskAgain() {
+  const v = view.peek();
+  const args = v?.task?.args ?? lastInput;
+  if (!bridge || !v || !args || busy.peek()) return;
+  busy.value = true;
+  openNote.value = '';
+  bridge.callTool('task_start', { tool: v.tool, arguments: args })
+    .then(r => { if (r?.isError) openNote.value = r.content?.find(c => c.type === 'text')?.text || 'The run did not start.'; else show(r); })
+    .catch(() => { openNote.value = 'Host error.'; })
+    .finally(() => { busy.value = false; });
+}
+
 function Head({ title, again }: { title: string; again?: boolean }) {
   return (
     <div class="c-head">
@@ -168,6 +190,67 @@ function Head({ title, again }: { title: string; again?: boolean }) {
       <span class="c-grow" />
       {again && <button class="c-btn" disabled={busy.value} onClick={runAgain}>Run again</button>}
       <OpenButton />
+    </div>
+  );
+}
+
+/** The card of a background run (the design mockup): Working with its bar and Cancel,
+ *  then Done with the statistics of the run, or the end it came to. */
+function TaskCard() {
+  const t = view.value!.task!;
+  const working = t.state === 'working';
+  const chip = { working: ['c-w', 'Working'], done: ['c-d', 'Done'], cancelled: ['c-x', 'Cancelled'], failed: ['c-e', 'Failed'] }[t.state];
+  return (
+    <div class="c-app c-task" data-task={t.state}>
+      <div class="c-head">
+        <Logo />
+        <span class="c-name" title={t.title}>{t.title}</span>
+        <span class="c-grow" />
+        <span class={'c-st ' + chip[0]}>{working && <i />}{chip[1]}</span>
+        {working
+          ? <button class="c-btn" disabled={busy.value} onClick={cancelTask}>Cancel</button>
+          : <button class="c-btn" disabled={busy.value} onClick={runTaskAgain}>Run again</button>}
+        <OpenButton />
+      </div>
+      <OpenNote />
+      {working && (
+        <div class="c-tb">
+          <div class="c-small">{t.message || 'The operation is now in progress.'}</div>
+          <div class="c-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={t.fraction === null ? undefined : Math.round(t.fraction * 100)}>
+            <i style={{ width: `${(t.fraction ?? 0) * 100}%` }} />
+          </div>
+          <div class="c-small">{progressLine(t)}</div>
+        </div>
+      )}
+      {t.state === 'done' && t.tol && <TolDone />}
+      {(t.state === 'failed' || t.state === 'cancelled') && <div class="c-tb"><div class="c-small">{t.message || (t.state === 'failed' ? 'The run failed.' : 'The run was cancelled.')}</div></div>}
+      {t.state === 'done' && t.tol && <div class="c-tf">{footText(t)}</div>}
+    </div>
+  );
+}
+
+function TolDone() {
+  const t = view.value!.task!.tol!;
+  const rows = sensRows(t);
+  return (
+    <div class="c-tb">
+      <div class="c-ms">
+        {tolChips(t).map(c => <span class={'c-m' + (c.ok ? ' c-ok' : '')}><span>{c.k}</span> <b>{c.v}</b>{c.note && <> <span>{c.note}</span></>}</span>)}
+      </div>
+      {rows.length > 0 && (
+        <>
+          <div class="c-h5">{sensTitle(t).head} <span class="c-aside">{sensTitle(t).aside}</span></div>
+          <div class="c-sens">
+            {rows.map(r => (
+              <>
+                <div class="c-k">{r.id} <span>{r.value}</span></div>
+                <div class="c-g"><i style={{ width: `${r.width}%` }} /></div>
+                <div class="c-v">{r.share}</div>
+              </>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -298,9 +381,22 @@ export function McpApp() {
     const d = circuit.peek();
     requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); requestAnimationFrame(() => { if (d) fitParts(d); }); });
   }, [t]);
+  // a background run that is working: ask the server how far it is (the card's own poll, through the host)
+  const pollId = view.value?.task?.state === 'working' ? view.value.task.id : null;
+  useEffect(() => {
+    if (!pollId) return;
+    let live = true;
+    const poll = () => {
+      if (!live || !bridge || !connected) return;
+      bridge.callTool('task_state', { taskId: pollId }).then(r => { if (live && payloadOf(r)?.task) show(r); }).catch(() => {});
+    };
+    const first = setTimeout(poll, 300), every = setInterval(poll, 1000);
+    return () => { live = false; clearTimeout(first); clearInterval(every); };
+  }, [pollId]);
   const v = view.value, st = status.value;
   let body;
   if (st !== 'ready' || !v) body = <Status />;
+  else if (v.task) body = <TaskCard />;
   else if (v.rows?.length) body = <ImportCard />;
   // an uploaded file's operating point: the chat's answer says it, no card (mcp-upload-in-claude)
   else if (v.upload && !v.plot && v.values?.length) body = null;

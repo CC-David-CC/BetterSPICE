@@ -10,7 +10,29 @@ export interface ViewValue { name: string; value: number | null; unit: string }
 export interface ViewRow { k: string; v: string; tone?: string }
 /** The run's net voltages on the schematic's points: `at` holds [x, y, index into v]. */
 export interface ViewNets { at: [number, number, number][]; v: number[] }
-export interface ViewPayload { v: number; tool: string; mode?: string; circuit?: object | null; plot?: ViewPlot | null; values?: ViewValue[] | null; file?: string | null; rows?: ViewRow[] | null; nets?: ViewNets | null; upload?: boolean; plots?: Record<string, ViewPlot> | null }
+/** A tolerance run's card (a background task or a plain call): its state and, once done, the statistics. */
+export interface ViewTolPart { id: string; key: string; share: number; nominal: number | null; tolPct: number | null }
+export interface ViewTol {
+  mode: 'mc' | 'worst'; name: string; kind: string; unit: string; runs: number | null; failed: number; seed: number; dist: string;
+  yieldPct: number | null; pass: number | null; count: number; limitMin: number | null; limitMax: number | null;
+  nominal: number | null; mean: number | null; sigma: number | null; min: number | null; max: number | null; minRun: number | null; maxRun: number | null;
+  sens: ViewTolPart[];
+}
+export interface ViewTask {
+  /** the MCP task behind the card; null for a plain call */
+  id: string | null;
+  state: 'working' | 'done' | 'cancelled' | 'failed';
+  title: string;
+  runs: number | null;
+  /** the engine's honest share of the runs done; null while it cannot count */
+  fraction: number | null;
+  message: string | null;
+  /** what the run was called with, for Run again */
+  args?: Record<string, unknown>;
+  async?: boolean;
+  tol?: ViewTol;
+}
+export interface ViewPayload { v: number; task?: ViewTask | null; tool: string; mode?: string; circuit?: object | null; plot?: ViewPlot | null; values?: ViewValue[] | null; file?: string | null; rows?: ViewRow[] | null; nets?: ViewNets | null; upload?: boolean; plots?: Record<string, ViewPlot> | null }
 
 /** The payload of a tool result: `_meta[META_KEY]`, else `structuredContent` when it has the same shape. */
 export function payloadOf(r: { _meta?: Record<string, unknown>; structuredContent?: unknown } | null | undefined): ViewPayload | null {

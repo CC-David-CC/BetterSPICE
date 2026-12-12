@@ -217,17 +217,21 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
         for (d, matched, why) in devs {
             let anchor = &ir.syms[d.anchor];
             let sheet = anchor.sheet;
-            let layout = match symbols::layout(&d.ty, d.variant.as_deref(), &d.p) {
-                Some(l) => l,
+            // a part a BetterSPICE export wrote (`BS.Device`, every pin in its own order) whose type the symbol table
+            // has no layout for at this pin count keeps the pin points the export drew it with
+            let as_drawn_ok = anchor.fields.contains_key("BS.Device") && d.names.len() == d.map.len() && d.map.iter().all(|v| v.len() == 1);
+            let (layout, as_drawn) = match symbols::layout(&d.ty, d.variant.as_deref(), &d.p) {
+                Some(l) if l.names.len() == d.map.len() => (l, false),
+                _ if as_drawn_ok => (symbols::Layout { names: d.names.clone(), pins: Vec::new(), two: false, vertical: false }, true),
+                Some(l) => {
+                    diags.push(Diag::warning(codes::W_PIN, format!("{} ({}): matched {} pins but '{}' has {} pins. The part was not placed.", d.id, anchor.lib_id, d.map.len(), d.ty, l.names.len()), "Report this to the importer maintainers."));
+                    continue;
+                }
                 None => {
                     diags.push(Diag::warning(codes::W_UNMATCHED, format!("{} ({}): our symbol table has no layout for type '{}' variant '{}'. The part was not placed.", d.id, anchor.lib_id, d.ty, d.variant.clone().unwrap_or_default()), "Report this to the importer maintainers. Assign a model by hand meanwhile."));
                     continue;
                 }
             };
-            if layout.names.len() != d.map.len() {
-                diags.push(Diag::warning(codes::W_PIN, format!("{} ({}): matched {} pins but '{}' has {} pins. The part was not placed.", d.id, anchor.lib_id, d.map.len(), d.ty, layout.names.len()), "Report this to the importer maintainers."));
-                continue;
-            }
             // source point and net per our pin (only source pins on the anchor's sheet are drawn to)
             let mut src_pt: Vec<Option<Gp>> = Vec::new();
             let mut nets: Vec<usize> = Vec::new();
@@ -278,7 +282,14 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
                 let set: HashSet<Gp> = src_pt.iter().flatten().copied().collect();
                 set.len() == src_pt.len()
             };
-            let pins: Vec<Gp> = if exact {
+            let drawn: Option<Vec<Gp>> = if as_drawn && src_pt.iter().all(|q| q.is_some()) && src_pt.iter().flatten().collect::<HashSet<_>>().len() == src_pt.len() { Some(src_pt.iter().flatten().copied().collect()) } else { None };
+            if as_drawn && drawn.is_none() {
+                diags.push(Diag::warning(codes::W_PIN, format!("{} ({}): pins overlap or span sheets. Place it by hand.", d.id, anchor.lib_id), "Check the pins in the source."));
+                continue;
+            }
+            let pins: Vec<Gp> = if let Some(v) = drawn {
+                v
+            } else if exact {
                 src_pt.iter().map(|q| q.unwrap()).collect()
             } else if layout.two {
                 place_two(&mut placer, &src_pt, &place_nets, gp(anchor.at, g), layout.vertical)
@@ -385,14 +396,18 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
         for (pi, p) in s.pins.iter().enumerate() {
             let q = gp(p.at, g);
             extra_split[s.sheet].insert(q);
-            if netlist::is_ground_name(&name) {
+            let net = nl.pin_net[si][pi];
+            let other = netlist::is_other_ground_name(&name);
+            if netlist::is_ground_name(&name) || other {
                 gnd_k += 1;
                 let id = if s.reference.is_empty() || s.reference.ends_with('?') { format!("#GND{gnd_k}") } else { s.reference.clone() };
                 let mut src = Map::new();
                 src.insert("ref".into(), json!(s.reference));
                 src.insert("symbol".into(), json!(s.lib_id));
                 src.insert("net".into(), json!(name));
-                docs[s.sheet].parts.push(EPart { id, ty: "gnd".into(), variant: None, pins: vec![q], nets: vec![nl.pin_net[si][pi]], p: Map::new(), src });
+                // another ground name (SGND, AGND) off the main ground net is an isolated ground domain of that name
+                let (variant, params) = if other && !(net < nl.nets.len() && nl.nets[net].ground) { (Some("iso".to_string()), [("net".to_string(), json!(clean_name(&name)))].into_iter().collect()) } else { (None, Map::new()) };
+                docs[s.sheet].parts.push(EPart { id, ty: "gnd".into(), variant, pins: vec![q], nets: vec![net], p: params, src });
             } else {
                 let style = if name.starts_with('-') { "arrow" } else { "bar" };
                 docs[s.sheet].power.push((clean_name(&name), q, style.into()));
@@ -750,7 +765,7 @@ fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>)
             continue;
         }
         let nm = clean_name(&netlist::power_net_name(s));
-        if netlist::is_ground_name(&nm) {
+        if netlist::is_ground_name(&nm) || netlist::is_other_ground_name(&nm) {
             continue;
         }
         if let Some(p) = s.pins.first() {

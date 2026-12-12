@@ -145,10 +145,31 @@ fn keep_token(p: &std::path::Path, t: &str) -> std::io::Result<()> {
     tmp.persist(p).map_err(|e| e.error).map(|_| ())
 }
 
-/// Is the file `p` there, owned by this user, with no access for the group or others (Linux, macOS)? The agent token's
-/// rule. Windows keeps the user's settings folder private.
+/// Is a token file private to this user? It is a regular file, and where the system keeps mode and owner bits (Linux,
+/// macOS) this account owns it and the group and others have no access. Windows keeps the user's settings folder
+/// private, so there the file only has to be there. The facts are passed in, so the rule itself is checked on every
+/// system (Windows metadata has no mode or owner); the agent token's file is held to the same rule.
+fn token_file_is_private(is_file: bool, unix: Option<(u32, u32)>, me: u32) -> bool {
+    is_file && unix.map_or(true, |(mode, owner)| mode & 0o077 == 0 && owner == me)
+}
+
+/// Is the token file `p` private to this user ([`token_file_is_private`])? Whoever reads the token runs every app
+/// command while browser mode runs.
 fn private_to_user(p: &std::path::Path) -> bool {
-    bs_cli::hub::private_to_user(p)
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        extern "C" {
+            fn geteuid() -> u32;
+        }
+        // SAFETY: geteuid takes no arguments, cannot fail and touches no memory.
+        let me = unsafe { geteuid() };
+        std::fs::metadata(p).is_ok_and(|m| token_file_is_private(m.is_file(), Some((m.mode(), m.uid())), me))
+    }
+    #[cfg(not(unix))]
+    {
+        p.metadata().is_ok_and(|m| token_file_is_private(m.is_file(), None, 0))
+    }
 }
 
 fn url_for(port: u16) -> String {
@@ -848,6 +869,41 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    /// The token file's rule itself, given the facts a system reports. Windows metadata carries no mode or owner, so
+    /// the Unix half is called here with the facts Linux and macOS report; the syscall half (metadata and the account
+    /// running the process) is checked on Linux CI by the unix test `the_token_file_is_private_to_the_user`.
+    #[test]
+    fn a_token_file_others_could_read_is_not_private() {
+        assert!(token_file_is_private(true, Some((0o600, 7)), 7), "a private file was refused");
+        for mode in [0o644, 0o640, 0o604, 0o660, 0o601] {
+            assert!(!token_file_is_private(true, Some((mode, 7)), 7), "a file at mode {mode:o} was taken for private");
+        }
+        assert!(!token_file_is_private(true, Some((0o600, 8)), 7), "a file of another account was taken for private");
+        assert!(!token_file_is_private(true, Some((0o600, 0)), 7), "a root-owned file was taken for private");
+        assert!(!token_file_is_private(false, Some((0o600, 7)), 7), "a path that is no file was taken for a token file");
+        // Windows: the user's settings folder is private, so the file being a regular file is the rule
+        assert!(token_file_is_private(true, None, 0));
+        assert!(!token_file_is_private(false, None, 0));
+    }
+
+    /// The Windows file check under the rule: a token is read from a regular file only, so a folder named
+    /// `browser-token` is not a token file. On Unix the mode and owner are the rest of the rule (the unix test above).
+    #[cfg(not(unix))]
+    #[test]
+    fn a_token_that_is_not_a_regular_file_is_not_private() {
+        let d = std::env::temp_dir().join(format!("bs-browser-tokenfile-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let file = d.join("browser-token");
+        std::fs::write(&file, "ab".repeat(32)).unwrap();
+        assert!(private_to_user(&file), "a token file was not taken for one");
+        let dir = d.join("a-folder");
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!private_to_user(&dir), "a folder was taken for a token file");
+        assert!(!private_to_user(&d.join("missing")), "a missing path was taken for a token file");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn reads_requests_with_a_length_or_in_chunks() {
         let raw = b"POST /ipc/app_info?x=1 HTTP/1.1\r\nHost: 127.0.0.1:47810\r\nContent-Length: 2\r\n\r\n{}GET / HTTP/1.1\r\nHost: a\r\n\r\n";
@@ -954,6 +1010,90 @@ mod tests {
         assert!(read_req(&mut std::io::Cursor::new(head.as_bytes())).is_none(), "a request head over the cap was read");
         // a length over the body cap is refused before the body is held in memory
         assert!(read_req(&mut std::io::Cursor::new(&b"POST /ipc/x HTTP/1.1\r\nHost: a\r\nContent-Length: 1073741825\r\n\r\n"[..])).is_none());
+    }
+
+    /// A body source that counts every attempt to read it and offers nothing: the test proves a declared body over the
+    /// cap is refused before a byte of it is asked for, and needs no 1 GiB buffer to do so.
+    #[derive(Default)]
+    struct NoBody {
+        reads: usize,
+    }
+
+    impl Read for NoBody {
+        fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+            self.reads += 1;
+            Ok(0)
+        }
+    }
+
+    impl BufRead for NoBody {
+        fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+            self.reads += 1;
+            Ok(&[])
+        }
+        fn consume(&mut self, _n: usize) {}
+    }
+
+    /// A `Content-Length` over [`BODY_MAX`] is refused before the body is read: no byte of the body is taken from the
+    /// connection, and no memory is set aside for the length the head claims.
+    #[test]
+    fn a_declared_body_over_the_cap_is_refused_before_it_is_read() {
+        let mut req = Req { method: "POST".to_string(), path: "/ipc/x".to_string(), query: String::new(), headers: HashMap::new(), body: Vec::new() };
+        req.headers.insert("content-length".to_string(), (BODY_MAX + 1).to_string());
+        let mut body = NoBody::default();
+        assert!(read_body(&mut body, &mut req).is_none(), "a body of {} declared bytes was read", BODY_MAX + 1);
+        assert_eq!(body.reads, 0, "the body over the cap was read before the refusal");
+        assert!(req.body.is_empty(), "memory was set aside for a body over the cap: {}", req.body.len());
+    }
+
+    /// Serves one chunk-size line, then counts every attempt to read the chunk's body.
+    struct ChunkProbe {
+        line: std::io::Cursor<Vec<u8>>,
+        body_reads: usize,
+    }
+
+    impl ChunkProbe {
+        fn new(line: String) -> Self {
+            ChunkProbe { line: std::io::Cursor::new(line.into_bytes()), body_reads: 0 }
+        }
+
+        fn line_left(&self) -> bool {
+            self.line.position() < self.line.get_ref().len() as u64
+        }
+    }
+
+    impl Read for ChunkProbe {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            if self.line_left() {
+                self.line.read(buf)
+            } else {
+                self.body_reads += 1;
+                Ok(0)
+            }
+        }
+    }
+
+    impl BufRead for ChunkProbe {
+        fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+            if self.line_left() {
+                self.line.fill_buf()
+            } else {
+                self.body_reads += 1;
+                Ok(&[])
+            }
+        }
+        fn consume(&mut self, n: usize) {
+            self.line.consume(n);
+        }
+    }
+
+    /// A chunk-size line that alone would put the body over [`BODY_MAX`] is refused before any of its body is read: a
+    /// chunk of 1 GiB is never held, and the connection is not fed into a buffer.
+    #[test]
+    fn a_chunked_body_over_the_cap_is_refused_before_it_is_read() {
+        let mut input = ChunkProbe::new(format!("{:x}\r\n", BODY_MAX + 1));
+        assert!(read_chunked(&mut input).is_none(), "a chunk of {} declared bytes was read", BODY_MAX + 1);
+        assert_eq!(input.body_reads, 0, "the chunk body over the cap was read before the refusal");
     }
 
     /// A token file that is not 64 hex characters is not used as it is: a new token replaces it.

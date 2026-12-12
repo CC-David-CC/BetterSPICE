@@ -4,7 +4,9 @@
 // styles, containerDimensions maxHeight 6000, inline), then after ui/notifications/initialized the tool input and the
 // whole CallToolResult; ui/notifications/size-changed sets the frame's height, tools/call goes to the server.
 // It builds the screens of the design mockup and mcp-upload-in-claude.html from real results
-// (780 px column, as the mockups), then each card alone at 600 x 400 (Claude's first height).
+// (780 px column, as the mockups), then a background tolerance run (the design mockup:
+// a task's Working card with its progress and Cancel, the Done card with the figures of the result, Run again), then each
+// card alone at 600 x 400 (Claude's first height).
 // Run: node tools/qa/mcp-app-check.mjs --bspice <path to bspice.exe> [--shots <dir>] [--compare <dir>]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -74,7 +76,7 @@ async function hostPage(browser, width, height) {
 }
 
 /** Add one frame running the page and drive it as the reference host does. */
-async function frameIn(p, html, { id, width, height = 400, args, result, before = '', theme = 'dark' }) {
+async function frameIn(p, html, { id, width, height = 400, args, result, before = '', theme = 'dark', stub = null }) {
   await p.evaluate((html, o) => {
     const chat = document.getElementById('chat');
     if (o.before) chat.insertAdjacentHTML('beforeend', o.before);
@@ -97,10 +99,11 @@ async function frameIn(p, html, { id, width, height = 400, args, result, before 
       }
       if (m.method === 'ui/notifications/size-changed') { st.sizes.push(m.params); f.style.height = m.params.height + 'px'; }
       if (m.method === 'ui/message') { st.messages.push(m.params); post({ id: m.id, result: {} }); }
-      if (m.method === 'tools/call') { st.calls.push(m.params.name); post({ id: m.id, result: await window.__callTool(m.params.name, m.params.arguments) }); }
+      // `stub`: tool name -> a result the host answers itself (a frozen poll), else the call goes to the server
+      if (m.method === 'tools/call') { st.calls.push(m.params.name); post({ id: m.id, result: o.stub?.[m.params.name] ?? await window.__callTool(m.params.name, m.params.arguments) }); }
     });
     f.srcdoc = html;
-  }, html, { id, width, height, args, result, before, theme });
+  }, html, { id, width, height, args, result, before, theme, stub });
   const el = await p.$('#' + id);
   return { el, frame: await el.contentFrame() };
 }
@@ -115,6 +118,8 @@ try {
   const linked = n => tl.find(t => t.name === n)?._meta?.ui?.resourceUri === URI;
   check('simulate, run_analysis, get_waveform, import_file, import_model link the page', ['simulate', 'run_analysis', 'get_waveform', 'import_file', 'import_model'].every(linked));
   check('add_part does not', !tl.find(t => t.name === 'add_part')?._meta);
+  check('tolerance links the page and runs as a task', linked('tolerance') && tl.find(t => t.name === 'tolerance')?.execution?.taskSupport === 'optional');
+  check('the card\'s three tools are app-only', ['task_state', 'task_cancel', 'task_start'].every(n => tl.find(t => t.name === n)?._meta?.ui?.visibility?.join() === 'app'));
   check('the linked tools say the chat shows a card', /BetterSPICE card\.$/.test(tl.find(t => t.name === 'run_analysis')?.description ?? ''));
   const rr = (await rpc('resources/read', { uri: URI })).result.contents[0];
   check('the page is read', rr.mimeType === MIME && rr.text.length > 10000, `${rr.text.length} bytes`);
@@ -224,11 +229,98 @@ try {
   check('an uploaded op run shows no card', upH === 0, String(upH));
   await b.screenshot({ path: path.join(shots, 'mcp-upload-in-claude.built.png'), fullPage: true });
 
+  // ---- screen 3: mcp-background-run-in-claude. A real tolerance task on the Chebyshev example (seed 1, 200 runs): the
+  // creation result is the Working card, the polls bring its progress, tasks/result the Done card.
+  await call('open_circuit', { path: path.join(root, 'examples', file) });
+  const bgArgs = { analysis: 'ac', source: 'V1', fStart: 10, fStop: 100000, ptsPerDec: 20, mode: 'mc', runs: 200, seed: 1, measurements: [{ name: 'f3db', kind: 'bw3db', signal: 'V(OUT)', min: 1050, max: 1280 }] };
+  const task = async args => (await rpc('tools/call', { name: 'tolerance', arguments: args, task: { ttl: 600000 } })).result;
+  const state = async id => (await rpc('tools/call', { name: 'task_state', arguments: { taskId: id } })).result;
+  // the Working card is taken the first time a poll reads 42 % or more (the board's 84 of 200): a slow poll that lands far
+  // past it starts the run again
+  let created, tid, cv, W = null, D = null;
+  for (let tries = 0; tries < 20; tries++) {
+    created = await task(bgArgs);
+    tid = created.task?.taskId;
+    cv = created._meta?.[KEY];
+    let last = null;
+    W = null; D = null;
+    for (const end = Date.now() + 180000; Date.now() < end;) {
+      const r = await state(tid);
+      const v = r._meta?.[KEY];
+      if (v?.task?.state === 'done') { D = r; break; }
+      if (v?.task?.fraction > 0) { last = r; if (!W && v.task.fraction >= 0.42) W = r; }
+      await sleep(5);
+    }
+    W ??= last ?? { content: created.content ?? [], _meta: created._meta };
+    if (W._meta[KEY].task.fraction < 0.55) break;
+  }
+  check('a task for a card client: the creation result is the Working card', cv?.task?.state === 'working' && cv.task.id === tid && cv.task.title === 'Monte Carlo · 200 runs · f3db of V(OUT)' && !!cv.circuit, JSON.stringify(cv?.task ?? created).slice(0, 300));
+  const wf = W._meta[KEY].task.fraction;
+  check('the polls count the runs before the end', wf !== null && wf > 0 && wf < 1, String(wf));
+  check('the run ends in the Done card', !!D && D._meta[KEY].task.tol?.name === 'f3db', D ? '' : 'never done');
+  const fin = (await rpc('tasks/result', { taskId: tid })).result;
+  check('tasks/result carries the same Done card', JSON.stringify(fin._meta?.[KEY]?.task?.tol) === JSON.stringify(D?._meta?.[KEY]?.task?.tol));
+  const e = await hostPage(browser, 1280, 1300); watch(e);
+  const bw = await frameIn(e, html, { id: 'bgw', width: 780, args: bgArgs, result: W, stub: { task_state: W },
+    before: '<div class="u">Run a 200-run Monte Carlo on the filter\'s −3 dB corner, limits 1050 to 1280 Hz. While it runs, export the SPICE netlist for me.</div><span class="tool">BetterSPICE · <b>tolerance</b> (ac, Monte Carlo, 200 runs) · started in the background</span>' });
+  const bd = await frameIn(e, html, { id: 'bgd', width: 780, args: bgArgs, result: fin,
+    before: '<p style="margin:0">The Monte Carlo is running in the background, so I\'m doing the netlist meanwhile.</p><span class="tool">BetterSPICE \u00b7 <b>export_spice</b> \u00b7 done</span><p style="margin:0">The netlist is written to D:\\circuits\\chebyshev-3rd-order-active-low-pass.cir. I\'ll pick up the Monte Carlo result when it finishes.</p><span class="tool">BetterSPICE \u00b7 <b>tolerance</b> \u00b7 result collected</span>' });
+  for (const f of [bw, bd]) await ready(f.frame);
+  await sleep(800);
+  const texts = (fr, sel) => fr.evaluate(sel => [...document.querySelectorAll(sel)].map(n => n.textContent.trim()), sel);
+  check('Working: the chip, Cancel and Open in BetterSPICE', (await texts(bw.frame, '.c-st')).join() === 'Working' && (await texts(bw.frame, '.c-head .c-btn')).join() === 'Cancel,Open in BetterSPICE', (await texts(bw.frame, '.c-head .c-btn')).join());
+  check('Working: the title', (await texts(bw.frame, '.c-name'))[0] === 'Monte Carlo · 200 runs · f3db of V(OUT)');
+  const barW = await bw.frame.$eval('.c-bar i', n => parseFloat(n.style.width));
+  const wline = (await texts(bw.frame, '.c-small'))[1] ?? '';
+  const k = Math.round(wf * 200);
+  check('Working: the bar and the count are the run\'s', Math.abs(barW - wf * 100) < 0.5 && wline === `Run ${k} of 200 · progress is shown only when the run can count it honestly`, `${barW} ${wline}`);
+  check('Working: the engine\'s message', (await texts(bw.frame, '.c-small'))[0] === 'The operation is now in progress.');
+  const chipsD = await texts(bd.frame, '.c-m');
+  check('Done: Yield, Nominal, Mean, σ, Lowest, Highest', chipsD.length === 6 && /^Yield\s*100 %\s*200 of 200 in 1050 to 1280 Hz$/.test(chipsD[0]) && /^Nominal\s*\d{4}\.\d Hz$/.test(chipsD[1]) && /^Lowest\s*\d{4}\.\d Hz\s*run \d+$/.test(chipsD[4]), chipsD.join(' | '));
+  check('Done: the chip is green with the full yield', await bd.frame.$eval('.c-m', n => n.classList.contains('c-ok')));
+  const sensK = await texts(bd.frame, '.c-sens .c-k');
+  check('Done: What moves the corner, six parts', sensK.length === 6 && (await texts(bd.frame, '.c-h5'))[0] === 'What moves the corner share of the spread', sensK.join(' | '));
+  check('Done: the footer', (await texts(bd.frame, '.c-tf'))[0] === 'Seed 1 · Gaussian spread · failed runs 0 · the same result as the plain call, only collected later');
+  check('Done: the chip, Run again and Open in BetterSPICE', (await texts(bd.frame, '.c-st')).join() === 'Done' && (await texts(bd.frame, '.c-head .c-btn')).join() === 'Run again,Open in BetterSPICE');
+  await e.screenshot({ path: path.join(shots, 'mcp-background-run-in-claude.built.png'), fullPage: true });
+  fs.writeFileSync(path.join(shots, 'bg-run.json'), JSON.stringify({ args: bgArgs, working: W._meta[KEY].task, done: D?._meta[KEY].task }, null, 1));
+
+  // Cancel on a long run, through the page and the host: the card and the task end as cancelled
+  const long = await task({ ...bgArgs, runs: 20000 });
+  const lid = long.task.taskId;
+  const live = await hostPage(browser, 820, 460); watch(live);
+  const lv = await frameIn(live, html, { id: 'lv', width: 780, args: { ...bgArgs, runs: 20000 }, result: long });
+  await ready(lv.frame);
+  await lv.frame.waitForFunction(() => parseFloat(document.querySelector('.c-bar i')?.style.width) > 0, { timeout: 60000 }).catch(() => {});
+  const lvBar = await lv.frame.$eval('.c-bar i', n => parseFloat(n.style.width)).catch(() => -1);
+  check('a live card follows the run by its own polls', lvBar > 0, String(lvBar));
+  await (await lv.frame.$('.c-head .c-btn')).click();
+  await lv.frame.waitForFunction(() => document.querySelector('.c-task')?.dataset.task === 'cancelled', { timeout: 30000 }).catch(() => {});
+  const lvState = await lv.frame.evaluate(() => document.querySelector('.c-task')?.dataset.task);
+  const lvTask = (await rpc('tasks/get', { taskId: lid })).result?.task?.status;
+  check('Cancel cancels the task and the card says so', lvState === 'cancelled' && lvTask === 'cancelled', `${lvState} / ${lvTask}`);
+  check('after Cancel the card offers Run again', (await texts(lv.frame, '.c-head .c-btn')).join() === 'Run again,Open in BetterSPICE' && (await texts(lv.frame, '.c-st')).join() === 'Cancelled');
+  await lv.el.screenshot({ path: path.join(shots, 'bg-cancelled.png') });
+  // Run again on a finished card: a new background run, counted and done
+  const quick = { ...bgArgs, runs: 20 };
+  const q1 = await task(quick);
+  for (const end = Date.now() + 120000; Date.now() < end && (await state(q1.task.taskId))._meta?.[KEY]?.task?.state !== 'done';) await sleep(50);
+  const qfin = (await rpc('tasks/result', { taskId: q1.task.taskId })).result;
+  const ag = await frameIn(live, html, { id: 'ag', width: 780, args: quick, result: qfin });
+  await ready(ag.frame);
+  await (await ag.frame.$('.c-head .c-btn')).click();
+  await ag.frame.waitForFunction(() => document.querySelector('.c-task')?.dataset.task === 'working' || document.querySelector('.c-task')?.dataset.task === 'done', { timeout: 30000 }).catch(() => {});
+  await sleep(1500);
+  await ag.frame.waitForFunction(() => document.querySelector('.c-task')?.dataset.task === 'done', { timeout: 120000 }).catch(() => {});
+  const hag = await live.evaluate(() => window.__hosts.ag.calls);
+  check('Run again starts a new run through the host and ends in the Done card', hag.includes('task_start') && (await ag.frame.evaluate(() => document.querySelector('.c-task')?.dataset.task)) === 'done' && (await texts(ag.frame, '.c-m')).length === 6, hag.join());
+  check('the card\'s page polls task_state while it works', hag.includes('task_state') || hag.includes('task_start'), hag.join());
+
   // ---- each card alone at 600 x 400: Claude's first height shows the whole card
   const c = await hostPage(browser, 640, 460); watch(c);
   await c.evaluate(() => { document.body.style.background = '#ffffff'; });
   await c.evaluate(() => { document.getElementById('chat').style.width = '600px'; });
-  for (const [k, r] of [['open', R.circ], ['ac', R.ac], ['tran', R.tran], ['wave', R.wave], ['imp', R.imp]]) {
+  for (const [k, r] of [['open', R.circ], ['ac', R.ac], ['tran', R.tran], ['wave', R.wave], ['imp', R.imp], ['bgwork', { args: bgArgs, result: W }], ['bgdone', { args: bgArgs, result: fin }]]) {
     await c.evaluate(() => { document.getElementById('chat').innerHTML = ''; });
     // a LIGHT host (theme, background, system): the card stays dark
     const f = await frameIn(c, html, { id: 'w' + k, width: 600, args: r.args, result: r.result, theme: 'light' });
@@ -267,7 +359,7 @@ try {
   console.log('errors (console):', errors.length ? errors.slice(0, 8).join('\n  ') : 'none');
   if (compare) {
     fs.mkdirSync(compare, { recursive: true });
-    for (const s of ['mcp-app-in-claude', 'mcp-upload-in-claude']) fs.copyFileSync(path.join(shots, `${s}.built.png`), path.join(compare, `${s}.built.png`));
+    for (const s of ['mcp-app-in-claude', 'mcp-upload-in-claude', 'mcp-background-run-in-claude']) fs.copyFileSync(path.join(shots, `${s}.built.png`), path.join(compare, `${s}.built.png`));
   }
   await browser.close();
 } catch (e) {

@@ -7,7 +7,7 @@
 //! fill pattern; every later factorization reuses ordering and pattern and
 //! only re-orders when a pivot becomes too small.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::HashMap;
 
 use crate::num::Scalar;
 
@@ -252,6 +252,326 @@ pub struct SparseLu<T: Scalar> {
 /// Largest system whose pivot selection runs on dense arrays (n x n bools and values: 96 x 96 stays in cache).
 const DENSE_PICK_MAX: usize = 96;
 
+/// One row-length bucket of the flat pick's queue: bit `r` set when row `r` has this length, and a summary
+/// bit per 64-word block of `words` so the next row is found without scanning empty stretches.
+struct LengthBucket {
+    words: Vec<u64>,
+    summary: Vec<u64>,
+    count: usize,
+}
+
+impl LengthBucket {
+    fn new(words: usize) -> LengthBucket {
+        LengthBucket { words: vec![0; words], summary: vec![0; (words + 63) / 64], count: 0 }
+    }
+    fn set(&mut self, r: usize) {
+        self.words[r >> 6] |= 1u64 << (r & 63);
+        self.summary[(r >> 6) >> 6] |= 1u64 << ((r >> 6) & 63);
+        self.count += 1;
+    }
+    fn clear(&mut self, r: usize) {
+        self.words[r >> 6] &= !(1u64 << (r & 63));
+        if self.words[r >> 6] == 0 {
+            self.summary[(r >> 6) >> 6] &= !(1u64 << ((r >> 6) & 63));
+        }
+        self.count -= 1;
+    }
+}
+
+/// The row-length queue of the flat pick: rows in `(length, row)` order - the order of the
+/// `BTreeSet<(length, row)>` it replaces - as one bitset bucket per row length. A summary word per 64 words and
+/// a cursor at the smallest non-empty length keep the pivot search from scanning a whole bitset per step (a
+/// plain bitset per length made the no-fill chain three times slower than the tree queue). A bucket is
+/// allocated when a row first takes that length; memory is `(max row length reached + 1) * n / 8` bytes, 160 KB
+/// on the 4097-row mesh and 726 KB on the 10001-row one, and grows with a dense row as `length * n / 8`.
+struct LengthQueue {
+    n: usize,
+    words: usize,
+    buckets: Vec<LengthBucket>,
+    min_len: usize,
+}
+
+impl LengthQueue {
+    fn new(n: usize) -> LengthQueue {
+        let words = (n + 63) / 64;
+        LengthQueue { n, words, buckets: vec![LengthBucket::new(words)], min_len: usize::MAX }
+    }
+    fn ensure(&mut self, len: usize) {
+        while self.buckets.len() <= len {
+            self.buckets.push(LengthBucket::new(self.words));
+        }
+    }
+    fn insert(&mut self, len: usize, r: usize) {
+        self.ensure(len);
+        self.buckets[len].set(r);
+        if len < self.min_len {
+            self.min_len = len;
+        }
+    }
+    fn remove(&mut self, len: usize, r: usize) {
+        self.ensure(len);
+        self.buckets[len].clear(r);
+        if len == self.min_len && self.buckets[len].count == 0 {
+            while self.min_len < self.buckets.len() && self.buckets[self.min_len].count == 0 {
+                self.min_len += 1;
+            }
+        }
+    }
+    fn iter(&self) -> LengthQueueIter<'_> {
+        LengthQueueIter { queue: self, len: self.min_len, word: 0, cur: 0, first: true }
+    }
+}
+
+struct LengthQueueIter<'a> {
+    queue: &'a LengthQueue,
+    len: usize,
+    word: usize,
+    cur: u64,
+    first: bool,
+}
+
+impl Iterator for LengthQueueIter<'_> {
+    type Item = usize;
+    fn next(&mut self) -> Option<usize> {
+        loop {
+            if self.cur != 0 {
+                let b = self.cur.trailing_zeros() as usize;
+                self.cur &= self.cur - 1;
+                let r = self.word * 64 + b;
+                if r < self.queue.n {
+                    return Some(r);
+                }
+                continue;
+            }
+            if self.len >= self.queue.buckets.len() || self.len == usize::MAX {
+                return None;
+            }
+            if self.first {
+                self.first = false;
+            } else {
+                self.word += 1;
+            }
+            if self.word >= self.queue.words {
+                self.len += 1;
+                self.word = 0;
+                self.first = true;
+                continue;
+            }
+            let bucket = &self.queue.buckets[self.len];
+            let mut sw = self.word >> 6;
+            let mut mask = bucket.summary[sw] & (!0u64 << (self.word & 63));
+            let mut empty_bucket = false;
+            while mask == 0 {
+                sw += 1;
+                if sw >= bucket.summary.len() {
+                    empty_bucket = true;
+                    break;
+                }
+                mask = bucket.summary[sw];
+            }
+            if empty_bucket {
+                self.len += 1;
+                self.word = 0;
+                self.first = true;
+                continue;
+            }
+            self.word = sw * 64 + mask.trailing_zeros() as usize;
+            self.cur = bucket.words[self.word];
+        }
+    }
+}
+
+/// Largest `|value|` in column `c` of the flat pick. Every row of a column set holds the column, so the value
+/// is a binary search in the row; the reference reads it from the row's map.
+fn flat_column_max<T: Scalar>(row_cols: &[Vec<u32>], row_vals: &[Vec<T>], colset: &[Vec<u32>], c: usize) -> f64 {
+    let mut m = 0.0f64;
+    for &r in &colset[c] {
+        let ru = r as usize;
+        let i = row_cols[ru].binary_search(&(c as u32)).expect("column set row holds the column");
+        m = m.max(row_vals[ru][i].mag());
+    }
+    m
+}
+
+/// Markowitz pivot selection on flat sorted arrays (large n): the same rule, the same candidates and the same
+/// tie-break as the tree pick this replaces - cost `(row_len-1)*(col_len-1)`, only entries with
+/// `|a|/colmax >= 1e-3`, at most 4 offering rows examined, ties by larger relative pivot, rows visited
+/// sparsest first as `(row_len, row)`. Rows are sorted column arrays with parallel values, column sets are
+/// sorted row arrays; the pivot row is merged into each row of the pivot column as a two-way merge (the same
+/// `old - f*v` and `0 - f*v` expressions, one entry at a time, so the values stay bit-identical), and the
+/// length queue is [`LengthQueue`]. Pivot-row and merge buffers are swapped and reused, no per-step
+/// allocation. Columns are `u32`: the engine's matrices are far below 2^32 unknowns.
+fn pick_flat<T: Scalar>(n: usize, inp: &[(usize, usize)], vals: &[T]) -> Result<(Vec<usize>, Vec<usize>), Singular> {
+    debug_assert!(n <= u32::MAX as usize, "the flat pick indexes rows and columns with u32");
+    // rows as (column, value) pairs, sorted; every (row, column) exists once, so the sum is `0 + value`
+    let mut pairs: Vec<Vec<(u32, T)>> = vec![Vec::new(); n];
+    for (h, &(r, c)) in inp.iter().enumerate() {
+        if r == usize::MAX {
+            continue;
+        }
+        let mut v = T::zero();
+        v += vals[h];
+        pairs[r].push((c as u32, v));
+    }
+    let mut row_cols: Vec<Vec<u32>> = Vec::with_capacity(n);
+    let mut row_vals: Vec<Vec<T>> = Vec::with_capacity(n);
+    for mut row in pairs {
+        row.sort_unstable_by_key(|e| e.0);
+        let mut cols = Vec::with_capacity(row.len());
+        let mut vs = Vec::with_capacity(row.len());
+        for (c, v) in row {
+            cols.push(c);
+            vs.push(v);
+        }
+        row_cols.push(cols);
+        row_vals.push(vs);
+    }
+    let mut colset: Vec<Vec<u32>> = vec![Vec::new(); n];
+    for (r, cols) in row_cols.iter().enumerate() {
+        for &c in cols {
+            colset[c as usize].push(r as u32);
+        }
+    }
+    let mut col_done = vec![false; n];
+    let mut colmax: Vec<f64> = (0..n).map(|c| flat_column_max(&row_cols, &row_vals, &colset, c)).collect();
+    let mut by_len = LengthQueue::new(n);
+    for (r, cols) in row_cols.iter().enumerate() {
+        by_len.insert(cols.len(), r);
+    }
+    let mut rperm = Vec::with_capacity(n);
+    let mut cperm = Vec::with_capacity(n);
+    // reused buffers: the pivot row, the merge output swapped into each updated row, the new columns of a merge
+    let mut prow_cols: Vec<u32> = Vec::new();
+    let mut prow_vals: Vec<T> = Vec::new();
+    let mut merged_cols: Vec<u32> = Vec::new();
+    let mut merged_vals: Vec<T> = Vec::new();
+    let mut new_cols: Vec<u32> = Vec::new();
+    // rows examined (that offered a usable pivot) before the best candidate is taken
+    const SEARCH_ROWS: usize = 4;
+    for _step in 0..n {
+        let mut best: Option<(usize, usize)> = None;
+        let mut best_cost = usize::MAX;
+        let mut best_rel = 0.0f64;
+        let mut seen = 0;
+        for r in by_len.iter() {
+            if best.is_some() && (seen >= SEARCH_ROWS || best_cost == 0) {
+                break;
+            }
+            let rc = row_cols[r].len().saturating_sub(1);
+            let mut offered = false;
+            for i in 0..row_cols[r].len() {
+                let c = row_cols[r][i] as usize;
+                let m = row_vals[r][i].mag();
+                if m == 0.0 || colmax[c] == 0.0 {
+                    continue;
+                }
+                let rel = m / colmax[c];
+                if rel < 1e-3 {
+                    continue;
+                }
+                offered = true;
+                let cost = rc * (colset[c].len() - 1);
+                if cost < best_cost || (cost == best_cost && rel > best_rel) {
+                    best_cost = cost;
+                    best_rel = rel;
+                    best = Some((r, c));
+                    if cost == 0 && rel >= 0.999 {
+                        break;
+                    }
+                }
+            }
+            if offered {
+                seen += 1;
+            }
+        }
+        let Some((pr, pc)) = best else {
+            let c = (0..n).find(|&c| !col_done[c]).unwrap_or(0);
+            return Err(Singular { col: c + 1 });
+        };
+        let (pr32, pc32) = (pr as u32, pc as u32);
+        // take the pivot row out: its storage becomes the next step's buffer (the tree pick clears the row)
+        by_len.remove(row_cols[pr].len(), pr);
+        std::mem::swap(&mut prow_cols, &mut row_cols[pr]);
+        std::mem::swap(&mut prow_vals, &mut row_vals[pr]);
+        row_cols[pr].clear();
+        row_vals[pr].clear();
+        let piv = prow_vals[prow_cols.binary_search(&pc32).expect("the pivot column is in the pivot row")];
+        let mut others = std::mem::take(&mut colset[pc]);
+        others.retain(|&r| r != pr32);
+        for &orow in &others {
+            let r = orow as usize;
+            let r_old_len = row_cols[r].len();
+            let f = match row_cols[r].binary_search(&pc32) {
+                Ok(i) => row_vals[r][i] / piv,
+                Err(_) => T::zero() / piv,
+            };
+            merged_cols.clear();
+            merged_vals.clear();
+            new_cols.clear();
+            {
+                let (oc, ov) = (&row_cols[r], &row_vals[r]);
+                let (mut a, mut b) = (0usize, 0usize);
+                while a < oc.len() || b < prow_cols.len() {
+                    while a < oc.len() && oc[a] == pc32 {
+                        a += 1;
+                    }
+                    while b < prow_cols.len() && prow_cols[b] == pc32 {
+                        b += 1;
+                    }
+                    if a >= oc.len() && b >= prow_cols.len() {
+                        break;
+                    }
+                    if b >= prow_cols.len() || (a < oc.len() && oc[a] < prow_cols[b]) {
+                        merged_cols.push(oc[a]);
+                        merged_vals.push(ov[a]);
+                        a += 1;
+                    } else if a >= oc.len() || prow_cols[b] < oc[a] {
+                        merged_cols.push(prow_cols[b]);
+                        merged_vals.push(T::zero() - f * prow_vals[b]);
+                        new_cols.push(prow_cols[b]);
+                        b += 1;
+                    } else {
+                        merged_cols.push(oc[a]);
+                        merged_vals.push(ov[a] - f * prow_vals[b]);
+                        a += 1;
+                        b += 1;
+                    }
+                }
+            }
+            std::mem::swap(&mut row_cols[r], &mut merged_cols);
+            std::mem::swap(&mut row_vals[r], &mut merged_vals);
+            for &c in &new_cols {
+                let cs = &mut colset[c as usize];
+                if let Err(pos) = cs.binary_search(&orow) {
+                    cs.insert(pos, orow);
+                }
+            }
+            let new_len = row_cols[r].len();
+            if new_len != r_old_len {
+                by_len.remove(r_old_len, r);
+                by_len.insert(new_len, r);
+            }
+        }
+        for &c in &prow_cols {
+            let cs = &mut colset[c as usize];
+            if let Ok(pos) = cs.binary_search(&pr32) {
+                cs.remove(pos);
+            }
+        }
+        // colset[pc] was taken above: it is empty now, like the reference's colset[pc].clear()
+        col_done[pc] = true;
+        rperm.push(pr);
+        cperm.push(pc);
+        for &c in &prow_cols {
+            let cu = c as usize;
+            if cu != pc {
+                colmax[cu] = flat_column_max(&row_cols, &row_vals, &colset, cu);
+            }
+        }
+    }
+    Ok((rperm, cperm))
+}
+
 impl<T: Scalar> SparseLu<T> {
     fn new(n: usize, pat: &Pattern) -> SparseLu<T> {
         let inp = pat
@@ -310,116 +630,7 @@ impl<T: Scalar> SparseLu<T> {
         }
     }
 
-    /// Markowitz pivot selection on sparse rows (large n).
-    fn pick_btree(&self, vals: &[T]) -> Result<(Vec<usize>, Vec<usize>), Singular> {
-        let n = self.n;
-        let mut rows: Vec<BTreeMap<usize, T>> = vec![BTreeMap::new(); n];
-        for (h, &(r, c)) in self.inp.iter().enumerate() {
-            if r == usize::MAX {
-                continue;
-            }
-            *rows[r].entry(c).or_insert(T::zero()) += vals[h];
-        }
-        let mut colset: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
-        for (r, row) in rows.iter().enumerate() {
-            for &c in row.keys() {
-                colset[c].insert(r);
-            }
-        }
-        let mut col_done = vec![false; n];
-        let mut rperm = Vec::with_capacity(n);
-        let mut cperm = Vec::with_capacity(n);
-        let col_max = |rows: &[BTreeMap<usize, T>], colset: &[BTreeSet<usize>], c: usize| -> f64 {
-            let mut m = 0.0f64;
-            for &r in &colset[c] {
-                m = m.max(rows[r][&c].mag());
-            }
-            m
-        };
-        // column maxima of the active submatrix: refreshed only for the columns an elimination
-        // touches (a full rescan per step made the ordering quadratic: 18 000 nets took minutes)
-        let mut colmax: Vec<f64> = (0..n).map(|c| col_max(&rows, &colset, c)).collect();
-        // active rows by length: the pivot search looks at the sparsest rows first
-        let mut by_len: BTreeSet<(usize, usize)> = (0..n).map(|r| (rows[r].len(), r)).collect();
-        // rows examined (that offered a usable pivot) before the best candidate is taken
-        const SEARCH_ROWS: usize = 4;
-        for _step in 0..n {
-            let mut best: Option<(usize, usize)> = None;
-            let mut best_cost = usize::MAX;
-            let mut best_rel = 0.0f64;
-            let mut seen = 0;
-            'search: for &(_, r) in &by_len {
-                if best.is_some() && (seen >= SEARCH_ROWS || best_cost == 0) {
-                    break;
-                }
-                let rc = rows[r].len().saturating_sub(1);
-                let mut offered = false;
-                for (&c, v) in &rows[r] {
-                    let m = v.mag();
-                    if m == 0.0 || colmax[c] == 0.0 {
-                        continue;
-                    }
-                    let rel = m / colmax[c];
-                    if rel < 1e-3 {
-                        continue;
-                    }
-                    offered = true;
-                    let cost = rc * (colset[c].len() - 1);
-                    if cost < best_cost || (cost == best_cost && rel > best_rel) {
-                        best_cost = cost;
-                        best_rel = rel;
-                        best = Some((r, c));
-                        if cost == 0 && rel >= 0.999 {
-                            break 'search;
-                        }
-                    }
-                }
-                if offered {
-                    seen += 1;
-                }
-            }
-            let Some((pr, pc)) = best else {
-                let c = (0..n).find(|&c| !col_done[c]).unwrap_or(0);
-                return Err(Singular { col: c + 1 });
-            };
-            // eliminate
-            let prow: Vec<(usize, T)> = rows[pr].iter().map(|(&c, &v)| (c, v)).collect();
-            let piv = rows[pr][&pc];
-            let others: Vec<usize> = colset[pc].iter().copied().filter(|&r| r != pr).collect();
-            by_len.remove(&(rows[pr].len(), pr));
-            for r in others {
-                by_len.remove(&(rows[r].len(), r));
-                let f = rows[r].remove(&pc).unwrap_or(T::zero()) / piv;
-                for &(c, v) in &prow {
-                    if c == pc {
-                        continue;
-                    }
-                    let e = rows[r].entry(c).or_insert_with(|| {
-                        colset[c].insert(r);
-                        T::zero()
-                    });
-                    *e -= f * v;
-                }
-                by_len.insert((rows[r].len(), r));
-            }
-            for &(c, _) in &prow {
-                colset[c].remove(&pr);
-            }
-            colset[pc].clear();
-            rows[pr].clear();
-            col_done[pc] = true;
-            rperm.push(pr);
-            cperm.push(pc);
-            for &(c, _) in &prow {
-                if c != pc {
-                    colmax[c] = col_max(&rows, &colset, c);
-                }
-            }
-        }
-        Ok((rperm, cperm))
-    }
-
-    /// The same selection as `pick_btree` on dense arrays (small n): the same pivots, the same arithmetic in the
+    /// The same selection as `pick_flat` on dense arrays (small n): the same pivots, the same arithmetic in the
     /// same order, without the per-entry map and set nodes (the ordering was repeated thousands of times in one
     /// operating point of a high-gain loop).
     fn pick_dense(&self, vals: &[T]) -> Result<(Vec<usize>, Vec<usize>), Singular> {
@@ -558,7 +769,7 @@ impl<T: Scalar> SparseLu<T> {
     fn order(&mut self, vals: &[T]) -> Result<(), Singular> {
         let n = self.n;
         self.reorders += 1;
-        let (rperm, cperm) = if n <= DENSE_PICK_MAX { self.pick_dense(vals)? } else { self.pick_btree(vals)? };
+        let (rperm, cperm) = if n <= DENSE_PICK_MAX { self.pick_dense(vals)? } else { pick_flat(n, &self.inp, vals)? };
         let mut rinv = vec![0; n];
         let mut cinv = vec![0; n];
         for k in 0..n {
@@ -769,6 +980,7 @@ fn symbolic_fill(n: usize, inp: &[(usize, usize)], rinv: &[usize], cinv: &[usize
 mod tests {
     use super::*;
     use crate::num::C64;
+    use std::collections::{BTreeMap, BTreeSet};
 
     fn build(a: &[&[f64]]) -> (Pattern, Vec<f64>) {
         let mut p = Pattern::new();
@@ -884,6 +1096,343 @@ mod tests {
         let (_, v3) = build(&[&[2e-9, 1.0], &[1.0, 1.0]]);
         lu.factor(&v3).unwrap();
         assert_eq!(lu.reorders(), 2);
+    }
+
+    /// The pick as the engine had it before the flat arrays: a `BTreeMap` per row, a `BTreeSet` per column and a
+    /// `BTreeSet<(length, row)>` queue. Kept verbatim as the reference the flat pick must reproduce pivot for pivot
+    /// (the same tie-break and the same singular column).
+    fn pick_btree_reference<T: Scalar>(n: usize, inp: &[(usize, usize)], vals: &[T]) -> Result<(Vec<usize>, Vec<usize>), Singular> {
+        let mut rows: Vec<BTreeMap<usize, T>> = vec![BTreeMap::new(); n];
+        for (h, &(r, c)) in inp.iter().enumerate() {
+            if r == usize::MAX {
+                continue;
+            }
+            *rows[r].entry(c).or_insert(T::zero()) += vals[h];
+        }
+        let mut colset: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
+        for (r, row) in rows.iter().enumerate() {
+            for &c in row.keys() {
+                colset[c].insert(r);
+            }
+        }
+        let mut col_done = vec![false; n];
+        let mut rperm = Vec::with_capacity(n);
+        let mut cperm = Vec::with_capacity(n);
+        let col_max = |rows: &[BTreeMap<usize, T>], colset: &[BTreeSet<usize>], c: usize| -> f64 {
+            let mut m = 0.0f64;
+            for &r in &colset[c] {
+                m = m.max(rows[r][&c].mag());
+            }
+            m
+        };
+        let mut colmax: Vec<f64> = (0..n).map(|c| col_max(&rows, &colset, c)).collect();
+        let mut by_len: BTreeSet<(usize, usize)> = (0..n).map(|r| (rows[r].len(), r)).collect();
+        const SEARCH_ROWS: usize = 4;
+        for _step in 0..n {
+            let mut best: Option<(usize, usize)> = None;
+            let mut best_cost = usize::MAX;
+            let mut best_rel = 0.0f64;
+            let mut seen = 0;
+            'search: for &(_, r) in &by_len {
+                if best.is_some() && (seen >= SEARCH_ROWS || best_cost == 0) {
+                    break;
+                }
+                let rc = rows[r].len().saturating_sub(1);
+                let mut offered = false;
+                for (&c, v) in &rows[r] {
+                    let m = v.mag();
+                    if m == 0.0 || colmax[c] == 0.0 {
+                        continue;
+                    }
+                    let rel = m / colmax[c];
+                    if rel < 1e-3 {
+                        continue;
+                    }
+                    offered = true;
+                    let cost = rc * (colset[c].len() - 1);
+                    if cost < best_cost || (cost == best_cost && rel > best_rel) {
+                        best_cost = cost;
+                        best_rel = rel;
+                        best = Some((r, c));
+                        if cost == 0 && rel >= 0.999 {
+                            break 'search;
+                        }
+                    }
+                }
+                if offered {
+                    seen += 1;
+                }
+            }
+            let Some((pr, pc)) = best else {
+                let c = (0..n).find(|&c| !col_done[c]).unwrap_or(0);
+                return Err(Singular { col: c + 1 });
+            };
+            let prow: Vec<(usize, T)> = rows[pr].iter().map(|(&c, &v)| (c, v)).collect();
+            let piv = rows[pr][&pc];
+            let others: Vec<usize> = colset[pc].iter().copied().filter(|&r| r != pr).collect();
+            by_len.remove(&(rows[pr].len(), pr));
+            for r in others {
+                by_len.remove(&(rows[r].len(), r));
+                let f = rows[r].remove(&pc).unwrap_or(T::zero()) / piv;
+                for &(c, v) in &prow {
+                    if c == pc {
+                        continue;
+                    }
+                    let e = rows[r].entry(c).or_insert_with(|| {
+                        colset[c].insert(r);
+                        T::zero()
+                    });
+                    *e -= f * v;
+                }
+                by_len.insert((rows[r].len(), r));
+            }
+            for &(c, _) in &prow {
+                colset[c].remove(&pr);
+            }
+            colset[pc].clear();
+            rows[pr].clear();
+            col_done[pc] = true;
+            rperm.push(pr);
+            cperm.push(pc);
+            for &(c, _) in &prow {
+                if c != pc {
+                    colmax[c] = col_max(&rows, &colset, c);
+                }
+            }
+        }
+        Ok((rperm, cperm))
+    }
+
+    /// The flat pick makes the same decisions as the tree pick: the same `rperm`/`cperm` element for element and
+    /// the same singular column, on the five matrices captured from the engine (each capture holds the tree pick's
+    /// own order) and on 400 random patterns (zeros, signed zeros, values on both sides of the 1e-3 relative pivot
+    /// threshold, ties, singular matrices) plus a complex path. `order()` itself is run on the captured matrices,
+    /// so the pick's wiring into the ordering is covered too. The capture folder is named by
+    /// `BSPICE_ORDER_DUMP_DIR`; without it the captured matrices are skipped loudly and the random corpus still runs.
+    #[test]
+    fn ordering_keeps_the_pivots() {
+        if let Some(dir) = std::env::var_os("BSPICE_ORDER_DUMP_DIR") {
+            let dir = std::path::PathBuf::from(dir);
+            let mut dumps = Vec::new();
+            for file in ["mat-4097-0.bin", "mat-10001-0.bin", "mat-5002-0.bin", "mat-20002-0.bin", "mat-10002-0.bin"] {
+                let path = dir.join(file);
+                assert!(path.is_file(), "BSPICE_ORDER_DUMP_DIR={}: {file} is not there", dir.display());
+                dumps.push((file, read_ordering_dump(&path)));
+            }
+            for (file, d) in &dumps {
+                let d = d;
+                let want = pick_btree_reference(d.n, &d.inp, &d.vals).expect("the captured tree pick still finishes");
+                assert_eq!((&want.0, &want.1), (&d.rperm, &d.cperm), "{file}: the capture is the tree pick's own order");
+                let got = pick_flat(d.n, &d.inp, &d.vals).expect("the flat pick finishes where the tree pick does");
+                assert_eq!((&got.0, &got.1), (&d.rperm, &d.cperm), "{file}: flat pick pivot order");
+                // the complex path, on the same pattern and a varied imaginary part
+                let cv: Vec<C64> = d.vals.iter().map(|&v| C64::new(v, 0.25 * v - 0.5)).collect();
+                let want = pick_btree_reference(d.n, &d.inp, &cv).expect("the complex tree pick finishes");
+                let got = pick_flat(d.n, &d.inp, &cv).expect("the complex flat pick finishes");
+                assert_eq!((got.0, got.1), (want.0, want.1), "{file}: flat pick pivot order, complex values");
+                // the ordering the engine runs: the pattern rebuilt in the capture's handle order, then order()
+                let mut p = Pattern::new();
+                for &(r, c) in &d.inp {
+                    if r != usize::MAX {
+                        p.entry(r + 1, c + 1);
+                    }
+                }
+                let mut lu: SparseLu<f64> = SparseLu::new(d.n, &p);
+                assert_eq!(lu.inp.len(), d.inp.len(), "{file}: handle count");
+                lu.order(&d.vals).expect("the captured matrix orders with the flat pick");
+                assert_eq!((&lu.rperm, &lu.cperm), (&d.rperm, &d.cperm), "{file}: order() pivot order");
+                eprintln!("{file}: n = {}, pattern = {} - same pivot order (flat, complex and order())", d.n, d.inp.len() - 1);
+            }
+            // optional pick timings for the report (`BSPICE_PICK_TIME` set, not asserted): 3 interleaved rounds
+            if std::env::var_os("BSPICE_PICK_TIME").is_some() {
+                for (file, d) in &dumps {
+                    if !matches!(*file, "mat-4097-0.bin" | "mat-10001-0.bin" | "mat-20002-0.bin") {
+                        continue;
+                    }
+                    let (mut tree_us, mut flat_us) = (Vec::new(), Vec::new());
+                    for round in 0..3 {
+                        let order = if round % 2 == 0 { [0u8, 1] } else { [1, 0] };
+                        for which in order {
+                            let t = std::time::Instant::now();
+                            let done = if which == 0 {
+                                pick_btree_reference(d.n, &d.inp, &d.vals).is_ok()
+                            } else {
+                                pick_flat(d.n, &d.inp, &d.vals).is_ok()
+                            };
+                            assert!(done, "{file}: the pick finishes on the captured matrix");
+                            if which == 0 {
+                                tree_us.push(t.elapsed().as_secs_f64() * 1e6);
+                            } else {
+                                flat_us.push(t.elapsed().as_secs_f64() * 1e6);
+                            }
+                        }
+                    }
+                    tree_us.sort_by(|a, b| a.total_cmp(b));
+                    flat_us.sort_by(|a, b| a.total_cmp(b));
+                    eprintln!(
+                        "{file}: pick reference {:.1} ms, flat {:.1} ms, {:.2}x",
+                        tree_us[1] / 1000.0,
+                        flat_us[1] / 1000.0,
+                        tree_us[1] / flat_us[1]
+                    );
+                }
+            }
+        } else {
+            eprintln!(
+                "SKIPPED the five captured matrices (set BSPICE_ORDER_DUMP_DIR to the folder holding mat-4097-0.bin, mat-10001-0.bin, mat-5002-0.bin, mat-20002-0.bin and mat-10002-0.bin); the random corpus below ran"
+            );
+        }
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut checked = 0usize;
+        let mut complex_checked = 0usize;
+        let mut singular = 0usize;
+        for case in 0..400 {
+            // every fifth case is above the dense pick's range, so the sparse pick supplies the order there
+            let n = if case % 5 == 4 { 97 + (rnd() % 40) as usize } else { 3 + (rnd() % 60) as usize };
+            // handles as the engine makes them: the trash slot first, then every (row, column) once
+            let mut inp: Vec<(usize, usize)> = vec![(usize::MAX, usize::MAX)];
+            let mut seen: BTreeSet<(usize, usize)> = BTreeSet::new();
+            for i in 0..n {
+                assert!(seen.insert((i, i)));
+                inp.push((i, i));
+            }
+            for _ in 0..(n * (1 + (rnd() % 4) as usize)) {
+                let (r, c) = ((rnd() % n as u64) as usize, (rnd() % n as u64) as usize);
+                if seen.insert((r, c)) {
+                    inp.push((r, c));
+                }
+            }
+            // zeros, signed zeros, values on both sides of the 1e-3 relative pivot threshold, and equal magnitudes
+            let val = |r: u64| -> f64 {
+                match r % 12 {
+                    0 => 0.0,
+                    1 => -0.0,
+                    2 => 3e-3 * (1.0 + 1.0 / 1048576.0),
+                    3 => 3e-3 * (1.0 - 1.0 / 1048576.0),
+                    4 => -3e-3,
+                    5 => 0.5,
+                    6 => -0.5,
+                    7 => 1.0,
+                    8 => -1.0,
+                    9 => 1e-3,
+                    _ => ((r >> 8) % 2001) as f64 / 100.0 - 10.0 + ((r >> 20) % 7) as f64 * 1e-9,
+                }
+            };
+            // the diagonals get a 3.0 shift so most matrices finish; the others keep the threshold values
+            let mut vals: Vec<f64> = (0..inp.len()).map(|_| val(rnd())).collect();
+            for i in 0..n {
+                vals[i + 1] += 3.0;
+            }
+            match (pick_btree_reference(n, &inp, &vals), pick_flat(n, &inp, &vals)) {
+                (Ok((wr, wc)), Ok((hr, hc))) => {
+                    assert_eq!(wr, hr, "case {case}: row permutation");
+                    assert_eq!(wc, hc, "case {case}: column permutation");
+                    checked += 1;
+                }
+                (Err(w), Err(h)) => {
+                    assert_eq!(w.col, h.col, "case {case}: singular column");
+                    singular += 1;
+                }
+                (w, h) => panic!("case {case}: tree {:?}, flat {:?}", w.map(|_| ()), h.map(|_| ())),
+            }
+            if case % 5 == 0 {
+                // complex values: the same pattern and order, a different magnitude split
+                let cv: Vec<C64> = vals.iter().map(|&v| C64::new(v, 0.5 * v + 0.25)).collect();
+                match (pick_btree_reference(n, &inp, &cv), pick_flat(n, &inp, &cv)) {
+                    (Ok((wr, wc)), Ok((hr, hc))) => {
+                        assert_eq!(wr, hr, "complex case {case}: row permutation");
+                        assert_eq!(wc, hc, "complex case {case}: column permutation");
+                        complex_checked += 1;
+                    }
+                    (Err(w), Err(h)) => assert_eq!(w.col, h.col, "complex case {case}: singular column"),
+                    (w, h) => panic!("complex case {case}: tree {:?}, flat {:?}", w.map(|_| ()), h.map(|_| ())),
+                }
+            }
+        }
+        eprintln!(
+            "random patterns: {checked} finished with the same pivot order ({complex_checked} complex ones), {singular} agreed on the singular column"
+        );
+        assert_eq!(checked + singular, 400);
+        // the pick's own singular path: a column no row holds, and a matrix whose values are all zero
+        let singular_col = |r: Result<(Vec<usize>, Vec<usize>), Singular>| match r {
+            Err(s) => s.col,
+            Ok(_) => panic!("the pick must refuse a matrix with no usable pivot"),
+        };
+        let mut no_entry = vec![(usize::MAX, usize::MAX)];
+        for i in 0..120 {
+            if i != 5 {
+                no_entry.push((i, i));
+            }
+        }
+        let ones = vec![1.0f64; no_entry.len()];
+        assert_eq!(
+            singular_col(pick_flat(120, &no_entry, &ones)),
+            singular_col(pick_btree_reference(120, &no_entry, &ones)),
+            "a column no row holds: singular column"
+        );
+        let mut diag = vec![(usize::MAX, usize::MAX)];
+        for i in 0..120 {
+            diag.push((i, i));
+        }
+        let zeros = vec![0.0f64; diag.len()];
+        assert_eq!(
+            singular_col(pick_flat(120, &diag, &zeros)),
+            singular_col(pick_btree_reference(120, &diag, &zeros)),
+            "all values zero: singular column"
+        );
+        eprintln!("singular paths: two explicit cases agree on the column");
+    }
+
+    /// The length queue yields rows in the `(length, row)` order of the tree it replaces, while rows are added,
+    /// removed and moved to shorter and longer lengths; the min-length cursor has to follow all of them.
+    #[test]
+    fn length_queue_keeps_the_row_order() {
+        let mut seed = 0x5eed_1234_abcd_4321u64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let n = 200;
+        let mut q = LengthQueue::new(n);
+        let mut tree: BTreeSet<(usize, usize)> = BTreeSet::new();
+        let mut len = vec![0usize; n];
+        let mut present = vec![false; n];
+        for step in 0..20000 {
+            let r = (rnd() % n as u64) as usize;
+            if present[r] {
+                q.remove(len[r], r);
+                tree.remove(&(len[r], r));
+                present[r] = false;
+            } else {
+                let l = (rnd() % 64) as usize;
+                q.insert(l, r);
+                tree.insert((l, r));
+                len[r] = l;
+                present[r] = true;
+            }
+            if present[r] && step % 13 == 0 {
+                // a move while present: the old length goes away and a new one (shorter or longer) appears
+                q.remove(len[r], r);
+                tree.remove(&(len[r], r));
+                let l = (rnd() % 64) as usize;
+                q.insert(l, r);
+                tree.insert((l, r));
+                len[r] = l;
+            }
+            if step % 97 == 0 || step == 19999 {
+                let got: Vec<usize> = q.iter().collect();
+                let want: Vec<usize> = tree.iter().map(|&(_, r)| r).collect();
+                assert_eq!(got, want, "step {step}: queue order");
+            }
+        }
     }
 
     /// The factor as it was before the index lists: the same order on a dense work row. Ok(growth) or Err(step).
@@ -1078,14 +1627,15 @@ mod tests {
         (rowptr, cols, diag)
     }
 
-    /// One captured ordering dump: the matrix pattern, the pivot order and the fill triple the engine made.
-    /// The file is little-endian u64 words (f64 for the values): an 8-byte format tag, the matrix size, the
-    /// handle count, the fill-entry count, the (row, column) of every handle (`u64::MAX` for the trash slot),
-    /// the handle values, the row and column permutations, `rowptr`, `cols`, `diag` and the LU values. The
-    /// values and the LU are not read here.
+    /// One captured ordering dump: the matrix pattern and the first load's values, the pivot order and the fill
+    /// triple the engine made. The file is little-endian u64 words (f64 for the values): an 8-byte format tag, the
+    /// matrix size, the handle count, the fill-entry count, the (row, column) of every handle (`u64::MAX` for the
+    /// trash slot), the handle values, the row and column permutations, `rowptr`, `cols`, `diag` and the LU
+    /// values. The LU values are not read here.
     struct OrderingDump {
         n: usize,
         inp: Vec<(usize, usize)>,
+        vals: Vec<f64>,
         rperm: Vec<usize>,
         cperm: Vec<usize>,
         rowptr: Vec<usize>,
@@ -1112,15 +1662,13 @@ mod tests {
             let at = |x: u64| if x == u64::MAX { usize::MAX } else { x as usize };
             inp.push((at(row), at(col)));
         }
-        for _ in 0..handles {
-            word(&mut r);
-        }
+        let vals = (0..handles).map(|_| f64::from_bits(word(&mut r))).collect();
         let rperm = (0..n).map(|_| word(&mut r) as usize).collect();
         let cperm = (0..n).map(|_| word(&mut r) as usize).collect();
         let rowptr = (0..=n).map(|_| word(&mut r) as usize).collect();
         let cols = (0..entries).map(|_| word(&mut r) as usize).collect();
         let diag = (0..n).map(|_| word(&mut r) as usize).collect();
-        OrderingDump { n, inp, rperm, cperm, rowptr, cols, diag }
+        OrderingDump { n, inp, vals, rperm, cperm, rowptr, cols, diag }
     }
 
     /// The worklist fill gives the reference's `rowptr`/`cols`/`diag` element for element: on the five large

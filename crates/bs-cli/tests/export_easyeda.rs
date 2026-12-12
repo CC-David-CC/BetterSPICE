@@ -7,11 +7,8 @@
 //!    count) and every pin's net membership is compared with the circuit's engine netlist. This is exact on every
 //!    example and proves the format mapping, independent of the after-read matching.
 //! 2. **Round trip through `bspice import`**: the `.epro2` is imported to a `.bsc` and the two engine netlists are
-//!    compared. Where the importer's symbol table has no layout for a part type at its actual pin count (the
-//!    generated `data/symbols.json` carries the editor's default pin count for parameter-driven kinds), the
-//!    importer drops that part; the exporter names those parts in its notes and the test requires every difference
-//!    to involve a part in that list - no difference is tolerated otherwise. All other examples must be exactly
-//!    equal.
+//!    compared. Every part, value and pin connection must come back; the only differences allowed are the
+//!    documented net name and last-bit value below.
 //!
 //! The five circuits handed to the reviewer (analog, power, digital, MCU and one with sheet instances) are checked
 //! one by one, so a regression names the file.
@@ -309,19 +306,6 @@ fn pipeline_proof(path: &Path) -> (Vec<Diff>, Vec<String>) {
     (diffs, ex.notes.clone())
 }
 
-/// The part ids the exporter said the importer has no symbol layout for.
-fn gap_ids(notes: &[String]) -> Vec<String> {
-    let Some(n) = notes.iter().find(|n| n.contains("without an importer symbol layout")) else { return Vec::new() };
-    let Some((_, rest)) = n.split_once("re-import: ") else { return Vec::new() };
-    rest.trim_end_matches('.').split("; ").map(|x| x.split_once(" (").map_or(x, |(id, _)| id).to_string()).collect()
-}
-
-/// A difference is explained by the importer's symbol-table gap when it names one of the dropped parts (its own
-/// missing row, a pin of it, or a pin whose net lost it, which lists it among the net's members).
-fn explained(d: &Diff, gap: &[String]) -> bool {
-    gap.iter().any(|id| d.what.contains(&format!("part {id} ")) || d.what.starts_with(&format!("{id} pin ")) || d.what.contains(&format!("(\"{id}\", ")))
-}
-
 // --------------------------------------------------------------------------------------------- the tests
 
 #[test]
@@ -346,14 +330,10 @@ fn the_exported_project_keeps_the_netlist_on_every_example() {
     assert!(diffs.is_empty(), "{} differences, first 40:\n{}", diffs.len(), diffs.iter().take(40).map(|d| format!("{}: {}", d.example, d.what)).collect::<Vec<_>>().join("\n"));
 }
 
-/// The only name-only differences of the full round trip, each with its reason. A part/value/connection difference
-/// is never allowed. Both come from the importer's own handling of the source, not from the export:
-/// - `offline-flyback-mcu-12v-24v.bsc`: its isolated ground domain is named `SGND`, and the importer's
-///   `is_ground_name` reads that as the main ground, so the power flag becomes a ground symbol and the net is
-///   renamed GND; every pin stays on its net.
-/// - `star-ground-return-net-tie.bsc`: the source net spans a `net_tie`; the importer's import check does not join
-///   net ties on purpose and re-names the joined net `~STAR`; every pin stays on its net.
-const NAME_ONLY_DIFFS: [&str; 2] = ["offline-flyback-mcu-12v-24v.bsc", "star-ground-return-net-tie.bsc"];
+/// The only name-only difference of the full round trip. A part/value/connection difference is never allowed.
+/// `star-ground-return-net-tie.bsc`: the source net spans a `net_tie`; the importer's import check does not join net
+/// ties on purpose and re-names the joined net `~STAR`; every pin stays on its net.
+const NAME_ONLY_DIFFS: [&str; 1] = ["star-ground-return-net-tie.bsc"];
 
 /// The only value difference left: the exported project stores C1's capacitance exactly (`the_exported_project...`
 /// compares the `f64`), but the importer's own `.bsc` writer prints it as `5.0806295894673524e-8` and its JSON parser
@@ -368,20 +348,11 @@ fn every_example_round_trips_through_bspice_import() {
     let mut hard: Vec<Diff> = Vec::new();
     let mut names: Vec<Diff> = Vec::new();
     let mut ulps: Vec<Diff> = Vec::new();
-    let mut explained_diffs = 0usize;
-    let mut gapped: Vec<String> = Vec::new();
-    let mut gap_parts = 0usize;
     let mut equal = 0usize;
     for f in &files {
-        let rel = f.strip_prefix(repo()).unwrap_or(f).to_string_lossy().replace('\\', "/");
-        let (d, notes) = pipeline_proof(f);
-        let gap = gap_ids(&notes);
+        let (d, _) = pipeline_proof(f);
         let mut file_hard = 0usize;
         for x in d {
-            if gap.iter().any(|id| explained(&x, std::slice::from_ref(id))) && matches!(x.kind, Kind::Part | Kind::Pins | Kind::Connectivity) {
-                explained_diffs += 1;
-                continue;
-            }
             match x.kind {
                 Kind::Name => names.push(x),
                 Kind::Ulp => ulps.push(x),
@@ -391,22 +362,16 @@ fn every_example_round_trips_through_bspice_import() {
                 }
             }
         }
-        if !gap.is_empty() {
-            gapped.push(rel.clone());
-            gap_parts += gap.len();
-        }
         if file_hard == 0 {
             equal += 1;
         }
     }
     eprintln!(
-        "{} examples round-tripped; {equal} with no part/value/connection difference; {} with an importer symbol-table gap ({gap_parts} parts, {explained_diffs} named differences the gap explains); {} name-only differences; {} last-bit value differences",
+        "{} examples round-tripped; {equal} with no part/value/connection difference; {} name-only differences; {} last-bit value differences",
         files.len(),
-        gapped.len(),
         names.len(),
         ulps.len()
     );
-    eprintln!("gapped examples: {gapped:?}");
     eprintln!("name-only differences: {:?}", names.iter().map(|d| format!("{}: {}", d.example, d.what)).collect::<Vec<_>>());
     eprintln!("last-bit value differences: {:?}", ulps.iter().map(|d| format!("{}: {}", d.example, d.what)).collect::<Vec<_>>());
     if !hard.is_empty() {
@@ -416,7 +381,7 @@ fn every_example_round_trips_through_bspice_import() {
     }
     assert!(hard.is_empty(), "{} differences, first 40:\n{}", hard.len(), hard.iter().take(40).map(|d| format!("{}: {}", d.example, d.what)).collect::<Vec<_>>().join("\n"));
     let bad: Vec<&Diff> = names.iter().filter(|d| !NAME_ONLY_DIFFS.contains(&d.example.as_str())).collect();
-    assert!(bad.is_empty(), "name-only differences outside the documented two: {:?}", bad);
+    assert!(bad.is_empty(), "name-only differences outside the documented one: {:?}", bad);
     assert_eq!(names.len(), NAME_ONLY_DIFFS.len(), "the documented name-only differences changed: {:?}", names);
     let bad_ulp: Vec<&Diff> = ulps.iter().filter(|d| !ULP_VALUES.contains(&d.example.as_str())).collect();
     assert!(bad_ulp.is_empty(), "last-bit value differences outside the documented one: {:?}", bad_ulp);
@@ -442,5 +407,73 @@ fn the_five_reviewed_examples_export_and_read_back() {
         assert!(diffs.is_empty(), "{rel}: {:?}", diffs.iter().map(|x| x.what.clone()).collect::<Vec<_>>());
         assert!(bytes.starts_with(b"PK\x03\x04"), "{rel}: not a zip");
         assert!(notes.iter().any(|n| n.contains("nets are named")), "{rel}: {notes:?}");
+    }
+}
+
+/// The nets of a shape: each distinct member list once (a net is the set of part pins on it).
+fn nets(s: &Shape) -> BTreeSet<Vec<(String, usize)>> {
+    s.pins.values().filter(|m| !m.is_empty()).cloned().collect()
+}
+
+/// The circuit's nets that do not come back with exactly the same pins.
+fn lost(a: &Shape, b: &Shape) -> Vec<Vec<(String, usize)>> {
+    let back = nets(b);
+    nets(a).into_iter().filter(|n| !back.contains(n)).collect()
+}
+
+/// V38, "an export of the examples keeps every net on a round trip": every net of every example, after the exported
+/// project is read back and after the full round trip through `bspice import`. Run with `--nocapture` to read the
+/// V38 lines.
+#[test]
+fn v38_nets_lost_in_the_round_trip() {
+    let files = examples();
+    assert!(files.len() >= 900, "only {} examples found", files.len());
+    let (mut total, mut read_lost, mut import_lost) = (0usize, 0usize, 0usize);
+    let mut failing: Vec<String> = Vec::new();
+    for f in &files {
+        let text = std::fs::read_to_string(f).unwrap();
+        let base = f.parent().unwrap();
+        let name = f.file_name().unwrap().to_string_lossy().into_owned();
+        let ex = bs_cli::export_easyeda::build(&text, base, &name).unwrap_or_else(|d| panic!("{name}: export: {:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+        let a = shape(&netlist(&text, base));
+        total += nets(&a).len();
+        let ir = bs_import::read_ir(&format!("{name}.epro2"), &ex.bytes, &bs_import::MemFiles::default()).unwrap_or_else(|d| panic!("{name}: read: {:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+        read_lost += lost(&a, &shape_ir(&ir)).len();
+        let r = bs_import::import(&format!("{name}.epro2"), &ex.bytes, &bs_import::MemFiles::default(), &bs_import::Options { add_supplies: false, ..Default::default() })
+            .unwrap_or_else(|d| panic!("{name}: import: {:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+        let b = shape(&netlist(&serde_json::to_string(&r.doc).unwrap(), Path::new(".")));
+        let gone = lost(&a, &b);
+        if !gone.is_empty() {
+            import_lost += gone.len();
+            failing.push(format!("{} ({}): first {:?}", f.strip_prefix(repo()).unwrap_or(f).to_string_lossy().replace('\\', "/"), gone.len(), gone[0]));
+        }
+    }
+    eprintln!("V38: {} examples, {total} nets", files.len());
+    eprintln!("V38: nets lost, export read back: {read_lost}");
+    eprintln!("V38: nets lost, round trip through bspice import: {import_lost} in {} examples", failing.len());
+    for f in failing.iter().take(40) {
+        eprintln!("V38: {f}");
+    }
+    assert_eq!(read_lost, 0, "the exported project lost nets");
+    assert_eq!(import_lost, 0, "the round trip lost {import_lost} nets in {} examples", failing.len());
+}
+
+/// An isolated ground keeps its own net on the round trip: a flyback's Y capacitor bridges the primary and the
+/// secondary ground, and both sides must come back on two nets.
+#[test]
+fn a_flyback_y_capacitor_keeps_its_two_grounds() {
+    for rel in ["examples/discrete-switching-regulators/offline-flyback-mcu-12v-24v.bsc", "examples/vendor-chip-regulators/offline-flyback-uc3843-230vac-12v.bsc"] {
+        let f = repo().join(rel);
+        let text = std::fs::read_to_string(&f).unwrap();
+        let name = f.file_name().unwrap().to_string_lossy().into_owned();
+        let ex = bs_cli::export_easyeda::build(&text, f.parent().unwrap(), &name).unwrap_or_else(|d| panic!("{name}: export: {:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+        let r = bs_import::import(&format!("{name}.epro2"), &ex.bytes, &bs_import::MemFiles::default(), &bs_import::Options { add_supplies: false, ..Default::default() })
+            .unwrap_or_else(|d| panic!("{name}: import: {:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+        let a = shape(&netlist(&text, f.parent().unwrap()));
+        let b = shape(&netlist(&serde_json::to_string(&r.doc).unwrap(), Path::new(".")));
+        let side = |s: &Shape, k: usize| s.pins.get(&("CY".to_string(), k)).cloned().unwrap_or_default();
+        assert_ne!(side(&a, 0), side(&a, 1), "{rel}: CY is shorted in the source");
+        assert_ne!(side(&b, 0), side(&b, 1), "{rel}: CY's two grounds came back as one net");
+        assert_eq!((side(&a, 0), side(&a, 1)), (side(&b, 0), side(&b, 1)), "{rel}: CY's nets changed");
     }
 }

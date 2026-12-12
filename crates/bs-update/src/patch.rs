@@ -705,6 +705,12 @@ fn version_refusal(m: &Manifest, installed: &str) -> Option<String> {
 }
 
 fn apply_checked(path: &Path, m: &Manifest, root: &Path, installed: &str, progress: &mut impl FnMut(u64, u64)) -> Result<Applied, PatchError> {
+    apply_checked_free(path, m, root, installed, None, progress)
+}
+
+/// [`apply_checked`], with `free` giving the free space on the install's disk (None: read it here). A test passes the
+/// number a nearly full disk would give; the refusal below is the same one the app uses.
+fn apply_checked_free(path: &Path, m: &Manifest, root: &Path, installed: &str, free: Option<u64>, progress: &mut impl FnMut(u64, u64)) -> Result<Applied, PatchError> {
     let root = long_path(root).map_err(|e| format!("{}: {e}", root.display()))?;
     if !root.is_dir() {
         return Err(format!("{} is not a folder", root.display()).into());
@@ -740,7 +746,7 @@ fn apply_checked(path: &Path, m: &Manifest, root: &Path, installed: &str, progre
         }
     }
     let total: u64 = todo.iter().map(|f| f.size).sum();
-    if let Some(free) = free_bytes(&root) {
+    if let Some(free) = free.or_else(|| free_bytes(&root)) {
         // room for the new files beside the old ones
         if free < total + 16 * 1024 * 1024 {
             return Err(fail_clean(format!("not enough free disk space: {} MB needed in {}, {} MB free. Nothing was changed", total / 1_000_000 + 16, root.display(), free / 1_000_000).into()));
@@ -867,11 +873,17 @@ pub fn app_bundle_of(exe: &Path) -> Option<PathBuf> {
     exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(Path::to_path_buf)
 }
 
+/// Is this app in the temporary place macOS runs a quarantined download from? That copy is read-only, and the app on
+/// the next start is not the one the user sees, so it may not update itself there.
+fn is_translocated(path: &Path) -> bool {
+    path.to_string_lossy().contains("/AppTranslocation/")
+}
+
 /// Replace a Mac app with the one in `archive` (a .tar.gz holding one .app). A signed bundle can't be patched file by file: the
 /// signature seals every file in it. The new one is unpacked and checked beside the old, the two change places by rename, and
 /// any failure leaves the old one where it was. macOS lets a running app be renamed: it keeps its old code until it is restarted.
 pub fn replace_app_bundle(archive: &Path, target: &Path) -> Result<(), PatchError> {
-    if target.to_string_lossy().contains("/AppTranslocation/") {
+    if is_translocated(target) {
         return Err("macOS is running this copy from a temporary read-only place. Move BetterSPICE to Applications, start it from there and update again. Nothing was changed".into());
     }
     let parent = target.parent().ok_or("the app has no folder")?;
@@ -1046,6 +1058,28 @@ mod tests {
         assert_eq!(app_bundle_of(Path::new("/usr/bin/betterspice")), None);
     }
 
+    /// macOS runs a quarantined download from a read-only temporary place; a copy there may not update itself, and the
+    /// refusal must name the fix. The path decision is the same on every system.
+    #[test]
+    fn a_copy_running_from_macos_temporary_place_is_refused() {
+        for p in [
+            "/private/var/folders/x/9k/AppTranslocation/1234-5678/d/BetterSPICE.app",
+            "/private/var/folders/x/9k/AppTranslocation/1234-5678/d/a folder/BetterSPICE.app",
+        ] {
+            assert!(is_translocated(Path::new(p)), "{p}");
+        }
+        for p in ["/Applications/BetterSPICE.app", "/Users/me/Applications/BetterSPICE.app", "/private/var/folders/x/9k/d/BetterSPICE.app", "/Users/me/AppTranslocation.app", "C:/Program Files/BetterSPICE"] {
+            assert!(!is_translocated(Path::new(p)), "{p}");
+        }
+        // and the real function refuses at once: the archive does not exist, and nothing is created beside the target
+        let t = Tmp::new("translocated");
+        let archive = t.0.join("missing.tar.gz");
+        let target = PathBuf::from(format!("{}/AppTranslocation/x/d/BetterSPICE.app", t.0.display()));
+        let e = replace_app_bundle(&archive, &target).unwrap_err();
+        assert!(e.contains("Move BetterSPICE to Applications"), "{e}");
+        assert!(!t.0.join("AppTranslocation").exists(), "nothing was created");
+    }
+
     /// A real signed bundle on the Mac (codesign checks it there); elsewhere on Unix the swap and its failures.
     #[cfg(unix)]
     #[test]
@@ -1145,6 +1179,61 @@ mod tests {
         fs::write(&f.patch, &b).unwrap();
         assert!(apply(&f.patch, &f.install, "0.2.0", &f.public, |_, _| {}).is_err());
         assert_original(&f.install);
+    }
+
+    /// The disk-space refusal, before anything is unpacked: the free space is read from the install's disk in normal use,
+    /// and the number a nearly full disk would give is passed in here, so the same check runs.
+    #[test]
+    fn a_patch_that_does_not_fit_on_the_disk_is_refused() {
+        let f = fixture(None);
+        let m = read(&f.patch, &f.public).unwrap();
+        let e = apply_checked_free(&f.patch, &m, &f.install, "0.2.0", Some(0), &mut |_, _| {}).unwrap_err();
+        assert!(e.contains("not enough free disk space"), "{e}");
+        assert!(e.contains("Nothing was changed"), "{e}");
+        assert_original(&f.install);
+        // the same patch with room does install: the refusal came from the free space alone
+        apply_checked_free(&f.patch, &m, &f.install, "0.2.0", Some(u64::MAX), &mut |_, _| {}).unwrap();
+        assert_patched(&f.install);
+    }
+
+    /// The read-back after the renames. A signed list that both writes and removes the same file leaves other bytes in the
+    /// install than it promised (the removal takes the file that was just put in place away again), which is what a rename
+    /// that goes wrong leaves behind too: the read-back must refuse it and put everything back. No hook in the product
+    /// code reaches this path.
+    #[test]
+    fn a_patch_that_does_not_read_back_as_written_is_refused() {
+        let t = Tmp::new("readback");
+        let install = t.0.join("install");
+        put(&install, "examples/a.bsc", "old one");
+        put(&install, "betterspice.exe", "exe");
+        let written = t.0.join("written.txt");
+        fs::write(&written, "new one").unwrap();
+        let m = Manifest {
+            format: FORMAT,
+            app: APP.into(),
+            version: "0.2.1".into(),
+            commit: "abc".into(),
+            date: "2026-12-12".into(),
+            notes: "n".into(),
+            platform: "windows-x64".into(),
+            min_from: "0.2.0".into(),
+            files: vec![FileEntry { path: "examples/a.bsc".into(), size: "new one".len() as u64, sha256: sha256_file(&written).unwrap(), mode: None }],
+            remove: vec!["examples/a.bsc".into()],
+            runner: None,
+        };
+        let (private, public) = sign::generate().unwrap();
+        let text = serde_json::to_vec_pretty(&m).unwrap();
+        let sig = sign::sign(&text, &private).unwrap();
+        let patch = t.0.join("p.bspatch");
+        zip_with(&text, sig.as_bytes(), &[("examples/a.bsc".to_string(), b"new one".to_vec())], &patch);
+        let e = apply(&patch, &install, "0.2.0", &public, |_, _| {}).unwrap_err();
+        assert!(e.contains("did not read back as it was written"), "{e}");
+        assert!(e.contains("Everything was put back"), "{e}");
+        assert_eq!(get(&install, "examples/a.bsc"), "old one", "the old file is back");
+        // the refusal keeps its journal for the next start, which then clears the working folder
+        let r = recover(&install);
+        assert_eq!(r.rolled_back.as_deref(), Some("0.2.1"));
+        assert!(!install.join(WORK_DIR).exists(), "the working folder is gone");
     }
 
     /// The token for the update check lives in `update.json` beside the app. A build tree made from an installer holds one

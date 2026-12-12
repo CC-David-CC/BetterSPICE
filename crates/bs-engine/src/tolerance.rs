@@ -448,6 +448,13 @@ pub struct Report {
 }
 
 fn one(c: &Circuit, spec: &Spec, defs: &[MeasureDef], parts: &[TolPart], values: Vec<f64>) -> RunResult {
+    let r = one_run(c, spec, defs, parts, values);
+    // one more run of the plan is done (`plan`), counted for the owner that asks how far the analysis is
+    analysis::run_state::step(analysis::run_state::owner_on_this_thread());
+    r
+}
+
+fn one_run(c: &Circuit, spec: &Spec, defs: &[MeasureDef], parts: &[TolPart], values: Vec<f64>) -> RunResult {
     let cc = apply(c, parts, &values);
     match run_base(&cc, &spec.base) {
         Ok(out) => {
@@ -472,6 +479,7 @@ fn one(c: &Circuit, spec: &Spec, defs: &[MeasureDef], parts: &[TolPart], values:
 fn run_many(c: &Circuit, spec: &Spec, defs: &[MeasureDef], parts: &[TolPart], plan: Vec<Vec<f64>>) -> Vec<RunResult> {
     let t = threads::for_jobs(plan.len()).min(MAX_JOBS);
     let owner = analysis::run_state::owner_on_this_thread();
+    analysis::run_state::plan(owner, plan.len());
     threads::map_n_owned(owner, &plan, t, |v| one(c, spec, defs, parts, v.clone()))
 }
 
@@ -481,6 +489,10 @@ pub fn run(c: &Circuit, spec: &Spec, defs: &[MeasureDef]) -> Result<Report, Vec<
         return Err(vec![Diag::error(crate::diag::codes::E_PARAM, format!("The number of runs must be between 1 and {MAX_RUNS}, got {}.", spec.n), "Use for example 200 runs.")]);
     }
     let parts = tol_parts(c);
+    // a Monte Carlo is the nominal run and `n` more: say so first, so the share of the runs done starts at 0 and only goes up
+    if spec.mode == Mode::Mc {
+        analysis::run_state::plan(analysis::run_state::owner_on_this_thread(), spec.n + 1);
+    }
     let nominal = one(c, spec, defs, &parts, parts.iter().map(|p| p.nominal).collect());
     if let Some(e) = &nominal.error {
         return Err(vec![Diag::error(crate::diag::codes::E_PARAM, format!("The nominal run failed, so there is nothing to compare: {e}"), "Fix the circuit first (run the analysis once without tolerance).")]);

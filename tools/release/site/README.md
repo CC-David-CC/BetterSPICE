@@ -1,0 +1,14 @@
+# Website release tools (`tools/release/site/`)
+
+Stage the website for a release on a staging copy, never on `the design mockup` and never live. The site source is
+not in git, so these scripts are how a release reaches it. Order: `sync_chrome.py` (in `the design mockup`, with
+`SITE_ROOT` and `SITE_VERSION` set), `stage_site.py`, `gen_parts.py`, `manual/`, then, once the packages exist,
+`fill_site_downloads.py`.
+
+| File | What it does |
+|---|---|
+| `stage_site.py` | On a staging copy: the old version becomes the new one in the top pages, `calculators/` and `llms.txt`; the release date becomes `[[date]]`; every size of a release file becomes `[[size:FILE NAME]]`; the example count changes where a page states it. Prints what it left. |
+| `fill_site_downloads.py` | Fills `[[size:...]]` and `[[date]]` from the release folder (`D:/BetterSpice Installer/<version>`), checks every linked file against `SHA256SUMS*.txt` (`--verify` hashes them), copies the signed update feed from `site-update/`, writes `site-downloads.json`. Exit 1 while a placeholder or a problem is left. |
+| `gen_parts.py` | Writes the 12,000 SPICE model pages (`part/`, `parts/`, `parts.html`) from the catalog, with the version and the model count of the release. Run it again after the catalog freeze. |
+| `fixclean.py` | Unit and wording clean-up that `gen_parts.py` applies to the text of a model's fix note. |
+| `manual/` | The online manual: `print160.py` and `finish.py` make the web PDF (under 25 MiB), `build_pages.py` writes the manual pages, `h1post.py`, `remap.py`, `repage.py` and `rowcheck.py` keep the links and page numbers right. `manual.css` and `manual.js` are its assets. Set `SITE_ROOT`, `MANUAL_WORK` and `SITE_VERSION`. |
