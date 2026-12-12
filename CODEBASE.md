@@ -13,7 +13,7 @@ than repeated.
 
 Sizes, counted on 28 November 2026 from the files git tracks: 13 crates in `crates/` plus the app crate in `src-tauri/`,
 about 180,000 lines of Rust of our own (the copied maths library `pxfm-fma` adds about 60,000), about 112,000 lines of
-TypeScript in `ui/src` (610 files), 224 Rust test files, 233 UI test files, 1,000 example circuits and 457 verification
+TypeScript in `ui/src` (610 files), 224 Rust test files, 233 UI test files, 1,002 example circuits and 457 verification
 circuits.
 
 ## The map
