@@ -127,23 +127,61 @@ fn ext_of(name: &str) -> String {
     name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default()
 }
 
+/// Why a file of the pile, or its symbol, was refused: one plain message for the person. A small type (not a bare `String`), as `FmeaError` in bs-cli: it shows
+/// as the message itself, and reads as text (`e.contains(..)`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportError(String);
+
+impl std::fmt::Display for ImportError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ImportError {}
+
+impl std::ops::Deref for ImportError {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for ImportError {
+    fn from(message: String) -> ImportError {
+        ImportError(message)
+    }
+}
+
+impl From<&str> for ImportError {
+    fn from(message: &str) -> ImportError {
+        ImportError(message.to_string())
+    }
+}
+
+impl From<ImportError> for String {
+    fn from(e: ImportError) -> String {
+        e.0
+    }
+}
+
 /// Normalise an entry name and check it stays inside the pile. `Err` names what is wrong (one plain sentence).
-pub fn safe_name(name: &str) -> Result<String, String> {
+pub fn safe_name(name: &str) -> Result<String, ImportError> {
     let n = name.replace('\\', "/");
     if n.chars().any(|c| c == '\0' || c.is_control()) {
-        return Err(format!("{name:?} holds a control character"));
+        return Err(format!("{name:?} holds a control character").into());
     }
     if n.starts_with('/') || n.starts_with('~') {
-        return Err(format!("{name} is an absolute path"));
+        return Err(format!("{name} is an absolute path").into());
     }
     if n.as_bytes().get(1) == Some(&b':') || n.split('/').next().is_some_and(|c| c.len() == 2 && c.ends_with(':')) {
-        return Err(format!("{name} names a drive"));
+        return Err(format!("{name} names a drive").into());
     }
     if n.split('/').any(|c| c == "..") {
-        return Err(format!("{name} climbs out of the folder with .."));
+        return Err(format!("{name} climbs out of the folder with ..").into());
     }
     if n.trim().is_empty() {
-        return Err("an entry has an empty name".to_string());
+        return Err("an entry has an empty name".into());
     }
     Ok(n)
 }

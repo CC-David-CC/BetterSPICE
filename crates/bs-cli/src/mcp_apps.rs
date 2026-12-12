@@ -9,6 +9,7 @@
 //! Only a client that declares the extension (`capabilities.extensions["io.modelcontextprotocol/ui"]`, old era in
 //! `initialize`, modern era on each request) gets the tool `_meta.ui`, the resource and the view data: every other
 //! client keeps today's output byte for byte. `BSPICE_MCP_APPS=1` turns it on for any client, `0` turns it off.
+use crate::diag::ToolError;
 use crate::mcp::Last;
 use serde_json::{json, Map, Value};
 
@@ -509,7 +510,7 @@ fn bsc_name(name: Option<&str>) -> String {
 
 /// The file to open: the open circuit's own file when it holds the same parts and wires, else a copy of the card's
 /// circuit in a new temp folder. `None` without a circuit (the app opens empty).
-pub fn file_for(args: &Value, open: Option<&std::path::Path>) -> Result<Option<std::path::PathBuf>, String> {
+pub fn file_for(args: &Value, open: Option<&std::path::Path>) -> Result<Option<std::path::PathBuf>, ToolError> {
     let Some(doc) = args.get("circuit").filter(|d| d.is_object()) else { return Ok(None) };
     if let Some(p) = open.filter(|p| p.is_file()) {
         let same = std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).is_some_and(|d| fingerprint(&d) == fingerprint(doc));
@@ -570,7 +571,7 @@ pub fn launch(exe: &std::path::Path, file: Option<&std::path::Path>) -> std::io:
 }
 
 /// [`OPEN_TOOL`]: the app's path and the file it was given, or the line the card shows.
-pub fn open_in_app(args: &Value, open: Option<&std::path::Path>, exe: Option<std::path::PathBuf>, start: impl FnOnce(&std::path::Path, Option<&std::path::Path>) -> std::io::Result<()>) -> Result<Value, String> {
+pub fn open_in_app(args: &Value, open: Option<&std::path::Path>, exe: Option<std::path::PathBuf>, start: impl FnOnce(&std::path::Path, Option<&std::path::Path>) -> std::io::Result<()>) -> Result<Value, ToolError> {
     let exe = exe.ok_or_else(|| NO_APP.to_string())?;
     let file = file_for(args, open)?;
     start(&exe, file.as_deref()).map_err(|e| format!("BetterSPICE did not start: {e}"))?;
@@ -578,7 +579,7 @@ pub fn open_in_app(args: &Value, open: Option<&std::path::Path>, exe: Option<std
 }
 
 /// The CallToolResult of [`OPEN_TOOL`]: one line, `isError` when it did not open.
-pub fn open_result(r: Result<Value, String>) -> Value {
+pub fn open_result(r: Result<Value, ToolError>) -> Value {
     match r {
         Ok(v) => {
             let text = match v["opened"].as_str() {
@@ -587,7 +588,7 @@ pub fn open_result(r: Result<Value, String>) -> Value {
             };
             json!({"content": [{"type": "text", "text": text}], "structuredContent": v})
         }
-        Err(e) => json!({"content": [{"type": "text", "text": e}], "isError": true}),
+        Err(e) => json!({"content": [{"type": "text", "text": e.to_string()}], "isError": true}),
     }
 }
 
@@ -719,7 +720,7 @@ mod tests {
             started = true;
             Ok(())
         });
-        assert_eq!(r, Err(NO_APP.to_string()));
+        assert_eq!(r, Err(ToolError::from(NO_APP)));
         assert!(!started, "nothing is started");
         let out = open_result(r);
         assert_eq!(out["isError"], json!(true));

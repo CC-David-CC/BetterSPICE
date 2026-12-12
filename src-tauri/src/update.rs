@@ -214,7 +214,7 @@ fn apply_here(file: &Path, from: &str) -> Result<patch::Applied, String> {
 /// Check and apply one patch, with the version of the copy it goes on already decided. One read of the patch serves
 /// both.
 fn apply_at(file: &Path, root: &Path, platform: &str, installed: &str, public_key: &str, progress: &mut impl FnMut(u64, u64)) -> Result<patch::Applied, String> {
-    patch::apply_on(file, root, platform, installed, public_key, progress)
+    patch::apply_on(file, root, platform, installed, public_key, progress).map_err(String::from)
 }
 
 /// The patch step as root (pkexec): the version of the copy is read from the copy itself, never from the `--from` the

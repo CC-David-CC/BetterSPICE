@@ -37,3 +37,42 @@ impl DiagJson {
 pub fn any_error(d: &[DiagJson]) -> bool {
     d.iter().any(|x| x.is_error())
 }
+
+/// Why a command or tool stopped (no diagnostic code of its own): one plain message for the person. A small type (not a bare `String`), as `FmeaError` in bs-cli: it shows
+/// as the message itself, and reads as text (`e.contains(..)`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ToolError(String);
+
+impl std::fmt::Display for ToolError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ToolError {}
+
+impl std::ops::Deref for ToolError {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for ToolError {
+    fn from(message: String) -> ToolError {
+        ToolError(message)
+    }
+}
+
+impl From<&str> for ToolError {
+    fn from(message: &str) -> ToolError {
+        ToolError(message.to_string())
+    }
+}
+
+impl From<ToolError> for String {
+    fn from(e: ToolError) -> String {
+        e.0
+    }
+}
+

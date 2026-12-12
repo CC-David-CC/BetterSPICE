@@ -37,6 +37,7 @@ mod bugreport; // 1.0.0: Help > Report a problem > Send
 mod bom; // File > Export bill of materials: bom_build over bs_cli::bom
 mod schexport; // File > Export EasyEDA Pro project / KiCad schematic over bs_cli::export_easyeda and kicad_export
 mod browser; // 0.8.2: the app in a web browser (betterspice --browser, View > Open in browser)
+mod cmd_error; // the plain-message error of a desktop command
 mod commands;
 mod desktop;
 mod hotkeys; // 0.7.1: keys another program holds as a global hotkey (Keyboard shortcuts marks them)

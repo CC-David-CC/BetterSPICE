@@ -5,25 +5,20 @@
    "result_string": 13,
    "unwrap": 2
   },
-  "crates/bs-doc/src/doc.rs": {
-   "let_underscore": 0,
-   "result_string": 8,
-   "unwrap": 18
-  },
   "crates/bs-cli/src/drawing.rs": {
    "let_underscore": 0,
    "result_string": 0,
    "unwrap": 4
   },
   "crates/bs-cli/src/fsx.rs": {
-   "let_underscore": 3,
+   "let_underscore": 1,
    "result_string": 6,
    "unwrap": 0
   },
   "crates/bs-cli/src/hub.rs": {
-   "let_underscore": 30,
+   "let_underscore": 31,
    "result_string": 5,
-   "unwrap": 21
+   "unwrap": 2
   },
   "crates/bs-cli/src/main.rs": {
    "let_underscore": 0,
@@ -34,6 +29,16 @@
    "let_underscore": 1,
    "result_string": 2,
    "unwrap": 3
+  },
+  "crates/bs-cli/src/mcp_apps.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-cli/src/model_symbol.rs": {
+   "let_underscore": 0,
+   "result_string": 1,
+   "unwrap": 0
   },
   "crates/bs-cli/src/parts_cmd.rs": {
    "let_underscore": 0,
@@ -56,14 +61,9 @@
    "unwrap": 0
   },
   "crates/bs-cli/src/sim.rs": {
-   "let_underscore": 3,
-   "result_string": 2,
-   "unwrap": 0
-  },
-  "crates/bs-doc/src/symbols.rs": {
    "let_underscore": 0,
-   "result_string": 0,
-   "unwrap": 2
+   "result_string": 3,
+   "unwrap": 0
   },
   "crates/bs-cli/src/tempsweep.rs": {
    "let_underscore": 0,
@@ -74,6 +74,16 @@
    "let_underscore": 6,
    "result_string": 0,
    "unwrap": 0
+  },
+  "crates/bs-doc/src/doc.rs": {
+   "let_underscore": 0,
+   "result_string": 8,
+   "unwrap": 18
+  },
+  "crates/bs-doc/src/symbols.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 2
   },
   "crates/bs-engine/src/checks.rs": {
    "let_underscore": 0,
@@ -280,6 +290,21 @@
    "result_string": 0,
    "unwrap": 3
   },
+  "crates/bs-engine/src/export_faust/dk.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 2
+  },
+  "crates/bs-engine/src/export_faust/verify.rs": {
+   "let_underscore": 0,
+   "result_string": 1,
+   "unwrap": 2
+  },
+  "crates/bs-engine/src/export_faust/wdf.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 2
+  },
   "crates/bs-engine/src/export_ics.rs": {
    "let_underscore": 1,
    "result_string": 0,
@@ -287,7 +312,7 @@
   },
   "crates/bs-engine/src/hier.rs": {
    "let_underscore": 0,
-   "result_string": 1,
+   "result_string": 2,
    "unwrap": 0
   },
   "crates/bs-engine/src/live.rs": {
@@ -302,7 +327,7 @@
   },
   "crates/bs-engine/src/measure.rs": {
    "let_underscore": 0,
-   "result_string": 12,
+   "result_string": 7,
    "unwrap": 0
   },
   "crates/bs-engine/src/par.rs": {
@@ -377,13 +402,13 @@
   },
   "crates/bs-import/src/ltspice.rs": {
    "let_underscore": 0,
-   "result_string": 0,
+   "result_string": 1,
    "unwrap": 3
   },
   "crates/bs-import/src/matcher.rs": {
    "let_underscore": 2,
    "result_string": 0,
-   "unwrap": 5
+   "unwrap": 10
   },
   "crates/bs-import/src/multisim.rs": {
    "let_underscore": 2,
@@ -428,7 +453,7 @@
   "crates/bs-models/src/check.rs": {
    "let_underscore": 0,
    "result_string": 1,
-   "unwrap": 2
+   "unwrap": 1
   },
   "crates/bs-models/src/cli.rs": {
    "let_underscore": 5,
@@ -446,7 +471,7 @@
    "unwrap": 11
   },
   "crates/bs-models/src/deck.rs": {
-   "let_underscore": 1,
+   "let_underscore": 0,
    "result_string": 0,
    "unwrap": 2
   },
@@ -458,7 +483,7 @@
   "crates/bs-models/src/equiv.rs": {
    "let_underscore": 18,
    "result_string": 4,
-   "unwrap": 8
+   "unwrap": 4
   },
   "crates/bs-models/src/equiv_multi.rs": {
    "let_underscore": 0,
@@ -533,10 +558,10 @@
   "crates/bs-models/src/pool.rs": {
    "let_underscore": 16,
    "result_string": 1,
-   "unwrap": 18
+   "unwrap": 5
   },
   "crates/bs-models/src/pspice.rs": {
-   "let_underscore": 7,
+   "let_underscore": 3,
    "result_string": 4,
    "unwrap": 0
   },
@@ -558,10 +583,10 @@
   "crates/bs-models/src/resolve.rs": {
    "let_underscore": 0,
    "result_string": 0,
-   "unwrap": 7
+   "unwrap": 1
   },
   "crates/bs-models/src/smoke.rs": {
-   "let_underscore": 6,
+   "let_underscore": 4,
    "result_string": 0,
    "unwrap": 2
   },
@@ -596,8 +621,8 @@
    "unwrap": 0
   },
   "crates/bs-update/src/bin/bs-patch.rs": {
-   "let_underscore": 5,
-   "result_string": 4,
+   "let_underscore": 4,
+   "result_string": 0,
    "unwrap": 0
   },
   "crates/bs-update/src/bugreport.rs": {
@@ -612,7 +637,7 @@
   },
   "crates/bs-update/src/patch.rs": {
    "let_underscore": 19,
-   "result_string": 12,
+   "result_string": 0,
    "unwrap": 0
   },
   "crates/bs-update/src/schedule.rs": {
@@ -637,7 +662,7 @@
   },
   "crates/bs-verify/src/lib.rs": {
    "let_underscore": 3,
-   "result_string": 3,
+   "result_string": 6,
    "unwrap": 0
   },
   "crates/bs-verify/src/report.rs": {
@@ -649,6 +674,11 @@
    "let_underscore": 0,
    "result_string": 3,
    "unwrap": 0
+  },
+  "crates/bs-verify/src/report_sec.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 2
   },
   "crates/bs-verify/src/suite.rs": {
    "let_underscore": 2,
@@ -686,7 +716,7 @@
    "unwrap": 0
   },
   "src-tauri/src/browser.rs": {
-   "let_underscore": 3,
+   "let_underscore": 1,
    "result_string": 4,
    "unwrap": 0
   },
@@ -696,7 +726,7 @@
    "unwrap": 0
   },
   "src-tauri/src/desktop.rs": {
-   "let_underscore": 9,
+   "let_underscore": 10,
    "result_string": 7,
    "unwrap": 0
   },
@@ -707,7 +737,7 @@
   },
   "src-tauri/src/models.rs": {
    "let_underscore": 0,
-   "result_string": 2,
+   "result_string": 3,
    "unwrap": 0
   },
   "src-tauri/src/report.rs": {
@@ -727,7 +757,7 @@
   },
   "src-tauri/src/update.rs": {
    "let_underscore": 13,
-   "result_string": 12,
+   "result_string": 14,
    "unwrap": 0
   },
   "src-tauri/src/watcher.rs": {
@@ -737,8 +767,8 @@
   }
  },
  "totals": {
-  "let_underscore": 303,
-  "result_string": 291,
-  "unwrap": 317
+  "let_underscore": 291,
+  "result_string": 281,
+  "unwrap": 287
  }
 }

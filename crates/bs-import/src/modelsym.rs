@@ -5,6 +5,7 @@
 //!
 //! A part with no `.asy` gets `None` here; the app then draws the generated box (pins from the model, ui/src/panels/library/pinroles.ts).
 
+use crate::pile::ImportError;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -134,23 +135,23 @@ pub struct ImportedSymbol {
 /// Read a maker's `.asy` in memory and convert it to a BetterSPICE symbol (docs/SYMBOL_FORMAT.md). `Err` is the reason
 /// it cannot be used, one plain sentence. [`model_symbol_in`] is the disk lookup for catalog models; this is the byte
 /// form the import needs (a zip member never sits on the disk).
-pub fn symbol_from_asy(bytes: &[u8], model_pins: &[String], id_hint: &str, name: &str) -> Result<ImportedSymbol, String> {
+pub fn symbol_from_asy(bytes: &[u8], model_pins: &[String], id_hint: &str, name: &str) -> Result<ImportedSymbol, ImportError> {
     let text = decode(bytes);
     let asy = parse_asy(&text);
     if asy.pins.is_empty() {
-        return Err("it has no PIN lines".to_string());
+        return Err("it has no PIN lines".into());
     }
     if asy.pins.len() != model_pins.len() {
-        return Err(format!("it has {} pins and the model has {}", asy.pins.len(), model_pins.len()));
+        return Err(format!("it has {} pins and the model has {}", asy.pins.len(), model_pins.len()).into());
     }
     let mut order: Vec<usize> = asy.pins.iter().enumerate().map(|(k, p)| p.3.trim().parse::<usize>().unwrap_or(k + 1)).collect();
     order.sort_unstable();
     if order != (1..=model_pins.len()).collect::<Vec<_>>() {
-        return Err("its SpiceOrder numbers are not 1, 2, ... once each, so the symbol pins do not name the model nodes".to_string());
+        return Err("its SpiceOrder numbers are not 1, 2, ... once each, so the symbol pins do not name the model nodes".into());
     }
     let stem = Path::new(name).file_stem().and_then(|s| s.to_str()).unwrap_or(name);
     let Some(mut symbol) = asy_symbol(&asy, id_hint, stem) else {
-        return Err("a pin is off the 16-unit grid, or the pins cannot all sit outside one body box".to_string());
+        return Err("a pin is off the 16-unit grid, or the pins cannot all sit outside one body box".into());
     };
     let mut warnings = Vec::new();
     // the Diotec corner pins sit exactly on the edge of the art: the symbol is right, the LTspice drawing holds the

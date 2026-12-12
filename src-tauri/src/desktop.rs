@@ -10,6 +10,7 @@
 //! - `set_dirty({ dirty, titles })`: the UI reports unsaved tabs; closing the window then asks Save / Don't save /
 //!   Cancel. Save emits `app://save-and-close`; the UI saves and calls `close_now()`.
 //! - `app_info() -> {app, version, engine, ngspice, webview, os, configDir, controlApi}`.
+use crate::cmd_error::CmdError;
 use crate::commands::config_dir;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -463,24 +464,24 @@ pub struct LangFile {
 
 /// Languages: the packs in the packs folder (made on first use), sorted by name.
 #[tauri::command]
-pub fn lang_packs() -> Result<Vec<LangFile>, String> {
+pub fn lang_packs() -> Result<Vec<LangFile>, CmdError> {
     read_lang_dir(&lang_dir())
 }
 
 /// Languages > Edit texts > Save: writes the pack `<id>.json` into the packs folder (a shipped pack edited this way is
 /// then read from the folder, which wins over the shipped copy).
 #[tauri::command]
-pub fn save_lang_pack(id: String, text: String) -> Result<String, String> {
+pub fn save_lang_pack(id: String, text: String) -> Result<String, CmdError> {
     write_lang_pack(&lang_dir(), &id, &text).map(|p| p.display().to_string())
 }
 
 /// Write `<id>.json` into `dir`. The id is letters, digits, `-` and `_` only, and the text must be a JSON object.
-pub fn write_lang_pack(dir: &Path, id: &str, text: &str) -> Result<PathBuf, String> {
+pub fn write_lang_pack(dir: &Path, id: &str, text: &str) -> Result<PathBuf, CmdError> {
     if id.is_empty() || id.len() > 32 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-        return Err(format!("{id} is not a pack name. Use letters, digits, - and _."));
+        return Err(format!("{id} is not a pack name. Use letters, digits, - and _.").into());
     }
     if !matches!(serde_json::from_str::<Value>(text), Ok(Value::Object(_))) {
-        return Err(format!("{id}.json is not a JSON object."));
+        return Err(format!("{id}.json is not a JSON object.").into());
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("Cannot make the folder {}: {e}", dir.display()))?;
     let p = dir.join(format!("{id}.json"));
@@ -491,7 +492,7 @@ pub fn write_lang_pack(dir: &Path, id: &str, text: &str) -> Result<PathBuf, Stri
 /// Languages > Make a new pack > Save pack…: the Save dialog, in the packs folder, then the pack and
 /// "How to translate.txt" next to it. Resolves the pack's path, or null on cancel.
 #[tauri::command]
-pub async fn save_new_lang_pack<R: Runtime>(app: tauri::AppHandle<R>, name: String, text: String, how_to: String) -> Result<Option<String>, String> {
+pub async fn save_new_lang_pack<R: Runtime>(app: tauri::AppHandle<R>, name: String, text: String, how_to: String) -> Result<Option<String>, CmdError> {
     let dir = lang_dir();
     let _ = std::fs::create_dir_all(&dir);
     let target = match crate::testdialog::take("save_lang_pack", "Save pack as", Some(&name)) {
@@ -512,7 +513,7 @@ pub async fn save_new_lang_pack<R: Runtime>(app: tauri::AppHandle<R>, name: Stri
 }
 
 /// Write a new pack at `target` and "How to translate.txt" in the same folder.
-pub fn write_new_lang_pack(target: &Path, text: &str, how_to: &str) -> Result<PathBuf, String> {
+pub fn write_new_lang_pack(target: &Path, text: &str, how_to: &str) -> Result<PathBuf, CmdError> {
     if !matches!(serde_json::from_str::<Value>(text), Ok(Value::Object(_))) {
         return Err("The new pack is not a JSON object.".into());
     }
@@ -524,7 +525,7 @@ pub fn write_new_lang_pack(target: &Path, text: &str, how_to: &str) -> Result<Pa
 
 /// Every `<id>.json` of `dir` up to 32 MB, at most 64, sorted by id. A name other than letters, digits, `-` and `_`,
 /// a folder or an unreadable file is left out.
-pub fn read_lang_dir(dir: &Path) -> Result<Vec<LangFile>, String> {
+pub fn read_lang_dir(dir: &Path) -> Result<Vec<LangFile>, CmdError> {
     std::fs::create_dir_all(dir).map_err(|e| format!("Cannot make the folder {}: {e}", dir.display()))?;
     let rd = std::fs::read_dir(dir).map_err(|e| format!("Cannot read {}: {e}", dir.display()))?;
     let mut out = Vec::new();
@@ -552,7 +553,7 @@ pub fn read_lang_dir(dir: &Path) -> Result<Vec<LangFile>, String> {
 
 /// Languages > Open packs folder: opens the packs folder in the system's file manager. Only that folder.
 #[tauri::command]
-pub fn open_lang_folder() -> Result<String, String> {
+pub fn open_lang_folder() -> Result<String, CmdError> {
     let dir = lang_dir();
     std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot make the folder {}: {e}", dir.display()))?;
     #[cfg(windows)]
