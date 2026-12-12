@@ -150,7 +150,7 @@ fn summary(cx: &Ctx) -> String {
             if read.len() > 1 {
                 detail.push_str(&format!(" ({} more in the table)", read.len() - 1));
             }
-            detail.push_str(". The coherent value; the Spectrum section's FFT figures are windowed.");
+            detail.push_str(". The coherent value. The Spectrum section's FFT figures are windowed.");
             verdict_tile("Distortion", "pass", &text, &detail)
         });
     }
@@ -224,7 +224,7 @@ fn summary(cx: &Ctx) -> String {
                     "Derating",
                     "na",
                     &format!("{} of {} rated parts checked", p.checked, p.rated),
-                    "The others could not be checked, so the report cannot say every rated part is under the limit; see Not checked below.",
+                    "The others could not be checked. See Not checked below.",
                 )
             } else {
                 verdict_tile("Derating", "pass", &format!("Every rated part is under the {} % limit", limit), &format!("{} rated parts checked.", p.checked))
@@ -402,7 +402,7 @@ fn parts(cx: &Ctx) -> String {
             let peaks = cx.tran.as_ref().map(|t| bs_engine::stress::rating_lines_waves(cx.c, &t.w)).unwrap_or_default();
             let with_peaks = cx.tran.is_some();
             if lines.is_empty() {
-                b.push_str("<p class=\"sub\">No part has a rating set, so there is nothing to compare. Set a rating in the part's properties to get a margin here.</p>");
+                b.push_str("<p class=\"sub\">No part has a rating. Set one in the part's properties to get a margin.</p>");
             } else {
                 b.push_str("<table>");
                 let mut cols = vec!["Part", "Quantity", ">At the operating point", ">Rating", ">Margin"];
@@ -441,7 +441,7 @@ fn parts(cx: &Ctx) -> String {
                     }
                     b.push_str(&format!("<td><span class=\"{cls}\">{word}</span></td></tr>"));
                 }
-                b.push_str("</table><p class=\"sub\">Margin is the rating minus the figure, as a percent of the rating. The peak is the largest voltage or current in the transient, and for power the largest average over 1 percent of the run. The verdict follows the smaller margin.</p>");
+                b.push_str("</table><p class=\"sub\">Margin is the rating minus the figure, in percent of the rating. The peak is the largest value in the transient. The verdict follows the smaller margin.</p>");
             }
             b.push_str("<h3>Operating point of each part</h3><table class=\"tight\">");
             b.push_str(&th(&["Part", ">Voltage across", ">Current (into pin 1)", ">Power absorbed"]));
@@ -513,9 +513,9 @@ pub fn accurate_derate_refusal(c: &Circuit) -> Option<DerateRefusal> {
     Some(DerateRefusal {
         part: part.to_string(),
         message: format!(
-            "{part} ({kind}) needs the accurate (ngspice/vendor) deck, and that deck has no derating figures: the built-in engine judges a stand-in, not the vendor model (a vendor part without an equivalent is left open), so a derating row can read 0 W / 0 % and say PASS on a part the vendor run shows over its rating."
+            "{part} ({kind}) needs the accurate deck, which has no derating figures. The built-in engine judges a stand-in, so a derating row can read 0 W / 0 % and PASS on a part the vendor run shows over its rating."
         ),
-        fix: "Export the flat/accurate netlist (`bspice export-spice`) and check the ratings there, or run the derating on the behavioural model (a circuit whose parts the built-in engine simulates).".to_string(),
+        fix: "Check the ratings in the exported netlist (`bspice export-spice`), or derate the behavioural model.".to_string(),
     })
 }
 
@@ -769,7 +769,7 @@ fn tran(cx: &Ctx) -> String {
         b.push_str("<h3>Statistics per signal</h3><table class=\"tight\">");
         b.push_str(&th(&["Signal", ">Min", ">Max", ">Mean", ">RMS", ">Peak to peak", ">Frequency", ">Duty", ">Rise 10-90 %", ">Fall 90-10 %", ">Ripple"]));
         b.push_str(&rows);
-        b.push_str("</table><p class=\"sub\">Mean and RMS are time weighted. Frequency and duty come from mid-level crossings over the last periods. Ripple is the peak to peak value over the last period, or the last 10 % of the run when the signal is not periodic. Rise and fall are the last full edge of the whole swing.</p>");
+        b.push_str("</table><p class=\"sub\">Mean and RMS are time weighted. Frequency and duty come from mid-level crossings. Ripple is peak to peak over the last period. Rise and fall are the last full edge.</p>");
     }
     let mrows: Vec<(&MeasureDef, Option<&MeasureResult>, &str)> = cx.meas.iter().filter(|m| m.on == "transient").map(|m| (&m.def, m.result.as_ref(), m.on)).collect();
     if !mrows.is_empty() {
@@ -862,9 +862,9 @@ fn ac(cx: &Ctx) -> String {
     b.push_str(&rows);
     b.push_str("</table>");
     if any_loop {
-        b.push_str("<p class=\"sub\">Rows marked yes are read as a loop gain: the response has a high gain at the start and crosses 0 dB, or a margin measurement is defined, or the AC setup says loop. Phase margin is 180 degrees plus the phase at the 0 dB crossing. Gain margin is minus the gain where the phase crosses -180 degrees.</p>");
+        b.push_str("<p class=\"sub\">Rows marked yes are read as a loop gain. Phase margin is 180 degrees plus the phase at the 0 dB crossing. Gain margin is minus the gain where the phase crosses -180 degrees.</p>");
     } else {
-        b.push_str("<p class=\"sub\">None of these responses is read as a loop gain, so no phase or gain margin is given. To get margins, break the loop at the AC source or define a phase margin measurement.</p>");
+        b.push_str("<p class=\"sub\">None of these is read as a loop gain, so no margins are given. Break the loop at the AC source or define a phase margin measurement.</p>");
     }
     // gain at named frequencies: the saved AC measurements, then each decade
     let mrows: Vec<(&MeasureDef, Option<&MeasureResult>, &str)> = cx.meas.iter().filter(|m| m.on == "AC").map(|m| (&m.def, m.result.as_ref(), m.on)).collect();
@@ -1039,7 +1039,7 @@ fn step(cx: &Ctx) -> String {
     };
     let named = s.mode != "param";
     if s.mode == "temp" {
-        b.push_str(&format!("<p class=\"sub\">The circuit temperature stepped over {} values: {}. Each run repeats the {} with its own settings, every part whose model depends on temperature at that temperature.</p>", s.runs.len(), esc(&s.runs.iter().map(|r| r.label.as_str()).collect::<Vec<_>>().join(", ")), base_word));
+        b.push_str(&format!("<p class=\"sub\">The circuit temperature stepped over {} values: {}. Each run repeats the {} at its own temperature.</p>", s.runs.len(), esc(&s.runs.iter().map(|r| r.label.as_str()).collect::<Vec<_>>().join(", ")), base_word));
     } else if s.mode == "corners" {
         b.push_str(&format!("<p class=\"sub\">The corners of supply and temperature, {} runs: {}. Each run repeats the {} with its own settings.</p>", s.runs.len(), esc(&s.runs.iter().map(|r| r.label.as_str()).collect::<Vec<_>>().join("; ")), base_word));
     } else {
@@ -1124,7 +1124,7 @@ fn tol(cx: &Ctx) -> String {
         _ => "transient",
     };
     let method = if rep.mode == Mode::Mc { format!("Monte Carlo, {} runs, seed {}", rep.runs.len(), t.seed) } else { format!("Worst case, {} corners ({})", rep.runs.len(), if t.corners == Some("all") { "every corner" } else { "ordered by sensitivity" }) };
-    b.push_str(&format!("<p class=\"sub\">{} of the {}. Part values are drawn inside their tolerance ({} toleranced parts). The same seed gives the same runs in the app and in the command line.</p>", esc(&method), base_word, rep.parts.len()));
+    b.push_str(&format!("<p class=\"sub\">{} of the {}. Part values are drawn inside their tolerance, {} toleranced parts. The same seed repeats the runs.</p>", esc(&method), base_word, rep.parts.len()));
     b.push_str("<div class=\"stats\">");
     b.push_str(&stat_tile("Yield", &rep.yield_pct.map(pct).unwrap_or_else(|| "no limits".into())));
     b.push_str(&stat_tile("Runs", &rep.runs.len().to_string()));
@@ -1135,7 +1135,7 @@ fn tol(cx: &Ctx) -> String {
     b.push_str(&stat_tile("Toleranced parts", &rep.parts.len().to_string()));
     b.push_str("</div>");
     if t.auto_defs {
-        b.push_str("<div class=\"note\">The circuit has no saved measurements for this analysis, so the runs are judged by the final value of the first signals. They have no limits, so there is no yield. Define measurements with limits to get one.</div>");
+        b.push_str("<div class=\"note\">The circuit has no saved measurements for this analysis. Runs are judged by the final value of the first signals, with no limits and no yield. Define measurements with limits to get one.</div>");
     }
     // the cloud
     for (i, c) in t.clouds.iter().enumerate().take(3) {
@@ -1323,7 +1323,7 @@ fn failure_temperature(v: &Value) -> Result<Option<f64>, BlockRefusal> {
         None | Some(Value::Null) => Ok(None),
         Some(_) => match failure_num(v, "temperature") {
             Some(x) => Ok(Some(x)),
-            None => Err(BlockRefusal::new("`sim.failure.temperature` must be a number of degrees Celsius, for example 25 or 85.")),
+            None => Err(BlockRefusal::new("`sim.failure.temperature` must be a number of degrees Celsius, like 85.")),
         },
     }
 }
@@ -1335,7 +1335,7 @@ fn failure_spread(v: &Value) -> Result<f64, BlockRefusal> {
         None | Some(Value::Null) => Ok(1.0),
         Some(_) => match failure_num(v, "rateSpread") {
             Some(x) => Ok(x),
-            None => Err(BlockRefusal::new("`sim.failure.rateSpread` must be a number from 1 up (1 is off), for example 2.")),
+            None => Err(BlockRefusal::new("`sim.failure.rateSpread` must be a number from 1 up. 1 is off.")),
         },
     }
 }
@@ -1434,7 +1434,7 @@ fn failure(cx: &Ctx) -> String {
         }
     };
     let Some(p) = &rep.probability else {
-        b.push_str(&not_run("The failure estimate", "The run gave no probability; set a mission time over 0."));
+        b.push_str(&not_run("The failure estimate", "The run gave no probability. Set a mission time over 0."));
         return sec("failure", "Failure estimate", &b);
     };
     let base_word = match base_s {
@@ -1444,7 +1444,7 @@ fn failure(cx: &Ctx) -> String {
         _ => "operating point",
     };
     b.push_str(&format!(
-        "<p class=\"sub\">Mission time {} h, judged on the {base_word}, cascade up to {} step(s). Without a declared structure P = 1 - exp(-lambda x T x 1e-9), with lambda the summed FIT of the modes a run found failing and T in hours; with one, the structure's figure follows from the part probabilities.</p>",
+        "<p class=\"sub\">Mission time {} h, judged on the {base_word}, cascade up to {} step(s). Without a declared structure P = 1 - exp(-lambda x T x 1e-9), with lambda the summed FIT of the modes a run found failing and T in hours. With one, the figure follows from the part probabilities.</p>",
         sig4(hours),
         rep.max_depth
     ));
@@ -1460,7 +1460,7 @@ fn failure(cx: &Ctx) -> String {
             None => "Rates scaled to the parts' own temperatures".to_string(),
         };
         b.push_str(&format!(
-            "<p class=\"sub\">{} by the Arrhenius factor exp((Ea / k) x (1/T_ref - 1/T)): activation energy from the failure-mode table by kind (0.3 eV for passives, 0.7 eV for semiconductors, our own estimates), reference {} C, factor {} to {}. The fault runs keep the circuit's temperature; this scales the estimate's rates only.</p>",
+            "<p class=\"sub\">{} by the Arrhenius factor exp((Ea / k) x (1/T_ref - 1/T)). Activation energy comes from the failure-mode table by kind: 0.3 eV for passives, 0.7 eV for semiconductors. Reference {} C, factor {} to {}. The fault runs keep the circuit's temperature.</p>",
             at,
             sig4(p.reference_c),
             sig4(af_min),
@@ -1474,7 +1474,7 @@ fn failure(cx: &Ctx) -> String {
     b.push_str(&stat_tile("Counted rows", &p.counted.rows.to_string()));
     b.push_str("</div>");
     b.push_str(&format!(
-        "<p>Counted failures: severity 2 (a measured limit leaves its limits) and 3 (destructive, the cascade), {} and {} rows. Severity 0 (no effect), 1 (degraded but passing), 4 (could not be judged) and an unsupported mode are not counted ({} rows). A destructive row counts once, for the part whose fault caused it; a part the cascade destroyed is not added again, its own rate is already in the sum.</p>",
+        "<p>Counted failures: severity 2 and 3, {} and {} rows. Not counted: severity 0, 1, 4 and unsupported modes, {} rows. A destructive row counts once, for the part whose fault caused it.</p>",
         p.counted.level_2,
         p.counted.level_3,
         p.not_counted.rows
@@ -1513,7 +1513,7 @@ fn failure(cx: &Ctx) -> String {
             format!("the unnamed part(s) {} in series", esc(&st.series.join(", ")))
         };
         b.push_str(&format!(
-            "<p class=\"sub\">A group fails when at least k of its parts fail; the groups stand in series with each other and with {}. The structure's figure is {}, against {} for every part in series. The structure is the declared failure logic: each part's own counted rows give its rate, and a leg with no measurement of its own would be counted as a circuit failure.</p>",
+            "<p class=\"sub\">A group fails when at least k of its parts fail. The groups stand in series with each other and with {}. The structure's figure is {}, against {} for every part in series.</p>",
             series,
             pct_fine(100.0 * p.p_fail),
             pct_fine(100.0 * p.p_fail_series.unwrap_or(p.p_fail))
@@ -1522,7 +1522,7 @@ fn failure(cx: &Ctx) -> String {
     // E4b: the input bracket, with the wording that keeps it from being read as a confidence interval
     if let (Some(low), Some(high)) = (p.p_fail_low, p.p_fail_high) {
         b.push_str(&format!(
-            "<p>Input bracket (rate factor {}): P = {} to {}. This is an input bracket, not a confidence interval: every rate is moved by the factor with the rest of the model fixed, so it bounds our rate input, not a spread of outcomes.</p>",
+            "<p>Input bracket, rate factor {}: P = {} to {}. It is not a confidence interval. Every rate is moved by the factor, the rest stays fixed.</p>",
             sig4(p.rate_spread),
             pct_fine(100.0 * low),
             pct_fine(100.0 * high)
@@ -1547,7 +1547,7 @@ fn failure(cx: &Ctx) -> String {
         let first = &p.importance[0];
         let more = if p.importance.len() > 5 { format!(" and {} more part(s)", p.importance.len() - 5) } else { String::new() };
         b.push_str(&format!(
-            "<p class=\"sub\">{} is the largest single contributor (Birnbaum {}); the table lists the top five{} of {}. Birnbaum importance is the sensitivity dP(system)/dp(part) at this point, not a part's share of the system figure; the rate share is the part's rate over the sum of the rates.</p>",
+            "<p class=\"sub\">{} is the largest single contributor, Birnbaum {}. The table lists the top five{} of {}. Birnbaum importance is dP(system)/dp(part) at this point, not a part's share of the system figure.</p>",
             esc(&first.part),
             sig4(first.birnbaum),
             more,
@@ -1555,7 +1555,7 @@ fn failure(cx: &Ctx) -> String {
         ));
     }
     b.push_str(&format!(
-        "<p class=\"sub\">Parts left out: {} of {} {} no failure data ({}); {} {} failure modes but no rate ({}). {} fault rows could not be judged and {} do not apply to their part. They are not in the sum, so the figure is a lower bound.</p>",
+        "<p class=\"sub\">Parts left out: {} of {} {} no failure data ({}). {} {} failure modes but no rate ({}). {} fault rows could not be judged and {} do not apply. They are not in the sum, so the figure is a lower bound.</p>",
         rep.no_failure_data.len(),
         rep.parts_total,
         if rep.no_failure_data.len() == 1 { "has" } else { "have" },
@@ -1566,7 +1566,7 @@ fn failure(cx: &Ctx) -> String {
         p.not_counted.level_4,
         p.not_counted.unsupported
     ));
-    b.push_str("<div class=\"note\">Estimate only: the rates are generic class values at 40 C, scaled to the mission temperature by the table's activation energies when one is modelled, not a standard or a vendor figure. There is no repair and no wear-out. No confidence interval is claimed: the low/high figures are an input bracket on the rates. Generic rates are not a certification.</div>");
+    b.push_str("<div class=\"note\">Estimate only. The rates are generic class values at 40 C, scaled to the mission temperature, not a standard or vendor figure. No repair, no wear-out, no confidence interval. Generic rates are not a certification.</div>");
     sec("failure", "Failure estimate", &b)
 }
 
@@ -1648,7 +1648,7 @@ fn spectrum(cx: &Ctx) -> String {
             }
             b.push_str("</table><p class=\"sub\">THD sums harmonics 2 to 9 that stand out of the noise. SNR and SINAD count all other power in the band as noise. SFDR is the fundamental over the largest other peak.</p>");
         }
-        None => b.push_str("<div class=\"note notrun\">No tone stands clear of the noise floor, so there are no distortion figures. Use a longer capture or a signal with a clear tone.</div>"),
+        None => b.push_str("<div class=\"note notrun\">No tone stands clear of the noise. Use a longer capture or a clearer tone.</div>"),
     }
     // The coherent measurement's number, labelled, beside the windowed FFT's own figures
     if let Some(c) = &f.coherent {
@@ -1657,7 +1657,7 @@ fn spectrum(cx: &Ctx) -> String {
         b.push_str(&stat_tile(&format!("Coherent {name} \"{}\" on {}", c.name, c.signal), &qm(c.value, &c.unit)));
         b.push_str("</div>");
         b.push_str(&format!(
-            "<p class=\"sub\">The measurement \"{}\" reads the same whole periods coherently at {}{}. The figures above are the FFT view's windowed estimate: the two differ by their windows, so each is shown with its method.</p>",
+            "<p class=\"sub\">The measurement \"{}\" reads the same whole periods coherently at {}{}. The figures above are the FFT view's windowed estimate, so the two differ.</p>",
             esc(&c.name),
             c.f0.map(|f0| q(f0, "Hz")).unwrap_or_else(|| "the measured fundamental".into()),
             match c.pass {
@@ -1806,7 +1806,7 @@ pub fn render(cx: &Ctx) -> String {
     if o.wants("appendix") {
         h.push_str(&appendix(cx));
     }
-    h.push_str("<footer class=\"end\">Generated by BetterSPICE. Print this page to PDF from the browser for a paper copy.</footer></main></body></html>\n");
+    h.push_str("<footer class=\"end\">Generated by BetterSPICE. Print to PDF for a paper copy.</footer></main></body></html>\n");
     h
 }
 
@@ -1883,7 +1883,7 @@ mod tests {
         let page = build(VENDOR, "vendor.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
         let s = section(&page, "derate");
         assert!(s.contains("Derating was not run."), "{s}");
-        assert!(s.contains("U1 (subckt)") && s.contains("accurate (ngspice/vendor) deck"), "{s}");
+        assert!(s.contains("U1 (subckt)") && s.contains("accurate deck, which has no derating figures"), "{s}");
         assert!(s.contains("no derating figures") && s.contains("0 W / 0 %") && s.contains("PASS"), "{s}");
         assert!(s.contains("export-spice") && s.contains("behavioural model"), "{s}");
         assert!(!s.contains("<table>") && !s.contains(">PASS<"), "no stand-in table or PASS row: {s}");
@@ -2057,10 +2057,10 @@ mod tests {
         );
         let page = build(&doc, "mission.bsc", &opts(serde_json::json!({"sections": ["failure"]}))).unwrap();
         let s = section(&page, "failure");
-        assert!(s.contains("Rates scaled to 55 C") && s.contains("0.3 eV") && s.contains("reference 40 C") && s.contains("1.662"), "the temperature line: {s}");
+        assert!(s.contains("Rates scaled to 55 C") && s.contains("0.3 eV") && s.contains("Reference 40 C") && s.contains("1.662"), "the temperature line: {s}");
         assert!(s.contains(">Temperature (C)<") && s.contains(">AF<"), "the per-part columns: {s}");
         assert!(s.contains("Reliability structure") && s.contains("R1, R2") && s.contains("2.345 %"), "the structure figure: {s}");
-        assert!(s.contains("Input bracket (rate factor 2)") && s.contains("not a confidence interval"), "the bracket wording: {s}");
+        assert!(s.contains("Input bracket, rate factor 2") && s.contains("not a confidence interval"), "the bracket wording: {s}");
         // the bracket's two figures each carry one percent sign: `pct_fine` already ends in " %"
         assert!(!s.contains(" % %") && !s.contains("%%"), "the bracket prints a doubled percent sign: {s}");
         assert!(s.contains("Top contributors") && s.contains("Birnbaum") && s.contains("largest single contributor"), "the contributors: {s}");

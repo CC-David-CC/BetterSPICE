@@ -175,7 +175,7 @@ fn an_asy_alone_is_a_symbol_not_a_schematic() {
     assert_eq!(err[0].code, "E_IMPORT_FORMAT");
     assert_eq!(
         err[0].message,
-        "bc337_like.asy is an LTspice symbol, not a schematic. It has no circuit to import. Import it with the model file: bspice models import <model.lib> <symbol.asy>, or import the maker's zip."
+        "bc337_like.asy is an LTspice symbol, not a schematic. Import it with its model file: bspice models import <model.lib> <symbol.asy>."
     );
     assert_eq!(err[0].fix, "Run `bspice models import <model.lib> <symbol.asy>` to build the part, or import the maker's zip.");
 }

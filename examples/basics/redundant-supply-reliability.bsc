@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "A redundant supply leg: one dropper and two parallel loads",
   "category": "Basics",
-  "description": "12 V through a 100 ohm dropper (R1) into two 1 k loads in parallel (R2, R3). Nominal: 500 ohm load, 20 mA from the source, 10 mA per leg, 10 V out. R1 open takes the output to 0 V; one leg open lets the output rise to 10.91 V while that leg's current falls to 0. The sim.failure block declares R2 and R3 as one parallel group over a 100000 h mission at 55 C with a factor-of-two input bracket: each leg's own current is its failure evidence, and the output stays in limits when one leg opens.",
+  "description": "12 V through a 100 ohm dropper (R1) into two 1 k loads in parallel (R2, R3). Nominal: 500 ohm load, 20 mA from the source, 10 mA per leg, 10 V out. R1 open takes the output to 0 V. One leg open lets the output rise to 10.91 V while that leg's current falls to 0. The sim.failure block declares R2 and R3 as one parallel group over a 100000 h mission at 55 C with a factor-of-two input bracket: each leg's own current is its failure evidence, and the output stays in limits when one leg opens.",
   "sim": {
     "failure": {
       "missionHours": 100000,
@@ -48,7 +48,7 @@
     {
       "kind": "text",
       "at": [20, 2],
-      "text": "WHAT IT DOES: a 12 V rail feeds a 100 ohm dropper (R1) and two 1 k loads (R2, R3) in parallel. Nominal: 10 V out, 20 mA from the rail, 10 mA per leg.\n\nWHY IT IS REDUNDANT: the reliability block declares R2 and R3 as one parallel group, so the supply fails on the load side only when both legs fail. Each leg is measured by its own current; R1 is measured by the rail current and the output by V out. One leg open raises the output to 10.91 V and drops that leg's current to 0, and the other leg keeps the output in its limits.\n\nMISSION: 100000 h at 55 C with a factor-of-two rate bracket, 100 FIT per part. The structure gives 1.6752465927 % (4.8644750044 % if the three parts were all in series); the bracket is 0.8345 % to 3.3733 %.\n\nTRY: remove the structure and the same rows give the series figure; set temperature 40 and the factors are 1.",
+      "text": "WHAT IT DOES: a 12 V rail feeds a 100 ohm dropper (R1) and two 1 k loads (R2, R3) in parallel. Nominal: 10 V out, 20 mA from the rail, 10 mA per leg.\n\nWHY IT IS REDUNDANT: the reliability block declares R2 and R3 as one parallel group, so the supply fails on the load side only when both legs fail. Each leg is measured by its own current. R1 is measured by the rail current and the output by V out. One leg open raises the output to 10.91 V and drops that leg's current to 0, and the other leg keeps the output in its limits.\n\nMISSION: 100000 h at 55 C with a factor-of-two rate bracket, 100 FIT per part. The structure gives 1.6752465927 % (4.8644750044 % if the three parts were all in series). The bracket is 0.8345 % to 3.3733 %.\n\nTRY: remove the structure and the same rows give the series figure. Set temperature 40 and the factors are 1.",
       "explain": true
     }
   ]

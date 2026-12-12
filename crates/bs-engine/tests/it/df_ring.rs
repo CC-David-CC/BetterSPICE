@@ -101,7 +101,7 @@ fn switch_node_ring_flagged_only_when_the_step_cannot_resolve_it() {
     let plain = SimOptions { trap_guard: false, ..SimOptions::default() };
     let coarse = bs_engine::analysis::tran_with(&ckt, 20e-6, 5e-9, &plain).unwrap();
     let d = coarse.diags.iter().find(|d| d.code == "W_TRAP_RINGING").unwrap_or_else(|| panic!("an unresolved ring is expected to alternate: {:?}", coarse.diags));
-    assert!(d.message.contains("two time steps") && d.fix.contains("Gear or Backward Euler") && d.fix.contains("tenth of its period"), "{d:?}");
+    assert!(d.message.contains("two time steps") && d.fix.contains("Gear or Backward Euler") && d.fix.contains("run once with Gear"), "{d:?}");
     // Gear is second-order Gear now, not backward Euler
     assert!(!d.fix.contains("both as backward Euler"), "{d:?}");
     // with the guard (the default) the alternation gets Gear-2 steps: no point-to-point oscillation left, a note instead

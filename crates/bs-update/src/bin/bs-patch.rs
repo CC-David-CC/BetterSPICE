@@ -222,13 +222,14 @@ fn run_patch(file: &Path, args: &[String]) -> Result<(), String> {
         }
     }
     let mut last = 0;
-    let a = patch::apply(file, &root, &from, sign::PUBLIC_KEY, |d, t| {
+    let show = |d: u64, t: u64| {
         let pct = if t > 0 { d * 100 / t } else { 100 };
         if pct >= last + 10 {
             last = pct;
             println!("  checking {pct} %");
         }
-    })?;
+    };
+    let a = if force { patch::apply_forced(file, &root, &from, sign::PUBLIC_KEY, show)? } else { patch::apply_on(file, &root, &platform, &from, sign::PUBLIC_KEY, show)? };
     update_registry(&root, &m.version);
     // the proof: what the installed files themselves now say
     let now = installed_version(&root).unwrap_or_else(|| "unknown".into());
@@ -255,6 +256,25 @@ fn make(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Write a new file only its owner can read (Linux, macOS: mode 0600, and a folder it creates is 0700). Never over a
+/// file or through a link that is already there.
+fn write_new_private(path: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(d) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        let mut b = std::fs::DirBuilder::new();
+        b.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+        b.create(d)?;
+    }
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let mut f = o.open(path)?;
+    f.write_all(text.as_bytes())?;
+    f.sync_all()
+}
+
 fn main_inner(args: &[String]) -> Result<bool, String> {
     let own = std::env::current_exe().map_err(|e| e.to_string())?;
     match args.first().map(String::as_str) {
@@ -264,10 +284,13 @@ fn main_inner(args: &[String]) -> Result<bool, String> {
                 return Err(format!("{path} exists: a new key would make every older copy refuse new patches"));
             }
             let (private, public) = sign::generate()?;
-            if let Some(d) = Path::new(path).parent() {
-                let _ = std::fs::create_dir_all(d);
-            }
-            std::fs::write(path, private).map_err(|e| e.to_string())?;
+            write_new_private(Path::new(path), &private).map_err(|e| {
+                if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    format!("{path} exists: a new key would make every older copy refuse new patches")
+                } else {
+                    format!("{path}: {e}")
+                }
+            })?;
             println!("{public}");
         }
         Some("pubkey") => {

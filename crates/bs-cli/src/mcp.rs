@@ -697,10 +697,11 @@ pub const TASK_OPTIONAL: &[&str] = &["fmea", "get_derating", "get_report", "run_
 
 // ---------------------------------------------------------------- app connection
 
-/// `ws://127.0.0.1:<port>/?token=..&agent=..` with the agent name percent-encoded (a name with `&`, `#`, `%` or a
-/// non-ASCII letter used to break the URL, so the connection silently fell back to headless mode).
-fn agent_url(port: u16, token: &str, agent: &str) -> String {
-    format!("ws://127.0.0.1:{port}/?token={token}&agent={}", hub::pct_encode(agent))
+/// `ws://127.0.0.1:<port>/?agent=..` with the agent name percent-encoded (a name with `&`, `#`, `%` or a non-ASCII letter
+/// used to break the URL, so the connection silently fell back to headless mode). No token: it goes in `auth` once the
+/// server has proved it holds it.
+fn agent_url(port: u16, agent: &str) -> String {
+    format!("ws://127.0.0.1:{port}/?agent={}", hub::pct_encode(agent))
 }
 
 struct AppConn {
@@ -741,10 +742,19 @@ impl AppConn {
             ConnectFail::Problem(format!("something listens on 127.0.0.1:{port} but there is no agent token at {} (start the BetterSPICE app once to create it)", hub::token_path().display()))
         })?;
         let _ = tcp.set_nodelay(true);
-        let url = agent_url(port, &token, agent);
+        let url = agent_url(port, agent);
         let (ws, _) = tungstenite::client(url.as_str(), MaybeTlsStream::Plain(tcp))
             .map_err(|e| ConnectFail::Problem(format!("127.0.0.1:{port} is not a BetterSPICE control API ({e}). Another program may own the port, set BSPICE_PORT")))?;
         let mut c = AppConn { ws, next: 1, events: vec![], hello: Value::Null };
+        // the server proves it holds the token before the token is sent: another program on the port gets nothing
+        let nonce = hub::new_nonce();
+        let proved = c.call("prove", json!({"nonce": nonce}), Duration::from_secs(3)).ok().and_then(|r| r.get("proof").and_then(|p| p.as_str()).map(str::to_string));
+        if !proved.is_some_and(|p| hub::token_eq(&p, &hub::server_proof(&token, "control-api", port, &nonce))) {
+            return Err(ConnectFail::Problem(format!("Connection refused: 127.0.0.1:{port} did not prove it holds the token in {}. The token was not sent. Restart the app, or set BSPICE_PORT", hub::token_path().display())));
+        }
+        c.call("auth", json!({"token": token, "agent": agent}), Duration::from_secs(3)).map_err(|e| {
+            ConnectFail::Problem(format!("BetterSPICE on 127.0.0.1:{port} refused the token: {}", e.message))
+        })?;
         let hello = c.call("hello", json!({"agent": agent}), Duration::from_secs(3)).map_err(|e| {
             ConnectFail::Problem(format!("BetterSPICE on 127.0.0.1:{port} refused the connection: {} (the token in {} may be stale, restart the app)", e.message, hub::token_path().display()))
         })?;
@@ -1031,7 +1041,7 @@ impl Headless {
                 // E_FILE in data.diags, as docs/AGENT_API.md names it (RV3-1: the answer had no code at all)
                 return Err(diags_err(vec![DiagJson::error(
                     "E_FILE",
-                    format!("{} was changed on disk by another program or agent after this session read it, so this edit was not saved (saving would have removed their changes).", p.display()),
+                    format!("{} changed on disk since it was read. Edit not saved.", p.display()),
                     "Call open_circuit on the file again, then repeat the edit.",
                 )]));
             }
@@ -1690,7 +1700,7 @@ impl Headless {
             "get_events" => Ok(json!({"events": [], "mode": "headless"})),
             n if APP_ONLY.contains(&n) => Err(hub::RpcError::new(
                 E_APP_ONLY,
-                format!("`{n}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab) running. None is reachable on 127.0.0.1:{DEFAULT_PORT}. Start the app and call it again."),
+                format!("`{n}` needs the BetterSPICE app running. None answers on 127.0.0.1:{DEFAULT_PORT}. Start the app and retry."),
             )),
             other => Err(hub::RpcError::new(hub::E_METHOD, format!("Unknown tool `{other}`."))),
         }
@@ -2511,8 +2521,8 @@ pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &
         // matching matrix here (an AC sweep would give the gain but not the two resistances)
         return Err(serde_json::to_value(vec![DiagJson::error(
             "E_PARAM",
-            "The transfer function needs the built-in engine, and this circuit uses vendor models.",
-            "Run tf on a circuit built from the engine's own parts, or use the AC analysis (its low-frequency gain is the same number).",
+            "The transfer function needs the built-in engine. This circuit uses vendor models.",
+            "Run tf on a circuit of the engine's own parts, or use the AC analysis.",
         )])
         .unwrap_or(Value::Null));
     }
@@ -2522,8 +2532,8 @@ pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &
         // card does run through the bridge, but its rows are ngspice's own model parameters, not the `.bsc` keys)
         return Err(serde_json::to_value(vec![DiagJson::error(
             "E_PARAM",
-            "The sensitivity analysis needs the built-in engine, and this circuit uses vendor models.",
-            "Run sens on a circuit built from the engine's own parts, or use the transfer function's gain and the AC analysis for the vendor part.",
+            "The sensitivity analysis needs the built-in engine. This circuit uses vendor models.",
+            "Run sens on a circuit of the engine's own parts.",
         )])
         .unwrap_or(Value::Null));
     }
@@ -2612,7 +2622,7 @@ fn accurate_noise_pz(json: &str, analysis: &str, params: &Value, base_dir: &std:
     let n = |k: &[&str], d: f64| crate::sim::num(params, k).unwrap_or(d);
     let (f1, f2, ppd) = (n(&["fStart", "fstart"], 1.0), n(&["fStop", "fstop"], 1e6), n(&["ptsPerDec", "ppd", "points"], 20.0));
     if !(f1 > 0.0 && f2 > f1 && f2.is_finite() && ppd >= 1.0) {
-        return Err(vec![DiagJson::error("E_PARAM", format!("A noise sweep needs 0 < fStart < fStop and at least 1 point per decade (got {f1} to {f2} Hz, {ppd})."), "Use for example fStart 1, fStop 1meg, ptsPerDec 20.")]);
+        return Err(vec![DiagJson::error("E_PARAM", format!("A noise sweep needs 0 < fStart < fStop and at least 1 point per decade. Got {f1} to {f2} Hz, {ppd}."), "Use for example fStart 1, fStop 1meg, ptsPerDec 20.")]);
     }
     crate::ngnoise::accurate_noise(&c, base_dir, &output, &source, f1, f2, ppd.min(1e4) as u32)
 }
@@ -2625,7 +2635,7 @@ fn accurate_loopgain(json: &str, params: &Value, base_dir: &std::path::Path) -> 
     let saved = c.file.sim.extra.get("loopgain").cloned().unwrap_or(Value::Null);
     let pick = |k: &[&str]| k.iter().find_map(|x| params.get(*x).filter(|v| !v.is_null())).or_else(|| k.iter().find_map(|x| saved.get(*x))).cloned().unwrap_or(Value::Null);
     let at = pick(&["at", "break"]).as_str().map(|s| s.to_string()).filter(|s| !s.trim().is_empty()).ok_or_else(|| {
-        vec![DiagJson::error("E_PARAM", "The loop-gain analysis needs a break point in the loop.", "Name a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or a wire (wire:x,y).")]
+        vec![DiagJson::error("E_PARAM", "The loop-gain analysis needs a break point in the loop.", "Name a 0 V source such as VINJ, a pin such as U1.in-, a net joining two pins, or wire:x,y.")]
     })?;
     let n = |k: &[&str], d: f64| crate::sim::num(&json!({"v": pick(k)}), &["v"]).unwrap_or(d);
     let (f1, f2, ppd) = (n(&["fStart", "fstart"], 10.0), n(&["fStop", "fstop"], 1e7), n(&["ptsPerDec", "ppd", "points"], 20.0));
@@ -4061,7 +4071,7 @@ fn path_schema() -> Value {
             "path": {
                 "type": "string",
                 "title": "Circuit file",
-                "description": "Absolute path, or a path relative to the working folder."
+                "description": "Absolute path, or relative to the working folder."
             }
         },
         "required": ["path"]
@@ -5747,7 +5757,7 @@ mod platform_tests {
             assert_eq!(v[0]["code"], "E_PARAM", "{analysis}: {v:?}");
             let m = v[0]["message"].as_str().unwrap_or("");
             assert!(m.contains("needs the built-in engine") && m.contains("vendor models"), "{analysis}: {m}");
-            assert!(v[0]["fix"].as_str().is_some_and(|f| f.contains("AC analysis")), "{analysis}: {v:?}");
+            assert!(v[0]["fix"].as_str().is_some_and(|f| f.contains("engine's own parts")), "{analysis}: {v:?}");
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -5855,7 +5865,7 @@ mod platform_tests {
         let mut h = Headless::default();
         h.call("open_circuit", &json!({"json": vendor})).unwrap();
         let e = h.call("get_derating", &json!({"op": true})).expect_err("a vendor circuit must be refused");
-        assert!(e.message.contains("U1 (subckt)") && e.message.contains("accurate (ngspice/vendor) deck"), "{}", e.message);
+        assert!(e.message.contains("U1 (subckt)") && e.message.contains("accurate deck, which has no derating figures"), "{}", e.message);
         assert!(e.message.contains("no derating figures") && e.message.contains("0 W / 0 %") && e.message.contains("PASS"), "{}", e.message);
         assert!(e.message.contains("export-spice") && e.message.contains("behavioural model"), "{}", e.message);
         // a circuit the built-in engine simulates is still judged
@@ -6133,7 +6143,7 @@ mod platform_tests {
         use tungstenite::client::IntoClientRequest;
         for raw in ["Claude Code", "Claud\u{e9}", "\u{65e5}\u{672c}\u{8a9e} agent", "a&b=c#d%e", "x.y_z-1"] {
             let name = hub::sanitize_agent(raw); // what `initialize` stores
-            let u = agent_url(47800, "tok", &name);
+            let u = agent_url(47800, &name);
             let req = u.as_str().into_client_request().unwrap_or_else(|e| panic!("{u} is not a valid URL: {e}"));
             let q = req.uri().query().unwrap().to_string();
             let back = hub::pct_decode(q.split_once("agent=").unwrap().1);
@@ -6633,7 +6643,7 @@ mod platform_tests {
         let v = srv.call_tool("export_spice", &json!({"path": vendor.to_string_lossy()})).unwrap().0;
         assert!(v["netlist"].as_str().unwrap().contains(".subckt BUF"), "{v}");
         let e = srv.call_tool("export_spice", &json!({"path": vendor.to_string_lossy(), "hier": true})).expect_err("hier vendor");
-        assert!(e.message.contains("S1/U1 (BUF)") && e.message.contains("vendor models need the accurate deck"), "{}", e.message);
+        assert!(e.message.contains("S1/U1 (BUF)") && e.message.contains("hierarchical export does not write vendor models"), "{}", e.message);
         // `path` is a property, not required (an upload is the other source), and `hier` is a boolean
         assert!(srv.call_tool("export_spice", &json!({})).unwrap_err().message.contains("needs `path`"));
         assert!(srv.call_tool("export_spice", &json!({"path": twice.to_string_lossy(), "hier": "yes"})).unwrap_err().message.contains("true or false"));

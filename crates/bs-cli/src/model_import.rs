@@ -210,13 +210,13 @@ fn no_model_refusal(sorted: &pile::Pile) -> Vec<DiagJson> {
         return vec![error(E_MODEL_EMPTY, format!("{} is empty.", e.name), "Pass the model file the maker delivers.")];
     }
     if sorted.is_empty() {
-        return vec![error(E_MODEL_EMPTY, "The pile is empty: there is no file to read.", "Pass the maker's SPICE model file (.lib, .mod, .sub, .cir), its .asy, or the zip they came in.")];
+        return vec![error(E_MODEL_EMPTY, "The pile is empty: there is no file to read.", "Pass the maker's SPICE model file, its .asy, or the zip they came in.")];
     }
     let name = sorted.other.first().map(|f| f.name.clone()).unwrap_or_default();
     vec![error(
         E_MODEL_NONE,
         format!("{name} has no .model or .subckt card, so there is no model to import."),
-        "Pass the maker's SPICE model file (.lib, .mod, .sub, .cir) or the zip it came in.",
+        "Pass the maker's SPICE model file or the zip it came in.",
     )]
 }
 
@@ -349,7 +349,7 @@ fn read_model(sorted: &pile::Pile, file: &PileFile, req: &Request, diags: &mut V
         if let Some((asy, why)) = reasons.first() {
             diags.push(warning(
                 W_SYMBOL_UNFIT,
-                format!("{asy}: the symbol could not be used ({why}); the part uses the built-in {} symbol.", rec.device),
+                format!("{asy}: the symbol could not be used ({why}). The part uses the built-in {} symbol.", rec.device),
                 "Use the maker's zip with the model, or draw a symbol in the editor.",
             ));
         }

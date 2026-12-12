@@ -88,6 +88,9 @@ export interface BscSim {
   [k: string]: unknown;
 }
 
+/** one waveform math row as saved: its expression, trace colour and whether it is drawn */
+export interface BscMathRow { expr: string; colour?: string; on?: boolean }
+
 export interface BscDoc {
   bsc: 1;
   name: string;
@@ -107,6 +110,8 @@ export interface BscDoc {
   buses?: BscWire[];
   /** bus entries: a short diagonal from a member wire end `at` to a point `to` on a bus */
   busEntries?: { at: Pt; to: Pt; [k: string]: unknown }[];
+  /** waveform math rows of the Transient plot (M1, M2 ... in order); optional, a file without it has none */
+  math?: BscMathRow[];
   [k: string]: unknown;
 }
 

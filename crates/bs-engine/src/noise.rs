@@ -434,7 +434,7 @@ pub fn noise(c: &Circuit, output: &str, source: &str, f_start: f64, f_stop: f64,
                 if noiseless.len() == 1 { "has" } else { "have" },
                 if noiseless.len() == 1 { "its" } else { "their" }
             ),
-            "Model the part with resistors and transistors (or a vendor model in ngspice) when its noise matters.",
+            "Model the part with resistors and transistors when its noise matters.",
         ));
     }
     if gain.iter().any(|g| *g == 0.0) {

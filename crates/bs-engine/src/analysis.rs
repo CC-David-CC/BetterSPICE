@@ -956,12 +956,12 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
                         return Err(vec![Diag::error(
                             codes::E_TIMESTEP,
                             format!(
-                                "Time advances only {} per step at t = {} (about {left:.1e} more steps to reach {}): Newton keeps failing at {w}, so the steps stay this short.",
+                                "Time advances only {} per step at t = {}, about {left:.1e} more steps to {}. Newton keeps failing at {w}.",
                                 crate::diag::eng(per_step, "s"),
                                 crate::diag::eng(e.t, "s"),
                                 crate::diag::eng(stop, "s"),
                             ),
-                            format!("Check {w}: loosen the tolerance (reltol), or give it a series resistance or slower edges at its pins."),
+                            format!("Check {w}. Loosen reltol, or add series resistance or slower edges at its pins."),
                         )
                         .with_parts(newton.into_iter())
                         .at_time(e.t)]);
@@ -1264,7 +1264,7 @@ pub fn trap_ringing_diag(r: &TrapRing) -> Diag {
     Diag::warning(
         "W_TRAP_RINGING",
         format!(
-            "{} changes direction at each of {} time points in a row ({} to {}, {} peak to peak): every second point is high and the next one low, an alternation with a period of two time steps ({}). That is numerical oscillation from the trapezoidal integration rule, not ringing in the real circuit: the rule does not damp a fast, stiff node, and the period of the oscillation is set by the time step, not by any L or C of the circuit. ngspice's trapezoidal rule oscillates the same way. It spoils the trace and the peak values read at that node, not the averages of the signals.",
+            "{} changes direction at each of {} time points in a row, {} to {}, {} peak to peak. The period is two time steps, {}. This is numerical oscillation from the trapezoidal rule, not the real circuit. It spoils the trace and peaks at that node, not the averages.",
             r.name,
             r.run,
             crate::diag::eng(r.t0, "s"),
@@ -1272,7 +1272,7 @@ pub fn trap_ringing_diag(r: &TrapRing) -> Diag {
             crate::diag::eng(r.pp, "V"),
             crate::diag::eng(r.period(), "s")
         ),
-        "To remove it, set the integration method to Gear or Backward Euler in Setup (F6). Gear is second order and damps less than Backward Euler, which is first order. To tell it from real ringing, run once with Gear or Backward Euler: a numerical oscillation is gone, a real ring is still there, only damped (a damped method can also stop a real oscillator from starting, so check that the circuit still does what it did). A real ring that the steps resolve is smooth over several points per cycle and is never flagged. Lowering the maximum step changes it only when that step sets the point spacing (the solver's own error control often does). A real ring as fast as this (a stray L and C) looks the same at a coarse step: set the maximum step to a tenth of its period to see it.",
+        "To remove it, set the integration method to Gear or Backward Euler in Setup (F6). To tell it from real ringing, run once with Gear: a numerical oscillation is gone, a real ring is still there.",
     )
 }
 

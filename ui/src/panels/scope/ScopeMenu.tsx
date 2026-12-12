@@ -16,6 +16,8 @@ import { ScaleLimits } from './ScaleLimits';
 import { bandOn, bandEvery, toggleBand, setBandEvery } from '@/state/band';
 import { DigitsControl } from '@/shell/DigitsControl';
 import { toCss } from '@/shell/uiZoom';
+import { liveMathStore, addMathRow, rowByName, openMathRow } from '@/panels/analysis/mathState';
+import { aliases } from '@/panels/analysis/mathExpr';
 
 export interface MenuTrace { name: string; /** the probe's name to show (engine/probeName.ts) */ shown?: string; unit: string; values: ArrayLike<number> }
 
@@ -25,9 +27,14 @@ interface Props { at: { x: number; y: number }; doc: Document; home: number; sco
 
 /** Take a trace off the scope: its probe is deleted (one undo step). */
 export function removeTrace(name: string) {
+  const mr = rowByName(liveMathStore, name);
+  if (mr) { liveMathStore.rows.value = liveMathStore.rows.peek().filter(r => r.id !== mr.id); return; }
   const pr = C.doc.peek().probes.find(p => p.label === name);
   if (pr) C.applyOps({ op: 'del', ids: [C.probeId(pr)] } as any, 'user', { summary: `Removed ${name} from the scope` });
 }
+
+/** the name a math expression uses for a scope trace: V(OUT) for a voltage probe */
+const aliasOf = (t: { name: string; unit: string; values: ArrayLike<number> }) => aliases(t).find(a => /^[VI]\(/.test(a)) ?? t.name;
 
 export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, range, only, onClose }: Props) {
   const view = doc.defaultView ?? window;
@@ -126,6 +133,16 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
         {others.map(i => <button key={i} onClick={act(() => moveTrace(t.name, i))}><span />Move to pane {i + 1}<span /></button>)}
         <button onClick={act(() => { const k = addScope(); if (home) sendScope(k, home); moveTrace(t.name, k); })}><span />Move to a new pane<span /></button>
         <button onClick={act(() => { fftTrace.value = t.name; scopeTab.value = 'fft'; })}><span />Spectrum (FFT)<span /></button>
+        {(() => {
+          // waveform math: the live Math panel with this trace filled in (the same panel as the Analysis plot's)
+          const isMath = !!rowByName(liveMathStore, t.name);
+          return <>
+            <hr />
+            {isMath
+              ? <button role="menuitem" title="Open this trace's row in the Math panel" onClick={act(() => openMathRow(liveMathStore, t.name))}><span />Edit math…<span /></button>
+              : <button role="menuitem" title="Open the Math panel with this trace filled in" onClick={act(() => addMathRow(liveMathStore, aliasOf(t)))}><span />Add math…<span /></button>}
+          </>;
+        })()}
       </div>,
       doc.body,
     );
@@ -194,7 +211,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
           <button key={p.id} onClick={act(() => sendScope(scope, p.id))}><span />Move pane {scope + 1} to scope window {k + 1}<span /></button>
         ))}
         {home === 0 && scopesShown.value > 1 && <button onClick={act(() => popOut('scopes', Array.from({ length: scopesShown.peek() }, (_, k) => k).filter(k => homeOf(k) === 0)))}><span />Pop all panes out into one window<span /></button>}
-        {home === 0 && <button onClick={act(() => popOut('dock'))}><span />Pop the whole dock out<span /></button>}
+        {home === 0 && <button onClick={act(() => popOut('dock'))}><span />Pop out dock<span /></button>}
       </>)}
       <hr />
       <button onClick={act(exportCsv)} disabled={!list.length || !x.length}><span />Export CSV<span /></button>

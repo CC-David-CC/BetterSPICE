@@ -752,7 +752,7 @@ fn no_signal<'a>(asked: &str, names: impl Iterator<Item = &'a str>) -> Vec<Diag>
     let hint = if have.is_empty() { "The result has no signals.".to_string() } else { format!("The result has {}.", have.join(", ")) };
     param(
         format!("There is no signal \"{asked}\" in this result."),
-        format!("Name one of the result's signals (V(OUT), I(R1)), a net (OUT), or a difference (V(OUT,REF)). {hint}"),
+        format!("Name a signal like V(OUT) or I(R1), a net like OUT, or a difference like V(OUT,REF). {hint}"),
     )
 }
 

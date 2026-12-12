@@ -590,7 +590,7 @@ fn read_block(ir: &mut Ir, cx: &mut Ctx, sheet: usize, inst: &str, sname: &str, 
         let name = match ports.get(&p.2.to_ascii_lowercase()) {
             Some(n) => n.clone(),
             None => {
-                ir.notes.push(Diag::warning(codes::W_NET, format!("{inst} in {src}: the pin '{}' of block '{sname}' has no port (IOPIN) of that name in {file}, so it connects to nothing inside the block.", p.2), "Give the block's sheet a port flag with the pin's name, as LTspice needs it.").part(inst));
+                ir.notes.push(Diag::warning(codes::W_NET, format!("{inst} in {src}: the pin '{}' of block '{sname}' has no IOPIN port of that name in {file}. It connects to nothing inside the block.", p.2), "Give the block's sheet a port flag with the pin's name, as LTspice needs it.").part(inst));
                 if p.2.trim().is_empty() {
                     continue;
                 }
@@ -734,14 +734,14 @@ fn read_sheet(ir: &mut Ir, cx: &mut Ctx, sheet: usize, name: &str, text: &str, p
         });
         let reference = format!("{inst}{suffix}");
         let Some(asy) = asy else {
-            ir.notes.push(Diag::error(codes::E_IMPORT_MISSING, format!("{reference}: LTspice symbol '{sname}.asy' is not one of LTspice's standard symbols and was not found next to the schematic or in an LTspice library on this computer. The part is left out."), "Put the .asy file next to the schematic (or import the folder as a .zip).").part(&reference));
+            ir.notes.push(Diag::error(codes::E_IMPORT_MISSING, format!("{reference}: LTspice symbol '{sname}.asy' is not a standard LTspice symbol and was not found next to the schematic or in an LTspice library. The part is left out."), "Put the .asy file next to the schematic, or import the folder as a .zip.").part(&reference));
             continue;
         };
         if asy.block {
             // its own sheet, read like the top one; else a box with its pins
             match read_block(ir, cx, sheet, &inst, &sname, &asy, x, y, &o, &defs) {
                 Ok(()) => continue,
-                Err(why) => ir.notes.push(Diag::warning(codes::W_UNMATCHED, format!("{reference}: '{sname}' is a hierarchical block, but {why}, so it is placed as a box."), "Put the block's .asc next to the schematic (or import the folder as a .zip).").part(&reference)),
+                Err(why) => ir.notes.push(Diag::warning(codes::W_UNMATCHED, format!("{reference}: '{sname}' is a hierarchical block, but {why}, so it is placed as a box."), "Put the block's .asc next to the schematic, or import the folder as a .zip.").part(&reference)),
             }
         }
         // a wire jumper (Misc\jumper) is no device: it joins its two pins, so one net can carry two names
@@ -848,7 +848,7 @@ fn read_sheet(ir: &mut Ir, cx: &mut Ctx, sheet: usize, name: &str, text: &str, p
                 // circuit is saved; one text over the size limit stays a reference to the file
                 if let Some(text) = def_closure(&up, &[local_defs, inc_defs]) {
                     if text.len() > MODEL_TEXT_MAX {
-                        ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: the model '{m}' from '{f}' is over {} kB, so it is kept as a reference to the file and not copied into the circuit.", MODEL_TEXT_MAX / 1024), "Keep the file next to the saved circuit.").part(&reference));
+                        ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: the model '{m}' from '{f}' is over {} kB. It is kept as a file reference, not copied.", MODEL_TEXT_MAX / 1024), "Keep the file next to the saved circuit.").part(&reference));
                     } else {
                         fields.insert("Sim.ModelText".into(), text);
                     }
@@ -884,10 +884,10 @@ fn read_sheet(ir: &mut Ir, cx: &mut Ctx, sheet: usize, name: &str, text: &str, p
         if matches!(prefix, 'X' | 'Z') && !generic_opamp {
             let nm = model.clone().unwrap_or_default();
             if prefix == 'Z' {
-                ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: '{nm}' is LTspice's built-in IGBT (Z device). ngspice has no such device, so this part cannot be simulated outside LTspice. The model name and card are kept in the part."), "Replace it with an IGBT subcircuit model, or simulate this circuit in LTspice.").part(&reference));
+                ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: '{nm}' is LTspice's built-in IGBT. ngspice has no such device, so it cannot be simulated outside LTspice."), "Replace it with an IGBT subcircuit model, or simulate this circuit in LTspice.").part(&reference));
             } else if let Some(l) = &lib {
                 match library_text(l, files) {
-                    None => ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: the model file '{l}' of '{nm}' was not found on this computer. The part keeps the name and the file, but Simulate cannot run it until LTspice's library is installed."), "Install LTspice, or put the model file next to the schematic.").part(&reference)),
+                    None => ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: the model file '{l}' of '{nm}' was not found on this computer. Simulate cannot run it until LTspice's library is installed."), "Install LTspice, or put the model file next to the schematic.").part(&reference)),
                     Some(t) => {
                         if let Some(why) = file_problem(&t) {
                             ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: the model file '{l}' of '{nm}' {why}. The part keeps the name and the file."), "Pick an unencrypted model of the same part.").part(&reference));
@@ -895,7 +895,7 @@ fn read_sheet(ir: &mut Ir, cx: &mut Ctx, sheet: usize, name: &str, text: &str, p
                             // LTspice's OTA A-device has no ngspice twin: Simulate runs a converted, approximate form
                             let ota = def.lines().any(|l| l.trim_start().to_ascii_uppercase().starts_with('A') && l.to_ascii_uppercase().split_whitespace().any(|w| w == "OTA"));
                             if ota {
-                                ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: '{nm}' uses LTspice's OTA device, which ngspice does not have. Simulate converts it to a behavioural source, so results are close to LTspice but approximate."), "Nothing to do. Compare with LTspice when the exact figures matter.").part(&reference));
+                                ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: '{nm}' uses LTspice's OTA device, which ngspice does not have. Simulate converts it to an approximate behavioural source."), "Nothing to do. Compare with LTspice when the exact figures matter.").part(&reference));
                             }
                         } else {
                             ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: '{nm}' is not defined in '{l}'. Simulate will search the model libraries for it."), "Check the model name.").part(&reference));

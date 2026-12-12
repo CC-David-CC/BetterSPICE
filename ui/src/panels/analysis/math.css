@@ -1,0 +1,63 @@
+/* Waveform math: the Math button, the Math panel strip under the plot toolbar, the FFT pane under the plot. */
+.mathp-count { margin-left: 5px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; display: inline-block; }
+.mathp-caret { margin-left: 5px; font-size: 10px; color: var(--muted); }
+/* the one Math button: the Analysis toolbar and the live scope carry the same; highlighted only while the panel is open */
+.mathp-btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.mathp-btn:hover { background: var(--raised); }
+.mathp-btn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.mathp-btn .mathp-count { background: var(--accent); color: #fff; }
+.mathp-u.later { color: var(--muted); font-weight: 400; font-style: italic; }
+.mfft-sel { height: 24px; width: auto; padding: 0 4px; font-size: 12px; }
+.mfft .sp-head { gap: 8px; }
+.mfft .mfft-note { margin-left: auto; }
+.math-tip { position: fixed; z-index: 200; padding: 4px 8px; background: var(--raised); border: 1px solid var(--rule); border-radius: var(--radius-surface); color: var(--text); font-size: 12px; font-weight: 500; box-shadow: 0 4px 14px rgba(0,0,0,.4); pointer-events: none; }
+.mathp { flex: none; display: flex; flex-direction: column; gap: 0; padding: 4px 10px 6px; border-bottom: 1px solid var(--rule); background: var(--surface); position: relative; z-index: 30; }
+.mathp-h { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.mathp-h b { font-size: 13px; margin-right: 6px; }
+.mathp-help { color: var(--muted); font-size: 12px; margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mathp-empty { color: var(--muted); font-size: 12px; padding: 6px 2px; }
+.mathp-row { display: grid; grid-template-columns: 18px 30px 10px minmax(280px, 720px) 112px 40px 30px; align-items: center; column-gap: 8px; row-gap: 2px; min-height: 30px; }
+.mathp-row.off .mathp-n, .mathp-row.off .mathp-u { opacity: .5; }
+.mathp-sw { width: 18px; height: 18px; padding: 0; border: 1px solid var(--rule); border-radius: var(--radius-surface); cursor: pointer; }
+.mathp-n { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mathp-eq { color: var(--muted); }
+.mathp-f { position: relative; min-width: 0; }
+.mathp-in { width: 100%; height: 26px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; }
+.mathp-row.bad .mathp-in { border-color: var(--danger); }
+.mathp-u { font-size: 12px; font-weight: 600; color: var(--accent-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mathp-row.bad .mathp-u { color: var(--muted); font-weight: 400; }
+.mathp-err { grid-column: 4 / 5; color: var(--danger); font-size: 12px; padding: 0 2px 3px; }
+.mathp-sw-on { position: relative; width: 34px; height: 18px; padding: 0; border: 1px solid var(--rule); border-radius: 9px; background: var(--raised); cursor: pointer; }
+.mathp-sw-on i { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: left .12s; }
+.mathp-sw-on[aria-checked="true"] { border-color: var(--accent); }
+.mathp-sw-on[aria-checked="true"] i { left: 18px; background: var(--accent); }
+.mathp .tb { width: 28px; height: 26px; }
+.mathp-ac { position: fixed; z-index: 400; max-width: 560px; display: flex; flex-direction: column; padding: 3px; background: var(--raised); border: 1px solid var(--rule); border-radius: var(--radius-surface); box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+.mathp-ac button { display: flex; justify-content: space-between; gap: 18px; align-items: center; height: 26px; padding: 0 8px; border: 0; border-radius: var(--radius-surface); background: none; color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 12.5px; cursor: pointer; text-align: left; }
+.mathp-ac button.hi { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.mathp-ac button .mathp-ac-d { color: var(--muted); font-family: inherit; font-size: 12px; }
+.mathp-ac button.later { color: var(--muted); cursor: default; }
+.mathp-ac button.later .mathp-ac-d { font-style: italic; }
+.mathp-menu .ctx-hint { min-width: 40px; text-align: right; }
+/* the FFT pane under the time plot: the plot's own WaveView with a frequency axis */
+.an-body.has-mfft > .wave, .an-body.has-mfft > .wave-empty { bottom: var(--mfft-h, 190px); }
+.mfft { position: absolute; left: 0; right: 0; bottom: 0; height: var(--mfft-h, 190px); border-top: 1px solid var(--rule); background: var(--scope-bg); }
+.mfft .wave-legend { padding-left: 14px; }
+.mfft-note { color: var(--muted); font-size: 12px; align-self: center; }
+/* the live scope dock: the Math panel is a row of its own between the tab bar and the plot */
+.scope:has(> .mathp) { grid-template-rows: 38px auto minmax(0, 1fr); }
+.scope > .mathp { border-top: 0; }
+
+.mfft-win { position: relative; display: inline-block; }
+.mfft-winb { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.mfft-winl { position: fixed; z-index: 400; min-width: 170px; display: flex; flex-direction: column; padding: 3px; background: var(--raised); border: 1px solid var(--rule); border-radius: var(--radius-surface); box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+.mfft-winl button { height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-surface); background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.mfft-winl button:hover { background: var(--hover, rgba(255,255,255,.06)); }
+.mfft-winl button.hi { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+/* the XY pane: b against a, in the strip under the plot */
+.mxy { display: flex; flex-direction: column; padding: 6px 12px 4px; gap: 4px; }
+.mxy-head { display: flex; align-items: center; gap: 12px; }
+.mxy-body { flex: 1; display: flex; min-height: 0; gap: 6px; }
+.mxy-y { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--text-dim); min-width: 56px; text-align: right; }
+.mxy-plot { flex: 1; height: 100%; border: 1px solid var(--rule); }
+.mxy-x { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-dim); margin-left: 62px; }

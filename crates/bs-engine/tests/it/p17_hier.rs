@@ -235,7 +235,7 @@ fn a_vendor_part_inside_a_sheet_is_refused() {
     assert!(d.message.contains("Sheet S1 (Vendor)"), "the sheet is named:\n{d:#?}");
     assert!(d.message.contains("vendor model part U1 (BUF)"), "the part and its model are named:\n{d:#?}");
     assert!(d.message.contains("Hierarchical export does not write vendor models"), "{d:#?}");
-    assert!(d.fix.contains("flat netlist"), "the fix points at the flat deck:\n{d:#?}");
+    assert!(d.fix.contains("without --hier"), "the fix points at the flat deck:\n{d:#?}");
 }
 
 /// `port-name-collides.bsc` (the D4 shadowing hazard): the sheet has a pin `SDA` while the child document
