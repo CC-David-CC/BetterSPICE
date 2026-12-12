@@ -497,7 +497,7 @@ fn unjudged_measures(defs: &[MeasureDef], nominal: &[Option<f64>], diagnostic: &
     defs.iter()
         .enumerate()
         .map(|(i, d)| {
-            let r = MeasureResult { name: d.name.clone(), kind: d.kind.clone(), value: None, unit: String::new(), pass: measure::verdict(None, d.min, d.max), min: d.min, max: d.max, note: Some(diagnostic.to_string()) };
+            let r = MeasureResult { name: d.name.clone(), kind: d.kind.clone(), value: None, unit: String::new(), pass: measure::verdict(None, d.min, d.max), min: d.min, max: d.max, note: Some(diagnostic.to_string()) , phase: None };
             measure_row(d, nominal.get(i).copied().flatten(), &r)
         })
         .collect()

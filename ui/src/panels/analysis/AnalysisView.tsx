@@ -18,8 +18,15 @@ import { SignalList, allPick, pickedNames, pickList, signalColour, MAX_PLOT, typ
 import { probeSignalMap, probeSignalNames, type ProbedTrace } from './probeSignals';
 import { TolView } from './TolView';
 import { FailView } from './FailView';
+import { DerateResultView } from '../derate/DerateResult';
+import { derateCsv } from '../derate/derate';
+import { addToReport } from '../report/ReportDialog';
 import { NoiseView } from './NoiseView';
 import { PzView } from './PzView';
+import { TfView } from './TfView';
+import { SensView } from './SensView';
+import { tfCsv } from './tfResult';
+import { sensCsv } from './sensResult';
 import { LoopView } from './LoopView';
 import { ThdView } from './ThdView';
 import { refTraces, refBode } from './reference';
@@ -62,7 +69,8 @@ import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anFitY, an
 import { windowIdx, type TraceStats } from '@/panels/scope/trace-stats';
 import { rangeMinMax, interpAt } from './decimate';
 import { prettyNetText } from '@/editor/netname';
-import { root, doc, applyOps, probeId, setTool, onChange } from '@/state/circuit';
+import { root, doc, applyOps, probeId, setTool, onChange, topology } from '@/state/circuit';
+import { partRoles, tfWhy, netByName, type RolePart } from './roles';
 import { clearViews } from './viewMemory';
 import { traceProbes, probeColoured } from '@/shell/adapters';
 import { probeBypass } from '@/engine/probe';
@@ -300,7 +308,12 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   );
 }
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'thd', 'tol', 'fail', 'noise', 'pz', 'loop'];
+/** The open sheet's parts with their nets, for the roles of the tf and sens tables. */
+function roleParts(): { parts: RolePart[]; names: Map<number, string> } {
+  const d = doc.value, t = topology.value;
+  return { parts: d.parts.map((p, i) => ({ id: p.id, type: p.type, nets: t.pinNets[i] ?? [], p: p.p as Record<string, unknown> | undefined })), names: t.netNames };
+}
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'derate', 'fail', 'noise', 'pz', 'loop'];
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
   if (!popout && analysisOut.value) {
@@ -796,8 +809,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         );
       })()}
       {!analysisBusy.value && analysisError.value && <EngineErrorBox message={analysisError.value} />}
-      {/* the THD and failure views fill the whole area under the tab row: no plot tools */}
-      <div class="an-tools" hidden={r?.kind === 'thd' || analysisKind.value === 'fail'}>
+      {/* the THD and failure views fill the whole area under the tab row, derating, sensitivity and the transfer function are tables: no plot tools */}
+      <div class="an-tools" hidden={r?.kind === 'thd' || analysisKind.value === 'fail'} style={analysisKind.value === 'derate' || analysisKind.value === 'sens' || analysisKind.value === 'tf' ? { display: 'none' } : undefined}>
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
@@ -891,12 +904,18 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r?.kind === 'tol' && <TolView r={r} />}
         {r?.kind === 'fail' && <FailView rep={r.fmea} circuit={docTitle.value.replace(/\.bsc$/i, '')} signals={Object.fromEntries((((root.value as { measurements?: { name: string; signal: string }[] }).measurements) ?? []).map(m => [m.name, m.signal]))} editRates={() => openDialog('simsetup')} first={analysisParams.value.fail?.prop} />}
+        {r?.kind === 'derate' && (() => {
+          const p = analysisParams.value.derate, show = { power: p.power !== 'off', voltage: p.voltage !== 'off', current: p.current !== 'off' };
+          return <DerateResultView result={r.derate} title={docTitle.value.replace(/[.]bsc$/i, '')} show={show} parts={root.value.parts} onAddToReport={() => addToReport('derate')} onExportCsv={() => saveCsv('derating.csv', derateCsv(r.derate, show))} />;
+        })()}
         {r?.kind === 'noise' && <NoiseView r={r} />}
         {r?.kind === 'pz' && <PzView r={r} />}
+        {r?.kind === 'tf' && <TfView r={r.tf} circuit={docTitle.value.replace(/[.]bsc$/i, '')} why={(() => { const c = roleParts(); return tfWhy(c.parts, netByName(r.tf.output, c.names), r.tf.source, r.tf.v_out); })()} onExportCsv={() => saveCsv('transfer-function.csv', tfCsv(r.tf))} />}
+        {r?.kind === 'sens' && <SensView r={r.sens} circuit={docTitle.value.replace(/[.]bsc$/i, '')} wtol={analysisParams.value.sens.wtol} parts={root.value.parts} roles={(() => { const c = roleParts(); return partRoles(c.parts, netByName(r.sens.output, c.names)); })()} onExportCsv={() => saveCsv('sensitivity.csv', sensCsv(r.sens))} />}
         {r?.kind === 'loop' && <LoopView r={r} />}
         {r?.kind === 'thd' && <ThdView r={r} />}
         {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}
-        {r && r.kind !== 'tol' && r.kind !== 'fail' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'loop' && r.kind !== 'thd' && !listMode && shown && !shown.series.length && (
+        {r && r.kind !== 'tol' && r.kind !== 'derate' && r.kind !== 'fail' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'tf' && r.kind !== 'sens' && r.kind !== 'loop' && r.kind !== 'thd' && !listMode && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.map(missingText).join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
@@ -929,7 +948,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           </table>
         )}
       </div>
-      {r && <MeasurePanel r={r} />}
+      {r && r.kind !== 'sens' && r.kind !== 'tf' && <MeasurePanel r={r} />}
       {picker && canPick && <TracePicker heading="Plot: click to add, click a ticked one to take it off" label="Add or remove traces on the plot" at={picker} doc={picker.doc} row={rowOf} onToggle={it => { void togglePick(it); }} onClose={() => setPicker(null)}
         note="Nets and parts the run did not save are added by a new run: a quick one starts at once, a long one waits for Run again." />}
       {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} fitY={fitY} limits={limits} stacked={stackedEff} panes={isTran ? { n: paneCount, custom } : undefined} split={split} overlay={overlay} canOverlay={overlayable}

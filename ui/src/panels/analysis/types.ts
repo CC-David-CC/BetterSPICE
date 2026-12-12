@@ -1,7 +1,8 @@
 // Analysis result shapes shared by the setup dialog, the waveform viewer and the engine adapter.
 import type { TolResult } from './tolerance';
 import type { FmeaReportJson } from './failure';
-export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'fail' | 'noise' | 'pz' | 'loop' | 'thd';
+import type { DerateResult } from '../derate/derate';
+export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'fail' | 'derate' | 'noise' | 'pz' | 'loop' | 'thd' | 'tf' | 'sens';
 
 export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** a parameter step's later values: the probe's colour mixed this far (0..1) toward the plot background, so every step of
    *  a probe keeps the probe's colour family (panels/analysis/WaveView.tsx seriesColor) */ shade?: number; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean; /** a reference trace: the live trace it compares with */ refOf?: string;
@@ -69,9 +70,15 @@ export type AnalysisResult = (
   | { kind: 'tol'; waves: Waves; tol: TolResult; elapsedMs: number }
   /** the failure estimate (FailView): the engine's FMEA report; `waves` stays empty */
   | { kind: 'fail'; waves: Waves; fmea: FmeaReportJson; elapsedMs: number }
+  /** derating (DerateResultView): the backend's rows; `waves` stays empty */
+  | { kind: 'derate'; waves: Waves; derate: DerateResult; elapsedMs: number }
   /** noise and pole-zero have their own views (NoiseView, PzView); `waves` stays empty as for 'tol' */
   | { kind: 'noise'; waves: Waves; noise: NoiseData; elapsedMs: number }
   | { kind: 'pz'; waves: Waves; pz: PzData; elapsedMs: number }
+  /** Transfer function (.tf): bs_engine::tf::TfResult as the engine gives it (panels/analysis/tfResult.ts reads it). */
+  | { kind: 'tf'; waves: Waves; tf: import('./tfResult').TfJson; elapsedMs: number }
+  /** Sensitivity (.sens): bs_engine::sens::SensResult (panels/analysis/sensResult.ts reads it). */
+  | { kind: 'sens'; waves: Waves; sens: import('./sensResult').SensJson; elapsedMs: number }
   /** loop gain has its own view (LoopView); `waves` stays empty */
   | { kind: 'loop'; waves: Waves; loop: LoopData; elapsedMs: number }
   /** THD: the Fourier core's harmonics of one probe of a transient, its own view (ThdView); `waves` stays empty as for 'loop' */

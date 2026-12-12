@@ -9,10 +9,14 @@ export interface Field {
   /** the pick button reads Pick, and the field has no suggestion list */ pickText?: boolean;
   /** shown only when this holds for the setup (the parameter step's fields for a part value, a temperature step or corners) */
   when?: (p: Params) => boolean;
+  /** a list to choose from: the circuit's nets as V(NET), with part currents I(PART) for 'vi', or its sources */ choose?: 'v' | 'vi' | 'source';
+  /** a value the engine sets: shown, not edited */ fixed?: string;
+  /** a second field shown in this row after the first (a window's start and end) */ to?: string;
+  /** drawn in the row of the field that names it in `to`, never on a row of its own */ inRow?: boolean;
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
-  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', fail: 'Failure estimate', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain', thd: 'THD',
+  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', fail: 'Failure estimate', derate: 'Derating', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain', thd: 'THD', tf: 'Transfer function', sens: 'Sensitivity',
 };
 /** Label inside a sentence ("Run AC sweep", "Ran transient"): acronyms keep their case. */
 export function kindInText(k: AnalysisKind): string {
@@ -29,7 +33,10 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   fft: 'Turns a transient result into a spectrum.',
   tol: 'Monte Carlo or worst case over the part tolerances. Shows how a measurement spreads and how many runs meet its limits.',
   fail: 'Estimates the chance a measurement leaves its limits during the mission. Faults: open, short and drift, one part at a time.',
+  derate: 'Lists the parts near or past a rating.',
   noise: 'Noise at an output over frequency: the density, each part\'s share, the input-referred noise and the total over a band.',
+  tf: 'Gain and resistances at the operating point.',
+  sens: 'Ranks the parts by how much they move the output.',
   pz: 'Finds the poles and zeros of the transfer function from an input source to an output node at the operating point: their frequency, damping and Q, on the s-plane and in a table.',
   loop: 'Loop gain of a feedback loop and its stability: crossover, phase margin and gain margin. Opened at a point you mark, the circuit stays as it is.',
   thd: 'Distortion of one signal over whole periods. THD counts harmonics, THD+N everything else in the band.',
@@ -86,6 +93,15 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'spread', label: 'Rate spread', unit: '×', def: '1.2', help: 'Each rate may be this much higher or lower. It sets the interval.' },
     { key: 'base', label: 'Analysis to repeat', def: 'op', options: ['op', 'tran'], labels: { op: 'Operating point', tran: 'Transient' }, help: 'Each fault reruns this analysis and checks the circuit measurements against their limits.' },
   ],
+  derate: [
+    { key: 'limit', label: 'Allowed share of rating', unit: '%', def: '80', help: 'Parts above this are marked.' },
+    { key: 'temp', label: 'Temperature around the parts', unit: '°C', def: '', help: 'Empty: the circuit temperature.' },
+    { key: 'power', label: 'Power', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: '' },
+    { key: 'voltage', label: 'Voltage', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: '' },
+    { key: 'current', label: 'Current', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: '' },
+    { key: 'start', label: 'Window', unit: 's', def: '', ph: '0', to: 'stop', help: 'Empty: the whole run.' },
+    { key: 'stop', label: 'Window end', unit: 's', def: '', ph: 'Stop time', inRow: true, help: 'Empty: the whole run.' },
+  ],
   noise: [
     { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The net whose noise is measured: OUT, or V(OUT,REF) between two nets.' },
     { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'The source the input noise is referred to.' },
@@ -98,6 +114,17 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '10', help: 'Lowest frequency in the sweep. The loop gain here is shown as the low-frequency gain.' },
     { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '10Meg', help: 'Highest frequency in the sweep. It should lie well above the crossover.' },
     { key: 'ppd', label: 'Points per decade', def: '20', help: 'Frequencies plotted per factor of ten. Margins are solved exactly between points.' },
+  ],
+  tf: [
+    { key: 'out', label: 'Output', def: '', choose: 'v', help: 'The net to measure.' },
+    { key: 'source', label: 'Input source', def: 'V1', choose: 'source', help: 'The source the gain starts from.' },
+  ],
+  sens: [
+    { key: 'output', label: 'Output', def: '', choose: 'vi', help: 'The signal to follow.' },
+    { key: 'scope', label: 'Parts', def: 'all', options: ['all', 'r', 'c', 'pick'], labels: { all: 'All parts', r: 'Resistors only', c: 'Capacitors only', pick: 'Parts I pick' }, help: 'Moved one at a time.' },
+    { key: 'param', label: 'Picked parts', def: '', ph: 'R1, R2', help: 'Part names, commas between.', when: p => p.scope === 'pick' },
+    { key: 'step', label: 'Step', def: '', fixed: '0.02', unit: '%', help: 'How far each value moves.' },
+    { key: 'wtol', label: 'Tolerance for worst case', def: 'parts', options: ['parts', '1', '5'], labels: { parts: 'From the parts', '1': '1 %', '5': '5 %' }, help: 'For the worst case.' },
   ],
   pz: [
     { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The output of the transfer function: OUT, or V(OUT,REF) for a difference.' },

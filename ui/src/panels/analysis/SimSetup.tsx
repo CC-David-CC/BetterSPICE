@@ -25,9 +25,9 @@ import { predictorOn, predictorNote, predictorDetail } from '@/state/predictor';
 import { FailRates } from './FailRates';
 import { signalText, limText } from './FailView';
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'thd', 'tol', 'fail', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'derate', 'fail', 'noise', 'pz', 'loop'];
 /** The analyses that have no built-in JavaScript path (the JS fallback engine runs the live view and the operating point only). */
-const NEEDS_WASM: Partial<Record<AnalysisKind, string>> = { ac: 'The AC analysis', dc: 'The DC sweep', tol: 'The tolerance analysis', fail: 'The failure estimate', noise: 'The noise analysis', pz: 'The pole-zero analysis', loop: 'The loop-gain analysis' };
+const NEEDS_WASM: Partial<Record<AnalysisKind, string>> = { ac: 'The AC analysis', dc: 'The DC sweep', tol: 'The tolerance analysis', fail: 'The failure estimate', noise: 'The noise analysis', pz: 'The pole-zero analysis', tf: 'The transfer function', sens: 'The sensitivity analysis', loop: 'The loop-gain analysis' };
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
 
 /** What the circuit offers for each kind of pick field (the run uses the same flat document). */
@@ -46,6 +46,18 @@ function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param' | 'measu
     measure: ((d.measurements as { name?: string }[] | undefined) ?? []).map(m => String(m.name ?? '')).filter(Boolean),
     param: d.parts.flatMap(q => Object.entries(q.p ?? {}).filter(([k, v]) => !TEXT_KEYS.has(k) && (typeof v === 'number' || (typeof v === 'string' && isFinite(parseEng(v))))).map(([k]) => `${q.id}.${k}`)),
   };
+}
+/** The list of a choose field: the circuit's nets as V(NET), part currents as I(PART), or its sources. */
+const CURRENT = /^(res|cap|ind|vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery|diode)$/;
+export function choices(c: 'v' | 'vi' | 'source', d: BscDoc, nets: string[], sources: string[]): string[] {
+  if (c === 'source') return sources;
+  const v = nets.map(n => `V(${n})`);
+  return c === 'v' ? v : [...v, ...d.parts.filter(x => CURRENT.test(x.type)).map(x => `I(${x.id})`)];
+}
+/** The entry of `list` a saved value names: OUT names V(OUT). */
+export function chosen(v: string, list: string[]): string {
+  const t = v.trim();
+  return list.find(o => o.toLowerCase() === t.toLowerCase()) ?? list.find(o => o.toLowerCase() === `v(${t.toLowerCase()})`) ?? t;
 }
 const PICK_WORD = { source: 'source', probe: 'probe', param: 'part value', measure: 'measurement' } as const;
 
@@ -94,7 +106,7 @@ export function SimSetup() {
         <div class="setup-b">
           <p class="setup-help">{KIND_HELP[kind]}</p>
           {unavailable && <p class="setup-help" role="alert"><b class="badtxt">Unavailable: {unavailable}</b></p>}
-          {FIELDS[kind].filter(f => !f.when || f.when(p)).map(f => {
+          {FIELDS[kind].filter(f => (!f.when || f.when(p)) && !f.inRow).map(f => {
             const v = p[f.key] ?? f.def;
             if (kind === 'fail' && f.key === 'prop') return <PropRow key={f.key} label={f.label} value={v} />;
             const isStep = f.key === 'maxStep' && kind === 'tran';
@@ -105,7 +117,12 @@ export function SimSetup() {
               <div key={f.key} class="setup-row">
                 <label for={`s-${f.key}`} class="setup-lab">{f.label}</label>
                 <div class="setup-in">
-                  {f.options ? (
+                  {f.fixed ? <input id={`s-${f.key}`} class="input" readOnly value={f.fixed} /> : f.choose ? (() => {
+                    const list = choices(f.choose, d, opts.node, opts.source), cur = chosen(v, list);
+                    return <select id={`s-${f.key}`} class="input" value={cur} onChange={e => setParam(kind, f.key, (e.currentTarget as HTMLSelectElement).value)}>
+                      {(list.includes(cur) ? list : [cur, ...list]).map(o => <option key={o} value={o}>{o}</option>)}
+                    </select>;
+                  })() : f.options ? (
                     <select id={`s-${f.key}`} class="input" value={v} onChange={e => setParam(kind, f.key, (e.currentTarget as HTMLSelectElement).value)}>
                       {f.options.map(o => <option key={o} value={o}>{kind === 'thd' && f.key === 'f0mode' && o === 'source' && sine ? `From source ${sine.id}` : f.labels?.[o] ?? o}</option>)}
                     </select>
@@ -120,8 +137,17 @@ export function SimSetup() {
                       <option value="years">years</option><option value="hours">hours</option>
                     </select>
                   ) : f.unit && <span class="unit">{unitOf(f.unit)}</span>}
+                  {f.to && (() => {
+                    const g = FIELDS[kind].find(x => x.key === f.to)!;
+                    const gv = p[g.key] ?? g.def;
+                    const gph = kind === 'derate' && g.key === 'stop' ? (analysisParams.value.tran.stop || g.ph) : g.ph;
+                    return <>
+                      <input id={`s-${g.key}`} aria-label={g.label} class={'input' + (bad.includes(g) || refused[g.key] ? ' bad' : '')} value={gv} placeholder={gph} spellcheck={false} onInput={e => setParam(kind, g.key, (e.currentTarget as HTMLInputElement).value)} />
+                      {g.unit && <span class="unit">{g.unit}</span>}
+                    </>;
+                  })()}
                 </div>
-                <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use values like 200m, 1u, 10k, 1Meg.</b> : refused[f.key] ? <b class="badtxt">{refused[f.key]}</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
+                <span class="setup-exp">{f.to && refused[f.to] ? <b class="badtxt">{refused[f.to]}</b> : f.to && bad.some(b => b.key === f.to) ? <b class="badtxt">Not a number. Use values like 200m, 1u, 10k, 1Meg.</b> : bad.includes(f) ? <b class="badtxt">Not a number. Use values like 200m, 1u, 10k, 1Meg.</b> : refused[f.key] ? <b class="badtxt">{refused[f.key]}</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
                   : f.pick && f.pick !== 'node' && f.pick !== 'break' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === (f.pickText ? v.trim().replace(/^[vi]\((.*)\)$/i, '$1') : v.trim()).toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `. Pick one: ${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''}` : ''}.</b>
                   : isStep && auto ? <AutoWords on={autoOn} reason={auto.reason} value={auto.value} />
                   : kind === 'fail' && f.key === 'years' && parseEng(v) > 0 ? (p.yunit === 'hours' ? `${+(parseEng(v) / 8760).toPrecision(3)} years of use.` : `${Math.round(parseEng(v) * 8760).toLocaleString('en').replace(/,/g, ' ')} h of use.`)
@@ -132,8 +158,8 @@ export function SimSetup() {
           {kind === 'tran' && <PredictorRow />}
           {kind === 'thd' && <ThdRunRow p={p} />}
           {kind === 'fail' && <FailRates />}
-          {/* the failure estimate has its own Temperature row (empty: the circuit temperature): one place per action */}
-          {kind !== 'fail' && <TempRow stepped={kind === 'step' && (p.mode === 'temp' || p.mode === 'corners')} />}
+          {/* the failure estimate and derating have their own temperature row (empty: the circuit temperature) */}
+          {kind !== 'fail' && kind !== 'derate' && <TempRow stepped={kind === 'step' && (p.mode === 'temp' || p.mode === 'corners')} />}
         </div>
         <div class="dlg-f">
           <button class="btn2" onClick={() => resetSetup(kind)}>Reset tab</button>
