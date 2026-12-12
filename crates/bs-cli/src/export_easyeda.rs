@@ -62,7 +62,7 @@ pub struct Exported {
     pub probes: usize,
     /// Named facts about what was left out or drawn differently, one sentence each.
     pub notes: Vec<String>,
-    /// The notes that name something not written (labels, parts, probes, graphics): the export's left-out list.
+    /// The notes that name something of the drawing not written (labels, parts, graphics): the export's left-out list.
     pub left_out: Vec<String>,
 }
 
@@ -351,8 +351,8 @@ pub fn build(text: &str, base: &Path, shown: &str) -> Result<Exported, Vec<DiagJ
     }
     ex.probes = src.probes.len();
     if ex.probes > 0 {
-        let n = format!("{} probes are measurement markers with no EasyEDA counterpart. They are not written, but the nets they measure are.", ex.probes);
-        ex.leave_out(n);
+        // a probe is a measurement marker, not a part of the board: a note, not in the left-out list (as in KiCad)
+        ex.notes.push(format!("{} probes are measurement markers with no EasyEDA counterpart. They are not written, but the nets they measure are.", ex.probes));
     }
     let rects = src.graphics.iter().filter(|g| g.get("kind").and_then(Value::as_str) != Some("text")).count();
     if rects > 0 {

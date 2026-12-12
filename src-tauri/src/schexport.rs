@@ -31,7 +31,9 @@ pub fn preview(json: &str, path: Option<&str>, target: &str) -> Result<Value, Va
         }
         "kicad" => {
             let x = bs_cli::kicad_export::build(json, &base, &shown, "schematic").map_err(diags)?;
-            let out: Vec<Value> = x.skipped.iter().map(|k| json!({ "part": k.part, "type": k.part_type, "reason": k.reason })).collect();
+            // a ground symbol, a label part and a net tie are drawn (as ground symbols and labels): not left out
+            let drawn = |t: &str| matches!(t, "gnd" | "label" | "net_tie");
+            let out: Vec<Value> = x.skipped.iter().filter(|k| !drawn(&k.part_type)).map(|k| json!({ "part": k.part, "type": k.part_type, "reason": k.reason })).collect();
             Ok(json!({ "parts": x.stats.parts, "leftOut": out, "notes": [] }))
         }
         t => Err(Value::String(format!("Unknown export target `{t}`: use easyeda or kicad."))),
@@ -200,6 +202,22 @@ mod tests {
           "wires":[],"labels":[{"name":"A","at":[0,0]},{"name":"B","at":[0,0]}]}"#;
         let p = preview(two_labels, None, "easyeda").unwrap();
         assert!(p["leftOut"].as_array().unwrap().iter().any(|l| l["reason"].as_str().unwrap().contains("label")), "{p}");
+    }
+
+    #[test]
+    fn left_out_names_only_what_the_file_lacks() {
+        // a ground symbol is drawn (as ground symbols) and a probe marker is no part: neither is left out of the board
+        let probed = r#"{"bsc":1,"name":"t","parts":[
+          {"id":"R1","type":"res","pins":[[0,0],[2,0]],"p":{"r":"1k"}},
+          {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+          {"id":"G1","type":"gnd","pins":[[0,4]],"p":{}}],"wires":[],"labels":[],
+          "probes":[{"label":"V out","kind":"v","at":[2,0]}]}"#;
+        for target in ["kicad", "easyeda"] {
+            let p = preview(probed, None, target).unwrap();
+            assert_eq!(p["leftOut"].as_array().unwrap().len(), 0, "{target}: {p}");
+        }
+        let e = preview(probed, None, "easyeda").unwrap();
+        assert!(e["notes"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().contains("probe")), "{e}");
     }
 
     #[test]
