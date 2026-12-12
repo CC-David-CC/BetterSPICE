@@ -902,7 +902,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
         return;
     }
     let mut err = |msg: String| {
-        out.push(Diag::error(codes::E_PARAM, format!("{} {}.", p.id, msg), format!("Fix the impedance table of {} in the inspector (frequency in Hz rising, |Z| above 0, at least 5 points over a decade).", p.id)).with_parts([p.id.clone()]).with_at(p.pins.first().copied()));
+        out.push(Diag::error(codes::E_PARAM, format!("{} {}.", p.id, msg), format!("Fix the impedance table of {} in the inspector: rising frequency in Hz, |Z| above 0, at least 5 points over a decade.", p.id)).with_parts([p.id.clone()]).with_at(p.pins.first().copied()));
     };
     if !has("zcm") {
         err("has a differential or DC-current curve but no common-mode impedance curve (zcm)".into());

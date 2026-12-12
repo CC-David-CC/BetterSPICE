@@ -9,7 +9,9 @@ import './agent/bridge'; // AI control API bridge (AG2): lets agents drive this 
 import { startInterfaceSize } from './shell/interfaceSize';
 import { startOverstress } from './state/overstress'; // standing overstress warnings from the live readings
 import { IS_WEB_APP } from './web/mode';
+import { installWheelNumbers } from './shell/wheelNumbers'; // the mouse wheel over a slider or number field steps it
 import { installTutorial } from './tutorial'; // Help > Quick intro / Full tour and the first-open welcome
+import { startPacks } from './i18n/packs'; // Languages: the packs and the language chosen last time
 import './tutorial/tutorial.css';
 
 // No browser / WebView2 context menu (the white "Back, Reload, Inspect" popup): the app has its own menus. On Windows
@@ -22,6 +24,7 @@ document.addEventListener('contextmenu', e => {
 }, true);
 
 startOverstress();
+installWheelNumbers();
 startInterfaceSize(); // View > Interface size: apply the saved size before the first frame
 // the whole window in an error boundary too (shell/ErrorBoundary.tsx): a throw outside every panel's own boundary
 render(<PanelBoundary name="window" label="The window" class="panel-error-window"><App /></PanelBoundary>, document.getElementById('app')!);
@@ -33,6 +36,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
   setTimeout(() => sp.remove(), 320);
 }));
 installTutorial();
+void startPacks();
 // the hosted web app only (npm run build:web): opens share links, tells an open tab about a new build. Never imported elsewhere.
 if (IS_WEB_APP) {
   void import('./web/updateNotice').then(m => m.startUpdateWatch());

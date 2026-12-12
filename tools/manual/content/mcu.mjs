@@ -80,7 +80,7 @@ ${tbl(['Statement', 'What it does', 'Example'], [
   ['<code>read BUS … into VAR</code>', 'UART: the next byte (waits for it). I²C: <code>ADDR COUNT</code>. SPI: <code>COUNT</code>.', '<code>read T 0x48 2 into raw</code>'],
   ['<code>font "TEXT"</code>', 'Inside a <code>send</code>: the 5 × 7 font column bytes of the text, for a display.', '<code>send OLED 0x3C 0x40 font "HI"</code>'],
 ])}
-<p>Variables are global. Each one must be set somewhere in the program, or the code is refused with <i>y has no value: set it first</i>. Until that line runs, the variable reads 0. Write a negative number in brackets inside <code>print</code> and <code>send</code>: <code>(-1)</code>.</p>
+<p>Variables are global. Each one must be set somewhere in the program, or the code is refused with <i>y has no value. Set it first</i>. Until that line runs, the variable reads 0. Write a negative number in brackets inside <code>print</code> and <code>send</code>: <code>(-1)</code>.</p>
 <h3>Expressions, units and functions</h3>
 ${tbl(['Item', 'Forms', 'Notes'], [
   ['Numbers with units', '<code>10ms</code> <code>100us</code> <code>2s</code> <code>25kHz</code> <code>1MHz</code> <code>3.3V</code> <code>4k7</code> <code>50%</code>', 'A time needs its unit: <code>wait 10</code> is an error. <code>50%</code> is 0.5.'],
@@ -101,7 +101,7 @@ ${fig('mcu-code-error', '<code>wait 500</code> has no unit: line 6 is marked and
 ${tbl(['Message', 'Fix'], [
   ['<i>"FAN is a pwm pin; write FAN = 0.5 for 50 % duty"</i>', 'Write a duty from 0 to 1 (or <code>50%</code>), not <code>on</code>.'],
   ['<i>"wait 10 needs a unit: write wait 10ms or wait 10s"</i>', 'Add the unit.'],
-  ['<i>"y has no value: set it first (e.g. y = 0) or declare it as a pin"</i>', 'Assign the variable before the first line that reads it.'],
+  ['<i>"y has no value. Set it first, y = 0, or declare it as a pin: pin y in."</i>', 'Assign the variable before the first line that reads it.'],
   ['<i>"this never runs: the loop on line 2 repeats forever …"</i>', 'Lines after a <code>loop</code> in the same block can never run. Put them above it, or in an <code>every</code> or <code>when</code> block.'],
   ['<i>… is a supply pin</i>', 'Do not declare VDD or GND. Use other names for I/O pins.'],
   ['<i>"… = 2 is above 1; a pwm duty goes from 0 to 1"</i> (a warning)', 'Scale the duty to 0 to 1.'],
@@ -205,7 +205,7 @@ end`)}
 ${bullets([
   'Mode 0, chip select active low. CS goes low, MOSI changes while SCK is low, MISO is read on the rising edge, and CS goes high after the last byte.',
   '<code>send S 0x12 0x34 into r</code> transfers two bytes and puts what came back in <code>r</code>. <code>read S 2 into r</code> clocks out zeros and reads two.',
-  'While the MCU is in reset, a CS with no pull-up floats, and a target could be selected at power-up. <code>W_MCU_BUS</code> says <i>"add a 10 kΩ pull-up from CS to VDD"</i>.',
+  'While the MCU is in reset, a CS with no pull-up floats, and a target could be selected at power-up. <code>W_MCU_BUS</code> says <i>"pull CS up to VDD with a 10 kΩ resistor"</i>.',
   'Use <code>pin CS out high</code> instead of a bus CS when you need several targets on one clock.',
 ])}
 <h3>CAN</h3>
@@ -263,7 +263,7 @@ ${tbl(['Code and message', 'Cause', 'Fix'], [
   ['<code>W_MCU_BUS</code> <i>"no target answered (NACK) on line 7"</i>', 'Wrong address, target not powered, or not wired.', 'Check the 7-bit address, the target\’s supply and the wiring.'],
   ['<code>W_MCU_BUS</code> <i>framing error</i>', 'The baud rates of the two UARTs differ.', 'Use the same rate in both <code>bus … uart</code> lines.'],
   ['<code>W_UART</code> <i>"framing error on RXD (the stop bit is low) …"</i>', 'A USB-UART bridge received a byte at another baud rate than its own.', 'Set the bridge\’s <b>baud</b> to the MCU\’s rate (' + ref('dev-iface#Chips and displays') + ').'],
-  ['<code>W_MCU_BUS</code> <i>"chip select CS floats while the MCU is in reset"</i>', 'An SPI target could be selected at power-up.', 'Add a 10 kΩ pull-up from CS to VDD.'],
+  ['<code>W_MCU_BUS</code> <i>"chip select CS floats while the MCU is in reset"</i>', 'An SPI target could be selected at power-up.', 'Pull CS up to VDD with a 10 kΩ resistor.'],
   ['<code>W_MCU_BUS</code> <i>"nobody acknowledged the CAN frame"</i>', 'No other node, or a different bit rate.', 'Add a second node with <code>when CAN gets</code> and 120 Ω terminations.'],
   ['<code>E_SCRIPT</code> <i>U1 line 3 col 3: …</i>', 'A mistake in the program.', 'Fix the line the message names.'],
 ])}

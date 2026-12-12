@@ -91,7 +91,7 @@ fn asc_files_import_the_same_without_the_library() {
     let custom = RLC.replace("SYMBOL cap 304 144 R0", "SYMBOL MyOwnPart 304 144 R0");
     let ir = read_ir("custom.asc", custom.as_bytes(), &MemFiles::default()).unwrap();
     let m: Vec<String> = ir.notes.iter().filter(|d| d.code == "E_IMPORT_MISSING").map(|d| d.message.clone()).collect();
-    assert!(m.len() == 1 && m[0].contains("MyOwnPart.asy") && m[0].contains("not one of LTspice's standard symbols"), "{m:?}");
+    assert!(m.len() == 1 && m[0].contains("MyOwnPart.asy") && m[0].contains("not a standard LTspice symbol"), "{m:?}");
     std::env::remove_var("BSPICE_LTSPICE_LIB");
     if lib_dir().is_none() {
         loud_skip::skip("LTspice is not installed: the comparison with the library cannot run");

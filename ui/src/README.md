@@ -20,6 +20,7 @@ The folders depend on each other in layers. `state/` holds the shared signals (`
 | `editor/` | Schematic canvas, editing operations and symbols. |
 | `engine/` | Simulation engines, WASM bridge, live view and engine-side helpers. |
 | `guide/` | In-app guide viewer and its context help. |
+| `i18n/` | Language packs: the loader, the lookup and the page swap. |
 | `import/` | Entry point for importing circuits from other tools. |
 | `logic/` | Logic analyzer view and decoders. |
 | `panels/` | Docked panels and dialogs (library, inspector, scope, analysis and others). |

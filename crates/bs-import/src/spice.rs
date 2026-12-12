@@ -679,8 +679,8 @@ fn expand_includes(lines: &mut Vec<Line>, files: &dyn Files, d: &mut Deck, seen:
                     expand_includes(&mut inc, files, d, seen, depth + 1);
                     out.extend(inc);
                 }
-                None if outside => d.notes.push(Diag::warning(codes::W_MODEL, format!("{}:{}: the file '{file}' named by {kw} is outside the netlist's folder, so it was not read (a netlist never reads outside its own folder). Parts that use its models are placed but may not simulate.", l.file, l.no), "Copy the file next to the netlist (or import the folder as a .zip) and import again.")),
-                None => d.notes.push(Diag::warning(codes::W_MODEL, format!("{}:{}: the file '{file}' named by {kw} was not found next to the netlist. Parts that use its models are placed but may not simulate.", l.file, l.no), "Put the file next to the netlist (or import the folder as a .zip) and import again.")),
+                None if outside => d.notes.push(Diag::warning(codes::W_MODEL, format!("{}:{}: the file '{file}' named by {kw} is outside the netlist's folder, so it was not read. Parts that use its models are placed but may not simulate.", l.file, l.no), "Copy the file next to the netlist and import again.")),
+                None => d.notes.push(Diag::warning(codes::W_MODEL, format!("{}:{}: the file '{file}' named by {kw} was not found next to the netlist. Parts that use its models are placed but may not simulate.", l.file, l.no), "Put the file next to the netlist and import again.")),
             }
             continue;
         }
@@ -1999,11 +1999,11 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Circuit, Vec<
     // a binary file with the right extension is not a netlist (random bytes would otherwise import as stray parts)
     let ctl = text.chars().filter(|c| (*c < ' ' && !matches!(*c, '\t' | '\r' | '\n' | '\u{c}')) || *c == '\u{fffd}').count();
     if ctl > 0 && ctl * 50 >= text.chars().count() {
-        return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} is not a text file (it holds binary data), so it is not a SPICE netlist."), "Pick the netlist as plain text (.cir, .net, .sp), or export it again from the tool that made it.")]);
+        return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} is not a text file, so it is not a SPICE netlist."), "Pick a plain-text netlist, or export it again from the tool that made it.")]);
     }
     let d = parse(name, &text, files, true);
     if d.elems.is_empty() {
-        return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} has no SPICE elements (R, C, L, V, I, D, Q, M, X ...)."), "Pick a SPICE netlist (.cir, .net, .sp) with the circuit in it. For a file of models alone run `bspice models import <file>`.")]);
+        return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} has no SPICE elements (R, C, L, V, I, D, Q, M, X ...)."), "Pick a SPICE netlist with the circuit in it. For a file of models alone run `bspice models import <file>`.")]);
     }
     Ok(to_circuit(&d, name, "spice"))
 }

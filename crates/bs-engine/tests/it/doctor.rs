@@ -21,7 +21,7 @@ fn operating_point_fails_without_the_doctor_and_passes_with_it() {
     assert_eq!(e[0].code, codes::E_NEWTON, "{e:?}");
     let r = op_with(&c, &starved(&c, true)).unwrap_or_else(|d| panic!("{d:#?}"));
     let n = r.diags.iter().find(|d| d.code == codes::W_CONVERGENCE_AIDS).expect("a note");
-    assert!(n.message.contains("a slower, finer DC solve and more Newton iterations") && n.message.contains("converged"), "{}", n.message);
+    assert!(n.message.contains("a slower, finer DC solve and more Newton iterations") && n.message.contains("The result is from that run"), "{}", n.message);
     // the answer is the one a run with enough iterations gives
     let good = op_with(&c, &SimOptions::for_circuit(&c)).unwrap();
     for (a, b) in r.node_v.iter().zip(&good.node_v) {

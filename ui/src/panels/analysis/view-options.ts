@@ -2,6 +2,7 @@
 // are grouped into panes, the y scale and the statistics. Pure functions, no app state (view-state.ts keeps the state),
 // so they run under plain node for the tests (ui/tests/analysis-view.test.mjs).
 import type { Series } from './types';
+import { dbMinMax } from './fit';
 import { traceStats, windowIdx, type TraceStats } from '../scope/trace-stats';
 import { limitedRange, needsAuto, type Limits } from '../scope/scale-limits';
 
@@ -37,7 +38,7 @@ export function planPanes(series: Series[], o: LayoutOpts): PanePlan[] {
   if (o.overlay && canOverlay(series)) return [{ series: series.filter(s => s.unit === 'V'), key: 'u:V', series2: series.filter(s => s.unit === 'A'), key2: 'u:A' }];
   if (o.split) {
     const map = new Map<string, PanePlan>();
-    for (const s of series) { const p = map.get(s.unit) ?? { series: [], key: 'u:' + s.unit }; p.series.push(s); map.set(s.unit, p); }
+    for (const s of series) { const k = s.own ? 'o:' + s.name : s.unit; const p = map.get(k) ?? { series: [], key: s.own ? k : 'u:' + s.unit }; p.series.push(s); map.set(k, p); }
     return [...map.values()];
   }
   return [{ series, key: '*' }];
@@ -53,7 +54,7 @@ const minMaxLoop = (v: ArrayLike<number>, i0: number, i1: number): Range => {
  *  null when there is nothing finite. */
 export function autoRangeOf(list: Series[], i0: number, i1: number, minMax: (v: ArrayLike<number>, i0: number, i1: number) => Range = minMaxLoop): Range | null {
   let lo = Infinity, hi = -Infinity;
-  for (const s of list) { const [a, b] = minMax(s.values, i0, i1); if (a < lo) lo = a; if (b > hi) hi = b; }
+  for (const s of list) { const [a, b] = s.unit === 'dB' ? dbMinMax(s.values, i0, i1) : minMax(s.values, i0, i1); if (a < lo) lo = a; if (b > hi) hi = b; }
   if (!isFinite(lo) || !isFinite(hi)) return null;
   if (hi - lo < 1e-12) { const m = Math.abs(hi) >= 1e-13 ? Math.abs(hi) * 0.1 : 1; return [lo - m, hi + m]; }
   const pad = (hi - lo) * 0.08;

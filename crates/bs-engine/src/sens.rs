@@ -103,7 +103,7 @@ pub fn sens(c: &Circuit, output: &str, params: &[String], o: &SimOptions) -> Res
         return Err(vec![Diag::error(
             codes::E_NUMERIC,
             format!("The sensitivity output {} is {} at the operating point, not a finite number.", target.name, target.value),
-            "Check the circuit for a part value at a limit (a huge or a tiny resistance) and run the operating point first.",
+            "Check for a part value at a limit. Run the operating point first.",
         )]);
     }
     // A^T: the same entries as A with row and column swapped, factored once for the whole table
@@ -118,8 +118,8 @@ pub fn sens(c: &Circuit, output: &str, params: &[String], o: &SimOptions) -> Res
     lu.factor(&g_t).map_err(|_| {
         vec![Diag::error(
             codes::E_SINGULAR,
-            format!("The sensitivity of {} could not be computed: the small-signal matrix is singular at the operating point.", target.name),
-            "Look for a floating net or a loop of voltage sources; if the operating point needed a shunt to ground (W_GMIN_SHUNT), the node that needed it has no DC path.",
+            format!("The sensitivity of {} could not be computed. The small-signal matrix is singular.", target.name),
+            "Look for a floating net or a loop of voltage sources. If W_GMIN_SHUNT was needed, that node has no DC path.",
         )]
     })?;
     // the adjoint vector of the output: c^T A^-1 (a node pair or a branch) or, for a pin current, the part's own row
@@ -156,7 +156,7 @@ pub fn sens(c: &Circuit, output: &str, params: &[String], o: &SimOptions) -> Res
                     Diag::warning(
                         W_SENS,
                         format!(
-                            "{}.{} and the other parameters of {} are left out of the sensitivity table: the part could not be put back after an earlier perturbation ({} of {total} rows kept).",
+                            "{}.{} and the other parameters of {} are left out of the sensitivity table. The part could not be put back after an earlier perturbation, {} of {total} rows kept.",
                             part.id, key, part.id, i
                         ),
                         "The rest of the table is unaffected. Check the part's values and run the operating point first.",
@@ -218,7 +218,7 @@ pub fn sens(c: &Circuit, output: &str, params: &[String], o: &SimOptions) -> Res
                 diags.push(Diag::warning(
                     W_SENS,
                     format!("{}.{} is left out of the sensitivity table: its derivative is not a finite number.", part.id, key),
-                    "Check the part's value (a division by zero or a parameter at a limit) and run the operating point first.",
+                    "Check the part's value and run the operating point first.",
                 )
                 .with_parts([part.id.clone()]));
                 continue;
@@ -270,7 +270,7 @@ impl Spec {
             return Err(vec![Diag::error(
                 codes::E_PARAM,
                 format!("Sensitivity output {s} names no part of the circuit."),
-                "Name the part by its id, for example I(V1), or use V(OUT) for a node voltage.",
+                "Name the part by its id, I(V1), or use V(OUT) for a node voltage.",
             )]);
         }
         let (on, oref) = crate::noise::split_output_in(c, s);
@@ -278,14 +278,14 @@ impl Spec {
             return Err(vec![Diag::error(
                 codes::E_PARAM,
                 format!("The sensitivity output {s} names no net."),
-                "Name the net, for example V(OUT) or V(OUT,REF), or a part current I(V1).",
+                "Name the net, V(OUT) or V(OUT,REF), or a part current I(V1).",
             )]);
         }
         let Some(out) = crate::noise::net_index(c, &on) else {
             return Err(vec![Diag::error(
                 codes::E_PARAM,
                 format!("There is no net {on} in the circuit for the sensitivity output."),
-                "Label the output net and name it, for example V(OUT), or use V(OUT,REF) for a difference.",
+                "Label and name the output net: V(OUT), or V(OUT,REF) for a difference.",
             )]);
         };
         let reference = match &oref {
@@ -367,7 +367,7 @@ impl Target {
                     return Err(vec![Diag::error(
                         codes::E_PARAM,
                         format!("Sensitivity output I({id}) cannot be taken: a {kind} has no current of its own in the DC solution."),
-                        "Name a voltage source, a controlled voltage source or an inductor (a part with a branch current), or a two-terminal part for its pin current; V(OUT) gives a node voltage.",
+                        "Name a voltage source, controlled voltage source, inductor or two-terminal part. V(OUT) gives a node voltage.",
                     )
                     .with_parts([id])]);
                 }
@@ -417,7 +417,7 @@ fn pick_rows(c: &Circuit, filter: &[String]) -> Result<Vec<(usize, Vec<String>)>
         return Err(vec![Diag::error(
             codes::E_PARAM,
             format!("No sensitivity row matches `{shown}`."),
-            "Name a part (R1), a part and a parameter (R1.r), or a parameter name (r); the rows are part.parameter, for example R1.r.",
+            "Name a part (R1), a part and parameter (R1.r), or a parameter (r).",
         )]);
     }
     Ok(picked)

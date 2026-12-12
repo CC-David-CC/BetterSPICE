@@ -12,6 +12,7 @@ The TypeScript live engine used when the WASM engine is missing or fails (see `.
 | `dutyMeter.ts` | Duty cycle and period of a switching output for the readouts. Does not change the solution. |
 | `rhai.ts` | Small Rhai-subset interpreter for `ctrl` blocks. |
 | `solver.ts` | LU with partial pivoting on a flat matrix, dense and sparse variants with the same results. |
+| `wavemath.ts` | Waveform math for the JS engine, the twin of the Rust module. |
 
 ## Folders
 

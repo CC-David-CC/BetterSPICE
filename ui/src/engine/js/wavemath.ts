@@ -637,7 +637,7 @@ function evalNode(n: Node, ctx: Ctx): Val {
         ));
       }
       if (nn < 2) {
-        fail(param(`${n.f} needs at least 2 samples; this result has ${nn}.`, 'Run a longer transient.'));
+        fail(param(`${n.f} needs at least 2 samples. This result has ${nn}.`, 'Run a longer transient.'));
       }
       for (let k = 1; k < nn; k++) {
         if (!(x[k] > x[k - 1])) {

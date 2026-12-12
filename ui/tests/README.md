@@ -135,6 +135,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `keyfigures.test.mjs` | Key figures: which rows a kind has, numbers as written, the source mark, and golden lines the Rust reader must match. |
 | `kindsplit.test.mjs` | Library groups of zener, TVS and ESD models and AVX capacitor codes, each a real catalog entry. |
 | `label-turn.test.mjs` | A net label's flag side follows a turn or mirror of the selection, and a move leaves it. |
+| `lang-packs.test.mjs` | Language packs: a pack file's names, swapped texts, `{x}` fills and their order, English for any text a pack lacks, the zh-CN file format, the count against `en.json`. |
 | `led-glow.test.mjs` | An LED's glow follows its current: visible when dim, a solid body with a halo at full current. |
 | `live-keep.test.mjs` | A capacitor edited while the live view runs keeps its voltage and an inductor its current (JS engine). |
 | `live-speed-text.test.mjs` | The live view says how fast it runs (circuit time per second and the multiple of the timebase) from one function that the toolbar, its tooltip and the banner share. |
@@ -180,7 +181,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `paste-wire.test.mjs` | Paste and placing centre on the mouse, and a hand-drawn wire goes exactly where it was drawn. |
 | `physical-signals.test.mjs` | A quantity probe reads a part's readout live and as the engine series `@part[q]` in Simulate. |
 | `pinclean.test.mjs` | Pin list cleanup of subcircuit headers: comments are not pins and real names are kept. |
-| `pin-cards.test.mjs` | Pinned live values cards (P27): `part.card` adds no undo step, stays through Undo / Redo, delete + Undo, copy / paste and save; capacitor energy and 555 Output rows; new cards placed clear of the others. |
+| `pin-cards.test.mjs` | Pinned live values cards (P27): `part.card` adds no undo step, stays through Undo / Redo, delete + Undo, copy / paste and save. Capacitor energy and 555 Output rows. New cards placed clear of the others. |
 | `pl-text-polish.test.mjs` | A POLY source shows POLY, tours name keys through `{key:command}` and tour prose has no semicolons. |
 | `placement.test.mjs` | Pin-role placement rules shared with `bspice mcp`, checked against golden cases. |
 | `power-flag-rename.test.mjs` | A power flag named after its voltage follows the voltage set in the Inspector, as one undo step. |
@@ -272,6 +273,17 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `wizard-readnum.test.mjs` | Part Wizard field values: units as typed, PDF minus signs and decimal commas. |
 | `wizard-state.test.mjs` | Part Wizard drafts: older drafts and bad input load without a crash. |
 | `xfmr-wdg.test.mjs` | The transformer with windings and taps: pins, symbol, wires on definition change, templates and readouts. |
+| `browser-stub.mjs` | Test harness that stands in for the browser. |
+| `command-table.mjs` | The shell command registry for behaviour tests. |
+| `export-netlist-hier.test.mjs` | File > Export SPICE netlist with sheets as subcircuits. |
+| `js-smooth-step.test.mjs` | JS engine step control at a switching edge and the DC point of a script circuit. |
+| `js-states-at-solution.test.mjs` | JS engine integration states against a closed form. |
+| `js-step-control.test.mjs` | JS engine step control for a request shorter than the live step. |
+| `wave-math-js.test.mjs` | The JS twin of the waveform math. |
+| `wave-math-panel.test.mjs` | The Math panel expressions against closed forms. |
+| `wave-math-rows.test.mjs` | Math rows: time axis, sliding RMS, names, undo, FFT range. |
+| `wave-math-wasm.test.mjs` | Waveform math in the WASM engine. |
+| `wheel-step.test.mjs` | The mouse wheel step scheme. |
 
 ## Folders
 
