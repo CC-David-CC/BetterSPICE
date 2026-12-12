@@ -123,6 +123,7 @@ const RC_DOC = {
   labels: [{ name: 'IN', at: [13, 8] }, { name: 'OUT', at: [23, 8] }],
   probes: [{ label: 'V IN', kind: 'v', at: [10, 8] }, { label: 'V OUT', kind: 'v', at: [23, 8] }],
 };
+const FLOAT_DOC = {"bsc":1,"name":"floating-input","sim":{"dt":1e-06,"speed":0.001,"vRange":10,"start":"rest"},"parts":[{"id":"U1","type":"gate","pins":[[17,6],[17,8],[23,7]],"p":{"family":"hc","vcc":5},"variant":"and2"},{"id":"R1","type":"res","pins":[[25,7],[29,7]],"p":{"r":1000}},{"id":"LED1","type":"led","pins":[[30,9],[30,13]],"p":{"color":"red"},"variant":"standard"},{"id":"GND1","type":"gnd","pins":[[30,15]],"p":{}},{"id":"V1","type":"vdc","pins":[[5,8],[5,12]],"p":{"v":5}},{"id":"SW3","type":"sw","pins":[[10,6],[14,6]],"p":{"ron":0.02,"state":0},"variant":"push_no"},{"id":"SW4","type":"sw","pins":[[10,8],[14,8]],"p":{"ron":0.02,"state":0},"variant":"push_no"},{"id":"R3","type":"res","pins":[[16,6],[16,16]],"p":{"r":10000}},{"id":"G3","type":"gnd","pins":[[16,16]]}],"wires":[[5,8,5,6],[5,12,5,15],[5,15,30,15],[30,15,30,13],[30,9,30,7],[30,7,29,7],[25,7,23,7],[14,8,17,8],[5,8,10,8],[5,6,10,6],[14,6,16,6],[16,6,17,6]],"labels":[{"name":"VCC","at":[5,6]},{"name":"DRV","at":[23,7]}],"probes":[]};
 const SEQS = [
   { name: 't1', seq: async (page, snap) => {
     await page.mouse.click(800, 400); await key('n', 'Control')(page); await sleep(900);
@@ -184,6 +185,11 @@ const SEQS = [
   { name: 'qs', seq: async (page, snap) => {
     await ex('filters/rc-low-pass.bsc')[0](page); await sleep(1500); await warm(0.012)(page); await sleep(1500);
     await snap('qs-example', canvasDock);
+  } },
+  { name: 'floating-input', seq: async (page, snap) => {
+    await ev(d => window.__bs.openDocJson(d, 'floating-input.bsc'), FLOAT_DOC)(page); await sleep(1500);
+    await pause(page); await run('view.fit')(page); await sleep(1500);
+    await sleep(1500); await snap('floating-input', circuitClip(100));
   } },
   { name: 't3', seq: async (page, snap) => {
     await ex('linear-regulators/opamp-series-regulator.bsc')[0](page); await sleep(1500);

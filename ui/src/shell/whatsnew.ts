@@ -14,6 +14,7 @@ export const WHATS_NEW: Release[] = [
       { title: "Model import", text: "Assign model > Add model file opens a Model found card. Edit the text, pins and symbol, then add it." },
       { title: "Failure estimate", text: "A Failure estimate tab gives the chance a measurement leaves its limits. Fail this part tries a fault live." },
       { title: "Derating", text: "Analysis > Derating lists every rated part as a percent of its rating. The report has a Derating and smoke section." },
+      { title: "Floating inputs", text: "A warning for an input nothing sets. The part shows in2 floating, and Add pull-down in Diagnostics fixes it." },
       { title: "Transfer function and sensitivity", text: "Analysis > Transfer function (.tf) and Sensitivity (.sens) give the DC gain, the resistances and the parts that move an output." },
       { title: "Waveform math", text: "The Math button in the Transient plot and live scope takes templates and functions such as ddt and integ." },
       { title: "Wheel step", text: "The mouse wheel changes any number. Shift is fine, Alt is x10." },
