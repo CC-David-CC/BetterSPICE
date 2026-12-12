@@ -21,6 +21,18 @@ use crate::math::CrMath as _;
 use crate::num::C64;
 use crate::pz::{PzResult, PzRoot};
 
+/// `writeln!` into a `String`: the same bytes (`format!`, then a newline), and no `Result` to drop, since a `String`
+/// always takes the text.
+macro_rules! wln {
+    ($t:expr) => {
+        $t.push('\n')
+    };
+    ($t:expr, $($arg:tt)*) => {{
+        $t.push_str(&format!($($arg)*));
+        $t.push('\n');
+    }};
+}
+
 pub mod dk;
 pub mod verify;
 pub mod wdf;
@@ -775,146 +787,144 @@ fn to_faust_wdf(c: &Circuit, o: &FaustOpts, inputs: &[String], outputs: &[String
 }
 
 fn wdf_head(c: &Circuit, o: &FaustOpts, frozen: &[Control], m: &wdf::WdfModel) -> String {
-    use std::fmt::Write as _;
     let ct = crate::export::comment_text;
     let name = if c.file.name.trim().is_empty() { o.source_name.clone().unwrap_or_else(|| "circuit".into()) } else { c.file.name.clone() };
     let mut t = String::new();
-    let _ = writeln!(t, "// {}", ct(&name));
-    let _ = writeln!(t, "// Faust model written by BetterSPICE {} (bspice export-faust, method wdf).", env!("CARGO_PKG_VERSION"));
+    wln!(t, "// {}", ct(&name));
+    wln!(t, "// Faust model written by BetterSPICE {} (bspice export-faust, method wdf).", env!("CARGO_PKG_VERSION"));
     if let Some(src) = &o.source_name {
-        let _ = writeln!(t, "// Circuit file: {}", ct(src));
+        wln!(t, "// Circuit file: {}", ct(src));
     }
-    let _ = writeln!(t, "//");
-    let _ = writeln!(t, "// The circuit as a wave digital filter (wdmodels.lib, capacitors and inductors by the bilinear transform):");
+    wln!(t, "//");
+    wln!(t, "// The circuit as a wave digital filter (wdmodels.lib, capacitors and inductors by the bilinear transform):");
     match &m.root {
         wdf::WRoot::Diode { ids, .. } => {
-            let _ = writeln!(t, "// a tree of series and parallel adaptors under the root {}, solved in closed form by the", ct(ids));
-            let _ = writeln!(t, "// Wright omega function.");
+            wln!(t, "// a tree of series and parallel adaptors under the root {}, solved in closed form by the", ct(ids));
+            wln!(t, "// Wright omega function.");
         }
         wdf::WRoot::Source { .. } => {
-            let _ = writeln!(t, "// a tree of series and parallel adaptors under the input source.");
+            wln!(t, "// a tree of series and parallel adaptors under the input source.");
         }
     }
-    let _ = writeln!(t, "// Signal level: 1.0 is 1 V. The circuit has no DC: the program starts at rest.");
+    wln!(t, "// Signal level: 1.0 is 1 V. The circuit has no DC: the program starts at rest.");
     for (i, u) in m.inputs.iter().enumerate() {
-        let _ = writeln!(t, "//   input {i}: {}", ct(u));
+        wln!(t, "//   input {i}: {}", ct(u));
     }
     for (i, y) in m.outputs.iter().enumerate() {
-        let _ = writeln!(t, "//   output {i}: V({})", ct(y));
+        wln!(t, "//   output {i}: V({})", ct(y));
     }
-    let _ = writeln!(t, "// Any sample rate (wdmodels.lib reads ma.SR). Compile with -double.");
+    wln!(t, "// Any sample rate (wdmodels.lib reads ma.SR). Compile with -double.");
     let control_line = |t: &mut String, k: &Control| {
         let taper = k.taper.as_deref().map(|x| format!(", {x} taper")).unwrap_or_default();
-        let _ = writeln!(t, "//   {}.{} = {} ({}{})", ct(&k.part), ct(&k.key), k.value, ct(&k.kind), taper);
+        wln!(t, "//   {}.{} = {} ({}{})", ct(&k.part), ct(&k.key), k.value, ct(&k.kind), taper);
     };
     if !m.controls.is_empty() {
-        let _ = writeln!(t, "//");
-        let _ = writeln!(t, "// Live controls (sliders, computed at control rate, not smoothed):");
+        wln!(t, "//");
+        wln!(t, "// Live controls (sliders, computed at control rate, not smoothed):");
         for k in &m.controls {
             control_line(&mut t, k);
         }
     }
     if !frozen.is_empty() {
-        let _ = writeln!(t, "//");
-        let _ = writeln!(t, "// Frozen controls:");
+        wln!(t, "//");
+        wln!(t, "// Frozen controls:");
         for k in frozen {
             control_line(&mut t, k);
         }
     }
-    let _ = writeln!(t);
-    let _ = writeln!(t, "declare name \"{}\";", quoted(&name));
-    let _ = writeln!(t, "declare bspice_version \"{}\";", env!("CARGO_PKG_VERSION"));
-    let _ = writeln!(t, "declare bspice_method \"wdf\";");
+    wln!(t);
+    wln!(t, "declare name \"{}\";", quoted(&name));
+    wln!(t, "declare bspice_version \"{}\";", env!("CARGO_PKG_VERSION"));
+    wln!(t, "declare bspice_method \"wdf\";");
     if let Some(src) = &o.source_name {
-        let _ = writeln!(t, "declare bspice_source \"{}\";", quoted(src));
+        wln!(t, "declare bspice_source \"{}\";", quoted(src));
     }
-    let _ = writeln!(t);
+    wln!(t);
     t
 }
 
 fn dk_head(c: &Circuit, o: &FaustOpts, frozen: &[Control], m: &dk::DkModel) -> String {
-    use std::fmt::Write as _;
     let ct = crate::export::comment_text;
     let name = if c.file.name.trim().is_empty() { o.source_name.clone().unwrap_or_else(|| "circuit".into()) } else { c.file.name.clone() };
     let mut t = String::new();
-    let _ = writeln!(t, "// {}", ct(&name));
-    let _ = writeln!(t, "// Faust model written by BetterSPICE {} (bspice export-faust, method dk).", env!("CARGO_PKG_VERSION"));
+    wln!(t, "// {}", ct(&name));
+    wln!(t, "// Faust model written by BetterSPICE {} (bspice export-faust, method dk).", env!("CARGO_PKG_VERSION"));
     if let Some(src) = &o.source_name {
-        let _ = writeln!(t, "// Circuit file: {}", ct(src));
+        wln!(t, "// Circuit file: {}", ct(src));
     }
-    let _ = writeln!(t, "//");
-    let _ = writeln!(t, "// The circuit as a state-space system around its nonlinear parts (nodal DK method, trapezoidal");
-    let _ = writeln!(t, "// rule): {} state{}, {} port voltage{} {}", m.nx, if m.nx == 1 { "" } else { "s" }, m.nv, if m.nv == 1 { "" } else { "s" }, m.solver_text());
-    let _ = writeln!(t, "// ({}).", ct(&m.iters_why));
+    wln!(t, "//");
+    wln!(t, "// The circuit as a state-space system around its nonlinear parts (nodal DK method, trapezoidal");
+    wln!(t, "// rule): {} state{}, {} port voltage{} {}", m.nx, if m.nx == 1 { "" } else { "s" }, m.nv, if m.nv == 1 { "" } else { "s" }, m.solver_text());
+    wln!(t, "// ({}).", ct(&m.iters_why));
     let ports: Vec<String> = m.ports.iter().map(|p| format!("{} ({})", p.id, p.kind)).collect();
     if !ports.is_empty() {
-        let _ = writeln!(t, "// Nonlinear parts: {}", ct(&ports.join(", ")));
+        wln!(t, "// Nonlinear parts: {}", ct(&ports.join(", ")));
     }
     let rails = m.ports.iter().any(|p| p.kind == "opamp");
     if rails {
-        let _ = writeln!(t, "// The op-amps clip at their rails (gain, poles, output resistance and current limit kept, slew rate left out).");
+        wln!(t, "// The op-amps clip at their rails (gain, poles, output resistance and current limit kept, slew rate left out).");
     }
     if !m.linearized.is_empty() {
-        let _ = writeln!(t, "// Linearized at the operating point: {}", ct(&m.linearized.join(", ")));
+        wln!(t, "// Linearized at the operating point: {}", ct(&m.linearized.join(", ")));
     }
-    let _ = writeln!(t, "// Signal level: 1.0 is 1 V. The inputs are the source voltages less their DC value, the outputs");
-    let _ = writeln!(t, "// have their DC value removed, and the program starts at the operating point:");
+    wln!(t, "// Signal level: 1.0 is 1 V. The inputs are the source voltages less their DC value, the outputs");
+    wln!(t, "// have their DC value removed, and the program starts at the operating point:");
     for (i, u) in m.inputs.iter().enumerate() {
-        let _ = writeln!(t, "//   input {i}: {} (DC {} V)", ct(u), short(m.u_op[i]));
+        wln!(t, "//   input {i}: {} (DC {} V)", ct(u), short(m.u_op[i]));
     }
     for (i, y) in m.outputs.iter().enumerate() {
-        let _ = writeln!(t, "//   output {i}: V({}) (DC {} V)", ct(y), short(m.y_op[i]));
+        wln!(t, "//   output {i}: V({}) (DC {} V)", ct(y), short(m.y_op[i]));
     }
     let rates: Vec<String> = (0..m.sets.len()).map(|i| format!("{}", m.out_sr(i))).collect();
-    let _ = writeln!(t, "// Sample rates: {} Hz (another rate takes the nearest set, and its frequencies scale with it).", rates.join(", "));
+    wln!(t, "// Sample rates: {} Hz (another rate takes the nearest set, and its frequencies scale with it).", rates.join(", "));
     if m.os > 1 {
-        let _ = writeln!(t, "// Oversampled by {}: {} sub-steps per sample on matrices at {} times the rate, the inputs interpolated and", m.os, m.os, m.os);
-        let _ = writeln!(t, "// the outputs decimated by a {}-tap low-pass (68 dB down from 0.59 of the rate on, flat to 0.41),", dk::OS_TAPS * m.os + 1);
-        let _ = writeln!(t, "// a latency of {} samples.", dk::OS_TAPS);
+        wln!(t, "// Oversampled by {}: {} sub-steps per sample on matrices at {} times the rate, the inputs interpolated and", m.os, m.os, m.os);
+        wln!(t, "// the outputs decimated by a {}-tap low-pass (68 dB down from 0.59 of the rate on, flat to 0.41),", dk::OS_TAPS * m.os + 1);
+        wln!(t, "// a latency of {} samples.", dk::OS_TAPS);
     }
-    let _ = writeln!(t, "// Compile with -double.");
+    wln!(t, "// Compile with -double.");
     let control_line = |t: &mut String, k: &Control| {
         let taper = k.taper.as_deref().map(|x| format!(", {x} taper")).unwrap_or_default();
-        let _ = writeln!(t, "//   {}.{} = {} ({}{})", ct(&k.part), ct(&k.key), k.value, ct(&k.kind), taper);
+        wln!(t, "//   {}.{} = {} ({}{})", ct(&k.part), ct(&k.key), k.value, ct(&k.kind), taper);
     };
     if !m.controls.is_empty() {
-        let _ = writeln!(t, "//");
-        let _ = writeln!(t, "// Live controls (sliders, computed at control rate, not smoothed), {} variable resistance{}:", m.vres.len(), if m.vres.len() == 1 { "" } else { "s" });
+        wln!(t, "//");
+        wln!(t, "// Live controls (sliders, computed at control rate, not smoothed), {} variable resistance{}:", m.vres.len(), if m.vres.len() == 1 { "" } else { "s" });
         for k in &m.controls {
             control_line(&mut t, k);
         }
     }
     if !frozen.is_empty() {
-        let _ = writeln!(t, "//");
-        let _ = writeln!(t, "// Frozen controls:");
+        wln!(t, "//");
+        wln!(t, "// Frozen controls:");
         for k in frozen {
             control_line(&mut t, k);
         }
     }
-    let _ = writeln!(t);
-    let _ = writeln!(t, "declare name \"{}\";", quoted(&name));
-    let _ = writeln!(t, "declare bspice_version \"{}\";", env!("CARGO_PKG_VERSION"));
-    let _ = writeln!(t, "declare bspice_method \"dk\";");
+    wln!(t);
+    wln!(t, "declare name \"{}\";", quoted(&name));
+    wln!(t, "declare bspice_version \"{}\";", env!("CARGO_PKG_VERSION"));
+    wln!(t, "declare bspice_method \"dk\";");
     if let Some(src) = &o.source_name {
-        let _ = writeln!(t, "declare bspice_source \"{}\";", quoted(src));
+        wln!(t, "declare bspice_source \"{}\";", quoted(src));
     }
-    let _ = writeln!(t, "declare bspice_sr \"{}\";", rates.join(","));
+    wln!(t, "declare bspice_sr \"{}\";", rates.join(","));
     if m.os > 1 {
-        let _ = writeln!(t, "declare bspice_oversample \"{}\";", m.os);
+        wln!(t, "declare bspice_oversample \"{}\";", m.os);
     }
     if rails {
-        let _ = writeln!(t, "declare bspice_opamps \"rails\";");
+        wln!(t, "declare bspice_opamps \"rails\";");
     }
     match m.solver {
         dk::Solver::Newton => {}
         dk::Solver::Table => {
-            let _ = writeln!(t, "declare bspice_solver \"table\";");
+            wln!(t, "declare bspice_solver \"table\";");
         }
         dk::Solver::Omega(_) => {
-            let _ = writeln!(t, "declare bspice_solver \"omega\";");
+            wln!(t, "declare bspice_solver \"omega\";");
         }
     }
-    let _ = writeln!(t);
+    wln!(t);
     t
 }
 
@@ -1156,44 +1166,43 @@ fn section_text(s: &Section) -> String {
 }
 
 fn write(c: &Circuit, o: &FaustOpts, io: &Interface, inputs: &[String], outputs: &[String], paths: &[Option<Sos>], fmax: f64) -> String {
-    use std::fmt::Write as _;
     let ct = crate::export::comment_text;
     let name = if c.file.name.trim().is_empty() { o.source_name.clone().unwrap_or_else(|| "circuit".into()) } else { c.file.name.clone() };
     let mut t = String::new();
-    let _ = writeln!(t, "// {}", ct(&name));
-    let _ = writeln!(t, "// Faust model written by BetterSPICE {} (bspice export-faust, method sos).", env!("CARGO_PKG_VERSION"));
+    wln!(t, "// {}", ct(&name));
+    wln!(t, "// Faust model written by BetterSPICE {} (bspice export-faust, method sos).", env!("CARGO_PKG_VERSION"));
     if let Some(src) = &o.source_name {
-        let _ = writeln!(t, "// Circuit file: {}", ct(src));
+        wln!(t, "// Circuit file: {}", ct(src));
     }
-    let _ = writeln!(t, "//");
-    let _ = writeln!(t, "// The small-signal transfer from each input to each output at the operating point, as a cascade");
-    let _ = writeln!(t, "// of second-order sections. The coefficients are analog: fi.tf2s and fi.tf1s apply the bilinear");
-    let _ = writeln!(t, "// transform at the running sample rate, prewarped at each section's natural frequency.");
-    let _ = writeln!(t, "// Signal level: 1.0 is 1 V. Poles and zeros above {} are replaced by their low-frequency", hz(fmax));
-    let _ = writeln!(t, "// value, so the model is meant for sample rates of {} and above. Compile with -double when a", hz(2.0 * fmax));
-    let _ = writeln!(t, "// section sits far below the sample rate (a few Hz at 96 kHz).");
+    wln!(t, "//");
+    wln!(t, "// The small-signal transfer from each input to each output at the operating point, as a cascade");
+    wln!(t, "// of second-order sections. The coefficients are analog: fi.tf2s and fi.tf1s apply the bilinear");
+    wln!(t, "// transform at the running sample rate, prewarped at each section's natural frequency.");
+    wln!(t, "// Signal level: 1.0 is 1 V. Poles and zeros above {} are replaced by their low-frequency", hz(fmax));
+    wln!(t, "// value, so the model is meant for sample rates of {} and above. Compile with -double when a", hz(2.0 * fmax));
+    wln!(t, "// section sits far below the sample rate (a few Hz at 96 kHz).");
     if !io.controls.is_empty() {
-        let _ = writeln!(t, "//");
-        let _ = writeln!(t, "// Frozen controls:");
+        wln!(t, "//");
+        wln!(t, "// Frozen controls:");
         for k in &io.controls {
             let taper = k.taper.as_deref().map(|x| format!(", {x} taper")).unwrap_or_default();
-            let _ = writeln!(t, "//   {}.{} = {} ({}{})", ct(&k.part), ct(&k.key), k.value, ct(&k.kind), taper);
+            wln!(t, "//   {}.{} = {} ({}{})", ct(&k.part), ct(&k.key), k.value, ct(&k.kind), taper);
         }
     }
     if !io.linearized.is_empty() {
-        let _ = writeln!(t, "//");
-        let _ = writeln!(t, "// Linearized at the operating point: {}", ct(&io.linearized.join(", ")));
+        wln!(t, "//");
+        wln!(t, "// Linearized at the operating point: {}", ct(&io.linearized.join(", ")));
     }
-    let _ = writeln!(t);
-    let _ = writeln!(t, "declare name \"{}\";", quoted(&name));
-    let _ = writeln!(t, "declare bspice_version \"{}\";", env!("CARGO_PKG_VERSION"));
-    let _ = writeln!(t, "declare bspice_method \"sos\";");
+    wln!(t);
+    wln!(t, "declare name \"{}\";", quoted(&name));
+    wln!(t, "declare bspice_version \"{}\";", env!("CARGO_PKG_VERSION"));
+    wln!(t, "declare bspice_method \"sos\";");
     if let Some(src) = &o.source_name {
-        let _ = writeln!(t, "declare bspice_source \"{}\";", quoted(src));
+        wln!(t, "declare bspice_source \"{}\";", quoted(src));
     }
-    let _ = writeln!(t, "declare bspice_fmax \"{}\";", fmax);
-    let _ = writeln!(t);
-    let _ = writeln!(t, "import(\"stdfaust.lib\");");
+    wln!(t, "declare bspice_fmax \"{}\";", fmax);
+    wln!(t);
+    wln!(t, "import(\"stdfaust.lib\");");
     // one definition per path: h_<input>_<output>
     let mut names: Vec<Option<String>> = Vec::new();
     for (k, p) in paths.iter().enumerate() {
@@ -1204,7 +1213,7 @@ fn write(c: &Circuit, o: &FaustOpts, io: &Interface, inputs: &[String], outputs:
         let (i, j) = (k % inputs.len(), k / inputs.len());
         let id = format!("h_{}_{}", ident(&inputs[i]), ident(&outputs[j]));
         let id = if names.iter().flatten().any(|n| *n == id) { format!("{id}_{k}") } else { id };
-        let _ = writeln!(t);
+        wln!(t);
         let mut what = roots_text(s.poles, s.zeros);
         if s.cancelled > 0 {
             what += &format!(", {} pole-zero pair{} cancel", s.cancelled, if s.cancelled == 1 { "" } else { "s" });
@@ -1212,7 +1221,7 @@ fn write(c: &Circuit, o: &FaustOpts, io: &Interface, inputs: &[String], outputs:
         if s.dropped_poles + s.dropped_zeros > 0 {
             what += &format!(", {} above {} folded into the gain", roots_text(s.dropped_poles, s.dropped_zeros), hz(fmax));
         }
-        let _ = writeln!(t, "// {}: {}, self check {:.1e}", ct(&s.transfer), what, s.check);
+        wln!(t, "// {}: {}, self check {:.1e}", ct(&s.transfer), what, s.check);
         let mut stages: Vec<(String, String)> = s.sections.iter().map(|sec| (section_text(sec), sec.note.clone())).collect();
         if s.gain != 1.0 || stages.is_empty() {
             stages.push((format!("*({})", fnum(s.gain)), String::new()));
@@ -1222,18 +1231,18 @@ fn write(c: &Circuit, o: &FaustOpts, io: &Interface, inputs: &[String], outputs:
             let lead = if n == 0 { format!("{id} = ") } else { format!("{}: ", " ".repeat(pad - 2)) };
             let end = if n + 1 == stages.len() { ";" } else { "" };
             let comment = if note.is_empty() { String::new() } else { format!("  // {note}") };
-            let _ = writeln!(t, "{lead}{code}{end}{comment}");
+            wln!(t, "{lead}{code}{end}{comment}");
         }
         names.push(Some(id));
     }
-    let _ = writeln!(t);
+    wln!(t);
     if inputs.len() == 1 && outputs.len() == 1 {
         match &names[0] {
             Some(n) => {
-                let _ = writeln!(t, "process = {n};");
+                wln!(t, "process = {n};");
             }
             None => {
-                let _ = writeln!(t, "process = *(0.0);");
+                wln!(t, "process = *(0.0);");
             }
         }
     } else {
@@ -1243,7 +1252,7 @@ fn write(c: &Circuit, o: &FaustOpts, io: &Interface, inputs: &[String], outputs:
             let terms: Vec<String> = (0..inputs.len()).filter_map(|i| names[j * inputs.len() + i].as_ref().map(|n| format!("({} : {n})", args[i]))).collect();
             outs.push(if terms.is_empty() { "0.0".to_string() } else { terms.join(" + ") });
         }
-        let _ = writeln!(t, "process({}) = {};", args.join(", "), outs.join(",\n    "));
+        wln!(t, "process({}) = {};", args.join(", "), outs.join(",\n    "));
     }
     t
 }

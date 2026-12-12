@@ -889,7 +889,8 @@ fn ops_for(name: &str, a: &Value) -> Option<Vec<Value>> {
             }
             if part.pointer("/p/modelId").is_some() {
                 if let Some(cat) = bs_models::catalog::Catalog::find_default().and_then(|d| bs_models::catalog::Catalog::open(&d).ok()) {
-                    let _ = crate::placement::complete_part(&mut part, &cat);
+                    // the part as add_part completes it; the LTspice symbol document it may return is not needed for the check
+                    crate::placement::complete_part(&mut part, &cat);
                 }
             }
             vec![json!({"op": "add", "part": part})]

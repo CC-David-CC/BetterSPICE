@@ -723,8 +723,7 @@ fn prepare_tapped_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, c
                 (conv.deck.clone(), conv.inst_model.clone())
             } else {
                 match conv.required {
-                    Some(rule) if !conv.unsupported => {
-                        let _ = rule;
+                    Some(_) if !conv.unsupported => {
                         let text = conv.deck.lines.join("\n");
                         conv_rules.push((p.id.clone(), model.clone(), dialect, conv.rules.clone()));
                         diags.push(Diag::warning(

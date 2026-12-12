@@ -39,7 +39,6 @@ use crate::devices::semi::{Bjt, Diode, Jfet};
 use crate::diag::{codes, Diag};
 use crate::math::CrMath as _;
 use std::collections::HashMap;
-use std::fmt::Write as _;
 use std::rc::Rc;
 
 /// Sample rates written by default: the program picks the nearest at init.
@@ -1167,19 +1166,19 @@ pub fn omega(x: f64) -> f64 {
 /// The program's `omega`, the Wright omega function as [`omega`] computes it.
 pub(super) fn write_omega(t: &mut String) {
     let [x1, x2, a, b, c, d] = OMEGA_C.map(super::fnum);
-    let _ = writeln!(t, "// the Wright omega function, the w of w + log(w) = x: a cubic start and a Newton step, then two steps of");
-    let _ = writeln!(t, "// order 4 (as wdmodels.lib)");
-    let _ = writeln!(t, "omega(x) = select2(x < -37.0, w0 : rf : rf, w0)");
-    let _ = writeln!(t, "with {{");
-    let _ = writeln!(t, "    y = select2(x < {x1}, select2(x < {x2}, x - log(max(x, 1e-10)), {d} + x*({c} + x*({b} - x*{}))), 0.0);", a.trim_start_matches('-'));
-    let _ = writeln!(t, "    w0 = y - (y - exp(x - y))/(y + 1.0);");
-    let _ = writeln!(t, "    rf(w) = w*(1.0 + r*(q - r)/((1.0 + w)*(q - 2.0*r)))");
-    let _ = writeln!(t, "    with {{");
-    let _ = writeln!(t, "        r = x - w - log(w);");
-    let _ = writeln!(t, "        q = 2.0*(1.0 + w)*(1.0 + w + 2.0*r/3.0);");
-    let _ = writeln!(t, "    }};");
-    let _ = writeln!(t, "}};");
-    let _ = writeln!(t);
+    wln!(t, "// the Wright omega function, the w of w + log(w) = x: a cubic start and a Newton step, then two steps of");
+    wln!(t, "// order 4 (as wdmodels.lib)");
+    wln!(t, "omega(x) = select2(x < -37.0, w0 : rf : rf, w0)");
+    wln!(t, "with {{");
+    wln!(t, "    y = select2(x < {x1}, select2(x < {x2}, x - log(max(x, 1e-10)), {d} + x*({c} + x*({b} - x*{}))), 0.0);", a.trim_start_matches('-'));
+    wln!(t, "    w0 = y - (y - exp(x - y))/(y + 1.0);");
+    wln!(t, "    rf(w) = w*(1.0 + r*(q - r)/((1.0 + w)*(q - 2.0*r)))");
+    wln!(t, "    with {{");
+    wln!(t, "        r = x - w - log(w);");
+    wln!(t, "        q = 2.0*(1.0 + w)*(1.0 + w + 2.0*r/3.0);");
+    wln!(t, "    }};");
+    wln!(t, "}};");
+    wln!(t);
 }
 
 /// Most points of a port table, and the interpolation error (V) below which fewer will do: close enough for one
@@ -2069,16 +2068,16 @@ impl DkModel {
         let (nu, ny) = (self.inputs.len(), self.outputs.len());
         let multi = self.sets.len() > 1;
         let mut t = String::from(head);
-        let _ = writeln!(t, "import(\"stdfaust.lib\");");
-        let _ = writeln!(t);
+        wln!(t, "import(\"stdfaust.lib\");");
+        wln!(t);
         if multi {
             let srs: Vec<f64> = self.sets.iter().map(|s| s.sr / self.os as f64).collect();
             let cuts: Vec<String> = srs.windows(2).map(|w| format!("(ma.SR > {})", super::fnum((w[0] + w[1]) / 2.0))).collect();
-            let _ = writeln!(t, "// one set of matrices per sample rate ({}): the nearest is taken at init", srs.iter().map(|s| format!("{s}")).collect::<Vec<_>>().join(", "));
-            let _ = writeln!(t, "sri = {};", cuts.join(" + "));
+            wln!(t, "// one set of matrices per sample rate ({}): the nearest is taken at init", srs.iter().map(|s| format!("{s}")).collect::<Vec<_>>().join(", "));
+            wln!(t, "sri = {};", cuts.join(" + "));
             let args: Vec<String> = (0..srs.len()).map(|i| format!("c{i}")).collect();
-            let _ = writeln!(t, "rate({}) = ba.selectn({}, sri, {});", args.join(", "), srs.len(), args.join(", "));
-            let _ = writeln!(t);
+            wln!(t, "rate({}) = ba.selectn({}, sri, {});", args.join(", "), srs.len(), args.join(", "));
+            wln!(t);
         }
         // a coefficient across the sets as (negative, text of its magnitude, is 1), or None when it is 0 in every set
         let coef = |get: &dyn Fn(&DkMats) -> f64, thr: f64| -> Option<(bool, String, bool)> {
@@ -2158,24 +2157,24 @@ impl DkModel {
         let nr = self.vres.len();
         if nr > 0 {
             let wb = |s: &DkMats| s.wb.clone().expect("Woodbury factors in every set");
-            let _ = writeln!(t, "// live controls (sliders), each starting at its value in the circuit file");
+            wln!(t, "// live controls (sliders), each starting at its value in the circuit file");
             for (ci, ct) in self.controls.iter().enumerate() {
                 let (step, meta) = if ct.key == "pos" { (0.001, String::new()) } else { ((ct.max - ct.min) / 1000.0, format!(" [unit:ohm]{}", if ct.log && ct.min > 0.0 { " [scale:log]" } else { "" })) };
-                let _ = writeln!(t, "ctl{ci} = hslider(\"{}{meta}\", {}, {}, {}, {});", super::quoted(&ct.part), super::fnum(ct.value), super::fnum(ct.min), super::fnum(ct.max), super::fnum(step));
+                wln!(t, "ctl{ci} = hslider(\"{}{meta}\", {}, {}, {}, {});", super::quoted(&ct.part), super::fnum(ct.value), super::fnum(ct.min), super::fnum(ct.max), super::fnum(step));
             }
-            let _ = writeln!(t);
-            let _ = writeln!(t, "// the resistances they set, less their value in the file (ohms)");
+            wln!(t);
+            wln!(t, "// the resistances they set, less their value in the file (ohms)");
             let ctls: Vec<String> = (0..self.controls.len()).map(|i| format!("ctl{i}")).collect();
             for (a, v) in self.vres.iter().enumerate() {
                 let (defs, outs) = faust_scope(std::slice::from_ref(&v.dr), &ctls);
                 write_fn(&mut t, &format!("dr{a}"), &defs, &outs);
             }
-            let _ = writeln!(t);
-            let _ = writeln!(t, "// Woodbury update at control rate: S = dR (I - W dR)^-1, then each live matrix entry X + K S L");
+            wln!(t);
+            wln!(t, "// Woodbury update at control rate: S = dR (I - W dR)^-1, then each live matrix entry X + K S L");
             for a in 0..nr {
                 for b in 0..nr {
                     let txt = coef(&|s: &DkMats| wb(s).w[a][b], 0.0).map_or("0.0".to_string(), |(neg, cf, _)| if neg { format!("(0.0 - {cf})") } else { cf });
-                    let _ = writeln!(t, "wb{a}_{b} = {txt};");
+                    wln!(t, "wb{a}_{b} = {txt};");
                 }
             }
             let mut names: Vec<String> = (0..nr).map(|a| format!("dr{a}")).collect();
@@ -2183,7 +2182,7 @@ impl DkModel {
             let (defs, outs) = faust_scope(&self.s, &names);
             write_fn(&mut t, "smat", &defs, &outs);
             for i in 0..nr * nr {
-                let _ = writeln!(t, "s{}_{} = smat : ba.selector({i}, {});", i / nr, i % nr, nr * nr);
+                wln!(t, "s{}_{} = smat : ba.selector({i}, {});", i / nr, i % nr, nr * nr);
             }
             // S L: one name per row of S and column of L that a live entry uses
             type LGet = Box<dyn Fn(&Wb, usize, usize) -> f64>;
@@ -2199,7 +2198,7 @@ impl DkModel {
                     }
                     for a in 0..nr {
                         let terms: Vec<(bool, String, bool, String)> = (0..nr).filter_map(|b| coef(&|s: &DkMats| get(&wb(s), b, j), 0.0).map(|(neg, cf, one)| (neg, cf, one, format!("s{a}_{b}")))).collect();
-                        let _ = writeln!(t, "{name}{a}_{j} = {};", sum(terms));
+                        wln!(t, "{name}{a}_{j} = {};", sum(terms));
                     }
                 }
             }
@@ -2215,7 +2214,7 @@ impl DkModel {
                             c.map(|(neg, cf, one)| (neg, cf, one, format!("s{a}_{b}")))
                         })
                         .collect();
-                    let _ = writeln!(t, "{name}{a} = {};", sum(terms));
+                    wln!(t, "{name}{a} = {};", sum(terms));
                 }
             }
             // the live entries
@@ -2249,61 +2248,61 @@ impl DkModel {
                     }
                 }
                 let name = if constant { format!("{letter}c{i}") } else { format!("{letter}{i}_{j}") };
-                let _ = writeln!(t, "{name} = {};", sum(terms));
+                wln!(t, "{name} = {};", sum(terms));
             }
-            let _ = writeln!(t);
+            wln!(t);
         }
         let lc = |letter: char, i: usize| live.contains(&(letter, i, usize::MAX)).then(|| format!("{letter}c{i}"));
 
         if nv > 0 {
-            let _ = writeln!(t, "// port currents q(v) and their Jacobian dq/dv");
+            wln!(t, "// port currents q(v) and their Jacobian dq/dv");
             let (defs, outs) = faust_scope(&self.q, &vs);
             write_fn(&mut t, &format!("fq({})", vs.join(", ")), &defs, &outs);
             let flat: Vec<E> = self.jq.iter().flatten().cloned().collect();
             let (defs, outs) = faust_scope(&flat, &vs);
             write_fn(&mut t, &format!("fj({})", vs.join(", ")), &defs, &outs);
-            let _ = writeln!(t);
-            let _ = writeln!(t, "NI = {}; // Newton iterations per sample{}", self.iters, if self.solver == Solver::Newton { "" } else { ", after the start" });
-            let _ = writeln!(t);
+            wln!(t);
+            wln!(t, "NI = {}; // Newton iterations per sample{}", self.iters, if self.solver == Solver::Newton { "" } else { ", after the start" });
+            wln!(t);
             if let Solver::Omega(_) = self.solver {
                 write_omega(&mut t);
             }
             if self.solver == Solver::Table {
                 let n = self.sets[0].table.as_ref().expect("a port table").v.len();
-                let _ = writeln!(t, "// the port voltage against p, {n} points per sample rate, the rates one after the other");
-                let _ = writeln!(t, "TN = {n};");
+                wln!(t, "// the port voltage against p, {n} points per sample rate, the rates one after the other");
+                wln!(t, "TN = {n};");
                 let vals: Vec<String> = self.sets.iter().flat_map(|m| m.table.as_ref().expect("a port table").v.iter().map(|v| super::fnum(*v))).collect();
-                let _ = writeln!(t, "tw = waveform{{");
+                wln!(t, "tw = waveform{{");
                 for (i, ch) in vals.chunks(8).enumerate() {
-                    let _ = writeln!(t, "    {}{}", ch.join(", "), if (i + 1) * 8 < vals.len() { "," } else { "" });
+                    wln!(t, "    {}{}", ch.join(", "), if (i + 1) * 8 < vals.len() { "," } else { "" });
                 }
-                let _ = writeln!(t, "}};");
-                let _ = writeln!(t, "tv(i) = tw, int(i) : rdtable;");
-                let _ = writeln!(t);
+                wln!(t, "}};");
+                wln!(t, "tv(i) = tw, int(i) : rdtable;");
+                wln!(t);
             }
             if self.lims.iter().any(|l| *l != Lim::None) {
-                let _ = writeln!(t, "// junction voltage limiting of a Newton step from vo to vn (ngspice DEVpnjlim)");
-                let _ = writeln!(t, "pnj(vt, vc, vo, vn) = select2(fwd, select2(vn < 0.0, vn, select2(vn < ar, vn, ar)), lim)");
-                let _ = writeln!(t, "with {{");
-                let _ = writeln!(t, "    fwd = (vn > vc) & (abs(vn - vo) > 2.0*vt);");
-                let _ = writeln!(t, "    arg = 1.0 + (vn - vo)/vt;");
-                let _ = writeln!(t, "    lim = select2(vo > 0.0, vt*log(vn/vt), select2(arg > 0.0, vc, vo + vt*log(arg)));");
-                let _ = writeln!(t, "    ar = select2(vo > 0.0, 2.0*vo - 1.0, 0.0 - vo - 1.0);");
-                let _ = writeln!(t, "}};");
+                wln!(t, "// junction voltage limiting of a Newton step from vo to vn (ngspice DEVpnjlim)");
+                wln!(t, "pnj(vt, vc, vo, vn) = select2(fwd, select2(vn < 0.0, vn, select2(vn < ar, vn, ar)), lim)");
+                wln!(t, "with {{");
+                wln!(t, "    fwd = (vn > vc) & (abs(vn - vo) > 2.0*vt);");
+                wln!(t, "    arg = 1.0 + (vn - vo)/vt;");
+                wln!(t, "    lim = select2(vo > 0.0, vt*log(vn/vt), select2(arg > 0.0, vc, vo + vt*log(arg)));");
+                wln!(t, "    ar = select2(vo > 0.0, 2.0*vo - 1.0, 0.0 - vo - 1.0);");
+                wln!(t, "}};");
             }
             if self.lims.iter().any(|l| matches!(l, Lim::Sym { .. })) {
-                let _ = writeln!(t, "// forward limiting on either side of 0 (diodes both ways between the same nodes)");
-                let _ = writeln!(t, "pnf(vt, vc, vo, vn) = select2((vn > vc) & (abs(vn - vo) > 2.0*vt), vn, select2(vo > 0.0, vt*log(vn/vt), select2(arg > 0.0, vc, vo + vt*log(arg))))");
-                let _ = writeln!(t, "with {{");
-                let _ = writeln!(t, "    arg = 1.0 + (vn - vo)/vt;");
-                let _ = writeln!(t, "}};");
-                let _ = writeln!(t, "pnjs(vt, vc, vo, vn) = select2(vn >= 0.0, 0.0 - pnf(vt, vc, 0.0 - vo, 0.0 - vn), pnf(vt, vc, vo, vn));");
+                wln!(t, "// forward limiting on either side of 0 (diodes both ways between the same nodes)");
+                wln!(t, "pnf(vt, vc, vo, vn) = select2((vn > vc) & (abs(vn - vo) > 2.0*vt), vn, select2(vo > 0.0, vt*log(vn/vt), select2(arg > 0.0, vc, vo + vt*log(arg))))");
+                wln!(t, "with {{");
+                wln!(t, "    arg = 1.0 + (vn - vo)/vt;");
+                wln!(t, "}};");
+                wln!(t, "pnjs(vt, vc, vo, vn) = select2(vn >= 0.0, 0.0 - pnf(vt, vc, 0.0 - vo, 0.0 - vn), pnf(vt, vc, vo, vn));");
             }
             if self.lims.iter().any(|l| matches!(l, Lim::PnBv { .. })) {
-                let _ = writeln!(t, "// the same, in breakdown (reverse voltage beyond bv)");
-                let _ = writeln!(t, "pnjbv(vt, vc, bv, vtb, vo, vn) = select2(vn < min(0.0, 10.0*vtb - bv), pnj(vt, vc, vo, vn), 0.0 - (pnj(vtb, vc, 0.0 - (vo + bv), 0.0 - (vn + bv)) + bv));");
+                wln!(t, "// the same, in breakdown (reverse voltage beyond bv)");
+                wln!(t, "pnjbv(vt, vc, bv, vtb, vo, vn) = select2(vn < min(0.0, 10.0*vtb - bv), pnj(vt, vc, vo, vn), 0.0 - (pnj(vtb, vc, 0.0 - (vo + bv), 0.0 - (vn + bv)) + bv));");
             }
-            let _ = writeln!(t);
+            wln!(t);
         }
         let mut args = xs.clone();
         args.extend(ws.iter().cloned());
@@ -2312,14 +2311,14 @@ impl DkModel {
         outs.extend((0..nx).map(|i| format!("xn{i}")));
         outs.extend((0..nv).map(|i| format!("wn{i}")));
         outs.extend((0..ny).map(|i| format!("y{i}")));
-        let _ = writeln!(t, "// one sample: states x, port voltages w (less their operating point) and inputs u in;");
-        let _ = writeln!(t, "// the next states, port voltages and the outputs out");
-        let _ = writeln!(t, "dk({}) = {}", args.join(", "), outs.join(", "));
-        let _ = writeln!(t, "with {{");
+        wln!(t, "// one sample: states x, port voltages w (less their operating point) and inputs u in;");
+        wln!(t, "// the next states, port voltages and the outputs out");
+        wln!(t, "dk({}) = {}", args.join(", "), outs.join(", "));
+        wln!(t, "with {{");
         if nv > 0 {
             for i in 0..nv {
                 let c0 = |s: &DkMats| s.c0[i];
-                let _ = writeln!(t, "    p{i} = {};", row(&[(&gd, &xs, 'D'), (&ge, &us, 'E')], i, Some(&c0), lc('p', i)));
+                wln!(t, "    p{i} = {};", row(&[(&gd, &xs, 'D'), (&ge, &us, 'E')], i, Some(&c0), lc('p', i)));
             }
             // Newton on the absolute port voltages
             let upd: Vec<String> = (0..nv)
@@ -2342,16 +2341,16 @@ impl DkModel {
             nargs.extend(qin);
             let mut nouts = upd.clone();
             nouts.extend(lin);
-            let _ = writeln!(t, "    nwt({}) = {}", nargs.join(", "), nouts.join(", "));
-            let _ = writeln!(t, "    with {{");
-            let _ = writeln!(t, "        qv = fq({});", vs.join(", "));
-            let _ = writeln!(t, "        jv = fj({});", vs.join(", "));
+            wln!(t, "    nwt({}) = {}", nargs.join(", "), nouts.join(", "));
+            wln!(t, "    with {{");
+            wln!(t, "        qv = fq({});", vs.join(", "));
+            wln!(t, "        jv = fj({});", vs.join(", "));
             for a in 0..nq {
-                let _ = writeln!(t, "        f{a} = qv : ba.selector({a}, {nq});");
+                wln!(t, "        f{a} = qv : ba.selector({a}, {nq});");
             }
             for a in 0..nq {
                 for j in 0..nv {
-                    let _ = writeln!(t, "        j{a}_{j} = jv : ba.selector({}, {});", a * nv + j, nq * nv);
+                    wln!(t, "        j{a}_{j} = jv : ba.selector({}, {});", a * nv + j, nq * nv);
                 }
             }
             for i in 0..nv {
@@ -2363,21 +2362,21 @@ impl DkModel {
                 };
                 let mut g = vec![(false, String::new(), true, format!("v{i}")), (true, String::new(), true, format!("p{i}"))];
                 g.extend(fterms(&|a| format!("f{a}")));
-                let _ = writeln!(t, "        b0_{i} = {};", sum(g));
+                wln!(t, "        b0_{i} = {};", sum(g));
                 for j in 0..nv {
                     let mut a = if i == j { vec![(false, "1.0".to_string(), false, String::new())] } else { Vec::new() };
                     a.extend(fterms(&|a| format!("j{a}_{j}")));
-                    let _ = writeln!(t, "        a0_{i}_{j} = {};", sum(a));
+                    wln!(t, "        a0_{i}_{j} = {};", sum(a));
                 }
             }
             // elimination without pivoting, then back substitution
             for c in 0..nv {
                 for r in c + 1..nv {
-                    let _ = writeln!(t, "        m{c}_{r} = a{c}_{r}_{c} / a{c}_{c}_{c};");
+                    wln!(t, "        m{c}_{r} = a{c}_{r}_{c} / a{c}_{c}_{c};");
                     for j in c + 1..nv {
-                        let _ = writeln!(t, "        a{}_{r}_{j} = a{c}_{r}_{j} - m{c}_{r}*a{c}_{c}_{j};", c + 1);
+                        wln!(t, "        a{}_{r}_{j} = a{c}_{r}_{j} - m{c}_{r}*a{c}_{c}_{j};", c + 1);
                     }
-                    let _ = writeln!(t, "        b{}_{r} = b{c}_{r} - m{c}_{r}*b{c}_{c};", c + 1);
+                    wln!(t, "        b{}_{r} = b{c}_{r} - m{c}_{r}*b{c}_{c};", c + 1);
                 }
             }
             for r in (0..nv).rev() {
@@ -2385,41 +2384,41 @@ impl DkModel {
                 for c in r + 1..nv {
                     s = format!("{s} - a{r}_{r}_{c}*d{c}");
                 }
-                let _ = writeln!(t, "        d{r} = ({s}) / a{r}_{r}_{r};");
+                wln!(t, "        d{r} = ({s}) / a{r}_{r}_{r};");
             }
-            let _ = writeln!(t, "    }};");
+            wln!(t, "    }};");
             // a constant across the sets, as text
             let ctext = |get: &dyn Fn(&DkMats) -> f64| coef(get, 0.0).map_or("0.0".to_string(), |(neg, cf, _)| if neg { format!("(0.0 - {cf})") } else { cf });
             let mut start: Vec<String> = (0..nv).map(|i| plus(&format!("w{i}"), self.v_op[i])).collect();
             match &self.solver {
                 Solver::Newton => {}
                 Solver::Table => {
-                    let _ = writeln!(t, "    // the start, read from the table (linear interpolation, extrapolated at the ends)");
-                    let _ = writeln!(t, "    ts = (p0 - {})*{};", ctext(&|m: &DkMats| m.table.as_ref().map_or(0.0, |x| x.p0)), ctext(&|m: &DkMats| m.table.as_ref().map_or(0.0, |x| x.idp)));
-                    let _ = writeln!(t, "    ti = max(0.0, min(TN - 2, floor(ts)));");
-                    let _ = writeln!(t, "    to = {};", if multi { "sri*TN" } else { "0" });
-                    let _ = writeln!(t, "    ta = tv(to + ti);");
-                    let _ = writeln!(t, "    tb = tv(to + ti + 1);");
-                    let _ = writeln!(t, "    vst = ta + (ts - ti)*(tb - ta);");
+                    wln!(t, "    // the start, read from the table (linear interpolation, extrapolated at the ends)");
+                    wln!(t, "    ts = (p0 - {})*{};", ctext(&|m: &DkMats| m.table.as_ref().map_or(0.0, |x| x.p0)), ctext(&|m: &DkMats| m.table.as_ref().map_or(0.0, |x| x.idp)));
+                    wln!(t, "    ti = max(0.0, min(TN - 2, floor(ts)));");
+                    wln!(t, "    to = {};", if multi { "sri*TN" } else { "0" });
+                    wln!(t, "    ta = tv(to + ti);");
+                    wln!(t, "    tb = tv(to + ti + 1);");
+                    wln!(t, "    vst = ta + (ts - ti)*(tb - ta);");
                     start[0] = "vst".into();
                 }
                 Solver::Omega(o) => {
                     let f = if live.contains(&('F', 0, 0)) { "F0_0".to_string() } else { ctext(&|m: &DkMats| m.f[0][0]) };
-                    let _ = writeln!(t, "    // the start, from the Wright omega function: the diodes that conduct for the sign of p");
-                    let _ = writeln!(t, "    rom = 0.0 - {f};");
-                    let _ = writeln!(t, "    gom = 1.0 + rom*{};", super::fnum(o.gmin));
-                    let _ = writeln!(t, "    oms(p, isat, vte, oth) = pp/gom - vte*omega(log(rom*isat/(gom*vte)) + pp/(gom*vte))");
-                    let _ = writeln!(t, "    with {{");
-                    let _ = writeln!(t, "        pp = p + rom*(isat - oth);");
-                    let _ = writeln!(t, "    }};");
+                    wln!(t, "    // the start, from the Wright omega function: the diodes that conduct for the sign of p");
+                    wln!(t, "    rom = 0.0 - {f};");
+                    wln!(t, "    gom = 1.0 + rom*{};", super::fnum(o.gmin));
+                    wln!(t, "    oms(p, isat, vte, oth) = pp/gom - vte*omega(log(rom*isat/(gom*vte)) + pp/(gom*vte))");
+                    wln!(t, "    with {{");
+                    wln!(t, "        pp = p + rom*(isat - oth);");
+                    wln!(t, "    }};");
                     let (is1, a1) = (super::fnum(o.fwd.0), super::fnum(o.fwd.1));
                     match o.rev {
                         None => {
-                            let _ = writeln!(t, "    vst = oms(p0, {is1}, {a1}, 0.0);");
+                            wln!(t, "    vst = oms(p0, {is1}, {a1}, 0.0);");
                         }
                         Some((is2, a2)) => {
                             let (is2, a2) = (super::fnum(is2), super::fnum(a2));
-                            let _ = writeln!(t, "    vst = select2(p0 >= 0.0, 0.0 - oms(0.0 - p0, {is2}, {a2}, {is1}), oms(p0, {is1}, {a1}, {is2}));");
+                            wln!(t, "    vst = select2(p0 >= 0.0, 0.0 - oms(0.0 - p0, {is2}, {a2}, {is1}), oms(p0, {is1}, {a1}, {is2}));");
                         }
                     }
                     start[0] = "vst".into();
@@ -2428,35 +2427,35 @@ impl DkModel {
             if self.iters == 0 {
                 // the start as it is: the currents of the port law at it
                 for i in 0..nv {
-                    let _ = writeln!(t, "    v{i} = {};", start[i]);
+                    wln!(t, "    v{i} = {};", start[i]);
                 }
-                let _ = writeln!(t, "    qs = fq({});", vs.join(", "));
+                wln!(t, "    qs = fq({});", vs.join(", "));
                 for a in 0..nq {
-                    let _ = writeln!(t, "    q{a} = {};", plus(&format!("(qs : ba.selector({a}, {nq}))"), -self.q_op[a]));
+                    wln!(t, "    q{a} = {};", plus(&format!("(qs : ba.selector({a}, {nq}))"), -self.q_op[a]));
                 }
             } else {
                 start.extend((0..nq).map(|_| "0.0".to_string()));
-                let _ = writeln!(t, "    vs = ({}) : seq(i, NI, nwt);", start.join(", "));
+                wln!(t, "    vs = ({}) : seq(i, NI, nwt);", start.join(", "));
                 for i in 0..nv {
-                    let _ = writeln!(t, "    v{i} = vs : ba.selector({i}, {});", nv + nq);
+                    wln!(t, "    v{i} = vs : ba.selector({i}, {});", nv + nq);
                 }
                 // the states take the currents of the last linearization: exact once converged, bounded when not
                 for a in 0..nq {
-                    let _ = writeln!(t, "    q{a} = {};", plus(&format!("(vs : ba.selector({}, {}))", nv + a, nv + nq), -self.q_op[a]));
+                    wln!(t, "    q{a} = {};", plus(&format!("(vs : ba.selector({}, {}))", nv + a, nv + nq), -self.q_op[a]));
                 }
             }
             for i in 0..nv {
-                let _ = writeln!(t, "    wn{i} = {};", plus(&format!("v{i}"), -self.v_op[i]));
+                wln!(t, "    wn{i} = {};", plus(&format!("v{i}"), -self.v_op[i]));
             }
         }
         for i in 0..nx {
-            let _ = writeln!(t, "    xn{i} = {};", row(&[(&ga, &xs, 'A'), (&gb, &us, 'B'), (&gc, &qs, 'C')], i, None, lc('x', i)));
+            wln!(t, "    xn{i} = {};", row(&[(&ga, &xs, 'A'), (&gb, &us, 'B'), (&gc, &qs, 'C')], i, None, lc('x', i)));
         }
         for o in 0..ny {
-            let _ = writeln!(t, "    y{o} = {};", row(&[(&gg, &xs, 'G'), (&gh, &us, 'H'), (&gk, &qs, 'K')], o, None, lc('y', o)));
+            wln!(t, "    y{o} = {};", row(&[(&gg, &xs, 'G'), (&gh, &us, 'H'), (&gk, &qs, 'K')], o, None, lc('y', o)));
         }
-        let _ = writeln!(t, "}};");
-        let _ = writeln!(t);
+        wln!(t, "}};");
+        wln!(t);
         let nfb = nx + nv;
         let top = if self.os > 1 {
             self.write_os(&mut t, nfb, nu, ny);
@@ -2465,9 +2464,9 @@ impl DkModel {
             "dk"
         };
         if nfb == 0 {
-            let _ = writeln!(t, "process = {top};");
+            wln!(t, "process = {top};");
         } else {
-            let _ = writeln!(t, "process = {top} ~ si.bus({nfb}) : si.block({nfb}), si.bus({ny});");
+            wln!(t, "process = {top} ~ si.bus({nfb}) : si.block({nfb}), si.bus({ny});");
         }
         t
     }
@@ -2477,8 +2476,8 @@ impl DkModel {
     fn write_os(&self, t: &mut String, nfb: usize, nu: usize, ny: usize) {
         let k = self.os;
         let h = os_filter(k);
-        let _ = writeln!(t, "// oversampling by {k}: branch r of the low-pass filter at {k} times the rate (taps r, {k} + r, ...),");
-        let _ = writeln!(t, "// {} taps in all, latency {OS_TAPS} samples", h.len());
+        wln!(t, "// oversampling by {k}: branch r of the low-pass filter at {k} times the rate (taps r, {k} + r, ...),");
+        wln!(t, "// {} taps in all, latency {OS_TAPS} samples", h.len());
         for r in 0..k {
             let terms: Vec<(bool, String, bool, String)> = (0..)
                 .map(|l| l * k + r)
@@ -2487,9 +2486,9 @@ impl DkModel {
                 .filter(|&(_, i)| h[i] != 0.0)
                 .map(|(l, i)| (h[i] < 0.0, super::fnum(h[i].abs()), false, if l == 0 { "x".to_string() } else { format!("x@{l}") }))
                 .collect();
-            let _ = writeln!(t, "ph{r}(x) = {};", os_sum(terms));
+            wln!(t, "ph{r}(x) = {};", os_sum(terms));
         }
-        let _ = writeln!(t);
+        wln!(t);
         let mut args: Vec<String> = (0..nfb).map(|i| format!("s{i}")).collect();
         args.extend((0..nu).map(|j| format!("u{j}")));
         let mut outs = Vec::new();
@@ -2497,27 +2496,27 @@ impl DkModel {
             outs.push(format!("(o{} : si.bus({nfb}), si.block({ny}))", k - 1));
         }
         outs.extend((0..ny).map(|o| format!("yd{o}")));
-        let _ = writeln!(t, "// {k} sub-steps of dk per sample: inputs interpolated, outputs filtered and decimated");
-        let _ = writeln!(t, "dkos({}) = {}", args.join(", "), outs.join(", "));
-        let _ = writeln!(t, "with {{");
+        wln!(t, "// {k} sub-steps of dk per sample: inputs interpolated, outputs filtered and decimated");
+        wln!(t, "dkos({}) = {}", args.join(", "), outs.join(", "));
+        wln!(t, "with {{");
         for s in 0..k {
             for j in 0..nu {
-                let _ = writeln!(t, "    ui{s}_{j} = {}*ph{s}(u{j});", super::fnum(k as f64));
+                wln!(t, "    ui{s}_{j} = {}*ph{s}(u{j});", super::fnum(k as f64));
             }
             let state = if s == 0 { (0..nfb).map(|i| format!("s{i}")).collect::<Vec<_>>().join(", ") } else if nfb > 0 { format!("(o{} : si.bus({nfb}), si.block({ny}))", s - 1) } else { String::new() };
             let mut ins: Vec<String> = if state.is_empty() { Vec::new() } else { vec![state] };
             ins.extend((0..nu).map(|j| format!("ui{s}_{j}")));
-            let _ = writeln!(t, "    o{s} = {} : dk;", ins.join(", "));
+            wln!(t, "    o{s} = {} : dk;", ins.join(", "));
             for o in 0..ny {
-                let _ = writeln!(t, "    y{s}_{o} = o{s} : ba.selector({}, {});", nfb + o, nfb + ny);
+                wln!(t, "    y{s}_{o} = o{s} : ba.selector({}, {});", nfb + o, nfb + ny);
             }
         }
         for o in 0..ny {
             let terms: Vec<String> = (0..k).map(|r| format!("ph{r}(y{}_{o})", k - 1 - r)).collect();
-            let _ = writeln!(t, "    yd{o} = {};", terms.join(" + "));
+            wln!(t, "    yd{o} = {};", terms.join(" + "));
         }
-        let _ = writeln!(t, "}};");
-        let _ = writeln!(t);
+        wln!(t, "}};");
+        wln!(t);
     }
 }
 
@@ -2601,13 +2600,13 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
 
 pub(super) fn write_fn(t: &mut String, head: &str, defs: &[String], outs: &[String]) {
     if defs.is_empty() {
-        let _ = writeln!(t, "{head} = {};", outs.join(", "));
+        wln!(t, "{head} = {};", outs.join(", "));
         return;
     }
-    let _ = writeln!(t, "{head} = {}", outs.join(",\n    "));
-    let _ = writeln!(t, "with {{");
+    wln!(t, "{head} = {}", outs.join(",\n    "));
+    wln!(t, "with {{");
     for d in defs {
-        let _ = writeln!(t, "    {d}");
+        wln!(t, "    {d}");
     }
-    let _ = writeln!(t, "}};");
+    wln!(t, "}};");
 }
