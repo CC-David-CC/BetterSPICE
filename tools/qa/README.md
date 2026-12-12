@@ -98,6 +98,7 @@ This folder holds the end-to-end QA scripts. Most are Node scripts (`.mjs`) that
 | `mac-ngspice-check.sh` | On a Mac: the app's signature, the hardened runtime and entitlement of both executables, the signatures of ngspice and its code models, and `bspice ngspice` on a divider (2.5 V). Run by `codemagic.yaml` on the built and the installed app. |
 | `mac-smoke.sh` | The macOS smoke test run right after the `.app` is built: version, validate, op, transient, verify and the app's control API. |
 | `make-parallel-exe.py` | Copies a harness exe with distinct identifiers and debug ports so several UI lanes can run at the same time. |
+| `mcp-app-check.mjs` | `bspice mcp` as an MCP Apps client: the view page is listed and read, tool results carry the circuit and plot, and a sandboxed frame draws them. |
 | `menus.mjs` | Clicks every menu entry and toolbar button on a fresh page and records what visibly happened. |
 | `p2-engine-gaps-shots.mjs` | Screenshots of the POLY symbols and the Inspector fields for self-heating, tolerance keys and POLY. |
 | `panel-error-exe.mjs` | A panel that throws must not stop the rest of the window (the error boundary), using a test hook that makes a panel throw. |

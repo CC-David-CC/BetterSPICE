@@ -42,7 +42,7 @@ The MCP `measure` tool, `bspice app measure` and `bspice test` judge named measu
 | Folder | What it holds |
 |---|---|
 | `examples/` | `ipc_bridge.rs`, a stdin and stdout bridge that the browser QA scripts use in place of the desktop app. |
-| `assets/` | `mcp-app.html`, the MCP App page `bspice mcp` serves as `ui://betterspice/view` (built by `npm run build:mcp-app` in `ui/`, see `src/mcp_apps.rs`). |
+| `assets/` | `mcp-app.html`, the MCP App page, served at `ui://betterspice/view` (see `assets/README.md`). |
 | `skills/` | The `betterspice` agent skill that `bspice mcp` serves (see `src/mcp_skills.rs`). |
 | `src/` | The program and library source. |
 | `tests/` | End-to-end tests of the binary and reference comparisons against ngspice, with `fixtures/`. |
