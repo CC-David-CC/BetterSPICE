@@ -34,9 +34,8 @@
 //! ## Limits
 //!
 //! The format was written from the reader, not from a real `.epro2`: `project2.json` is an empty object, since
-//! everything the reader needs is in the documents' own `META` rows. A part type or variant the importer has no
-//! symbol layout for cannot be placed by a re-import and is listed in the result's notes (the export itself
-//! keeps it).
+//! everything the reader needs is in the documents' own `META` rows. A re-import places a part whose type the
+//! importer's symbol table has no layout for on the pin points written here (its `BS.*` attributes).
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
@@ -156,7 +155,6 @@ pub fn build(text: &str, base: &Path, shown: &str) -> Result<Exported, Vec<DiagJ
     let mut device_docs: Vec<String> = Vec::new();
     let mut page_components: Vec<Vec<String>> = vec![Vec::new(); page_count];
     let mut next_uuid = 0usize;
-    let mut no_layout: Vec<String> = Vec::new();
     let mut no_pins = 0usize;
     // ---------------------------------------------------------------- wires and labels
     // Every wire carries its net's name in a NET attribute; every label point becomes a net port (type 19) with the
@@ -221,10 +219,6 @@ pub fn build(text: &str, base: &Path, shown: &str) -> Result<Exported, Vec<DiagJ
         let page = block_of_part(&p.id);
         let origin = p.pins[0];
         let num = pin_names_of(&circuit, i);
-        // the importer places every matched device from its own symbol table: a type it has none for will not come back
-        if !importer_can_place(p) {
-            no_layout.push(format!("{id} ({kind}{pins})", id = p.id, kind = if p.variant.as_deref().is_some_and(|v| !v.is_empty()) { format!("{} {}", p.kind, p.variant.clone().unwrap_or_default()) } else { p.kind.clone() }, pins = if p.pins.len() == 1 { " 1 pin".to_string() } else { format!(" {} pins", p.pins.len()) }));
-        }
         let (sym_uuid, dev_uuid) = (uuid(&mut next_uuid), uuid(&mut next_uuid));
         let title = if p.variant.as_deref().is_some_and(|v| !v.is_empty()) { format!("{} ({})", p.kind, p.variant.clone().unwrap_or_default()) } else { p.kind.clone() };
         symbol_docs.push(symbol_doc(&sym_uuid, &title, p, origin, &num));
@@ -272,13 +266,6 @@ pub fn build(text: &str, base: &Path, shown: &str) -> Result<Exported, Vec<DiagJ
     }
     if no_pins > 0 {
         ex.leave_out(format!("{no_pins} parts have no pins and are not written (a symbol without pins cannot be imported)."));
-    }
-    if !no_layout.is_empty() {
-        ex.notes.push(format!(
-            "{} parts of types without an importer symbol layout will not come back through a re-import: {}.",
-            no_layout.len(),
-            no_layout.join("; ")
-        ));
     }
 
     // ---------------------------------------------------------------- power flags and ground symbols
@@ -394,13 +381,6 @@ fn pin_names_of(circuit: &circuit::Circuit, i: usize) -> Vec<String> {
     names
 }
 
-/// Can the importer place this part type? (It draws matched devices from its own symbol table.)
-fn importer_can_place(p: &PartDef) -> bool {
-    match bs_import::symbols::layout(&p.kind, p.variant.as_deref(), &p.p) {
-        Some(l) => l.names.len() == p.pins.len(),
-        None => false,
-    }
-}
 
 /// The value a part shows in EasyEDA: the BOM value text, else its model, title, variant or type.
 fn display_value(p: &PartDef, cols: &crate::bom::PartColumns) -> String {
