@@ -16,7 +16,7 @@
   <br>
   <img src="docs/readme/brand/badge-ngspice.svg" alt="4,647 of 4,647 signals within tolerance of ngspice">
   <img src="docs/readme/brand/badge-models.svg" alt="160,784 vendor models">
-  <img src="docs/readme/brand/badge-examples.svg" alt="1,000 examples">
+  <img src="docs/readme/brand/badge-examples.svg" alt="1,002 examples">
 </p>
 
 <p align="center">

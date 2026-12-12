@@ -172,7 +172,7 @@ BADGES = [
     ('badge-status.svg', 'STATUS', '1.2.0'),
     ('badge-ngspice.svg', 'CHECKED AGAINST NGSPICE', '4,647 of 4,647 signals'),
     ('badge-models.svg', 'VENDOR MODELS', '160,784'),
-    ('badge-examples.svg', 'EXAMPLES', '1,000'),
+    ('badge-examples.svg', 'EXAMPLES', '1,002'),
 ]
 
 # ---- compact wordmark: the banner's lockup without its card (app menu bar, documents, installer) -----------------
