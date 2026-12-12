@@ -328,7 +328,7 @@ export function tolChips(t: ViewTol): TolChip[] {
   }
   out.push({ k: 'Nominal', v: f(t.nominal) });
   if (t.mode === 'mc') { out.push({ k: 'Mean', v: f(t.mean) }); out.push({ k: 'σ', v: f(t.sigma) }); }
-  const run = (r: number | null) => (r === null ? undefined : `run ${r}`);
+  const run = (r: number | null) => (r === null ? undefined : `run ${r + 1}`);
   out.push({ k: 'Lowest', v: f(t.min), note: run(t.minRun) });
   out.push({ k: 'Highest', v: f(t.max), note: run(t.maxRun) });
   return out;

@@ -104,7 +104,7 @@ const task = { id: 't1', state: 'done', title: 'Monte Carlo · 200 runs · f3db 
 test('the Done card says the mockup\'s figures', () => {
   assert.deepEqual(tolChips(tol).map(c => [c.k, c.v, c.note ?? '']), [
     ['Yield', '100 %', '200 of 200 in 1050 to 1280 Hz'], ['Nominal', '1162.1 Hz', ''], ['Mean', '1161.6 Hz', ''], ['σ', '23.8 Hz', ''],
-    ['Lowest', '1091.6 Hz', 'run 11'], ['Highest', '1226.5 Hz', 'run 10'],
+    ['Lowest', '1091.6 Hz', 'run 12'], ['Highest', '1226.5 Hz', 'run 11'],
   ]);
   assert.equal(tolChips(tol)[0].ok, true);
   assert.equal(tolChips({ ...tol, yieldPct: 97.5, pass: 195 })[0].ok, false);
@@ -146,4 +146,11 @@ test('progress is a count of runs, a percent, or nothing', () => {
 test('a card view with a task is read from _meta', () => {
   const p = { v: 1, tool: 'tolerance', circuit: null, plot: null, values: null, task };
   assert.equal(payloadOf({ _meta: { [META_KEY]: p } }), p);
+});
+
+test('run numbers are counted from 1: the engine index plus one', () => {
+  const c = tolChips({ ...tol, minRun: 0, maxRun: 199 });
+  assert.equal(c.find(x => x.k === 'Lowest').note, 'run 1');
+  assert.equal(c.find(x => x.k === 'Highest').note, 'run 200');
+  assert.equal(tolChips({ ...tol, minRun: null }).find(x => x.k === 'Lowest').note, undefined);
 });

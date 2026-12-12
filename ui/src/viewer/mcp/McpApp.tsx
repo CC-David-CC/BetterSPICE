@@ -235,11 +235,11 @@ function TolDone() {
   return (
     <div class="c-tb">
       <div class="c-ms">
-        {tolChips(t).map(c => <span class={'c-m' + (c.ok ? ' c-ok' : '')}><span>{c.k}</span> <b>{c.v}</b>{c.note && <> <span>({c.note})</span></>}</span>)}
+        {tolChips(t).map(c => <span class={'c-m' + (c.ok ? ' c-ok' : '')}><span>{c.k}</span> <b>{c.v}</b>{c.note && <> <span>{c.note}</span></>}</span>)}
       </div>
       {rows.length > 0 && (
         <>
-          <div class="c-h5">{sensTitle(t).head} ({sensTitle(t).aside})</div>
+          <div class="c-h5">{sensTitle(t).head} <span class="c-aside">{sensTitle(t).aside}</span></div>
           <div class="c-sens">
             {rows.map(r => (
               <>

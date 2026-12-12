@@ -276,10 +276,10 @@ try {
   check('Working: the bar and the count are the run\'s', Math.abs(barW - wf * 100) < 0.5 && wline === `Run ${k} of 200 · progress is shown only when the run can count it honestly`, `${barW} ${wline}`);
   check('Working: the engine\'s message', (await texts(bw.frame, '.c-small'))[0] === 'The operation is now in progress.');
   const chipsD = await texts(bd.frame, '.c-m');
-  check('Done: Yield, Nominal, Mean, σ, Lowest, Highest', chipsD.length === 6 && /^Yield\s*100 %\s*\(200 of 200 in 1050 to 1280 Hz\)$/.test(chipsD[0]) && /^Nominal\s*\d{4}\.\d Hz$/.test(chipsD[1]) && /^Lowest\s*\d{4}\.\d Hz\s*\(run \d+\)$/.test(chipsD[4]), chipsD.join(' | '));
+  check('Done: Yield, Nominal, Mean, σ, Lowest, Highest', chipsD.length === 6 && /^Yield\s*100 %\s*200 of 200 in 1050 to 1280 Hz$/.test(chipsD[0]) && /^Nominal\s*\d{4}\.\d Hz$/.test(chipsD[1]) && /^Lowest\s*\d{4}\.\d Hz\s*run \d+$/.test(chipsD[4]), chipsD.join(' | '));
   check('Done: the chip is green with the full yield', await bd.frame.$eval('.c-m', n => n.classList.contains('c-ok')));
   const sensK = await texts(bd.frame, '.c-sens .c-k');
-  check('Done: What moves the corner, six parts', sensK.length === 6 && (await texts(bd.frame, '.c-h5'))[0] === 'What moves the corner (share of the spread)', sensK.join(' | '));
+  check('Done: What moves the corner, six parts', sensK.length === 6 && (await texts(bd.frame, '.c-h5'))[0] === 'What moves the corner share of the spread', sensK.join(' | '));
   check('Done: the footer', (await texts(bd.frame, '.c-tf'))[0] === 'Seed 1 · Gaussian spread · failed runs 0 · the same result as the plain call, only collected later');
   check('Done: the chip, Run again and Open in BetterSPICE', (await texts(bd.frame, '.c-st')).join() === 'Done' && (await texts(bd.frame, '.c-head .c-btn')).join() === 'Run again,Open in BetterSPICE');
   await e.screenshot({ path: path.join(shots, 'mcp-background-run-in-claude.built.png'), fullPage: true });

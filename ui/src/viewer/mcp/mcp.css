@@ -78,6 +78,7 @@ html, body, #app { margin: 0; background: transparent; }
 .c-m span { color: #9aa4b2; }
 .c-m.c-ok { border-color: #2f6b3a; }
 .c-m.c-ok b { color: #5fd07a; }
+.c-h5 .c-aside { font-weight: 600; letter-spacing: 0.04em; opacity: 0.8; }
 .c-h5 { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #7d8794; margin: 4px 0 8px; }
 .c-sens { display: grid; grid-template-columns: 120px 1fr 58px; gap: 6px 10px; align-items: center; font-size: 13px; }
 .c-sens .c-k { color: #c9d1db; }
