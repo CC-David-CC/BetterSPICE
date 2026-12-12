@@ -1738,7 +1738,7 @@ edits the same document you see, with the same operations as your own clicks.
   content and one `X` line per placement, with the global labels and power flags used inside a sheet as extra ports.
   Use it when another SPICE tool should read your sheets as subcircuits; flat stays the default. A circuit with a
   vendor model is refused with `--hier`, because the accurate deck it needs is flat.
-- **Export EasyEDA Pro project** and **Export KiCad schematic** (File menu, desktop app only) write the circuit for
+- **Export EasyEDA Pro** and **Export KiCad schematic** (File menu, desktop app only) write the circuit for
   board layout: an EasyEDA Pro `.epro2` project, or a KiCad `.kicad_sch` with its `.kicad_pro` next to it (same base
   name, the pair KiCad opens). The same code runs `bspice export-easyeda` and `bspice export-kicad`. The dialog offers a
   short file name, the circuit name cut at whole words to 24 characters plus the date (`rectifier_and_ldo_2026-12-11`);

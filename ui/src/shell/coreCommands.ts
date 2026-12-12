@@ -191,7 +191,7 @@ export function registerCoreCommands() {
     // the bill of materials is built by the desktop app (crates/bs-cli/src/bom.rs, the one BOM); the browser build has no such command, so it has no entry
     ...(isDesktop() ? [{ id: 'file.exportBom', label: 'Export bill of materials…', menuPath: 'File/Export bill of materials', group: 2, run: () => openDialog('bom') }] : []),
     // EasyEDA Pro and KiCad export: the desktop app's sch_export_* commands (src-tauri/src/schexport.rs); no browser entry
-    ...(isDesktop() ? [{ id: 'file.exportEasyeda', label: 'Export EasyEDA Pro project…', menuPath: 'File/Export EasyEDA Pro project', group: 2, run: () => openDialog('easyeda') },
+    ...(isDesktop() ? [{ id: 'file.exportEasyeda', label: 'Export EasyEDA Pro…', menuPath: 'File/Export EasyEDA Pro', group: 2, run: () => openDialog('easyeda') },
       { id: 'file.exportKicad', label: 'Export KiCad schematic…', menuPath: 'File/Export KiCad schematic', group: 2, run: () => openDialog('kicad') }] : []),
     // Edit
     { id: 'edit.undo', label: 'Undo', hotkey: 'Ctrl+Z', scope: 'editor', menuPath: 'Edit/Undo', group: 0, run: undo, enabled: () => canUndo.value },
