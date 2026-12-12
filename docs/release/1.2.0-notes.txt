@@ -1,0 +1,21 @@
+- BetterSPICE in Claude: bspice mcp shows the circuit's schematic and its plot as a card inside the Claude chat (MCP Apps), with Open in BetterSPICE. Long tool calls run as tasks, the server can ask you a question mid-call, and a client can hand it a file.
+- THD tab: Simulation setup has a THD tab next to FFT. Run THD measures one probe, shows a Spectrum and a Harmonics view, sweeps amplitude or frequency, and warns once when the figures are not reliable. Highest THD sets a limit. THD and THD+N are also measurements, with a noise band (Bandwidth, High-pass) and dB as an option.
+- Model import: Assign model has Add model file. A maker's SPICE model with its .asy symbol (or their zip) opens a Model found card. Edit the model text, see every file of a zip, set the pins and the symbol, add the datasheet values a MOSFET or transistor model leaves out, and pick one of My models. `bspice models import` does it in one step.
+- Failure estimate: a Failure estimate tab in Simulation setup, next to Tolerance, gives the chance that each measurement leaves its limits, with its interval and what drives it, the FMEA table with a CSV export, and each cascade step. A Rates and modes table edits the shares and rates, and right-click a part > Fail this part opens, shorts or drifts it in the live view. `bspice app fmea` and the MCP tool rank single faults with a built-in failure-mode table per part kind, follow cascades from overstress, and give the probability of failure over a mission time with a rates table. The report has a failure section. A worked example with a hand calculation and an ngspice check is power-management/high-side-shunt-failure-estimate.
+- Derating: the Analysis > Derating tab lists every rated part as a percent of its rating, heaviest first. `bspice derate` and the MCP tool do the same, and File > Generate report has a Derating and smoke section.
+- Transfer function and sensitivity: Analysis > Transfer function (.tf) gives the DC gain with the input and output resistance, and Analysis > Sensitivity (.sens) ranks the parts by how much they move an output. Both and .four also run in `bspice` and `bspice verify`.
+- Waveform math: the Math button in the Transient plot and the live scope. Templates (Average, RMS, dB, XY and more) and typed functions such as ddt, integ and xy. Every math trace has its own pane, and the rows are saved with the circuit.
+- Wheel step: the mouse wheel changes any number under the pointer. Shift is fine, Alt is x10. Alt+Wheel on a part steps through standard E12, E24 or E96 values.
+- Export: `bspice export-kicad` writes a KiCad schematic and `bspice export-easyeda` an EasyEDA Pro project. File > Export bill of materials and `bspice bom` write the BOM. File > Export SPICE netlist can write sheets as subcircuits.
+- Export Faust: File > Export Faust program writes an audio circuit as a Faust plugin. Linear, nonlinear or wave digital, with pots as sliders.
+- Language packs: the app speaks Chinese (Simplified). Languages > Manage language packs edits a pack, makes a new one and checks what is missing.
+- Symbol assign: a placed part takes the LTspice symbol of its model in one undo step, and the wires follow the pins.
+- Pinned live values: O over a part pins its live values as a card. Cards can be dragged, folded, saved and exported as an image.
+- LTspice import: a .zip project imports its real top sheet, hierarchical blocks become sub-sheets, and several files can be dropped together.
+- View and Help: View > Interface size sets 90 to 150 %. Tabs have a right-click menu. Help > Contact lists the addresses.
+- Command line: `bspice test` runs saved design checks and writes JUnit XML for CI.
+- Accuracy: a crystal's step is limited to 1/300 of its period, a digital edge no longer damps an analog oscillator, a warm operating point leaves no stale rotor momentum, and the .tf analysis handles a source on an insulated input.
+- Speed: big boards import, route and simulate faster, and a board with one shared vendor model builds its deck in 0.13 s instead of 5.3 s.
+- Safer: the update path, the control API and the local servers check more before they act, and circuit sheet files are read only inside the circuit's folder.
+- Text: every message and label in the app is shorter and plainer.
+- Manual: the PDF manual and the in-app guide describe 1.2.0.

@@ -58,6 +58,7 @@ const ExportBom = lazyComponent(() => import('@/panels/export/ExportBom').then(m
 const ImportModel = lazyComponent(() => import('@/panels/import/ImportModel').then(m => m.ImportModel));
 // automated runs (?e2e=1): open the Model found card with a backend answer, as the screen tests take it
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('e2e')) (window as any).__modelImportShow = (outcome: any, pile: { name: string; size: number }[], refused: any = null, to: string | null = null) => import('@/panels/import/modelImport').then(m => { m.pending.value = { files: null, pile, outcome, refused, to, busy: false }; return import('@/state/ui'); }).then(u => u.openDialog('modelimport'));
+const ExportSchematic = lazyComponent(() => import('@/panels/export/ExportSchematic').then(m => m.ExportSchematic));
 const ReportDialog = lazyComponent(() => import('@/panels/report/ReportDialog').then(m => m.ReportDialog));
 const CalcWindow = lazyComponent(() => import('@/calc/CalcWindow').then(m => m.CalcWindow));
 // Help > Connect Claude: the hosted web app only (ui/src/web/claude)
@@ -185,6 +186,8 @@ export function App() {
       {dialog.value === 'faust' && <Modal><ExportFaust /></Modal>}
       {dialog.value === 'bom' && <Modal><ExportBom /></Modal>}
       {dialog.value === 'modelimport' && <Modal><ImportModel /></Modal>}
+      {dialog.value === 'easyeda' && <Modal><ExportSchematic target="easyeda" /></Modal>}
+      {dialog.value === 'kicad' && <Modal><ExportSchematic target="kicad" /></Modal>}
       {dialog.value === 'share' && <Modal><ShareDialog /></Modal>}
       {dialog.value === 'report' && <Modal><ReportDialog /></Modal>}
       {(dialog.value === 'about' || dialog.value === 'contact' || dialog.value === 'shortcuts') && <Modal key={dialog.value}><HelpDialogs /></Modal>}

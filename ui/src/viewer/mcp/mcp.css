@@ -54,6 +54,7 @@ html, body, #app { margin: 0; background: transparent; }
 .c-card .c-hd { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-width: 0; }
 .c-card .c-name { color: #9ba3ad; }
 
+.c-note { padding: 6px 14px; font-size: 12px; color: #f0b429; border-bottom: 1px solid #2a2f36; }
 .c-msg { padding: 14px; font-size: 13px; color: #9aa4b2; }
 .c-msg b { color: #e9edf2; font-weight: 600; margin-right: 6px; }
 .c-msg.c-err b { color: #ff8a8a; }

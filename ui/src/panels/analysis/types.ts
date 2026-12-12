@@ -1,7 +1,8 @@
 // Analysis result shapes shared by the setup dialog, the waveform viewer and the engine adapter.
 import type { TolResult } from './tolerance';
+import type { FmeaReportJson } from './failure';
 import type { DerateResult } from '../derate/derate';
-export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'derate' | 'noise' | 'pz' | 'loop' | 'thd' | 'tf' | 'sens';
+export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'fail' | 'derate' | 'noise' | 'pz' | 'loop' | 'thd' | 'tf' | 'sens';
 
 export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** a parameter step's later values: the probe's colour mixed this far (0..1) toward the plot background, so every step of
    *  a probe keeps the probe's colour family (panels/analysis/WaveView.tsx seriesColor) */ shade?: number; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean; /** a reference trace: the live trace it compares with */ refOf?: string;
@@ -67,6 +68,8 @@ export type AnalysisResult = (
   | { kind: 'op'; op: OpResult; elapsedMs: number }
   /** (`waves` stays empty: the code that reads the waveforms of a result then sees a plot with no traces) */
   | { kind: 'tol'; waves: Waves; tol: TolResult; elapsedMs: number }
+  /** the failure estimate (FailView): the engine's FMEA report; `waves` stays empty */
+  | { kind: 'fail'; waves: Waves; fmea: FmeaReportJson; elapsedMs: number }
   /** derating (DerateResultView): the backend's rows; `waves` stays empty */
   | { kind: 'derate'; waves: Waves; derate: DerateResult; elapsedMs: number }
   /** noise and pole-zero have their own views (NoiseView, PzView); `waves` stays empty as for 'tol' */

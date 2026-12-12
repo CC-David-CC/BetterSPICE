@@ -6,5 +6,8 @@ File > Import. `importer.ts` calls `importFile` from `../../import/index.ts` and
 
 | File | What it does |
 |---|---|
+| `ImportModel.tsx` | The Model found card: a maker's SPICE model and its symbol, ready to add. |
 | `ImportReport.tsx` | The import report dialog. |
+| `modelCard.ts` | The Model found card's figures from the backend's answer. Pure. |
+| `modelImport.ts` | Runs the backend's model import and opens the card. |
 | `importer.ts` | Runs an import and opens the document. In the browser the file picker takes several files (the schematic with its `.asy` / `.lib` files). A toast shows while the picker is open. |

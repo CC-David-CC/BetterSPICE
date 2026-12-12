@@ -1146,6 +1146,8 @@ function checkOp(op: Op) {
     case 'doc': need(!['bsc', 'parts', 'wires', 'labels', 'probes'].includes(o.key), `doc cannot set "${o.key}": use the add, wire, label, probe, move and del ops`, o.key); break;
     case 'move': need(Number.isInteger(o.dx ?? 0) && Number.isInteger(o.dy ?? 0), 'move dx and dy must be whole grid units', [o.dx, o.dy]); break;
     case 'set': if (o.key === 'pins') need(Array.isArray(o.value) && o.value.every(isGridPt), 'pins must be [x, y] integer grid points', o.value);
+      else if (o.key === 'fit') need(o.value === undefined || o.value === null || (typeof o.value === 'number' && o.value >= 0 && isFinite(o.value)), 'fit is a failure rate in FIT: a number of 0 or more', o.value);
+      else if (o.key === 'fm') need(o.value === undefined || o.value === null || (Array.isArray(o.value) && o.value.every((m: unknown) => !!m && typeof m === 'object' && typeof (m as { mode?: unknown }).mode === 'string' && typeof (m as { share?: unknown }).share === 'number')), 'fm is a list of failure modes: { mode, share }', o.value);
       else if (typeof o.key === 'string' && o.key !== 'pkg' && RATING_KEYS.includes(o.key)) need(o.value === undefined || o.value === null || (typeof o.value === 'number' && o.value > 0 && isFinite(o.value)), `${o.key} is a rating: a number above 0`, o.value);
       break;
     case 'label': need(isName(o.name), 'label needs a name', o.name); needPt(o.at, 'label.at'); break;
@@ -1369,6 +1371,12 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         // the engines and the SPICE export never see them
         np = { ...part };
         if (op.value === undefined || op.value === null || op.value === '') delete np[op.key]; else np[op.key] = op.value;
+        kind = 'meta';
+      } else if (op.key === 'fit' || op.key === 'fm') {
+        // the part's own failure rate (FIT) and failure modes for the failure estimate: notes the engine reads at the top
+        // level of the part, never in p
+        np = { ...part };
+        if (op.value === undefined || op.value === null) delete np[op.key]; else np[op.key] = op.value;
         kind = 'meta';
       } else if (op.key === 'sliders') {
         // inspector slider ranges per parameter ({ v: { min, max, log } }): part-level, the engines ignore it

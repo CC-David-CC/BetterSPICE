@@ -16,7 +16,7 @@ export interface Field {
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
-  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', derate: 'Derating', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain', thd: 'THD', tf: 'Transfer function', sens: 'Sensitivity',
+  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', fail: 'Failure estimate', derate: 'Derating', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain', thd: 'THD', tf: 'Transfer function', sens: 'Sensitivity',
 };
 /** Label inside a sentence ("Run AC sweep", "Ran transient"): acronyms keep their case. */
 export function kindInText(k: AnalysisKind): string {
@@ -32,6 +32,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   step: 'Repeats the chosen analysis per part value, temperature or worst-case corner, all on one plot.',
   fft: 'Turns a transient result into a spectrum.',
   tol: 'Monte Carlo or worst case over the part tolerances. Shows how a measurement spreads and how many runs meet its limits.',
+  fail: 'Estimates the chance a measurement leaves its limits during the mission. Faults: open, short and drift, one part at a time.',
   derate: 'Lists the parts near or past a rating.',
   noise: 'Noise at an output over frequency: the density, each part\'s share, the input-referred noise and the total over a band.',
   tf: 'Gain and resistances at the operating point.',
@@ -82,6 +83,15 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'runs', label: 'Runs', unit: '', def: '200', help: 'Monte Carlo runs, 1 to 20000. Worst case ignores it.' },
     { key: 'seed', label: 'Seed', unit: '', def: '1', help: 'The same seed gives the same runs, here and in the bspice command line.' },
     { key: 'metric', label: 'Order corners by', def: '', pick: 'measure', ph: 'empty: the first measurement', help: 'Over 8 toleranced parts, worst case ranks the parts by how much they move this measurement.' },
+  ],
+  fail: [
+    { key: 'prop', label: 'Property', def: '', help: 'A measurement with limits. The estimate is the chance it leaves them.' },
+    { key: 'years', label: 'Mission time', unit: 'years', def: '10', help: 'How long the circuit is in use.' },
+    { key: 'temp', label: 'Temperature', unit: '°C', def: '', ph: 'Circuit temperature', help: 'Rates grow with heat. Empty: the circuit temperature.' },
+    { key: 'cascades', label: 'Cascades', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: 'A part pushed past its rating fails too, then the circuit is checked again.' },
+    { key: 'failsAt', label: 'Fails at', unit: '× rating', def: '1.0', help: 'Use 0.8 to count a part as failed before its rating.' },
+    { key: 'spread', label: 'Rate spread', unit: '×', def: '1.2', help: 'Each rate may be this much higher or lower. It sets the interval.' },
+    { key: 'base', label: 'Analysis to repeat', def: 'op', options: ['op', 'tran'], labels: { op: 'Operating point', tran: 'Transient' }, help: 'Each fault reruns this analysis and checks the circuit measurements against their limits.' },
   ],
   derate: [
     { key: 'limit', label: 'Allowed share of rating', unit: '%', def: '80', help: 'Parts above this are marked.' },
