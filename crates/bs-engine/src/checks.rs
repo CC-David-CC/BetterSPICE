@@ -348,7 +348,94 @@ fn check_all(c: &Circuit) -> Vec<Diag> {
     check_vsrc(c, &infos, &mut out);
     check_shorted_parts(c, &mut out);
     check_floating(c, &infos, &mut out);
+    check_floating_inputs(c, &infos, &mut out);
     out
+}
+
+/// W_FLOATING_INPUT: an input that nothing sets (pin_roles.rs: logic inputs, transistor gates, amplifier inputs, enable
+/// pins...). Its net needs a DC path to a defined level: ground, a source or a driving output, through parts that
+/// conduct at DC. Not a path: a capacitor, an open switch (its roff counts for the other checks), another input, an
+/// open-drain output. One warning per part. A net E_FLOATING_NET already reports is left to that error.
+fn check_floating_inputs(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
+    let roles: Vec<crate::pin_roles::Roles> = c.parts.iter().map(crate::pin_roles::roles).collect();
+    if roles.iter().all(|r| r.inputs.is_empty()) {
+        return;
+    }
+    let nn = c.nets.len();
+    let mut parent: Vec<usize> = (0..nn).collect();
+    fn find(p: &mut [usize], mut k: usize) -> usize {
+        while p[k] != k {
+            p[k] = p[p[k]];
+            k = p[k];
+        }
+        k
+    }
+    for (pi, p) in c.parts.iter().enumerate() {
+        let r = &roles[pi];
+        // the contacts closed in the file's lever position; a core switch by `closed`
+        let groups: Vec<Vec<usize>> = match p.kind.as_str() {
+            "sw" => crate::devices::ext::switch::closed_pairs(p).into_iter().map(|(a, b)| vec![a, b]).collect(),
+            "switch" if p.num("closed", 1.0) == 0.0 => Vec::new(),
+            _ => infos[pi].groups.clone(),
+        };
+        for gr in &groups {
+            let nets: Vec<usize> = gr
+                .iter()
+                .filter(|&&k| k == GND || !(r.inputs.contains(&k) || r.od.contains(&k)))
+                .filter_map(|&k| if k == GND { Some(0) } else { p.nets.get(k).copied() })
+                .collect();
+            for w in nets.windows(2) {
+                let (a, b) = (find(&mut parent, w[0]), find(&mut parent, w[1]));
+                if a != b {
+                    parent[a.max(b)] = a.min(b);
+                }
+            }
+        }
+    }
+    // a net another sheet drives (a sheet port, a label of its name) counts as set
+    let mut set = vec![false; nn];
+    set[find(&mut parent, 0)] = true;
+    let ports: BTreeSet<&str> = c.file.ports.iter().map(|l| l.name.as_str()).collect();
+    for q in c.file.ports.iter().map(|l| l.at).chain(c.file.labels.iter().filter(|l| ports.contains(l.name.as_str())).map(|l| l.at)) {
+        if let Some(n) = c.net_at(q) {
+            let r = find(&mut parent, n);
+            set[r] = true;
+        }
+    }
+    let reported: BTreeSet<usize> = out
+        .iter()
+        .filter(|d| d.code == codes::E_FLOATING_NET || d.code == W_FLOATING_NET)
+        .flat_map(|d| d.at.iter().filter_map(|&q| c.net_at(q)))
+        .collect();
+    for (pi, p) in c.parts.iter().enumerate() {
+        let r = &roles[pi];
+        if r.inputs.is_empty() {
+            continue;
+        }
+        let open: Vec<usize> = r
+            .inputs
+            .iter()
+            .copied()
+            .filter(|&k| {
+                let Some(&n) = p.nets.get(k) else { return false };
+                let root = find(&mut parent, n);
+                !set[root] && !reported.contains(&n)
+            })
+            .collect();
+        if open.is_empty() {
+            continue;
+        }
+        let names = crate::pin_roles::names(p);
+        let shown: Vec<String> = open.iter().map(|&k| crate::pin_roles::shown(names.get(k).map(String::as_str).unwrap_or(&(k + 1).to_string()))).collect();
+        let (msg, fix) = if r.gate {
+            (format!("{} gate is floating.", p.id), "Add a gate pull-down or drive the gate.")
+        } else if open.len() == r.inputs.len() && open.len() > 1 {
+            (format!("{} inputs floating.", p.id), "Add a pull-down or pull-up.")
+        } else {
+            (format!("{} {} floating.", p.id, shown.join(", ")), "Add a pull-down or pull-up.")
+        };
+        out.push(Diag::warning(codes::W_FLOATING_INPUT, msg, fix).with_parts([p.id.clone()]).with_at(open.iter().map(|&k| p.pins[k])));
+    }
 }
 
 fn check_structure(c: &Circuit, out: &mut Vec<Diag>) {

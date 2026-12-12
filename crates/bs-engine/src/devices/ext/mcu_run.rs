@@ -300,6 +300,47 @@ fn fmt_num(v: f64) -> String {
     }
 }
 
+/// The chip pin a declaration names: `pin A = PA0 ...` names it, else the declared name (a chip pin, a board name such as
+/// D13, or on the generic MCU the pin itself).
+fn chip_pin(p: &Part, names: &[String], d: &lang::PinDecl) -> Option<usize> {
+    let variant = p.variant.as_deref().unwrap_or("");
+    let by_name = |n: &str| names.iter().position(|x| x == n).or_else(|| lang::board_alias(variant, n).and_then(|a| names.iter().position(|x| *x == a)));
+    match &d.phys {
+        Some(ph) => by_name(ph).or_else(|| if variant.is_empty() || variant == "generic" { by_name(&d.name) } else { None }),
+        None => by_name(&d.name),
+    }
+}
+
+/// Pins of an MCU running a program in the MCU language, by chip pin index: (inputs nothing inside the chip sets, pins
+/// the chip drives open drain only). Inputs: a digital input without a pull, an analog input, a receive line (uart and
+/// can RX, spi MISO), the i2c lines (also open drain). Empty for a program that does not compile.
+pub fn pin_roles(p: &Part, names: &[String]) -> (Vec<usize>, Vec<usize>) {
+    let Ok(prog) = lang::compile(p.str("code").unwrap_or("")) else { return (Vec::new(), Vec::new()) };
+    let (mut ins, mut od) = (Vec::new(), Vec::new());
+    for d in &prog.pins {
+        let Some(k) = chip_pin(p, names, d) else { continue };
+        let (i, o) = match d.kind {
+            PinKind::In { pull } => (pull == 0, false),
+            PinKind::Analog { .. } => (true, false),
+            PinKind::Out { od, .. } => (false, od),
+            PinKind::Bus { bus, line } => match (prog.buses.get(bus).map(|b| b.kind), line) {
+                (Some(BusKind::I2c), _) => (true, true),
+                (Some(BusKind::Uart) | Some(BusKind::Can), l) => (l != 0, false),
+                (Some(BusKind::Spi), 2) => (true, false),
+                _ => (false, false),
+            },
+            _ => (false, false),
+        };
+        if i && !ins.contains(&k) {
+            ins.push(k);
+        }
+        if o && !od.contains(&k) {
+            od.push(k);
+        }
+    }
+    (ins, od)
+}
+
 impl McuRun {
     pub fn build(p: &Part, names: Vec<String>) -> Result<Box<dyn Device>, Diag> {
         let code = p.str("code").unwrap_or("");
@@ -315,14 +356,7 @@ impl McuRun {
         let rp = p.num("r_pull", 40e3).max(1.0);
         let mut pins = Vec::new();
         for d in &prog.pins {
-            let variant = p.variant.as_deref().unwrap_or("");
-            // the chip pin: `pin A = PA0 ...` names it, else the declared name (a chip pin, a board name such as D13, or on the generic MCU the pin itself)
-            let by_name = |n: &str| names.iter().position(|x| x == n).or_else(|| lang::board_alias(variant, n).and_then(|a| names.iter().position(|x| *x == a)));
-            let found = match &d.phys {
-                Some(ph) => by_name(ph).or_else(|| if variant.is_empty() || variant == "generic" { by_name(&d.name) } else { None }),
-                None => by_name(&d.name),
-            };
-            let Some(k) = found else {
+            let Some(k) = chip_pin(p, &names, d) else {
                 let wanted = d.phys.as_deref().unwrap_or(&d.name);
                 return Err(Diag::error(
                     codes::E_SCRIPT,

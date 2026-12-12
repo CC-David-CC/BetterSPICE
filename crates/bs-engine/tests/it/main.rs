@@ -98,6 +98,7 @@ mod kcl;
 mod ld1_ldo_model;
 mod ld1_pid_op;
 mod leakage_node;
+mod floating_input;
 mod led_tempco;
 mod live;
 mod live_edit;
