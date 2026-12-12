@@ -67,7 +67,7 @@ fn gas_curve_without_a_finite_rs_is_refused() {
     // (ppm / ppm0)^-k: 100 / 574.25 = 0.174 to the -1e6 is inf, to the +1e6 is 0. MQ-7: 100 / 99.04 to the +1e6 is inf
     for (ty, p) in [("gas", r#"{"k":1e6}"#), ("gas", r#"{"k":-1e6}"#), ("gas:mq135", r#"{"k":1e6}"#), ("gas:mq7", r#"{"k":-1e6}"#)] {
         let m = refused(&[heater, sense, ("U1", ty, &["h", "0", "s", "a"], p), rl], "k = ");
-        assert!(m.contains("no finite resistance"), "{m}");
+        assert!(m.contains("Rs must be finite and above 0"), "{m}");
     }
     // the datasheet slope loads, and the sensor divides as Rs = r0 (ppm / ppm0)^-k says (warm: the heater at 5 V)
     let c = net(&[heater, sense, ("U1", "gas:mq135", &["h", "0", "s", "a"], r#"{"ppm":400}"#), rl]);

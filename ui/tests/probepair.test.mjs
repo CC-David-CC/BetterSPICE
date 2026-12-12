@@ -99,9 +99,9 @@ test('where there is no single current path only voltage is offered, with the re
   let d = { ...doc(), probes: [{ label: 'V N', kind: 'v', at: [5, 5] }] };
   const nn = pt => ({ '5,5': 2 })[pt.join(',')] ?? netOf(pt);
   const r = P.quantityOps(d, d.probes[0], 'vi', nn, label, newPair);
-  assert.ok(r.why && !r.ops); assert.match(r.why, /no single current path/);
+  assert.ok(r.why && !r.ops); assert.match(r.why, /3 part pins meet on this net, so there is no single current\. Probe a part pin\./);
   const o = P.offerFor(d, d.probes[0], nn);
-  assert.equal(o.v, true); assert.equal(o.i, false); assert.match(o.why, /single current path/);
+  assert.equal(o.v, true); assert.equal(o.i, false); assert.match(o.why, /so there is no single current. Probe a part pin./);
   const diff = { label: 'V D', kind: 'vd', at: [4, 0], ref: [0, 10] };
   assert.match(P.quantityOps({ ...d, probes: [diff] }, diff, 'vi', netOf, label, newPair).why, /voltage only/);
   assert.deepEqual(P.quantityOps(d, d.probes[0], 'v', nn, label, newPair).ops, []);

@@ -1463,7 +1463,7 @@ impl McuRun {
             if v > VIL * vdd && v < VIH * vdd {
                 let n = self.pins[i].name.clone();
                 let m = format!("{} bus {}: chip select {n} floats ({}) while the MCU is in reset: the SPI target may be selected at power-up.", self.id, self.buses[b].name, eng(v, "V"));
-                self.diags.push(Diag::warning(W_MCU_BUS, m, format!("Add a 10 kΩ pull-up from {n} to VDD to keep the target deselected.")).with_parts([self.id.clone()]).at_time(0.0));
+                self.diags.push(Diag::warning(W_MCU_BUS, m, format!("Pull {n} up to VDD with a 10 kΩ resistor to keep the target deselected.")).with_parts([self.id.clone()]).at_time(0.0));
             }
         }
     }

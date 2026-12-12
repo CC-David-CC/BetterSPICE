@@ -304,8 +304,8 @@ export class JsEngine implements LiveEngine {
       this.ring.last = t;
       if (this.ring.windows === 1) {
         const who = this.ring.part ? ` (first in ${this.ring.part})` : '';
-        this.notes.push(diag('W_TRAP_GEAR', `Trapezoidal ringing at ${fmtS(t)}${who}: switched to Gear for ${RING_GEAR_STEPS} steps. This is numerical, not the circuit.`,
-          'Nothing to do. For Gear throughout, pick Gear as the integration method in Setup (F6).', this.ring.part ? [this.ring.part] : [], [], 'warning', t));
+        this.notes.push(diag('W_TRAP_GEAR', `Trapezoidal ringing detected at ${fmtS(t)}${who}: switched to Gear for ${RING_GEAR_STEPS} steps. A stiff node alternates from step to step instead of settling. That is numerical, not the circuit.`,
+          'Nothing to do. To always use Gear, set the integration method in Setup (F6).', this.ring.part ? [this.ring.part] : [], [], 'warning', t));
       }
     }
   }
