@@ -8,7 +8,7 @@ import './tf.css';
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
 const WHAT: Record<string, string> = { r: 'resistance', c: 'capacitance', l: 'inductance', v: 'voltage', i: 'current', vset: 'set voltage' };
 
-export function SensView({ r, circuit, wtol = 'parts', parts = [], onExportCsv }: { r: SensJson; circuit?: string; wtol?: string; parts?: SensPart[]; onExportCsv?: () => void }) {
+export function SensView({ r, circuit, wtol = 'parts', parts = [], roles, onExportCsv }: { r: SensJson; circuit?: string; wtol?: string; parts?: SensPart[]; /** each part's role in the circuit (roles.ts) */ roles?: Map<string, string>; onExportCsv?: () => void }) {
   const rows = sensRows(r), [n, p] = siParts(r.output_value), ou = unitSym(r.output_unit || 'V');
   const kinds = new Map(r.rows.map(x => [x.part + '.' + x.param, x.kind]));
   const src = r.rows.find(x => SOURCE.test(x.kind));
@@ -24,10 +24,10 @@ export function SensView({ r, circuit, wtol = 'parts', parts = [], onExportCsv }
       </div>
       <div class="sens-grid">
         <div class="tol-card"><h3>Parts, the most important first</h3>
-          <table class="tol-tab"><thead><tr><th class="l">#</th><th class="l">Part</th><th class="l">What</th><th>Value</th><th>{r.output} changes by</th><th>1 % of the value moves it</th><th>% per %</th><th class="bar">Size</th></tr></thead>
+          <table class="tol-tab"><thead><tr><th class="l">#</th><th class="l">Part</th><th class="l">Where</th><th>Value</th><th>{r.output} changes by</th><th>1 % of the value moves it</th><th>% per %</th><th class="bar">Size</th></tr></thead>
             <tbody>{rows.map(x => { const k = kinds.get(x.part + '.' + x.param) ?? ''; return (
               <tr key={x.part + '.' + x.param}><td class="l">{x.rank}</td><td class="l">{x.part}</td>
-                <td class="l">{SOURCE.test(k) ? 'source' : WHAT[x.param] ?? x.param}</td>
+                <td class="l">{roles?.get(x.part) ?? (SOURCE.test(k) ? 'source' : WHAT[x.param] ?? x.param)}</td>
                 <td>{x.value}</td><td>{x.perUnit}</td><td>{x.perPct}</td><td>{x.pctPerPct}</td>
                 <td class="bar"><span><i class={x.rises ? '' : 'falls'} style={{ width: `${(x.size * 100).toFixed(1)}%` }} /></span></td></tr>); })}</tbody></table>
           <div class="dimn">Orange: output rises with the value. Grey: it falls.</div></div>

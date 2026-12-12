@@ -1,0 +1,50 @@
+/* Failure estimate view (FailView.tsx): the chance, its drivers, the FMEA table and the cascade chain. */
+.fail .big { font-size: 30px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.fail .fail-big { display: flex; align-items: baseline; gap: 14px; margin: 4px 0 2px; }
+.fail .fail-sub { font-size: 12px; }
+.fail .fail-tabs { margin-left: auto; display: flex; gap: 6px; }
+.fail .fail-tabs .on { border-color: var(--accent); color: var(--accent-text); }
+.fail .estchip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent-text); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: help; position: relative; }
+.fail .fail-tip { display: none; position: absolute; left: calc(100% + 10px); top: -14px; z-index: 6; width: 300px; padding: 7px 10px 8px; background: var(--surface); border: 1px solid var(--rule); border-top: 2px solid var(--accent); font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--text); white-space: normal; }
+.fail .estchip:hover .fail-tip, .fail .estchip:focus .fail-tip { display: block; }
+.fail .star { color: var(--accent-text); font-weight: 700; }
+.fail .hbar { display: grid; grid-template-columns: 170px minmax(0, 1fr) 120px; align-items: center; gap: 10px; padding: 3px 0; font-size: 12px; }
+.fail .hbar .track { background: var(--rule); height: 10px; display: block; }
+.fail .hbar i { display: block; height: 10px; background: var(--accent); }
+.fail .hbar .nums { text-align: right; }
+.fail .dim { color: var(--muted); font-weight: 400; }
+.fail .vp { color: var(--ok); font-weight: 600; }
+.fail .vf { color: var(--danger); font-weight: 600; }
+.fail .sevchip { display: inline-block; padding: 0 6px; font-size: 11px; font-weight: 700; border-radius: 2px; letter-spacing: .03em; }
+.fail .sev0 { color: var(--muted); border: 1px solid var(--rule); }
+.fail .sev1 { color: var(--warn); border: 1px solid var(--warn); }
+.fail .sev2 { color: #fff; background: var(--danger); }
+.fail .sev3 { color: #fff; background: var(--danger); outline: 1px solid var(--danger); outline-offset: 2px; }
+.fail .sev4, .fail .sevn { color: var(--muted); border: 1px dashed var(--rule); }
+.fail .fail-tab tbody tr { cursor: pointer; }
+.fail .fail-tab tbody tr.on td { background: var(--raised); }
+.fail .cas { display: grid; gap: 0; }
+.fail .cas .cas-s { display: grid; grid-template-columns: 34px 120px minmax(0, 1fr) 210px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 12px; }
+.fail .cas .cas-h { font-weight: 500; color: var(--muted); }
+.fail .cas .cas-end { grid-template-columns: 34px 1fr; border-bottom: 0; }
+.fail .cas .cas-n { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--accent); color: var(--accent-text); display: grid; place-content: center; font-weight: 700; font-size: 11px; }
+.fail .cas .cas-n.f { border-color: var(--danger); color: var(--danger); }
+.fail .cas b { font-weight: 600; }
+.fail .tol-tab td.l, .fail .tol-tab th.l { text-align: left; }
+
+/* Simulation setup: the failure estimate's Rates and modes table */
+.fail-rates { padding: 10px 0 4px; }
+.fr-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.fr-head > b { white-space: nowrap; }
+.fr-head .setup-exp { flex: 1; }
+.fr-t { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fr-t th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 8px; }
+.fr-t th.n, .fr-t td.n { text-align: right; }
+.fr-t td { padding: 3px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.fr-t td:first-child { width: 42%; }
+.fr-t tr.fr-g td { background: var(--panel2, rgba(255, 255, 255, 0.04)); padding-top: 5px; padding-bottom: 5px; }
+.fr-t td.fr-m { padding-left: 22px; }
+.fr-t .fr-num { width: 62px; text-align: right; font-weight: 600; padding: 3px 6px; }
+.fr-t .fr-ed { color: var(--accent); font-weight: 600; }
+.fr-foot { margin-top: 8px; }
+.setup-in .fr-unit { flex: 0 0 auto; width: 92px; }

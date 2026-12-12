@@ -105,7 +105,8 @@ pub fn evaluate(defs: &[MeasureDef], last: &Value, cols: &mut [Vec<f64>]) -> Res
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| measure::eval_all_with_diags(defs, &o.data())));
     give_back(o, last, cols);
     let (results, diags) = r.unwrap_or_else(|p| std::panic::resume_unwind(p));
-    let all_pass = results.iter().all(|m| m.pass != Some(false));
+    // a value that could not be measured is no pass, with limits or without
+    let all_pass = results.iter().all(|m| m.pass != Some(false) && m.value.is_some());
     Ok(json!({"results": results, "allPass": all_pass, "diags": diags}))
 }
 

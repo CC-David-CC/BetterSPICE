@@ -72,9 +72,16 @@ struct Mcp {
 
 impl Mcp {
     fn start(port: u16, name: &str) -> Mcp {
+        Mcp::start_with_app(port, name, |_| {})
+    }
+
+    /// `app` fills the folder bspice looks in for the desktop app (`BSPICE_APP_DIR`): never the real app.
+    fn start_with_app(port: u16, name: &str, app: impl FnOnce(&std::path::Path)) -> Mcp {
         let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("mcp-apps-view-{name}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("work")).unwrap();
+        std::fs::create_dir_all(dir.join("app")).unwrap();
+        app(&dir.join("app"));
         std::fs::write(dir.join("agent-token"), TOKEN).unwrap();
         let mut child = Command::new(env!("CARGO_BIN_EXE_bspice"))
             .arg("mcp")
@@ -82,6 +89,7 @@ impl Mcp {
             .env_remove("BSPICE_HEADLESS")
             .env_remove("BSPICE_MCP_APPS")
             .env("BSPICE_PSPICE", "off")
+            .env("BSPICE_APP_DIR", dir.join("app"))
             .env("BSPICE_AGENT_TOKEN", dir.join("agent-token"))
             .env("APPDATA", dir.join("config"))
             .env("XDG_CONFIG_HOME", dir.join("config"))
@@ -181,4 +189,32 @@ fn the_window_view_follows_probes_units_and_ground() {
     let v = m.view("simulate", json!({"analysis": "op"}), 60);
     let rows: Vec<String> = v["values"].as_array().map(|a| a.iter().filter_map(|r| r["name"].as_str().map(String::from)).collect()).unwrap_or_default();
     assert_eq!(rows, vec!["V(OUT)".to_string()], "{v}");
+}
+
+/// The card's Open in BetterSPICE: no app beside bspice gives one line; a (fake) app is started with the card's circuit
+/// written to a .bsc. The fake is a copy of bspice, which ends at once on the file argument.
+#[test]
+fn open_in_app_starts_the_app_beside_bspice_or_says_it_is_missing() {
+    let card = json!({"bsc": 1, "name": "divider", "parts": [{"id": "R1", "type": "res", "pins": [[0, 0], [4, 0]], "p": {"r": 1000.0}}], "wires": []});
+    let call = json!({"name": "open_in_app", "arguments": {"circuit": card, "name": "divider.bsc"}});
+
+    let mut none = Mcp::start_with_app(1, "open-none", |_| {});
+    let listed = none.rpc("tools/list", json!({}), 30);
+    let tool = listed["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "open_in_app").cloned().expect("listed for the card");
+    assert_eq!(tool["_meta"]["ui"]["visibility"], json!(["app"]));
+    let r = none.rpc("tools/call", call.clone(), 30)["result"].clone();
+    assert_eq!(r["isError"], json!(true), "{r}");
+    assert_eq!(r["content"][0]["text"], json!("BetterSPICE app not found"));
+
+    let mut fake = Mcp::start_with_app(1, "open-fake", |d| {
+        std::fs::copy(env!("CARGO_BIN_EXE_bspice"), d.join(format!("betterspice{}", std::env::consts::EXE_SUFFIX))).unwrap();
+    });
+    let r = fake.rpc("tools/call", call, 30)["result"].clone();
+    assert!(r.get("isError").is_none(), "{r}");
+    assert_eq!(r["content"][0]["text"], json!("Opened divider.bsc in BetterSPICE."));
+    let file = PathBuf::from(r["structuredContent"]["opened"].as_str().expect("the file it opened"));
+    let written: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(written["parts"][0]["id"], "R1", "the card's circuit");
+    assert!(r["structuredContent"]["app"].as_str().unwrap().contains("open-fake"), "the fake, never the real app: {r}");
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }

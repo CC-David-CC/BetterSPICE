@@ -611,6 +611,10 @@ pub fn run_all(cx: &mut Ctx) {
     for d in defs {
         let (res, on, guards, detail) = if is_ac_kind(&d.kind) {
             (cx.ac.as_ref().map(|a| measure::eval(&defs_for_ac(std::slice::from_ref(&d), &cx.probes)[0], &Data::Ac(&a.r))), "AC", Vec::new(), None)
+        } else if let (true, Some(op)) = (d.kind == "value" && d.at.is_none(), &cx.op) {
+            // a value with no time is an operating-point value: a transient would only ask for the time
+            let (r, ds, det) = measure::eval_with_detail(&d, &Data::Op(op));
+            (Some(r), "operating point", ds, det)
         } else if let Some(t) = &cx.tran {
             let (r, ds, det) = measure::eval_with_detail(&d, &Data::Waves(&t.w));
             (Some(r), "transient", ds, det)
@@ -945,7 +949,7 @@ fn run_tol(cx: &mut Ctx) {
             }
             Err(d) => {
                 let msg = run_diags_of(&d);
-                let measures = defs.iter().map(|m| MeasureResult { name: m.name.clone(), kind: m.kind.clone(), value: None, unit: String::new(), pass: measure::verdict(None, m.min, m.max), min: m.min, max: m.max, note: Some(msg.clone()) }).collect();
+                let measures = defs.iter().map(|m| MeasureResult { name: m.name.clone(), kind: m.kind.clone(), value: None, unit: String::new(), pass: measure::verdict(None, m.min, m.max), min: m.min, max: m.max, note: Some(msg.clone()) , phase: None }).collect();
                 (RunResult { values, measures, out: None, error: Some(msg) }, Out::Op(OpResult::default()))
             }
         }
@@ -1133,6 +1137,20 @@ mod tests {
         let html = build(&square(0.8e-3, 2e-5), "short.bsc", &opts()).expect("the short report builds");
         assert!(html.contains("W_FOUR_WINDOW"), "the window guard is listed in Diagnostics");
         assert!(html.contains("must reach 0.001 s") && html.contains("set the Simulate stop to 0.001 s"), "with its fix");
+    }
+
+    /// The shipped failure-estimate example measures three operating-point currents with `value` and no time. With a
+    /// transient in the report they were read from it and failed "Give the time."; they are operating-point values.
+    #[test]
+    fn a_value_with_no_time_is_read_from_the_operating_point() {
+        let doc = include_str!("../../../examples/power-management/high-side-shunt-failure-estimate.bsc");
+        let html = build(doc, "high-side-shunt-failure-estimate.bsc", &ReportOptions::default()).expect("the report builds");
+        assert!(!html.contains("Give the time."), "a value with no time asks for one");
+        for name in ["I load", "I leg 1", "I leg 2"] {
+            let i = html.find(&format!("<td>{name}")).unwrap_or_else(|| panic!("{name} row"));
+            let row = &html[i..i + html[i..].find("</tr>").unwrap()];
+            assert!(row.contains("operating point") && row.contains("PASS"), "{name}: {row}");
+        }
     }
 
     fn sections(ids: &[&str]) -> ReportOptions {

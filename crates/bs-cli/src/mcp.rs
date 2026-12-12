@@ -42,7 +42,7 @@ fn pt_schema(desc: &str) -> Value {
 }
 
 fn measurements_schema() -> Value {
-    json!({"type": "array", "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, f0, fund, harmonics, periods, settle, unit, bw, high_pass, min, max. thd sums harmonics 2..N over the fundamental (N default 9, at most 50) and thdn (also written thd+n) counts every non-fundamental component above DC, limited to the bw/high_pass band when one is given. Both read percent by default or decibels with unit. The fundamental is f0 in Hz when given, else fund (a frequency, auto, or a signal whose frequency is measured), else the run's own dominant tone, so a measurement on an existing run needs no frequency.", "items": {"type": "object", "properties": {"name": {"type": "string"}, "kind": {"type": "string", "description": "a kind of docs/AGENT_API.md, Measurements: thd, thdn (thd+n), ..."}, "signal": {"type": "string"}, "signal2": {"type": "string"}, "from": {"type": "number"}, "to": {"type": "number"}, "at": {"type": "number"}, "band": {"type": "number"}, "low": {"type": "number"}, "high": {"type": "number"}, "level": {"type": "number"}, "edge": {"type": "string"}, "f0": {"type": "number", "description": "thd/thdn: the fundamental frequency in Hz. Optional, see fund and the run's dominant tone"}, "fund": {"type": "string", "description": "thd/thdn, when f0 is absent: a frequency in Hz ('1k'), auto (the signal's own repeating frequency, at least 3 periods), or a signal name whose frequency is measured. Absent too: the run's dominant tone"}, "harmonics": {"type": "integer", "description": "thd: highest harmonic summed (harmonics 2..N), 1 to 50, default 9"}, "periods": {"type": "integer", "description": "thd/thdn: whole periods at the end of the run, default 1"}, "settle": {"type": "number", "description": "thd/thdn: seconds after which the Fourier window must start, default none"}, "unit": {"type": "string", "enum": ["%", "dB"], "description": "thd/thdn: the unit of the value and of min/max, percent (default) or decibels (20 log10 of the fraction, floored at -200 dB)"}, "bw": {"type": "number", "description": "thdn: the upper end of the noise band in Hz (a brickwall bin sum of the analysed window). Absent: every non-fundamental component counts"}, "high_pass": {"type": "number", "description": "thdn: the lower end of the noise band in Hz, default 0 (the DC bin is never counted). Must be below bw"}, "min": {"type": "number"}, "max": {"type": "number"}}, "required": ["name", "kind"]}})
+    json!({"type": "array", "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, f0, fund, harmonics, periods, settle, unit, bw, high_pass, min, max. thd sums harmonics 2..N over the fundamental (N default 9, at most 50) and thdn (also written thd+n) counts every non-fundamental component above DC, limited to the bw/high_pass band when one is given. Both read percent by default or decibels with unit. The fundamental is f0 in Hz when given, else fund (a frequency, auto, or a signal whose frequency is measured), else the run's own dominant tone, so a measurement on an existing run needs no frequency.", "items": {"type": "object", "properties": {"name": {"type": "string"}, "kind": {"type": "string", "description": "a kind of docs/AGENT_API.md, Measurements: thd, thdn (thd+n), ..."}, "signal": {"type": "string"}, "signal2": {"type": "string"}, "from": {"type": "number"}, "to": {"type": "number"}, "at": {"type": "number", "description": "at, gain, phase: the time, swept value or frequency in Hz"}, "band": {"type": "number"}, "low": {"type": "number"}, "high": {"type": "number"}, "level": {"type": "number"}, "edge": {"type": "string"}, "f0": {"type": "number", "description": "thd/thdn: the fundamental frequency in Hz. Optional, see fund and the run's dominant tone"}, "fund": {"type": "string", "description": "thd/thdn, when f0 is absent: a frequency in Hz ('1k'), auto (the signal's own repeating frequency, at least 3 periods), or a signal name whose frequency is measured. Absent too: the run's dominant tone"}, "harmonics": {"type": "integer", "description": "thd: highest harmonic summed (harmonics 2..N), 1 to 50, default 9"}, "periods": {"type": "integer", "description": "thd/thdn: whole periods at the end of the run, default 1"}, "settle": {"type": "number", "description": "thd/thdn: seconds after which the Fourier window must start, default none"}, "unit": {"type": "string", "enum": ["%", "dB"], "description": "thd/thdn: the unit of the value and of min/max, percent (default) or decibels (20 log10 of the fraction, floored at -200 dB)"}, "bw": {"type": "number", "description": "thdn: the upper end of the noise band in Hz (a brickwall bin sum of the analysed window). Absent: every non-fundamental component counts"}, "high_pass": {"type": "number", "description": "thdn: the lower end of the noise band in Hz, default 0 (the DC bin is never counted). Must be below bw"}, "min": {"type": "number"}, "max": {"type": "number"}}, "required": ["name", "kind"]}})
 }
 
 fn ids_schema() -> Value {
@@ -115,7 +115,7 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "measure",
-            "Evaluate named measurements with optional pass/fail limits on the last simulate result: rise, fall, overshoot, settling, ripple, delay, freq, duty, min, max, mean, rms, pp, final, at, efficiency, thd and thdn (also written thd+n): THD and THD+N are period-locked Fourier measurements of the last whole periods (harmonics 2..N, default 9, percent by default, decibels with unit: dB; THD+N limited to a bw/high_pass band when given), and the fundamental is f0, else fund, else the run's own dominant tone. Uses `measurements` or the ones saved in the circuit (`save: true` stores the given ones as the circuit's `measurements`). Returns results [{name, kind, value, unit, pass, min, max, note}], allPass, and diags: the Fourier guards W_FOUR_WINDOW (the run does not reach the window, `apply` = the stop time to use) and W_FOUR_STEP (the run is sampled too coarsely for the harmonics asked, `apply` = the maximum step to use).",
+            "Evaluate named measurements with optional pass/fail limits on the last simulate result: rise, fall, overshoot, settling, ripple, delay, freq, duty, min, max, mean, rms, pp, final, at, efficiency, thd and thdn (also written thd+n): THD and THD+N are period-locked Fourier measurements of the last whole periods (harmonics 2..N, default 9, percent by default, decibels with unit: dB; THD+N limited to a bw/high_pass band when given), and the fundamental is f0, else fund, else the run's own dominant tone. Uses `measurements` or the ones saved in the circuit (`save: true` stores the given ones as the circuit's `measurements`). On an AC sweep: gain, phase, bw3db, ugf, phase_margin, gain_margin, and at (gain in dB at `at` Hz, with phase). Returns results [{name, kind, value, unit, pass, min, max, note, phase}], allPass (false when a value is missing), and diags: the Fourier guards W_FOUR_WINDOW (the run does not reach the window, `apply` = the stop time to use) and W_FOUR_STEP (the run is sampled too coarsely for the harmonics asked, `apply` = the maximum step to use).",
             json!({"measurements": measurements_schema(), "save": {"type": "boolean"}}),
             &[],
         ),
@@ -2316,6 +2316,7 @@ fn fmea_doc_named(json: &str, path: Option<&std::path::Path>, label: Option<&str
         structure,
         temperature,
         rate_spread,
+        fails_at: fmea_num(a, &["failsAt", "fails_at"])?.filter(|x| x.is_finite() && *x > 0.0).unwrap_or(1.0),
     };
     let rep = {
         // the budget watch of the app tools (D03): a transient that keeps more points than the memory limit is
@@ -2825,19 +2826,15 @@ fn ac_details(last: &Last, series: &[Value], m: &mut serde_json::Map<String, Val
         let (Some(first), Some(lastp)) = (pts.first(), pts.last()) else { continue };
         let low = first.1;
         let peak = pts.iter().fold(*first, |a, p| if p.1 > a.1 { *p } else { a });
-        // the first crossing of low - 3 dB, between two points: log f and phase interpolated linearly
-        let mut f3 = Value::Null;
-        let mut ph3 = Value::Null;
-        for w in pts.windows(2) {
-            let (a, b) = (w[0], w[1]);
-            if a.1 > low - 3.0 && b.1 <= low - 3.0 {
-                let u = (low - 3.0 - a.1) / (b.1 - a.1);
-                let fx = if a.0 > 0.0 && b.0 > 0.0 { a.0 * (b.0 / a.0).powf(u) } else { a.0 + u * (b.0 - a.0) };
-                f3 = json!(fx);
-                ph3 = json!(a.2 + u * (b.2 - a.2));
-                break;
-            }
-        }
+        // the -3 dB point as the bw3db measurement finds it (log f and dB), the phase there linear in log f
+        use bs_engine::math::CrMath as _;
+        let lf: Vec<f64> = pts.iter().map(|p| p.0.max(1e-30).cr_log10()).collect();
+        let dbs: Vec<f64> = pts.iter().map(|p| p.1).collect();
+        let phs: Vec<f64> = pts.iter().map(|p| p.2).collect();
+        let (f3, ph3) = match bs_engine::measure::f3db_log(&lf, &dbs, low) {
+            Some(c) => (json!(10f64.cr_powf(c)), bs_engine::measure::interp(&lf, &phs, c).filter(|v| v.is_finite()).map_or(Value::Null, |v| json!(v))),
+            None => (Value::Null, Value::Null),
+        };
         let num = |x: f64| if x.is_finite() { json!(x) } else { Value::Null };
         if let Some(o) = entry.as_object_mut() {
             o.insert("lowDb".into(), num(low));
@@ -5494,6 +5491,11 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
 fn tools_call(srv: &mut Session, params: &Value) -> Result<Value, hub::RpcError> {
     let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    // MCP Apps: the card's Open in BetterSPICE (an app-only tool, listed only for a client that shows the card)
+    if name == crate::mcp_apps::OPEN_TOOL && srv.apps_on() {
+        let r = crate::mcp_apps::open_in_app(&args, srv.headless.path.as_deref(), crate::mcp_apps::app_exe(), crate::mcp_apps::launch);
+        return Ok(crate::mcp_apps::open_result(r));
+    }
     if !tools().iter().any(|t| t["name"] == name.as_str()) {
         return Err(hub::RpcError::new(hub::E_PARAMS, format!("Unknown tool `{name}`. Call tools/list for the available tools.")));
     }
@@ -6679,6 +6681,9 @@ mod platform_tests {
         let s = handle(&mut plain, &req(5, "tools/call", tran.clone())).unwrap()["result"].clone();
         assert!(o.get("_meta").is_none() && s.get("_meta").is_none() && s.get("structuredContent").is_none(), "{o}");
         assert_eq!(i["capabilities"], server_capabilities(false, false));
+        assert!(tl.as_array().unwrap().iter().all(|t| t["name"] != ma::OPEN_TOOL), "the card's open tool is not listed");
+        let e = handle(&mut plain, &req(6, "tools/call", json!({"name": ma::OPEN_TOOL, "arguments": {}}))).unwrap();
+        assert!(e["error"]["message"].as_str().is_some_and(|m| m.contains("Unknown tool")), "nor callable: {e}");
 
         // with it
         let mut ui = Server::new("t".into(), 1);
@@ -6692,6 +6697,7 @@ mod platform_tests {
         for n in ["add_part", "add_wire", "set_param", "measure", "screenshot"] {
             assert_eq!(meta(n), None, "{n}");
         }
+        assert_eq!(meta(ma::OPEN_TOOL), Some(json!({"ui": {"visibility": ["app"]}})), "the card's open tool, app-only");
         let rl = handle(&mut ui, &req(3, "resources/list", json!({}))).unwrap()["result"]["resources"].clone();
         assert_eq!(rl[0]["uri"], ma::URI);
         assert_eq!(rl[0]["mimeType"], ma::MIME);

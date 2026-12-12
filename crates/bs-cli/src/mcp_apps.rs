@@ -79,7 +79,7 @@ pub fn tool_meta() -> Value {
     json!({"ui": {"resourceUri": URI}, "ui/resourceUri": URI})
 }
 
-/// `tools/list` with the page linked on the [`LINKED`] tools.
+/// `tools/list` with the page linked on the [`LINKED`] tools, plus the card's app-only [`OPEN_TOOL`].
 pub fn link_tools(mut tools: Vec<Value>) -> Vec<Value> {
     for t in &mut tools {
         if t["name"].as_str().is_some_and(linked) {
@@ -90,6 +90,7 @@ pub fn link_tools(mut tools: Vec<Value>) -> Vec<Value> {
             }
         }
     }
+    tools.push(open_tool());
     tools
 }
 
@@ -463,6 +464,134 @@ pub fn attach(result: &mut Value, view: Value) {
     }
 }
 
+/// The app-only tool behind the card's Open in BetterSPICE: hidden from the model (`visibility: ["app"]`), called by
+/// the page through the host.
+pub const OPEN_TOOL: &str = "open_in_app";
+
+/// The line the card shows when no app sits beside bspice.
+pub const NO_APP: &str = "BetterSPICE app not found";
+
+/// [`OPEN_TOOL`]'s `tools/list` entry.
+pub fn open_tool() -> Value {
+    json!({
+        "name": OPEN_TOOL,
+        "title": "Open in BetterSPICE",
+        "description": "Opens the card's circuit in the BetterSPICE app. For the card's button only.",
+        "inputSchema": {"type": "object", "properties": {
+            "circuit": {"type": "object", "description": "The card's circuit (.bsc document)."},
+            "name": {"type": "string", "description": "The card's file name."}}},
+        "_meta": {"ui": {"visibility": ["app"]}}
+    })
+}
+
+/// The desktop app beside bspice (`betterspice`, `.exe` on Windows), in `BSPICE_APP_DIR` when set.
+pub fn app_exe() -> Option<std::path::PathBuf> {
+    let dir = match std::env::var_os("BSPICE_APP_DIR") {
+        Some(d) => std::path::PathBuf::from(d),
+        None => std::env::current_exe().ok()?.parent()?.to_path_buf(),
+    };
+    app_in(&dir)
+}
+
+/// The app in `dir`, if there is one.
+pub fn app_in(dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    let exe = dir.join(format!("betterspice{}", std::env::consts::EXE_SUFFIX));
+    exe.is_file().then_some(exe)
+}
+
+/// A plain `.bsc` name for the card's circuit: `divider.kicad_sch` becomes `divider.bsc`.
+fn bsc_name(name: Option<&str>) -> String {
+    let base = name.unwrap_or("").rsplit(['/', '\\']).next().unwrap_or("");
+    let stem = base.split('.').next().unwrap_or("").trim();
+    let ok = !stem.is_empty() && stem.chars().all(|c| c.is_alphanumeric() || " -_()+".contains(c));
+    format!("{}.bsc", if ok { stem } else { "circuit" })
+}
+
+/// The file to open: the open circuit's own file when it holds the same parts and wires, else a copy of the card's
+/// circuit in a new temp folder. `None` without a circuit (the app opens empty).
+pub fn file_for(args: &Value, open: Option<&std::path::Path>) -> Result<Option<std::path::PathBuf>, String> {
+    let Some(doc) = args.get("circuit").filter(|d| d.is_object()) else { return Ok(None) };
+    if let Some(p) = open.filter(|p| p.is_file()) {
+        let same = std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).is_some_and(|d| fingerprint(&d) == fingerprint(doc));
+        if same {
+            return Ok(Some(p.to_path_buf()));
+        }
+    }
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let dir = std::env::temp_dir().join("bspice-open").join(format!("{}-{stamp}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot write the circuit: {e}"))?;
+    let file = dir.join(bsc_name(args.get("name").and_then(Value::as_str)));
+    let text = serde_json::to_string_pretty(doc).map_err(|e| format!("Cannot write the circuit: {e}"))?;
+    std::fs::write(&file, text).map_err(|e| format!("Cannot write the circuit: {e}"))?;
+    Ok(Some(file))
+}
+
+/// Starts the app with the file, detached from bspice: a running window takes the file over, as on a second launch.
+pub fn launch(exe: &std::path::Path, file: Option<&std::path::Path>) -> std::io::Result<()> {
+    use std::process::{Command, Stdio};
+    let mut c = Command::new(exe);
+    if let Some(f) = file {
+        c.arg(f);
+    }
+    if let Some(d) = exe.parent() {
+        c.current_dir(d);
+    }
+    c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    let child = {
+        use std::os::windows::process::CommandExt;
+        // detached, its own group, and out of the host's job when the job allows it, so closing the chat leaves it open
+        const DETACHED: u32 = 0x0000_0008;
+        const GROUP: u32 = 0x0000_0200;
+        const BREAKAWAY: u32 = 0x0100_0000;
+        c.creation_flags(DETACHED | GROUP | BREAKAWAY);
+        match c.spawn() {
+            Ok(ch) => ch,
+            Err(_) => {
+                c.creation_flags(DETACHED | GROUP);
+                c.spawn()?
+            }
+        }
+    };
+    #[cfg(unix)]
+    let child = {
+        use std::os::unix::process::CommandExt;
+        c.process_group(0);
+        c.spawn()?
+    };
+    #[cfg(not(any(windows, unix)))]
+    let child = c.spawn()?;
+    // reap it when it ends (a launch that hands the file to a running window ends at once)
+    let mut child = child;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
+/// [`OPEN_TOOL`]: the app's path and the file it was given, or the line the card shows.
+pub fn open_in_app(args: &Value, open: Option<&std::path::Path>, exe: Option<std::path::PathBuf>, start: impl FnOnce(&std::path::Path, Option<&std::path::Path>) -> std::io::Result<()>) -> Result<Value, String> {
+    let exe = exe.ok_or_else(|| NO_APP.to_string())?;
+    let file = file_for(args, open)?;
+    start(&exe, file.as_deref()).map_err(|e| format!("BetterSPICE did not start: {e}"))?;
+    Ok(json!({"opened": file.map(|f| f.to_string_lossy().to_string()), "app": exe.to_string_lossy()}))
+}
+
+/// The CallToolResult of [`OPEN_TOOL`]: one line, `isError` when it did not open.
+pub fn open_result(r: Result<Value, String>) -> Value {
+    match r {
+        Ok(v) => {
+            let text = match v["opened"].as_str() {
+                Some(f) => format!("Opened {} in BetterSPICE.", std::path::Path::new(f).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()),
+                None => "Opened BetterSPICE.".to_string(),
+            };
+            json!({"content": [{"type": "text", "text": text}], "structuredContent": v})
+        }
+        Err(e) => json!({"content": [{"type": "text", "text": e}], "isError": true}),
+    }
+}
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -568,5 +697,79 @@ mod tests {
         assert_eq!(num(1.23456789, 6), json!(1.23457));
         assert_eq!(num(f64::NAN, 6), Value::Null);
         assert_eq!(num(f64::INFINITY, 6), Value::Null);
+    }
+
+    fn tmp(tag: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("bspice-open-test-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn card() -> Value {
+        json!({"bsc": 1, "name": "divider", "parts": [{"id": "R1", "type": "res", "pins": [[0, 0], [4, 0]], "p": {"r": 1000.0}}], "wires": []})
+    }
+
+    #[test]
+    fn open_in_app_without_an_app_says_so_and_starts_nothing() {
+        let dir = tmp("none");
+        assert_eq!(app_in(&dir), None, "an empty folder has no app");
+        let mut started = false;
+        let r = open_in_app(&json!({"circuit": card(), "name": "divider.bsc"}), None, app_in(&dir), |_, _| {
+            started = true;
+            Ok(())
+        });
+        assert_eq!(r, Err(NO_APP.to_string()));
+        assert!(!started, "nothing is started");
+        let out = open_result(r);
+        assert_eq!(out["isError"], json!(true));
+        assert_eq!(out["content"][0]["text"], json!("BetterSPICE app not found"));
+    }
+
+    #[test]
+    fn open_in_app_writes_the_card_circuit_and_starts_the_app_beside_bspice() {
+        let dir = tmp("fake");
+        // a fake app: never started here, the starter only records its call
+        let fake = dir.join(format!("betterspice{}", std::env::consts::EXE_SUFFIX));
+        std::fs::write(&fake, b"fake").unwrap();
+        assert_eq!(app_in(&dir), Some(fake.clone()));
+        let mut got = None;
+        let r = open_in_app(&json!({"circuit": card(), "name": "divider.kicad_sch"}), None, app_in(&dir), |exe, file| {
+            got = Some((exe.to_path_buf(), file.map(|f| f.to_path_buf())));
+            Ok(())
+        })
+        .unwrap();
+        let (exe, file) = got.expect("the app is started");
+        assert_eq!(exe, fake);
+        let file = file.expect("with the circuit's file");
+        assert_eq!(file.file_name().unwrap(), "divider.bsc", "an import opens as its .bsc");
+        let written: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(written, card(), "the file holds the card's circuit");
+        assert_eq!(r["opened"], json!(file.to_string_lossy()));
+        assert_eq!(open_result(Ok(r))["content"][0]["text"], json!("Opened divider.bsc in BetterSPICE."));
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn open_in_app_opens_the_circuit_file_itself_when_it_is_the_same() {
+        let dir = tmp("same");
+        let own = dir.join("divider.bsc");
+        std::fs::write(&own, card().to_string()).unwrap();
+        assert_eq!(file_for(&json!({"circuit": card()}), Some(&own)).unwrap(), Some(own.clone()), "the same parts and wires: its own file");
+        let mut changed = card();
+        changed["parts"][0]["p"]["r"] = json!(2200.0);
+        let other = file_for(&json!({"circuit": changed}), Some(&own)).unwrap().unwrap();
+        assert_ne!(other, own, "an edited card opens as a copy, the file stays as it is");
+        assert_eq!(file_for(&json!({}), Some(&own)).unwrap(), None, "no circuit: the app opens as it is");
+        assert_eq!(bsc_name(Some("../x/evil name?.bsc")), "circuit.bsc");
+        assert_eq!(bsc_name(Some("chebyshev-3rd-order.bsc")), "chebyshev-3rd-order.bsc");
+        let _ = std::fs::remove_dir_all(other.parent().unwrap());
+    }
+
+    #[test]
+    fn the_open_tool_is_app_only() {
+        let t = open_tool();
+        assert_eq!(t["_meta"]["ui"]["visibility"], json!(["app"]), "hidden from the model's tool list");
+        assert!(link_tools(vec![]).iter().any(|t| t["name"] == OPEN_TOOL), "listed for a client that shows the card");
     }
 }

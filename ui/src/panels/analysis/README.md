@@ -31,6 +31,10 @@ The Analysis view runs and shows the offline analyses: transient (Simulate), AC,
 | `engineError.ts` | Plain words for an engine failure: summary, likely cause, what to try. |
 | `engineRun.ts` | Offline analyses on the Rust engine in the worker pool, with the JS engine as fallback. |
 | `estimate.ts` | How long a transient will take, and the faster choice to offer when it is long. |
+| `FailRates.tsx` | Rates and modes of the failure estimate in the setup: shares and rates per part type and part, CSV import, reset. |
+| `FailView.tsx` | Failure estimate result: chance per measurement, FMEA table and cascades. |
+| `failure.css` | Styles of the failure estimate views and the rates table. |
+| `failure.ts` | Reads the engine's FMEA report, and the setup's saved failure block. |
 | `fields.ts` | Setup fields, each with a one-line explanation, and the defaults. |
 | `fit.ts` | Fits a plot's vertical axis to the data in view. |
 | `live.css` | Style of the chip shown while a long Simulate transient plots live. |
@@ -47,7 +51,9 @@ The Analysis view runs and shows the offline analyses: transient (Simulate), AC,
 | `probeColours.ts` | Gives every probed trace the colour of its probe. |
 | `probeSignals.ts` | Maps engine signals to the probes that read them under their own names. |
 | `probed.ts` | What an analysis plots: the circuit's probes plus cross-probed traces. |
+| `rateTable.ts` | The rates table's groups, edits as part notes and the CSV import. |
 | `reference.ts` | Keep as reference: draws a kept result dashed behind later runs. |
+| `roles.ts` | Each part's role from its nets, and what sets each transfer function figure. |
 | `runMemory.ts` | Estimates how big an ngspice transient is heading to be (desktop app). |
 | `runStep.ts` | Every Simulate run as numbered steps with their own progress. |
 | `setup-check.ts` | Says before the run what a refused setup looks like. The Setup dialog greys Run with it. |

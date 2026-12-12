@@ -9,8 +9,18 @@ export const WHATS_NEW: Release[] = [
   {
     version: '1.2.0',
     items: [
+      { title: "BetterSPICE in Claude", text: "bspice mcp shows the schematic and the plot as a card in the Claude chat. Open in BetterSPICE continues there." },
+      { title: "THD tab", text: "Simulation setup has a THD tab next to FFT, with Spectrum, Harmonics and Sweeps views. THD and THD+N are also measurements." },
+      { title: "Model import", text: "Assign model > Add model file opens a Model found card. Edit the text, pins and symbol, then add it." },
+      { title: "Failure estimate", text: "A Failure estimate tab gives the chance a measurement leaves its limits. Fail this part tries a fault live." },
+      { title: "Derating", text: "Analysis > Derating lists every rated part as a percent of its rating. The report has a Derating and smoke section." },
+      { title: "Transfer function and sensitivity", text: "Analysis > Transfer function (.tf) and Sensitivity (.sens) give the DC gain, the resistances and the parts that move an output." },
+      { title: "Waveform math", text: "The Math button in the Transient plot and live scope takes templates and functions such as ddt and integ." },
+      { title: "Wheel step", text: "The mouse wheel changes any number. Shift is fine, Alt is x10." },
+      { title: "KiCad and EasyEDA export", text: "bspice export-kicad and export-easyeda write a KiCad or EasyEDA Pro project. File > Export bill of materials writes the BOM." },
       { title: "Export Faust", text: "File > Export Faust program writes an audio circuit as a Faust plugin. Linear, nonlinear or wave digital, with pots as sliders." },
       { title: "Language packs", text: "The app speaks Chinese (Simplified). Languages > Manage language packs edits a pack, makes a new one and checks what is missing." },
+      { title: "Symbol assign", text: "Assign model gives a placed part the LTspice symbol of its model. One undo step, and the wires follow the pins." },
     ],
   },
   {

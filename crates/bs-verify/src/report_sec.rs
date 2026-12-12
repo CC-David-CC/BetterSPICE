@@ -1515,6 +1515,7 @@ fn failure(cx: &Ctx) -> String {
         temperature,
         rate_spread,
         structure,
+        fails_at: failure_num(&cfg, "failsAt").filter(|x| *x > 0.0).unwrap_or(1.0),
         ..Default::default()
     };
     let rep = match bs_engine::fmea::run(cx.c, &opts, &defs) {
@@ -2036,7 +2037,7 @@ mod tests {
     fn a_thd_row_shows_its_percent_value_limits_verdict_and_guard() {
         let d = MeasureDef { name: "THD out".into(), kind: "thd".into(), signal: "V(OUT)".into(), f0: Some(1000.0), harmonics: Some(9), periods: Some(1), max: Some(1.0), ..Default::default() };
         let note = "The transient is sampled too coarsely for harmonic 9 at 1000 Hz: the largest step in the Fourier window is 0.00002 s, and 9 samples per period of the highest harmonic need 0.000005555555555555556 s or less. Set the transient maximum step to 0.000005555555555555556 s or less.";
-        let r = MeasureResult { name: "THD out".into(), kind: "thd".into(), value: Some(0.000362134), unit: "%".into(), pass: Some(true), min: None, max: Some(1.0), note: Some(note.into()) };
+        let r = MeasureResult { name: "THD out".into(), kind: "thd".into(), value: Some(0.000362134), unit: "%".into(), pass: Some(true), min: None, max: Some(1.0), note: Some(note.into()) , phase: None };
         let html = meas_table(&[(&d, Some(&r), "transient")], true);
         assert!(html.contains("THD out") && html.contains(">thd<"), "{html}");
         assert!(html.contains("0.0003621 %"), "the value keeps four significant digits: {html}");
@@ -2053,7 +2054,7 @@ mod tests {
     #[test]
     fn a_thdn_row_and_its_limits() {
         let d = MeasureDef { name: "THD+N".into(), kind: "thdn".into(), signal: "V(OUT)".into(), f0: Some(1000.0), max: Some(0.1), ..Default::default() };
-        let r = MeasureResult { name: "THD+N".into(), kind: "thdn".into(), value: Some(0.05), unit: "%".into(), pass: Some(true), min: None, max: Some(0.1), note: None };
+        let r = MeasureResult { name: "THD+N".into(), kind: "thdn".into(), value: Some(0.05), unit: "%".into(), pass: Some(true), min: None, max: Some(0.1), note: None , phase: None };
         let html = meas_table(&[(&d, Some(&r), "transient")], true);
         assert!(html.contains("THD+N") && html.contains(">thdn<") && html.contains("0.05 %"), "{html}");
         assert!(html.contains("max 0.1 %") && html.contains("PASS"), "{html}");

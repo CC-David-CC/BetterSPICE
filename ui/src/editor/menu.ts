@@ -25,6 +25,7 @@ import { showToast } from '../state/ui';
 import { clickFuse, replaceFuse, resetAction, isOpenLive } from './fuseState';
 import { bypassOf, canBypass, canShort } from './bypass';
 import { bypassTargets, setBypass } from './bypassCmd';
+import { faultModes, liveFaults, setFault, FAULT_ITEM } from '../state/liveFault';
 import { fuseValueKey } from './geometry';
 import { netGroundDomain, netShortName } from './netname';
 import { pathPrefix } from './flatten';
@@ -133,9 +134,14 @@ export function probeOnce(p: BscProbe): boolean {
 let open: HTMLDivElement | null = null;
 /** Removes the window listeners of the open menu (outside click, keys). */
 let release: (() => void) | null = null;
-export function closeMenu() { release?.(); release = null; if (open) { open.remove(); open = null; } }
+export function closeMenu() { release?.(); release = null; if (open) { open.remove(); open = null; } sub?.remove(); sub = null; }
+/** The open submenu, beside its item in the menu. */
+let sub: HTMLDivElement | null = null;
 
-type Item = [string, string, () => void];
+/** A submenu: its head, items and a note under them. */
+interface Sub { head: string; items: Item[]; note?: string }
+/** [label, key hint, action, extra]: `sep` draws a line above the item, `off` greys it out, `sub` opens a submenu. */
+type Item = [string, string, () => void, { sep?: true; off?: boolean; sub?: Sub }?];
 
 /** Main value of a type, edited from its label (double-click) or "Edit value…". */
 export const MAIN_PARAM: Record<string, string> = { res: 'r', cap: 'c', ind: 'l', vdc: 'v', battery: 'v', vsin: 'amp', idc: 'i', isin: 'amp', reg: 'vset', vref: 'v', pot: 'r', fuse: 'itrip', vcvs: 'gain', vccs: 'gm', ccvs: 'rt', cccs: 'gain', pwmgen: 'freq', ctrl: 'fs', opamp: 'gbw' };
@@ -280,6 +286,16 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
       if (by !== 'open') out.push(['Bypass (open)', by ? '' : keyHint('part.bypass'), () => { setBypass(all, 'open'); }]);
       if (by !== 'short' && canShort(part)) out.push(['Bypass (short)', '', () => { setBypass(all, 'short'); }]);
       return out;
+    })(),
+    // fail the part in the live view only (state/liveFault.ts): the file keeps it as drawn
+    ...((): Item[] => {
+      const modes = faultModes(part);
+      if (!modes.length) return [];
+      const failed = liveFaults.peek()[partId];
+      return [
+        ['Fail this part', '', () => {}, { sep: true, sub: { head: `Fail ${partId} as`, items: modes.map(m => [FAULT_ITEM[m], '', () => setFault(partId, m)] as Item), note: 'A copy for the live view only. The file is not changed.' } }],
+        ['Put back in', '', () => setFault(partId, null), { off: !failed }],
+      ];
     })(),
     ...((): Item[] => {
       // a part already probed offers to remove that probe instead of adding a second one
@@ -494,20 +510,58 @@ function showMenu(host: HTMLElement, x: number, y: number, head: string, items: 
   m.className = 'bs-menu';
   m.setAttribute('role', 'menu');
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  m.innerHTML = `<div class="bs-menu-head">${esc(head)}</div>` + items.map(([l, k], i) => `<button role="menuitem" data-i="${i}"><span>${esc(l)}</span>${k ? `<kbd>${esc(k)}</kbd>` : ''}</button>`).join('');
+  const list = (its: Item[]) => its.map(([l, k, , o], i) => `${o?.sep ? '<hr>' : ''}<button role="menuitem" data-i="${i}"${o?.off ? ' disabled' : ''}${o?.sub ? ' aria-haspopup="menu"' : ''}><span>${esc(l)}</span>${o?.sub ? '<i>›</i>' : k ? `<kbd>${esc(k)}</kbd>` : ''}</button>`).join('');
+  m.innerHTML = `<div class="bs-menu-head">${esc(head)}</div>` + list(items);
   host.appendChild(m);
   // x, y and the host's rect are screen px, the menu's size and place CSS px (they differ under the web app's CSS zoom)
   const r = host.getBoundingClientRect();
   m.style.left = Math.max(4, Math.min(toCss(x), toCss(r.width) - m.offsetWidth - 4)) + 'px';
   m.style.top = Math.max(4, Math.min(toCss(y), toCss(r.height) - m.offsetHeight - 4)) + 'px';
+  // a submenu opens beside its item (on hover, click or →), right of the menu, or left of it where there is no room
+  const openSub = (b: HTMLElement, s: Sub, focus: boolean) => {
+    if (sub && sub.dataset.of === b.dataset.i) { if (focus) (sub.querySelector('button:not([disabled])') as HTMLButtonElement | null)?.focus(); return; }
+    sub?.remove();
+    m.querySelectorAll('button.hi').forEach(x => x.classList.remove('hi'));
+    b.classList.add('hi');
+    const el = document.createElement('div');
+    el.className = 'bs-menu bs-sub';
+    el.setAttribute('role', 'menu');
+    el.dataset.of = b.dataset.i;
+    el.innerHTML = `<div class="bs-menu-head">${esc(s.head)}</div>` + list(s.items) + (s.note ? `<div class="bs-menu-note">${esc(s.note)}</div>` : '');
+    host.appendChild(el);
+    const left = m.offsetLeft + m.offsetWidth - 2, top = m.offsetTop + b.offsetTop - 4;
+    el.style.left = (left + el.offsetWidth > toCss(r.width) - 4 ? Math.max(4, m.offsetLeft - el.offsetWidth + 2) : left) + 'px';
+    el.style.top = Math.max(4, Math.min(top, toCss(r.height) - el.offsetHeight - 4)) + 'px';
+    el.addEventListener('mousedown', e => e.stopPropagation());
+    el.addEventListener('click', e => { const c = (e.target as HTMLElement).closest('button'); if (!c || (c as HTMLButtonElement).disabled) return; const it = s.items[+c.dataset.i!]; closeMenu(); it[2](); });
+    sub = el;
+    if (focus) (el.querySelector('button:not([disabled])') as HTMLButtonElement | null)?.focus();
+  };
+  const closeSub = () => { sub?.remove(); sub = null; m.querySelectorAll('button.hi').forEach(x => x.classList.remove('hi')); };
+  m.addEventListener('mouseover', e => {
+    const b = (e.target as HTMLElement).closest('button') as HTMLElement | null;
+    if (!b) return;
+    const s = items[+b.dataset.i!]?.[3]?.sub;
+    if (s) openSub(b, s, true); else if (sub) closeSub();
+  });
   m.addEventListener('mousedown', e => e.stopPropagation());
-  m.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; const it = items[+b.dataset.i!]; closeMenu(); it[2](); });
-  const off = (e: Event) => { if (!m.contains(e.target as Node)) closeMenu(); };
+  m.addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest('button'); if (!b || (b as HTMLButtonElement).disabled) return;
+    const it = items[+b.dataset.i!];
+    if (it[3]?.sub) { openSub(b, it[3].sub, true); return; }
+    closeMenu(); it[2]();
+  });
+  const off = (e: Event) => { if (!m.contains(e.target as Node) && !sub?.contains(e.target as Node)) closeMenu(); };
   // Esc closes; ↑ / ↓ (Home / End) move between the items and Enter runs the focused one
   const keys = (e: KeyboardEvent) => {
-    const bs = [...m.querySelectorAll('button')] as HTMLButtonElement[], i = bs.indexOf(document.activeElement as HTMLButtonElement);
+    const inSub = !!sub && sub.contains(document.activeElement);
+    const bs = [...(inSub ? sub! : m).querySelectorAll('button:not([disabled])')] as HTMLButtonElement[], i = bs.indexOf(document.activeElement as HTMLButtonElement);
     const go = (k: number) => { e.preventDefault(); e.stopPropagation(); bs[(k + bs.length) % bs.length]?.focus(); };
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); }
+    const it = !inSub && i >= 0 ? items[+bs[i].dataset.i!] : undefined;
+    if (e.key === 'Escape' && inSub) { e.preventDefault(); e.stopPropagation(); const b = m.querySelector('button.hi') as HTMLButtonElement | null; closeSub(); b?.focus(); }
+    else if (e.key === 'ArrowLeft' && inSub) { e.preventDefault(); e.stopPropagation(); const b = m.querySelector('button.hi') as HTMLButtonElement | null; closeSub(); b?.focus(); }
+    else if (e.key === 'ArrowRight' && it?.[3]?.sub) { e.preventDefault(); e.stopPropagation(); openSub(bs[i], it[3].sub, true); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); }
     else if (e.key === 'ArrowDown') go(i + 1);
     else if (e.key === 'ArrowUp') go(i < 0 ? bs.length - 1 : i - 1);
     else if (e.key === 'Home') go(0);
@@ -533,4 +587,11 @@ export const MENU_STYLE = `
   background: none; border: 0; color: inherit; font: 500 13px var(--font-sans); text-align: left; cursor: pointer; white-space: nowrap; }
 .bs-editor .bs-menu button:hover, .bs-editor .bs-menu button:focus { background: var(--raised); outline: none; }
 .bs-editor .bs-menu kbd { font: 500 11px var(--font-sans); color: var(--muted); }
+.bs-editor .bs-menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--rule); }
+.bs-editor .bs-menu button[disabled] { color: var(--muted); opacity: .55; cursor: default; }
+.bs-editor .bs-menu button[disabled]:hover { background: none; }
+.bs-editor .bs-menu button.hi { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+.bs-editor .bs-menu.bs-sub { border-top: 2px solid var(--accent); }
+.bs-editor .bs-menu button > i { font-style: normal; color: var(--muted); }
+.bs-editor .bs-menu-note { padding: 6px 12px 4px; max-width: 220px; font-size: 11px; color: var(--muted); white-space: normal; }
 `;
