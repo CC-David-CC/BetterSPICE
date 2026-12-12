@@ -127,6 +127,9 @@ pub struct MeasureResult {
     pub max: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// `at` on an AC sweep: the phase in degrees there (the value is the gain in dB).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<f64>,
 }
 
 /// Every kind with the data it reads: ("time" = transient, DC sweep or op; "ac" = AC result). `thd` and `thdn` need
@@ -288,8 +291,18 @@ pub fn eval_with_detail(m: &MeasureDef, d: &Data) -> (MeasureResult, Vec<Diag>, 
     let mut unit = unit_of(m, "");
     let mut guard_diags: Vec<Diag> = Vec::new();
     let mut detail: Option<FourierDetail> = None;
+    let mut phase = None;
     let r: Result<f64, String> = match (d, is_ac_kind) {
         (Data::Ac(a), true) => ac_value(m, a),
+        // `at` on an AC sweep: the gain in dB at the frequency, with the phase
+        (Data::Ac(a), false) if kind == "at" => {
+            unit = "dB".into();
+            let g = ac_value(&MeasureDef { kind: "gain".into(), ..m.clone() }, a);
+            if g.is_ok() {
+                phase = ac_value(&MeasureDef { kind: "phase".into(), ..m.clone() }, a).ok().filter(|p| p.is_finite());
+            }
+            g
+        }
         (Data::Ac(_), false) => Err(format!("{kind} needs a transient, DC or operating-point result, not an AC sweep.")),
         (_, true) => Err(format!("{kind} needs an AC sweep result.")),
         (Data::Waves(w), false) => {
@@ -361,7 +374,8 @@ pub fn eval_with_detail(m: &MeasureDef, d: &Data) -> (MeasureResult, Vec<Diag>, 
         }
     }
     let pass = verdict(value, m.min, m.max);
-    (MeasureResult { name: m.name.clone(), kind: kind.to_string(), value, unit, pass, min: m.min, max: m.max, note }, guard_diags, detail)
+    let phase = phase.filter(|_| value.is_some());
+    (MeasureResult { name: m.name.clone(), kind: kind.to_string(), value, unit, pass, min: m.min, max: m.max, note, phase }, guard_diags, detail)
 }
 
 /// Whether a `Waves` x axis is time: a transient says `"time"`, an old stored result may say nothing, and a DC sweep
@@ -1330,8 +1344,7 @@ fn ac_value(m: &MeasureDef, a: &AcResult) -> Result<f64, String> {
             at_f(if m.kind == "gain" { &s.mag_db } else { &phase }, hz).ok_or_else(|| "Empty result.".into())
         }
         "bw3db" => {
-            let r = m.level.unwrap_or(s.mag_db[0]);
-            let c = cross_db(&lf, &s.mag_db, r - 3.0103, false).ok_or("The gain never falls 3 dB below its reference in the sweep.")?;
+            let c = f3db_log(&lf, &s.mag_db, m.level.unwrap_or(s.mag_db[0])).ok_or("The gain never falls 3 dB below its reference in the sweep.")?;
             Ok(10f64.cr_powf(c))
         }
         "ugf" => Ok(10f64.cr_powf(cross_db(&lf, &s.mag_db, 0.0, false).ok_or("The gain never crosses 0 dB downward in the sweep.")?)),
@@ -1378,6 +1391,15 @@ pub fn gain_margin_of(lf: &[f64], mag: &[f64], adj: &[f64]) -> Option<f64> {
         }
     }
     best
+}
+
+/// The half-power drop in dB (10 log10 2): the -3 dB point.
+pub const HALF_POWER_DB: f64 = 3.0103;
+
+/// log10 of the first frequency where `mag_db` falls [`HALF_POWER_DB`] below `reference`, between two points in log f
+/// and dB. `lf` is log10 f. One rule for `bw3db` and the agent summaries (bs-cli mcp.rs, ui/src/agent/simSummary.ts).
+pub fn f3db_log(lf: &[f64], mag_db: &[f64], reference: f64) -> Option<f64> {
+    cross_db(lf, mag_db, reference - HALF_POWER_DB, false)
 }
 
 /// x (here log10 f) where y first crosses `level` in the given direction, interpolated.

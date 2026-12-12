@@ -13,6 +13,8 @@ The Analysis view runs and shows the offline analyses: transient (Simulate), AC,
 | `NoiseView.tsx` | Result of a noise analysis: density plot with each part's share and integrated noise. |
 | `NotesChip.tsx` | The chip that lists the notes about a result, one per sentence. |
 | `PzView.tsx` | Result of a pole-zero analysis: roots on the s-plane and a table of frequency, Q and damping. |
+| `SensView.tsx` | Result of a sensitivity analysis: parts ranked by their effect on the output, the worst case and a summary. |
+| `TfView.tsx` | Result of a transfer function: gain, input and output resistance. |
 | `ScrubTrack.tsx` | Scrub track for the playhead of the scope and the Analysis plots. |
 | `SignalList.tsx` | The searchable "All signals" list beside the plot for runs with many traces. |
 | `SimSetup.tsx` | The Simulation setup dialog with a tab per analysis. |
@@ -46,6 +48,7 @@ The Analysis view runs and shows the offline analyses: transient (Simulate), AC,
 | `probeSignals.ts` | Maps engine signals to the probes that read them under their own names. |
 | `probed.ts` | What an analysis plots: the circuit's probes plus cross-probed traces. |
 | `reference.ts` | Keep as reference: draws a kept result dashed behind later runs. |
+| `roles.ts` | Each part's role from its nets, and what sets each transfer function figure. |
 | `runMemory.ts` | Estimates how big an ngspice transient is heading to be (desktop app). |
 | `runStep.ts` | Every Simulate run as numbered steps with their own progress. |
 | `setup-check.ts` | Says before the run what a refused setup looks like. The Setup dialog greys Run with it. |
@@ -57,6 +60,9 @@ The Analysis view runs and shows the offline analyses: transient (Simulate), AC,
 | `tipFit.ts` | Where the waveform hover card goes and how much of it fits. |
 | `thd.css` | Styles of the THD result: sub-tabs, spectrum, figures, harmonic table, warning bar. |
 | `tolerance.css` | Styles of the tolerance result. |
+| `sensResult.ts` | Sensitivity rows, worst case, summary and CSV from the engine's .sens result. |
+| `tf.css` | Styles of the transfer function and sensitivity results. |
+| `tfResult.ts` | Transfer function figures and CSV from the engine's .tf result. |
 | `thdRun.ts` | THD runs: a transient over whole periods, the Fourier core, and the sweeps of the sine source. |
 | `thdSweep.ts` | THD run plan, swept values, the sweeps' verdict and CSV. |
 | `tolerance.ts` | Tolerance analysis, pure part: result shapes, statistics, yield, sensitivity, histogram, CSV. |

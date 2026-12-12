@@ -79,7 +79,7 @@ function idleLater() {
 /** One WASM engine analysis call (`ac`, `dcSweep`, `op`, `netMap` with their arguments) in a pool worker: a sweep
  *  that takes minutes (an engine converging slowly at every point) leaves the UI responsive and Cancel stops it.
  *  Runs on the UI thread when workers are unavailable. Rejects with the engine's error (its `diags` attached). */
-const CALL_LABELS: Record<string, string> = { ac: 'The AC analysis', dcSweep: 'The DC sweep', noise: 'The noise analysis', pz: 'The pole-zero analysis', loopgain: 'The loop-gain analysis' };
+const CALL_LABELS: Record<string, string> = { ac: 'The AC analysis', dcSweep: 'The DC sweep', noise: 'The noise analysis', pz: 'The pole-zero analysis', tf: 'The transfer function', sens: 'The sensitivity analysis', loopgain: 'The loop-gain analysis' };
 const callLabel = (call: string) => CALL_LABELS[call] ?? `The ${call} call`;
 
 export async function runCall<T = any>(call: CallJob['call'], args: unknown[], progress?: { at: number; fn: (p: number) => void }): Promise<T> {

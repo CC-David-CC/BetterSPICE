@@ -655,7 +655,7 @@ pub fn parse_values(text: &str) -> Vec<f64> {
 }
 
 /// A number as the app's step labels show it (up to 4 significant digits).
-fn num_label(v: f64) -> String {
+pub(crate) fn num_label(v: f64) -> String {
     let x: f64 = format!("{v:.3e}").parse().unwrap_or(v);
     format!("{x}")
 }
@@ -945,7 +945,7 @@ fn run_tol(cx: &mut Ctx) {
             }
             Err(d) => {
                 let msg = run_diags_of(&d);
-                let measures = defs.iter().map(|m| MeasureResult { name: m.name.clone(), kind: m.kind.clone(), value: None, unit: String::new(), pass: measure::verdict(None, m.min, m.max), min: m.min, max: m.max, note: Some(msg.clone()) }).collect();
+                let measures = defs.iter().map(|m| MeasureResult { name: m.name.clone(), kind: m.kind.clone(), value: None, unit: String::new(), pass: measure::verdict(None, m.min, m.max), min: m.min, max: m.max, note: Some(msg.clone()) , phase: None }).collect();
                 (RunResult { values, measures, out: None, error: Some(msg) }, Out::Op(OpResult::default()))
             }
         }

@@ -309,8 +309,9 @@ impl Device for Opamp {
         }
     }
     fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
-        // the pole node's 1 ohm (the SPICE export's R..._pole): the model's only noisy element
-        out.push(crate::noise::NoiseSrc::thermal("pole", self.ni, 0, 1.0, crate::noise::T_NOM));
+        // the pole node's 1 ohm (the SPICE export's R..._pole): the model's only noisy element. Named as inside the
+        // part, so a list of generators does not read "pole" as a part of its own
+        out.push(crate::noise::NoiseSrc::thermal("internal pole", self.ni, 0, 1.0, crate::noise::T_NOM));
         if let Some(x) = &self.x {
             // input-referred voltage noise: gain times it as a current into the 1 ohm pole node
             if x.en > 0.0 {

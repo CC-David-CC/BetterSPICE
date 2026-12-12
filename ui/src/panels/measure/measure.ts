@@ -52,6 +52,8 @@ export interface MeasureResult {
   pass: boolean | null;
   min?: number; max?: number;
   note?: string;
+  /** `at` on an AC sweep: the phase in degrees there (the value is the gain in dB) */
+  phase?: number;
 }
 
 export interface Sig { name: string; unit: string; values: ArrayLike<number> }
@@ -147,10 +149,15 @@ function find<T extends { name: string }>(list: T[], name: string | undefined): 
 export function evalMeasure(m: MeasureDef, d: MData): MeasureResult {
   const isAcKind = KIND_DATA.get(m.kind) === 'ac';
   let unit = isFourierKind(m.kind) ? (/^db$/i.test(m.unit ?? '') ? 'dB' : '%') : unitOfKind(m.kind);
-  let value: number | null = null, note: string | undefined;
+  let value: number | null = null, note: string | undefined, phase: number | undefined;
   try {
     let v: number;
-    if (d.kind === 'ac') {
+    if (d.kind === 'ac' && m.kind === 'at') {
+      // `at` on an AC sweep: the gain in dB at the frequency, with the phase (bs-engine measure.rs alike)
+      unit = 'dB';
+      v = acValue({ ...m, kind: 'gain' }, d);
+      try { const p = acValue({ ...m, kind: 'phase' }, d); if (isFinite(p)) phase = p; } catch { /* the gain's note says why */ }
+    } else if (d.kind === 'ac') {
       if (!isAcKind) throw new Fail(`${m.kind} needs a transient, DC or operating-point result, not an AC sweep.`);
       v = acValue(m, d);
     } else {
@@ -164,10 +171,14 @@ export function evalMeasure(m: MeasureDef, d: MData): MeasureResult {
     if (!(e instanceof Fail)) throw e;
     note = e.message;
   }
-  return { name: m.name, kind: m.kind, value, unit, pass: verdict(value, m.min, m.max), ...(m.min !== undefined ? { min: m.min } : {}), ...(m.max !== undefined ? { max: m.max } : {}), ...(note ? { note } : {}) };
+  return { name: m.name, kind: m.kind, value, unit, pass: verdict(value, m.min, m.max), ...(m.min !== undefined ? { min: m.min } : {}), ...(m.max !== undefined ? { max: m.max } : {}), ...(note ? { note } : {}), ...(value !== null && phase !== undefined ? { phase } : {}) };
 }
 
 export const evalAll = (defs: MeasureDef[], d: MData): MeasureResult[] => defs.map(m => evalMeasure(m, d));
+
+/** The agent tools' allPass: no row fails and every row has a value (one that could not be measured is no pass). Twin of
+ *  bs-cli tol_cmd.rs `evaluate`. */
+export const allPassOf = (rs: MeasureResult[]): boolean => rs.every(r => r.pass !== false && r.value !== null);
 
 function opValue(m: MeasureDef, sigs: Sig[]): number {
   switch (m.kind) {

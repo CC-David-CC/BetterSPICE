@@ -71,6 +71,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `fuse-pop.test.mjs` | A blown fuse, tripped breaker or tripped PPTC draws open with its word and a flash, in the editor and the JS engine. |
 | `geometry-big-graphic.test.mjs` | A huge circle, long line or diagonal wire does not slow label placement, and labels still clear big graphics. |
 | `golden-values.test.mjs` | The UI reader of value text (`engineValue`, `partNum`) reads every text in `tests/fixtures/values.json` to the same number as the Rust reader. |
+| `measure-summary-agree.test.mjs` | The window's agent tools on the Sallen-Key example: the summary's -3 dB point is `bw3db`'s, `allPass` is never true on missing values, `at` reads an AC sweep. |
 | `parity-sources.test.mjs` | Audit item 1.6: the JS engine's sources and `engine/sourcewave.ts` give every sample of `tests/fixtures/parity-sources.json`, the file `devices/sources.rs` is checked against too. |
 | `parity-measure.test.mjs` | Audit item 1.6: `panels/measure/measure.ts` (and the scope's `traceStats` for frequency and duty) give every value, unit and verdict of `tests/fixtures/parity-measure.json`, the file `measure.rs` is checked against too. |
 | `parity-hier.test.mjs` | Audit item 1.6: `editor/flatten.ts` and `engine/topology.ts` give the nets of every document in `tests/fixtures/parity-hier.json`, the file `hier.rs` is checked against too. |
@@ -163,6 +164,9 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `netlist-export-notes.test.mjs` | File > Export SPICE netlist through the WASM engine: the note of parts left out stays one comment line, whatever their ids and types hold. |
 | `no-wasm-analyses.test.mjs` | With the WASM engine not loaded, AC, DC sweep, noise, pole-zero and loop gain say what is missing and why. |
 | `noise-pz.test.mjs` | Noise and pole-zero analyses in the UI: band integration, result shapes, setup defaults and refusals. |
+| `roles.test.mjs` | Part roles for the sensitivity table and what sets each transfer function figure. |
+| `sens-result.test.mjs` | Sensitivity result: ranking, units, worst case, summary, CSV and the setup refusal. |
+| `tf-result.test.mjs` | Transfer function result: gain, dB, resistances and CSV. |
 | `noteops.test.mjs` | An in-place note edit writes one op list, so it is one undo step. |
 | `open-bad-files.test.mjs` | A file that is not a circuit is refused in plain words, and a part of an unknown type opens with a note. |
 | `open-into-blank-start.test.mjs` | File > Open replaces the untouched blank sheet of the start-up and keeps a sheet that has content. |

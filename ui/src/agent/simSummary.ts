@@ -42,6 +42,8 @@ export function measure(r: Json, names?: string[]) {
 }
 
 const arr = (x: Json): number[] => (x == null ? [] : Array.isArray(x) ? x : Array.from(x as ArrayLike<number>)).map((v: Json) => (typeof v === 'number' ? v : NaN));
+/** The half-power drop in dB (10 log10 2): the -3 dB point. */
+export const HALF_POWER_DB = 3.0103;
 const present = (x: Json): number[] => arr(x).filter(v => !Number.isNaN(v));
 const num = (x: number) => (isFinite(x) ? x : null);
 
@@ -69,14 +71,18 @@ export function acDetails(r: Json, m: Record<string, Json>) {
     const first = pts[0], last = pts[pts.length - 1], low = first[1];
     let peak = first;
     for (const p of pts) if (p[1] > peak[1]) peak = p;
-    // the first crossing of low - 3 dB, between two points: log f and phase interpolated linearly
+    // the -3 dB point as the bw3db measurement finds it (panels/measure/measure.ts, bs-engine measure.rs f3db_log):
+    // the first fall through low - 3.0103 dB between two points in log f and dB, the phase there linear in log f
     let f3: number | null = null, ph3: number | null = null;
+    const level = low - HALF_POWER_DB;
     for (let k = 1; k < pts.length; k++) {
       const a = pts[k - 1], b = pts[k];
-      if (a[1] > low - 3 && b[1] <= low - 3) {
-        const u = (low - 3 - a[1]) / (b[1] - a[1]);
-        f3 = a[0] > 0 && b[0] > 0 ? a[0] * Math.pow(b[0] / a[0], u) : a[0] + u * (b[0] - a[0]);
-        ph3 = a[2] + u * (b[2] - a[2]);
+      if (a[1] > level && b[1] <= level) {
+        const u = b[1] !== a[1] ? (level - a[1]) / (b[1] - a[1]) : 0;
+        const la = Math.log10(Math.max(a[0], 1e-30)), lb = Math.log10(Math.max(b[0], 1e-30)), lc = la + u * (lb - la);
+        f3 = Math.pow(10, lc);
+        const p = lb > la ? a[2] + (b[2] - a[2]) * (lc - la) / (lb - la) : b[2];
+        ph3 = isFinite(p) ? p : null;
         break;
       }
     }
