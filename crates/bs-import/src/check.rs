@@ -79,7 +79,14 @@ fn flatten(b: &Built) -> Flat {
             for &q in &p.pins {
                 let i = f.pt(si, q);
                 if p.ty == "gnd" {
-                    f.uf.union(i, gnd);
+                    // a named domain (`net` other than GND / 0) is its own net, as in the editor
+                    match p.p.get("net").and_then(|v| v.as_str()).map(str::trim).filter(|n| !n.is_empty() && !crate::netlist::is_ground_name(n)) {
+                        Some(n) => {
+                            let k = f.key(format!("ISO|{n}"));
+                            f.uf.union(i, k);
+                        }
+                        None => f.uf.union(i, gnd),
+                    }
                 }
             }
             // net ties join their nets in the simulation on purpose; the check compares against the

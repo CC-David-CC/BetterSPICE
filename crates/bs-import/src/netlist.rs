@@ -63,10 +63,18 @@ pub struct Netlist {
     pub point_net: HashMap<(usize, Pt), usize>,
 }
 
-/// Names that mean "ground" (case-insensitive).
+/// Names of the main ground, node 0 (case-insensitive).
 pub fn is_ground_name(n: &str) -> bool {
     let u = n.trim().trim_start_matches('/').to_ascii_uppercase();
-    matches!(u.as_str(), "GND" | "0" | "GNDREF" | "EARTH" | "AGND" | "DGND" | "PGND" | "GNDA" | "GNDD" | "GNDPWR" | "SGND" | "GND0" | "GROUND" | "CGND" | "PE" | "GNDS")
+    matches!(u.as_str(), "GND" | "0" | "GROUND")
+}
+
+/// Names of a ground other than the main one (AGND, SGND, GND2, EARTH ...): its own ground domain, tied to node 0
+/// only through the isolated ground's barrier (docs/DEVICES.md `gnd`). A circuit with no main ground name uses
+/// these as its main ground.
+pub fn is_other_ground_name(n: &str) -> bool {
+    let u = n.trim().trim_start_matches('/').to_ascii_uppercase();
+    !is_ground_name(&u) && (u.starts_with("GND") || u.ends_with("GND") || matches!(u.as_str(), "GNDREF" | "EARTH" | "PE"))
 }
 
 fn on_segment(p: Pt, a: Pt, b: Pt) -> bool {
@@ -393,6 +401,12 @@ pub fn build(ir: &Ir) -> Netlist {
         nl.nets[i].aliases.sort();
         nl.nets[i].aliases.dedup();
     }
+    // no main ground name anywhere: the other ground names are the main ground (a drawing with only AGND)
+    if !nl.nets.iter().any(|n| n.ground) {
+        for n in nl.nets.iter_mut() {
+            n.ground = n.aliases.iter().any(|a| is_other_ground_name(a));
+        }
+    }
     nl
 }
 
@@ -486,6 +500,26 @@ fn bus_links(ir: &Ir, uf: &mut Uf, key: &mut dyn FnMut(&mut Uf, String) -> usize
                     uf.union(a, c);
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_gnd_ground_and_0_are_the_main_ground() {
+        for n in ["GND", "gnd", "/GND", "0", "Ground"] {
+            assert!(is_ground_name(n), "{n}");
+            assert!(!is_other_ground_name(n), "{n}");
+        }
+        for n in ["SGND", "PGND", "AGND", "DGND", "GND2", "CGND", "GNDA", "Earth", "PE"] {
+            assert!(!is_ground_name(n), "{n}");
+            assert!(is_other_ground_name(n), "{n}");
+        }
+        for n in ["+5V", "VCC", "VSS", "SIGNAL"] {
+            assert!(!is_ground_name(n) && !is_other_ground_name(n), "{n}");
         }
     }
 }

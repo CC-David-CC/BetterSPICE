@@ -395,9 +395,12 @@ Parts below 0.75 get a `W_IMPORT_APPROX` warning that names the rule.
 - Placement: our symbol is placed at the orientation and origin where the most of our pins land exactly on the
   source pins, and no pin may land on another net. Two-pin parts stretch onto both source pins. The remaining
   pins get an L-shaped stub wire from the source pin, routed through free points only. When no route is free,
-  the importer uses a pair of local labels `~<part>.<pin>` instead.
+  the importer uses a pair of local labels `~<part>.<pin>` instead. A part from a BetterSPICE export
+  (`BS.Device`) whose type has no symbol layout at its pin count keeps the pin points it was drawn with.
 - Power symbols:
-  - ground-like names (GND, AGND, DGND, PGND, Earth, 0, ...) become `gnd` parts;
+  - GND, GROUND and 0 become `gnd` parts on the main ground;
+  - other ground names (AGND, SGND, GND2, Earth, ...) become isolated ground domains of that name (SYMBOLS.md
+    rule 3a), or the main ground when the drawing has no GND;
   - other power symbols become `power` flags;
   - global labels become `globals`; local labels become `labels`.
 - `--flat` writes one document with instance prefixes (`S1/R3`), labels only, like `ui/src/editor/flatten.ts`.

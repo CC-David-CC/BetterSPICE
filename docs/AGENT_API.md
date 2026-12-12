@@ -561,13 +561,10 @@ container with EasyEDA's own.
 **Round trip.** On all 1,002 examples the `.epro2` read back by the importer's own reader has the same parts (type,
 variant, parameters, designators) and the same pin-to-pin connections as the circuit; the comparison runs in
 `crates/bs-cli/tests/export_easyeda.rs`. The full `bspice import` also writes a `.bsc` with no part, value or pin
-connection difference, except that the importer drops a part whose type the generated symbol table
-(`crates/bs-import/data/symbols.json`) knows only at the editor's default pin count: 101 parts in 87 examples
-(`mcu` 36, `ctrl` 17, `xfmr_wdg` 12, `tff` 9, `fsm` 8, `jkff` 6, `dlatch` 5, `srlatch` 4, `dac` 3, `pwmctl` 1).
-The export names every such part in `notes`; they are complete in the `.epro2`. Two examples differ only in a net
-name: `offline-flyback-mcu-12v-24v.bsc` (its isolated ground domain is named SGND, which the importer's ground-name
-list reads as ground) and `star-ground-return-net-tie.bsc` (the import check does not join net ties and renames the
-net `~STAR`); every pin is still on its net in both.
+connection difference and no net lost. A part whose type the importer's symbol table has no layout for at its pin
+count (`mcu`, `ctrl`, `xfmr_wdg`, `tff` and others) comes back on the pin points the export drew it with, read
+from its `BS.*` attributes. One example differs only in a net name: `star-ground-return-net-tie.bsc` (the import
+check does not join net ties and renames the net `~STAR`); every pin is still on its net.
 
 ## KiCad export
 
