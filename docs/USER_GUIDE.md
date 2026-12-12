@@ -487,7 +487,10 @@ An agent's run on an empty circuit gets the same answer instead of a missing-gro
   hold, with a count), the level unit (dBV, dBm into a load you type, V rms, V peak) and a log or linear frequency axis.
   Levels are RMS values, so a 1 V peak sine reads -3.01 dBV in every window. **Peaks** marks the strongest tones with
   frequency and level, **Harmonics** tags the fundamental and its harmonics, and **Distortion** shows THD, THD+N, SNR,
-  SINAD, SFDR and ENOB of the strongest tone, which is found automatically. The line under the plot gives the record
+  SINAD, SFDR and ENOB of the strongest tone, which is found automatically. **Harmonics shown** sets the last
+  harmonic counted in THD (3 to 9) and **THD+N band** the top of the THD+N noise (20 kHz, 100 kHz or the whole
+  spectrum). With Distortion on, a column beside the plot shows THD and THD+N, a trend of the THD over the last
+  seconds and the level of each harmonic in dBc. The line under the plot gives the record
   length, sample rate, bin spacing and the resolution bandwidth. Keys with the plot focused: **W** window, **A**
   averaging, **U** unit, **L** log or linear axis, **P** peaks, **H** harmonics, **D** distortion, **R** restart the
   averaging, **Space** freeze. The choices are remembered. The Analysis view's FFT (Shift+F8) still reads peak
@@ -1086,24 +1089,34 @@ carries none), so a "no overstress" result means only that no rating was set, no
 
 ### The THD tab
 
-Pick **THD** in the analysis setup to measure the distortion of one probe. It runs a transient and looks at the
-last whole periods of the run.
+Pick **THD** in the analysis setup to measure the distortion of one probe. It runs a transient and looks at whole
+periods of the fundamental.
 
 Setup:
 - **Signal**: the probe to measure. Empty: the first probe.
-- **Fundamental** (Hz): the test tone. Empty: the repeating frequency of the run.
+- **Fundamental**: **From the source** (the frequency of the circuit's sine source) or **Given**, with its
+  **Frequency** in Hz.
 - **Harmonics**: THD adds up harmonics 2 to this number (9 by default, 50 at most).
-- **Periods**: how many whole periods at the end of the run are used (5 by default).
-- **Settle** (s): the periods used start at or after this time.
-- **THD+N to** (Hz): the top of the band for THD+N. Empty: the whole spectrum.
+- **Settle periods**: whole periods skipped before the measurement starts, 5 by default.
+- **Analysed periods**: whole periods measured, 20 by default.
+- **THD+N bandwidth** (Hz): the top of the band for THD+N, 20k by default. Empty: the whole spectrum.
+- **Show**: **dB and %**, **dB** or **%**.
 - **Highest THD** (dB): the limit, -40 dB by default. The result passes at or below it. Empty: no limit.
+- **Run time**: Auto. The run lasts the settle and analysed periods, with a step of T/256 or finer when many
+  harmonics are asked. The row shows the stop time, the step and the number of steps.
 
-The result has two views, **Spectrum** and **Harmonics**. Spectrum shows the probe's spectrum in dB with the
-fundamental (F) and each harmonic (H2, H3, ...) marked in dBc. Harmonics shows one line per harmonic at its frequency,
-with its amplitude in volts (peak). Beside the plot, **Result** gives THD and THD+N in % and dB, the fundamental, the
+The result has three views, **Spectrum**, **Harmonics** and **Sweeps**. Spectrum shows the probe's spectrum in dB with
+the fundamental (F) and each harmonic (H2, H3, ...) marked in dBc. Harmonics shows one line per harmonic at its
+frequency, with its amplitude in volts (peak). Beside the plot, **Result** gives THD and THD+N, the fundamental, the
 level, the periods used and the largest step. With a Highest THD set, the header shows Pass or Fail and the result
 shows the margin in dB. **All harmonics** lists every harmonic with its frequency, level, dBc and % of the
 fundamental. **Export CSV** saves the table and the two figures.
+
+**Sweeps** runs the THD again with the sine source at other amplitudes (a quarter of its own up to 50 times it) and at
+other frequencies (20 Hz to 20 kHz). Each run sets its own stop time and step. Press **Run sweeps**. Two charts show
+THD against amplitude and against frequency, with the limit as a line, and **Frequency runs** lists each frequency's
+stop time, THD and Pass or Fail. With a limit, the header says where the THD first fails ("Fails from 50 mV and from
+2 kHz") or that every run passes. **Export CSV** saves one line per run.
 
 THD and THD+N are also measurement rows in the Measurements panel: pick the signal, and set Fundamental,
 Harmonics, Periods, Settle and THD+N to as above, the unit (% or dB) and a Min or Max limit. They apply to a
@@ -1138,9 +1151,16 @@ The header shows the mission time, the temperature and the rate spread, three vi
 
 ### The Derating tab
 
-The Derating tab checks every rated part against its ratings: voltage, current and power. The header shows the
-limit (80 % of each rating by default), the run it reads (a transient with its stop time and step, or the operating
-point only), how many rated stresses and parts there are, and **Export CSV**.
+Pick **Derating** in the analysis setup to check every rated part against its ratings: voltage, current and power.
+
+Setup:
+- **Allowed share of rating** (%): 80 by default. Parts above it are marked.
+- **Temperature around the parts** (°C): empty uses the circuit temperature.
+- **Power**, **Voltage**, **Current**: the stresses checked, all on by default.
+- **Window** (s): the part of the transient read, from a start to an end. Empty: the whole run.
+
+The header shows the allowed share, the run it reads (the worst case of a transient window, or the operating point
+only), **Export CSV** and **Add to report**.
 
 - **Every rated stress, the heaviest first**: one row per part and rating, with the worst value, the rated value,
   the percent of the rating, a bar against the rating and the state. The line on each bar is the limit. The state is
@@ -1150,8 +1170,10 @@ point only), how many rated stresses and parts there are, and **Export CSV**.
   its worst value against its rating and the next rating up to use.
 - **No rating to check**: parts that have no rating, so they are not checked.
 
-The HTML report has the same check as its **Derating and smoke** section: every rated part as a percent of its
-rating, with PASS, DERATE or SMOKE, and the parts with no rating.
+**Add to report** opens the report with its **Derating and smoke** section ticked. That section counts the parts
+beyond a rating and above the limit, lists every rated stress largest first with how far it is over, names the parts
+with no rating, and ends with **What to change**: each part over the limit with the next standard rating that keeps it
+under.
 
 ### The Transfer function (.tf) tab
 
@@ -1159,17 +1181,36 @@ Pick **Transfer function** in the analysis setup for the DC gain from an input s
 point.
 
 Setup:
-- **Output node**: the output, for example OUT, or V(OUT,REF) for a difference between two nodes.
+- **Output net**: the output, OUT, or V(OUT,REF) for a difference between two nets.
 - **Input source**: V1 by default. A voltage source gives a voltage gain, a current source a transresistance.
 
-The result shows the output and the source, then three cards:
+The result shows the output and the source, **Export CSV**, then three cards:
 - **Gain**: the output per volt of the source, with the gain in dB. A negative gain notes that the output is
   turned over. With a current source the card is **Transresistance**, in ohms.
 - **Input resistance**: the resistance the source sees. When the source drives an input that draws no current
   (an op-amp input, for example), it shows **∞**.
-- **Output resistance**: the resistance at the output node.
+- **Output resistance**: the resistance at the output net.
 
 **All values** lists the same numbers in a table with their units.
+
+### The Sensitivity (.sens) tab
+
+Pick **Sensitivity** in the analysis setup to rank the parts by how much they move one output at the operating
+point. Each part value is moved a little, one at a time.
+
+Setup:
+- **Output**: the signal to follow, OUT, or a part current such as I(V1). Required.
+- **Parts**: the values to move, R1 or R1.r. Empty: all parts.
+- **Tolerance for worst case**: **From the parts** (each part's own tolerance) or **1 %** for every part.
+
+The result shows the output's value, the number of parts and **Export CSV**.
+
+- **Parts, the most important first**: one row per value with what it is, its value, how much the output changes
+  per unit, how much 1 % of the value moves it, the change in % per % and a size bar. Orange: the output rises with
+  the value. Grey: it falls.
+- **Worst case**: the largest change of the output with every part off by its tolerance (or by 1 %) at once, in the
+  output's unit and in %.
+- **What it says**: the parts that matter most, and the next group that matters less.
 
 ### Temperature sweep and corners
 
