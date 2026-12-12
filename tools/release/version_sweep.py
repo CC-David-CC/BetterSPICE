@@ -50,6 +50,10 @@ def version_regex(v):
 
 def number_regex(n):
     s = f'{n:,}'
+    if n < 10000:
+        # a bare 4-digit number is everywhere in code and data (1000 as a resistance or a range), so it counts only
+        # next to the noun it counts ("1000 examples"); the comma form ("1,000") always counts
+        return re.compile(r'(?<![\w,.])(?:' + re.escape(s) + '|' + str(n) + r'(?= (?:example|model|circuit|signal|part|file)s?))(?!\w|,\d)')
     return re.compile(r'(?<![\w,.])(?:' + re.escape(s) + '|' + str(n) + r')(?!\w|,\d)')
 
 
