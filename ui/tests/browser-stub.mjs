@@ -81,8 +81,12 @@ export async function buildBundle(entries) {
 /** The parent side: build the bundle, run this test file as the child, return what the child measured. */
 export async function runBrowserChecks(selfUrl, entries, { timeout = 240000 } = {}) {
   const bundle = await buildBundle(entries);
+  // the child is a plain process, not a test-runner child: with node --test's NODE_TEST_CONTEXT (child-v8) its own
+  // node:test reports in binary frames on stdout, and the result line ends up glued to one (never found in WSL)
+  const env = { ...process.env, BSPICE_CHECK_CHILD: bundle, BSPICE_PORT: '1' };
+  delete env.NODE_TEST_CONTEXT;
   const r = spawnSync(process.execPath, [fileURLToPath(selfUrl)], {
-    env: { ...process.env, BSPICE_CHECK_CHILD: bundle, BSPICE_PORT: '1' },
+    env,
     encoding: 'utf8', timeout, cwd: uiRoot,
   });
   const line = (r.stdout || '').split('\n').reverse().find(l => l.startsWith('##CHECKS##'));
@@ -95,8 +99,7 @@ export async function childMain(checks) {
   const stub = installBrowser();
   const M = await import(pathToFileURL(process.env.BSPICE_CHECK_CHILD).href);
   const data = await checks(M, stub);
-  // exit once the line is handed to the pipe: on Linux a pipe is written asynchronously, and process.exit right after
-  // console.log dropped the line when the pipe was busy ("the child check did not finish (status 0 ...)" in WSL)
+  // exit once the line is handed to the pipe (a pipe on Linux is written asynchronously)
   // (never resolves: the test file's own tests must not run in the child)
   await new Promise(() => process.stdout.write('##CHECKS##' + JSON.stringify(data) + '\n', () => process.exit(0)));
 }
