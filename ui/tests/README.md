@@ -185,6 +185,8 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `physical-signals.test.mjs` | A quantity probe reads a part's readout live and as the engine series `@part[q]` in Simulate. |
 | `pinclean.test.mjs` | Pin list cleanup of subcircuit headers: comments are not pins and real names are kept. |
 | `pin-cards.test.mjs` | Pinned live values cards (P27): `part.card` adds no undo step, stays through Undo / Redo, delete + Undo, copy / paste and save. Capacitor energy and 555 Output rows. New cards placed clear of the others. |
+| `model-import-card.test.mjs` | The Model found card's figures from the real `bspice models import` output for the qdemo and plain MOSFET piles. |
+| `model-import-save.test.mjs` | What the card saves and assigns, and how the saved part reaches a circuit through My parts and Assign model. |
 | `pl-text-polish.test.mjs` | A POLY source shows POLY, tours name keys through `{key:command}` and tour prose has no semicolons. |
 | `placement.test.mjs` | Pin-role placement rules shared with `bspice mcp`, checked against golden cases. |
 | `power-flag-rename.test.mjs` | A power flag named after its voltage follows the voltage set in the Inspector, as one undo step. |
