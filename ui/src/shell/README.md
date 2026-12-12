@@ -20,6 +20,8 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `HeldKeysNotice.tsx` | Notice that another program holds keys the app uses. |
 | `HelpDialogs.tsx` | The Keyboard shortcuts, About and Contact dialogs (Help > Contact: the four bspicesim.com addresses with Copy). |
 | `KeyBindings.tsx` | Help > Keyboard shortcuts: every command with its key, search, edit and reset. |
+| `LanguageMenu.tsx` | The Languages menu of the menu bar: the installed packs, the one in use ticked, and Manage language packs. |
+| `LanguagesDialog.tsx` | The Language packs dialog: each pack with how complete it is, the one in use, and Open packs folder. |
 | `LiveKickNotice.tsx` | The start-up kick offer over the schematic for circuits that could oscillate. |
 | `LiveQualityBanner.tsx` | Banner shown when the live view does not run exactly at the set timebase. |
 | `interfaceSize.ts` | View > Interface size: the saved size 90 to 150 %, applied at start (desktop: the webview zoom, web app and browser tab: CSS zoom, `uiZoom.ts`) and stepped down while the window is too small. |
@@ -59,6 +61,7 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `heldKeys.ts` | Finds keys that another program holds as a global hotkey. |
 | `icons.tsx` | Toolbar and UI icons, plus the wordmark and logo. |
 | `index.ts` | Public shell API for the editor and the agent bridge. |
+| `languages.css` | Styles of the Languages menu and the Language packs dialog. |
 | `lazy.tsx` | `lazyComponent`: loads a dialog's code the first time it is shown. |
 | `manual.ts` | Help > User manual: opens the PDF manual. |
 | `parked.ts` | Parked features: code kept in the tree and off unless switched on on purpose. |

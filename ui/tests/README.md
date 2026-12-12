@@ -135,6 +135,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `keyfigures.test.mjs` | Key figures: which rows a kind has, numbers as written, the source mark, and golden lines the Rust reader must match. |
 | `kindsplit.test.mjs` | Library groups of zener, TVS and ESD models and AVX capacitor codes, each a real catalog entry. |
 | `label-turn.test.mjs` | A net label's flag side follows a turn or mirror of the selection, and a move leaves it. |
+| `lang-packs.test.mjs` | Language packs: a pack file's names, swapped texts, `{x}` fills and their order, English for any text a pack lacks, the zh-CN file format, the count against `en.json`. |
 | `led-glow.test.mjs` | An LED's glow follows its current: visible when dim, a solid body with a halo at full current. |
 | `live-keep.test.mjs` | A capacitor edited while the live view runs keeps its voltage and an inductor its current (JS engine). |
 | `live-speed-text.test.mjs` | The live view says how fast it runs (circuit time per second and the multiple of the timebase) from one function that the toolbar, its tooltip and the banner share. |

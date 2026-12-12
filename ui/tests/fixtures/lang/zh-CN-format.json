@@ -1,0 +1,6 @@
+{
+ "File": "文件",
+ "Edit": "编辑",
+ "Missing parameter {x}.": "缺少参数 {x}。",
+ "The {x} parameter is {x}, not a number.": "{x} 参数为 {x}，不是数字。"
+}
