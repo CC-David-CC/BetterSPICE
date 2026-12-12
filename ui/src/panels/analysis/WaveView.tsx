@@ -821,13 +821,15 @@ export function WaveView(props: WaveViewProps) {
           const tx = toX(hov[0]);
           const flip = hov[0] > size.w - 230;
           const hasMore = near.of > near.rows.length;
-          const fit = fitTip(near.rows.length, hasMore, size.h, hov[1]);
+          // below the first pane's header row: the header would cover the card's top
+          const y0 = heads ? paneTop(0) : 0;
+          const fit = fitTip(near.rows.length, hasMore, size.h - y0, hov[1] - y0);
           // a pane too short for every row keeps the nearest traces, in their own order
           const keep = fit.rows < near.rows.length ? new Set([...near.rows].sort((a, b) => a.d - b.d).slice(0, fit.rows)) : null;
           const rows = keep ? near.rows.filter(r => keep.has(r)) : near.rows;
           const hidden = near.of - rows.length;
           return (
-            <div class={'wave-tip' + (flip ? ' flip' : '') + (fit.compact ? ' compact' : '')} style={{ left: `${flip ? hov[0] - 12 : hov[0] + 12}px`, top: `${fit.top}px` }} aria-hidden="true">
+            <div class={'wave-tip' + (flip ? ' flip' : '') + (fit.compact ? ' compact' : '')} style={{ left: `${flip ? hov[0] - 12 : hov[0] + 12}px`, top: `${y0 + fit.top}px` }} aria-hidden="true">
               <div class="wt-x">{eng(tx + off, xUnit, hd)}</div>
               {rows.map(({ s, ci, v }) => (
                 <div key={s.name + ci} class={'wt-row' + (near!.hot === s.name ? ' hot' : '')}><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? readVal(v, s.unit, 4) : '–'}{refDelta(s, v, tx)}</b></div>
@@ -840,9 +842,10 @@ export function WaveView(props: WaveViewProps) {
         {ph !== null && ph >= vx[0] && ph <= vx[1] && n > 0 && allSeries.length > 0 && (() => {
           const px = toPx(ph), flip = px > size.w - 230;
           const shownN = Math.min(allSeries.length, TIP_ROWS);
-          const fit = fitTip(shownN, allSeries.length > TIP_ROWS, size.h - PAD_T, null);
+          const y0 = heads ? paneTop(0) : PAD_T;
+          const fit = fitTip(shownN, allSeries.length > TIP_ROWS, size.h - y0, null);
           return (
-            <div class={'wave-tip pinned' + (flip ? ' flip' : '') + (fit.compact ? ' compact' : '')} style={{ left: `${flip ? px - 8 : px + 8}px`, top: `${PAD_T + 4}px` }} aria-label="Values at the playhead">
+            <div class={'wave-tip pinned' + (flip ? ' flip' : '') + (fit.compact ? ' compact' : '')} style={{ left: `${flip ? px - 8 : px + 8}px`, top: `${y0 + fit.top}px` }} aria-label="Values at the playhead">
               <div class="wt-x">{eng(ph + off, xUnit, rd)}</div>
               {allSeries.slice(0, fit.rows).map(({ s, ci }) => {
                 const v = interpAt(x, s.values, ph);
