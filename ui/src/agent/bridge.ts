@@ -1082,7 +1082,7 @@ function startRelay() {
   window.addEventListener('focus', wake);
   const connect = () => {
     lastTry = Date.now();
-    // the relay accepts the dev server's own origin (localhost:5173); any other page needs the token
+    // the relay needs the token from every page, the dev server's origin included
     let token: string | null = null;
     try { token = localStorage.getItem('bspice.agentToken'); } catch { /* storage blocked */ }
     try { ws = new WebSocket(`ws://127.0.0.1:${port}/ui${token ? `?token=${encodeURIComponent(token)}` : ''}`); } catch (e) { console.warn(`agent relay: cannot connect to ws://127.0.0.1:${port}/ui: ${e}`); return; }

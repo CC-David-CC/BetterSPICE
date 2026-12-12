@@ -572,7 +572,7 @@ fn classify(lib: &Library, def: DefRef, name: &str, env: &HashMap<String, f64>, 
             let generic = |_why: Option<String>, diags: &mut Vec<Diag>| -> Cls {
                 diags.push(warn(
                     W_MODEL_OTHER,
-                    format!("{name}: this subcircuit is more than one device; the live view draws a box with its pins."),
+                    format!("{name}: this subcircuit is more than one device. The live view draws a box with its pins."),
                     name,
                     s.line,
                 ));
@@ -625,7 +625,7 @@ fn classify(lib: &Library, def: DefRef, name: &str, env: &HashMap<String, f64>, 
                     let order = engine_pins(&kind).iter().map(|r| r.to_ascii_uppercase()).collect::<Vec<_>>().join(", ");
                     diags.push(warn(
                         W_PINS_BY_ORDER,
-                        format!("{name}: the pin names do not say which pin is which; using the .subckt order {order}."),
+                        format!("{name}: the pin names do not say which pin is which. Using the .subckt order {order}."),
                         name,
                         s.line,
                     ));
@@ -883,7 +883,7 @@ pub fn read(lib: &mut Library, file: usize, choose: Option<&str>) -> Result<User
     if text_bytes > MAX_TEXT_BYTES {
         return Err(vec![err(
             E_MODEL_BIG,
-            format!("{name}: the model text is {} kB, over the 256 kB an embedded model may take.", text_bytes / 1000),
+            format!("{name}: the model text is {} kB, over the 256 kB limit.", text_bytes / 1000),
             &name,
             deck.origin.first().and_then(|o| o.as_ref().map(|(_, l)| *l)).unwrap_or(0),
         )]);

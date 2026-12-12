@@ -65,9 +65,9 @@
 .calc-formula .frac > span:first-child { border-bottom: 1px solid var(--muted); }
 .calc-formula sub, .calc-formula sup { font-size: 70%; }
 .calc-res { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); }
-.calc-res > div { background: var(--surface); padding: 10px 12px; min-width: 0; }
-.calc-res .k { font-size: 11px; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.calc-res .v { font-size: 20px; font-weight: 600; margin-top: 3px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.2; }
+.calc-res > div { background: var(--surface); padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; }
+.calc-res .k { font-size: 11px; letter-spacing: .1em; line-height: 1.35; color: var(--muted); text-transform: uppercase; overflow-wrap: break-word; }
+.calc-res .v { font-size: 20px; font-weight: 600; margin-top: auto; padding-top: 3px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.2; }
 .calc-res .v.a { color: var(--accent-text); }
 .calc-warn { margin: 0; padding: 8px 12px; border: 1px solid var(--warn); color: var(--warn); border-radius: var(--radius-surface); font-size: 13px; line-height: 1.45; }
 .calc-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }

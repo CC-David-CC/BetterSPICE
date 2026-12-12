@@ -499,8 +499,8 @@ mod imp {
             let n = w.t.len();
             let d = e::Diag::error(
                 "E_RESULT_SIZE",
-                format!("The transient made {n} points of {} signals, too much to hand over as one JSON text.", w.series.len()),
-                "Read it with tranArrays (every signal as typed arrays) or tranPick (named signals), or use a shorter stop time or a larger maximum step.",
+                format!("The transient made {n} points of {} signals, too many for one JSON text.", w.series.len()),
+                "Use tranArrays or tranPick, or a shorter stop time or a larger maximum step.",
             );
             return Err(throw(&[d]));
         }

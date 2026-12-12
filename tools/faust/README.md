@@ -3,7 +3,7 @@
 Checks of the Faust programs that `bspice export-faust` writes with the `sos` method (`crates/bs-engine/src/export_faust.rs`,
 contract in `docs/FAUST_EXPORT.md`). The cargo tests prove that each cascade rebuilds the AC analysis. This folder checks
 the other half: what Faust makes of the program. `verify.py` needs the `faustprobe` of faust-rs (it uses its `--freqresp`
-and `--eval` options) on the PATH; it is not in a tier. The `dk` and `wdf` programs are checked by
+and `--eval` options) on the PATH. It is not in a tier. The `dk` and `wdf` programs are checked by
 `crates/bs-engine/tests/export_faust_dk.rs`, which renders them with the `faustprobe` of this folder (below), and against
 the engine by `bspice verify-faust`.
 
@@ -21,7 +21,7 @@ them each of the 6 tests that need them prints a SKIPPED line and, under `BS_REQ
 `faustprobe_arch.rs` (an architecture file of our own), and the program runs on the input WAV with the controls set by label and
 writes a float64 `.npy` file. The build is kept by the hash of the program in `BSPICE_FAUSTPROBE_CACHE` (default: `cache` next to the
 exe), so a second render of the same program does not build again. It reads `--sr`, `-n`, `--in file:X.wav`, `--out X.npy`
-and `--set LABEL=VALUE`; it has no `--freqresp`, `--eval` or `--time`. It needs `rustc` on the PATH.
+and `--set LABEL=VALUE`. It has no `--freqresp`, `--eval` or `--time`. It needs `rustc` on the PATH.
 
 Tier entries (`tools/test/tiers.d/ff4.json`): `faust-tests` (quick: the two Faust test files) and `faust-verify` (prerelease:
 `bspice verify-faust` on `examples/audio`, each export against the engine).

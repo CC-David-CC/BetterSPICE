@@ -378,7 +378,7 @@ impl UsbUart {
                     self.diags.push(
                         Diag::warning(
                             W_UART,
-                            format!("{}: framing error on RXD (the stop bit is low): the sender's baud rate differs from {} baud, or RXD is not a UART signal.", self.id, super::common::fmt(self.baud)),
+                            format!("{}: framing error on RXD. The sender's baud rate differs from {} baud, or RXD is not a UART signal.", self.id, super::common::fmt(self.baud)),
                             format!("Set {} baud to the sender's rate. RXD idles high.", self.id),
                         )
                         .with_parts([self.id.clone()])

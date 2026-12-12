@@ -58,7 +58,7 @@ pub fn format_diags(json: &str) -> Vec<DiagJson> {
                 None => "Unsupported .bsc file: the \"bsc\" format version is missing, expected 1.".to_string(),
                 Some(v) => format!("Unsupported .bsc version: \"bsc\" is {}, expected 1.", crate::mcp::clip_text(&v.to_string(), 40)),
             },
-            "Set \"bsc\": 1 at the top of the file (the only format version), or re-save the file from BetterSPICE.",
+            "Set \"bsc\": 1 at the top of the file, or re-save the file from BetterSPICE.",
         )),
     }
     let mut seen = std::collections::HashSet::new();
@@ -198,7 +198,7 @@ fn format_diags_parsed(text: &str, f: &bs_engine::BscFile) -> Vec<DiagJson> {
         out.push(DiagJson::error(
             "E_PARSE",
             "Unsupported .bsc file: the \"bsc\" format version is missing, expected 1.",
-            "Set \"bsc\": 1 at the top of the file (the only format version), or re-save the file from BetterSPICE.",
+            "Set \"bsc\": 1 at the top of the file, or re-save the file from BetterSPICE.",
         ));
     }
     let mut seen = std::collections::HashSet::new();
@@ -372,7 +372,7 @@ pub fn op_diags(json: &str, path: Option<&std::path::Path>) -> Vec<DiagJson> {
 
 /// A `.bsc` file's text (bs_cli::fsx::read_text: BOM dropped, folders / binary / non-UTF-8 files named), as a Diag.
 pub fn read_file(path: &std::path::Path) -> Result<String, Vec<DiagJson>> {
-    crate::fsx::read_text(path).map_err(|m| vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc file (paths are relative to the current directory).")])
+    crate::fsx::read_text(path).map_err(|m| vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc file.")])
 }
 
 /// The base folder for a file's sheet / model references: its parent, `.` for a bare file name.
@@ -431,7 +431,7 @@ pub fn derate_in(json: &str, path: Option<&std::path::Path>, params: &Value) -> 
 pub fn derate_path(_path: &std::path::Path, _params: &Value) -> Result<Value, Vec<DiagJson>> {
     Err(vec![DiagJson::error(
         "E_ENGINE_MISSING",
-        "The derating report needs the simulation engine, which this build does not include (cargo feature `engine` of bs-cli is off).",
+        "The derating report needs the simulation engine. This build does not include it.",
         "Rebuild with `cargo build -p bs-cli --features engine` once crates/bs-engine is merged.",
     )])
 }
@@ -440,7 +440,7 @@ pub fn derate_path(_path: &std::path::Path, _params: &Value) -> Result<Value, Ve
 pub fn derate_in(_json: &str, _path: Option<&std::path::Path>, _params: &Value) -> Result<Value, Vec<DiagJson>> {
     Err(vec![DiagJson::error(
         "E_ENGINE_MISSING",
-        "The derating report needs the simulation engine, which this build does not include (cargo feature `engine` of bs-cli is off).",
+        "The derating report needs the simulation engine. This build does not include it.",
         "Rebuild with `cargo build -p bs-cli --features engine` once crates/bs-engine is merged.",
     )])
 }
@@ -518,7 +518,7 @@ fn derate_analysis(v: &Value) -> String {
         format!("a transient 0 to {} (max step {})", q(stop, "s"), q(step, "s"))
     };
     match (op, tran.is_object(), failed) {
-        (_, true, true) => "Analysis: the operating point alone (the transient failed; the note says why).".to_string(),
+        (_, true, true) => "Analysis: the operating point alone (the transient failed, the note says why).".to_string(),
         (true, true, false) => format!("Analysis: the operating point and {}; the worse of the two is judged.", tran_line(tran)),
         (true, false, _) => "Analysis: the operating point alone.".to_string(),
         (false, true, false) => format!("Analysis: {} alone.", tran_line(tran)),
@@ -664,7 +664,7 @@ pub fn derate_html(v: &Value) -> String {
     b.push_str(&format!(
         "<div class=\"kv\"><div>derating limit</div><div>{limit:.0} % of every rating</div><div>analysis</div><div>{}</div></div>",
         esc(match (v["analysis"]["op"].as_bool().unwrap_or(false), v["analysis"]["tran"].is_object()) {
-            (true, true) => "the operating point and a recorded transient; the worse of the two is reported",
+            (true, true) => "the operating point and a recorded transient, the worse of the two is reported",
             (true, false) => "the operating point alone",
             (false, true) => "a recorded transient alone",
             _ => "no result",
@@ -715,7 +715,7 @@ pub fn derate_html(v: &Value) -> String {
         b.push_str("<tr><td colspan=\"11\" class=\"sub\">No part has a rating set, so there is nothing to compare.</td></tr>");
     }
     b.push_str("</table>");
-    b.push_str("<p class=\"sub\">The worst figure is the peak over the run for voltage and current, and the peak power; a power row also carries the average over 1 % of the run in the JSON. A percent over 100 % of the rating is a smoke, over the derating limit a derate, exactly 100 % a derate. A polarised capacitor also gets its 0.5 V reverse margin as a rating row.</p>");
+    b.push_str("<p class=\"sub\">The worst figure is the peak over the run for voltage and current, and the peak power. A power row also carries the average over 1 % of the run in the JSON. A percent over 100 % of the rating is a smoke, over the derating limit a derate, exactly 100 % a derate. A polarised capacitor also gets its 0.5 V reverse margin as a rating row.</p>");
     b.push_str(&format!("<h3>Parts with no rating ({})</h3>", no_rating.len()));
     b.push_str(&format!("<p class=\"sub\">{}</p>", if no_rating.is_empty() { "Every part has a rating its kind uses.".to_string() } else { esc(&no_rating.join(", ")) }));
     if !not_checked.is_empty() {
@@ -779,7 +779,7 @@ fn spice_deck_of(path: &std::path::Path, hier: bool) -> Result<String, Vec<DiagJ
             Err(_) => {
                 let lib = bs_verify::vendor::default_library();
                 bs_verify::vendor::simulate_deck(&c, Some(&dir), lib.as_deref(), None)
-                    .map_err(|m| vec![DiagJson::error("E_MODEL", m, "Check the part's model / lib / pinmap, set BSPICE_MODELS to the Model library folder, or convert the model file by hand.")])
+                    .map_err(|m| vec![DiagJson::error("E_MODEL", m, "Check the part's model, lib and pinmap, or set BSPICE_MODELS to the Model library folder.")])
             }
         };
     }
@@ -818,8 +818,8 @@ fn hier_needs_accurate(c: &bs_engine::Circuit) -> Vec<DiagJson> {
     let list = if parts.is_empty() { "This circuit".to_string() } else { parts.join(", ") };
     vec![DiagJson::error(
         "E_MODEL",
-        format!("{list}: vendor models need the accurate deck, which is flat. Hierarchical export does not write vendor models."),
-        "Export the flat netlist for this circuit (without --hier); the accurate deck path stays flat. Or remove the vendor models and export the hierarchical netlist.",
+        format!("{list}: hierarchical export does not write vendor models."),
+        "Export the flat netlist without --hier, or remove the vendor models.",
     )]
 }
 
@@ -979,7 +979,7 @@ pub fn faust_interface_path(path: &std::path::Path) -> Result<String, Vec<DiagJs
 
 #[cfg(not(feature = "engine"))]
 fn faust_engine_missing() -> DiagJson {
-    DiagJson::error("E_ENGINE_MISSING", "export-faust needs the engine, which this build does not include (cargo feature `engine` of bs-cli is off).", "Rebuild bs-cli with the `engine` feature.")
+    DiagJson::error("E_ENGINE_MISSING", "export-faust needs the engine. This build does not include it.", "Rebuild bs-cli with the `engine` feature.")
 }
 
 pub fn engine_available() -> bool {
@@ -1250,7 +1250,7 @@ mod imp {
                 other => Err(vec![DiagJson::error(
                     "E_PARAM",
                     format!("{key} is {}, not a name or a list of names.", crate::mcp::clip_text(&other.to_string(), 40)),
-                    "Write for example --param R1.r, or \"param\": [\"R1.r\", \"R2.r\"] in sim.sens.",
+                    "Write --param R1.r, or \"param\": [\"R1.r\", \"R2.r\"] in sim.sens.",
                 )]),
             }
         };
@@ -1393,7 +1393,7 @@ mod imp {
             Some(v @ Value::Object(_)) => Ok(v.clone()),
             Some(v) => Err(vec![DiagJson::error(
                 "E_PARAM",
-                format!("sim.four is {}, not an object. It takes the frequency, the signal and the analysis options.", crate::mcp::clip_text(&v.to_string(), 40)),
+                format!("sim.four is {}, not an object.", crate::mcp::clip_text(&v.to_string(), 40)),
                 "Write for example \"four\": {\"freq\": 1000, \"node\": \"OUT\", \"harmonics\": 9}.",
             )]),
         }
@@ -1453,7 +1453,7 @@ mod imp {
                 Err(vec![DiagJson::error(
                     "E_PARAM",
                     format!("{what} is {v}, not a signal name."),
-                    "Name a signal of the run (OUT), its voltage (V(OUT)) or a difference (V(OUT,REF)), as a string.",
+                    "Name a signal as a string: OUT, V(OUT) or V(OUT,REF).",
                 )])
             }
         }
@@ -1500,8 +1500,8 @@ mod imp {
         let f0 = num_setting(&["freq", "f0"], &["freq", "f0"])?.or_else(|| first_frequency(c)).ok_or_else(|| {
             vec![DiagJson::error(
                 "E_PARAM",
-                "The four analysis needs a fundamental frequency: neither the call nor sim.four gives one, and the circuit has no source with a frequency.",
-                "Pass --freq 1k (or the MCP `freq`), set sim.four.freq in the .bsc file, or use a sine/pulse source with a frequency.",
+                "The four analysis needs a fundamental frequency. None is given and no source has one.",
+                "Pass --freq 1k, set sim.four.freq, or use a sine or pulse source.",
             )]
         })?;
         let mut o = e::fourier::FourOptions::at(f0);
@@ -1525,14 +1525,14 @@ mod imp {
             return Err(vec![DiagJson::error(
                 "E_PARAM",
                 format!("The four transient stop time is {}, not a positive number of seconds.", e::diag::eng(stop, "s")),
-                "Pass a positive --stop (or sim.four.stop), or leave it out: the analysis then runs the settling time plus the window plus three periods.",
+                "Pass a positive --stop, or leave it out.",
             )]);
         }
         if !(max_step > 0.0 && max_step.is_finite()) {
             return Err(vec![DiagJson::error(
                 "E_PARAM",
                 format!("The four transient maximum step is {}, not a positive number of seconds.", e::diag::eng(max_step, "s")),
-                "Pass a positive --max-step (or sim.four.maxStep), or leave it out: the analysis then asks for four transient points per grid interval.",
+                "Pass a positive --max-step, or leave it out.",
             )]);
         }
         let signal = four_text(params, &["output", "out", "node", "signal"], false)?
@@ -1542,7 +1542,7 @@ mod imp {
                 vec![DiagJson::error(
                     "E_PARAM",
                     "The four analysis needs a signal to analyse.",
-                    "Name the output net (for example --output OUT, or V(OUT,REF) for a difference).",
+                    "Name the output net: --output OUT, or V(OUT,REF) for a difference.",
                 )]
             })?;
         Ok(FourSetup { signal, options: o, stop, max_step })
@@ -1650,7 +1650,7 @@ mod imp {
                     return Err(vec![DiagJson::error(
                         "E_PARAM",
                         format!("Transient stop ({}) and max step ({}) must both be positive and finite.", e::diag::eng(stop, "s"), e::diag::eng(max_step, "s")),
-                        "Use a positive stop time and max step, for example stop 10m, max step 1u.",
+                        "Use a positive stop time and max step.",
                     )]);
                 }
                 // the integration method of Setup (F6): `method` in the call, else the file's sim.simulate.method (trap | gear | be)
@@ -1823,7 +1823,7 @@ mod imp {
                             return Err(vec![DiagJson::error(
                                 "E_PARAM",
                                 format!("sim.tf.{k} is {}, not a name.", crate::mcp::clip_text(&v.to_string(), 40)),
-                                "Name the input source id (for example \"V1\") or the output net (\"OUT\"), as a string.",
+                                "Name the input source id (\"V1\") or the output net (\"OUT\") as a string.",
                             )])
                         }
                     }
@@ -1855,7 +1855,7 @@ mod imp {
                     Some(v) => {
                         return Err(vec![DiagJson::error(
                             "E_PARAM",
-                            format!("sim.sens is {}, not an object. It takes the output and the parameter filter.", crate::mcp::clip_text(&v.to_string(), 40)),
+                            format!("sim.sens is {}, not an object.", crate::mcp::clip_text(&v.to_string(), 40)),
                             "Write for example \"sens\": {\"output\": \"OUT\", \"param\": [\"R1.r\"]}.",
                         )])
                     }
@@ -1944,7 +1944,7 @@ mod imp {
             return Err(vec![DiagJson::error(
                 "E_PARAM",
                 format!("The derating limit must be over 0 and at most 1000 percent, got {limit}."),
-                "Use --limit 80 (80 % of every rating, the default). Numbers take SI suffixes, so --limit 8 is 8 % and --limit 8m is 0.008 %.",
+                "Use --limit 80, the default: 80 % of every rating. Suffixes apply, so 8m is 0.008 %.",
             )]);
         }
         // P4 limit (notes\REPORT-P4.md 6.5): a circuit that needs the accurate/vendor deck cannot be judged on the
@@ -1972,7 +1972,7 @@ mod imp {
                 return Err(vec![DiagJson::error(
                     "E_PARAM",
                     format!("Transient stop ({}) and max step ({}) must both be positive and finite.", e::diag::eng(stop, "s"), e::diag::eng(max_step, "s")),
-                    "Use a positive stop time and max step, for example --stop 10m --max-step 1u.",
+                    "Use a positive --stop and --max-step.",
                 )]);
             }
             tran = Some((stop, max_step));
@@ -2036,7 +2036,7 @@ mod imp {
     fn missing() -> DiagJson {
         DiagJson::error(
             "E_ENGINE_MISSING",
-            "This build was compiled without the simulation engine (cargo feature `engine` of crate bs-cli is off).",
+            "This build was compiled without the simulation engine.",
             "Rebuild with `cargo build -p bs-cli --features engine` once crates/bs-engine is merged.",
         )
     }
@@ -2380,7 +2380,7 @@ mod tests {
         let e = super::export_spice_with(doc, true).expect_err("hier must refuse the accurate deck");
         let all = format!("{e:?}");
         assert!(all.contains("U1 (LM358)"), "{all}");
-        assert!(all.contains("vendor models need the accurate deck"), "{all}");
+        assert!(all.contains("hierarchical export does not write vendor models"), "{all}");
         assert!(all.contains("without --hier"), "{all}");
         let flat = super::export_spice_with(doc, false).unwrap();
         assert!(flat.contains("U1") && !flat.contains(".subckt LM358"), "{flat}");
@@ -3301,7 +3301,7 @@ mod derate_json {
         let x = &d[0];
         assert_eq!(x.code, "E_MODEL", "{x:?}");
         assert_eq!(x.parts, vec!["U1".to_string()], "the diagnostic names the part: {x:?}");
-        assert!(x.message.contains("U1 (subckt)") && x.message.contains("accurate (ngspice/vendor) deck"), "{x:?}");
+        assert!(x.message.contains("U1 (subckt)") && x.message.contains("accurate deck, which has no derating figures"), "{x:?}");
         assert!(x.message.contains("no derating figures") && x.message.contains("0 W / 0 %") && x.message.contains("PASS"), "{x:?}");
         assert!(x.fix.contains("export-spice") && x.fix.contains("behavioural model"), "the fix text names both ways out: {x:?}");
         // a circuit the built-in engine simulates is still judged: the refusal is the vendor part, not the command

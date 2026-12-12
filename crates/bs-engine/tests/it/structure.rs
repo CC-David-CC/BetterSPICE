@@ -682,7 +682,7 @@ fn a_structure_may_not_name_a_part_outside_the_probability() {
 
     let no_rate = load_fixture("mission_no_rate");
     let m = refusal_run(&no_rate, with(100_000.0, &json!({"groups": [{"parts": ["R1", "R2"]}]})), &defs);
-    assert!(m.contains("R2") && m.to_lowercase().contains("rate"), "the message names R2 and the missing rate: {m}");
+    assert!(m.contains("R2") && m.to_lowercase().contains("fit note"), "the message names R2 and the missing rate: {m}");
 
     // a valid declaration still runs: the refusals are not a blanket refusal of the block
     let ok = run_with(&c, with(100_000.0, &json!({"groups": [{"parts": ["R1", "R2"]}]})), &defs);

@@ -71,3 +71,7 @@ The Analysis view runs and shows the offline analyses: transient (Simulate), AC,
 | `viewMemory.ts` | Remembers the plot zoom per analysis tab while results are open. |
 | `waveDraw.ts` | Pixel-column bands for plots with many traces. |
 | `waveLink.ts` | Signals shared by the waveform plot and the signal list (hovered trace). |
+| `MathPanel.tsx` | The Math button and panel, for the Analysis plot and the live scope. |
+| `math.css` | Styles of the Math button, panel and FFT pane. |
+| `mathExpr.ts` | Reads and works out a typed expression over the run signals. |
+| `mathState.ts` | The rows of the Math panel. |

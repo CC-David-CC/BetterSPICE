@@ -315,6 +315,13 @@ included, alone or in a selection, and keeps its turn when copied.
   for Add probe, Add to logic analyzer…, Rename net… / Add net label…, Highlight net and Select connected.
 - **View**: wheel zooms at the cursor. Middle or right drag pans, and so does a two-finger scroll. **F** fits.
   The **Overview** button opens a minimap.
+- **Mouse wheel on numbers**: hold the pointer over a number field or slider (the Timebase too) and turn the wheel.
+  - **Wheel**: one step, 10, 20, 50, 100 (10 ms/s to 20 ms/s).
+  - **Shift + wheel**: a fine step in the second digit (10 to 11).
+  - **Alt + wheel**: ×10 or ÷10 (10 to 100).
+  - **Alt + wheel over a part** steps its value through standard values: E12, or E24 when its tolerance is 5 % and E96
+    when it is 1 % or better (resistors, capacitors, inductors; other parts step 1, 2, 5). A small tile above the part
+    shows the new value and its series. One **Ctrl+Z** undoes the whole turn. Plain wheel on the schematic still zooms.
 - **Hierarchy**: select parts, then **Ctrl+G** makes a sheet. Double-click a sheet to open it in a tab. **Alt+P** places
   a sheet port.
 
@@ -1286,6 +1293,33 @@ Opening or starting another circuit clears them. They are not saved with the cir
 Agents reach all of this with the `tolerance` and `measure` tools and the `named` result of `get_measurements`
 ([AGENT_API.md](AGENT_API.md#tolerance-analysis)).
 
+### Waveform math
+
+**Math** in the Transient plot toolbar (beside **Keep as reference**) works out new traces from the run's signals. The
+number on the button is how many math traces are drawn. Click it for the **Templates** menu: A − B, A × B (power), d/dt,
+Integral, FFT, Low-pass, Absolute value, RMS window, XY, Average, dB, **Type an expression…** and **Show Math panel**.
+A template adds a row with V(OUT) filled in: change it to the signal you want. Right-click a trace and pick **Add math
+from this trace** to start a row with that trace.
+
+The Math panel opens under the toolbar. Each row is M1, M2 … = an expression, with its unit (V × A = W, d/dt of a
+voltage = V/s), a switch to hide or show it and a bin to delete it. Signals are written V(OUT) or I(RF), other rows by
+name (M1). Functions are suggested as you type, and a row that cannot be worked out shows why in one line under it.
+The **×** closes the panel and the traces stay. Click a math trace's name in the legend to open its row.
+
+- `d/dt(x)`: the slope, per second (the engine's derivative, correct on uneven time steps).
+- `integ(x)`: the area under x from the start of the run (A·s for a current).
+- `avg(x)`: the average from the start of the run.
+- `rms(x)`: the RMS from the start of the run. `rms(x, 1m)` is the RMS over a sliding 1 ms window.
+- `dB(x)`: 20 log10 of the magnitude. A zero reads −400 dB, and the axis leaves those points out.
+- `xy(a, b)`: b against a, in a pane of its own with a on the x axis, the points joined in time order.
+- `FFT(x)`: the spectrum, in a pane of its own with a frequency axis, a window list and dBV or V rms.
+- Also `abs`, `sqrt`, `square`, `lp(x, fc)` (first-order low-pass), `min`, `max`, `exp`, `ln`, `log10`, `pow`, `sin`, `cos`,
+  `+ − × /` and `^`, and numbers with SI suffixes (`5k`, `1m`).
+
+Each math trace gets a pane of its own. The rows are saved with the circuit and come back when it opens. A current such
+as I(RF) is only in the run when the part has a current probe: place one first, or the row says the run does not have it.
+The live scope has the same **Math** button and panel in its Scope tab, and its math traces update with the scope.
+
 ## 5. Models
 
 Double-click a part (or right-click, then **Assign model…**, or **Ctrl+M**) to open the model dialog. It filters to
@@ -1743,6 +1777,16 @@ edits the same document you see, with the same operations as your own clicks.
   as live sliders (dk), or a wave digital filter of the Faust `wdmodels.lib` library for series-parallel circuits with
   one diode port (wdf). The dialog previews the program and lets you pick the inputs, outputs, sliders and sample
   rates, and for dk the op-amps (linear or clipping at their rails), the port solver and the oversampling. CLI: `bspice export-faust f.bsc -o f.dsp`. See [docs/FAUST_EXPORT.md](FAUST_EXPORT.md).
+  Using the dialog:
+  1. Open the audio circuit and pick File > Export Faust program (.dsp)….
+  2. Method: Auto picks dk when the circuit has diodes, transistors, pots or clipping op-amps, and sos otherwise.
+     Hover each row's name for what its choices do.
+  3. Inputs are the voltage sources, outputs are the voltage probes. Tick the ones the program should have; the
+     defaults are the AC source and every probe that is not on a source.
+  4. For dk: tick the sample rates the program should hold (one set of matrices per rate), pick Linear or Clip at
+     the rails for the op-amps, and turn on oversampling (2×, 4× or 8×) when clipping gives aliases.
+  5. The right pane shows the program as you change the options, with its notes under it. Long lines wrap.
+  6. Copy puts the program on the clipboard; Export .dsp saves it as `<circuit name>.dsp`.
 - **Share link** (File > Share link…) puts the open circuit into a web address and copies it. The circuit travels
   inside the address, after the `#`, compressed: nothing is uploaded and no server is involved. Whoever opens the
   link in a browser sees the circuit running in the [viewer](#15-the-browser-viewer-share-links-and-interactive-html),

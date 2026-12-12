@@ -31,6 +31,7 @@ import { Palette } from './Palette';
 import { CanvasSlot } from './CanvasSlot';
 import { DocTabs } from './DocTabs';
 import { HelpDialogs } from './HelpDialogs';
+import { LanguagesDialog } from './LanguagesDialog';
 import { ReportProblemDialog } from './ReportProblem';
 import { SuggestFeatureDialog } from './SuggestFeature';
 import { UpdateDialog } from './Updates';
@@ -183,6 +184,7 @@ export function App() {
       {dialog.value === 'share' && <Modal><ShareDialog /></Modal>}
       {dialog.value === 'report' && <Modal><ReportDialog /></Modal>}
       {(dialog.value === 'about' || dialog.value === 'contact' || dialog.value === 'shortcuts') && <Modal key={dialog.value}><HelpDialogs /></Modal>}
+      {dialog.value === 'language' && <Modal key="language"><LanguagesDialog /></Modal>}
       {dialog.value === 'problem' && <Modal key="problem"><ReportProblemDialog /></Modal>}
       {dialog.value === 'suggest' && <Modal key="suggest"><SuggestFeatureDialog /></Modal>}
       {dialog.value === 'update' && <Modal key="update"><UpdateDialog /></Modal>}

@@ -152,7 +152,7 @@ fn chain_defs() -> Vec<MeasureDef> {
 /// message and fix, `report_sec.rs:446`). `bs-engine` cannot call `bs-verify` (the dependency is the other way, and
 /// `bs-engine` must not grow a bs-models dependency), so the CLI computes it and passes it into `FmeaOptions`; the engine
 /// carries it verbatim into every row's `cascade_note`. A change to P4's wording changes this constant only.
-const P4_REFUSAL: &str = "U1 (subckt) needs the accurate (ngspice/vendor) deck, and that deck has no derating figures: the built-in engine judges a stand-in, not the vendor model (a vendor part without an equivalent is left open), so a derating row can read 0 W / 0 % and say PASS on a part the vendor run shows over its rating. Export the flat/accurate netlist (`bspice export-spice`) and check the ratings there, or run the derating on the behavioural model (a circuit whose parts the built-in engine simulates).";
+const P4_REFUSAL: &str = "U1 (subckt) needs the accurate deck, which has no derating figures. The built-in engine judges a stand-in, so a derating row can read 0 W / 0 % and PASS on a part the vendor run shows over its rating. Check the ratings in the exported netlist (`bspice export-spice`), or derate the behavioural model.";
 
 // ------------------------------------------------------------------------------------ the JSON shape
 
