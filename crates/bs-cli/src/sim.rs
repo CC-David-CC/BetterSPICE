@@ -518,7 +518,7 @@ fn derate_analysis(v: &Value) -> String {
         format!("a transient 0 to {} (max step {})", q(stop, "s"), q(step, "s"))
     };
     match (op, tran.is_object(), failed) {
-        (_, true, true) => "Analysis: the operating point alone (the transient failed; the note says why).".to_string(),
+        (_, true, true) => "Analysis: the operating point alone (the transient failed, the note says why).".to_string(),
         (true, true, false) => format!("Analysis: the operating point and {}; the worse of the two is judged.", tran_line(tran)),
         (true, false, _) => "Analysis: the operating point alone.".to_string(),
         (false, true, false) => format!("Analysis: {} alone.", tran_line(tran)),
@@ -664,7 +664,7 @@ pub fn derate_html(v: &Value) -> String {
     b.push_str(&format!(
         "<div class=\"kv\"><div>derating limit</div><div>{limit:.0} % of every rating</div><div>analysis</div><div>{}</div></div>",
         esc(match (v["analysis"]["op"].as_bool().unwrap_or(false), v["analysis"]["tran"].is_object()) {
-            (true, true) => "the operating point and a recorded transient; the worse of the two is reported",
+            (true, true) => "the operating point and a recorded transient, the worse of the two is reported",
             (true, false) => "the operating point alone",
             (false, true) => "a recorded transient alone",
             _ => "no result",
@@ -715,7 +715,7 @@ pub fn derate_html(v: &Value) -> String {
         b.push_str("<tr><td colspan=\"11\" class=\"sub\">No part has a rating set, so there is nothing to compare.</td></tr>");
     }
     b.push_str("</table>");
-    b.push_str("<p class=\"sub\">The worst figure is the peak over the run for voltage and current, and the peak power; a power row also carries the average over 1 % of the run in the JSON. A percent over 100 % of the rating is a smoke, over the derating limit a derate, exactly 100 % a derate. A polarised capacitor also gets its 0.5 V reverse margin as a rating row.</p>");
+    b.push_str("<p class=\"sub\">The worst figure is the peak over the run for voltage and current, and the peak power. A power row also carries the average over 1 % of the run in the JSON. A percent over 100 % of the rating is a smoke, over the derating limit a derate, exactly 100 % a derate. A polarised capacitor also gets its 0.5 V reverse margin as a rating row.</p>");
     b.push_str(&format!("<h3>Parts with no rating ({})</h3>", no_rating.len()));
     b.push_str(&format!("<p class=\"sub\">{}</p>", if no_rating.is_empty() { "Every part has a rating its kind uses.".to_string() } else { esc(&no_rating.join(", ")) }));
     if !not_checked.is_empty() {

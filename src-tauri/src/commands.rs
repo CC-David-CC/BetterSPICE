@@ -262,7 +262,7 @@ pub async fn write_text<R: tauri::Runtime>(app: tauri::AppHandle<R>, path: Strin
 /// before any read or write. The result is the canonical path.
 fn sheet_file_at(circuit: &str, file: &str) -> Result<std::path::PathBuf, String> {
     if !bs_engine::hier::sheet_file_is_relative(file) {
-        return Err(format!("{file} is a path with a drive, share or root; a module file is named relative to the circuit's folder."));
+        return Err(format!("{file} is a path with a drive, share or root. A module file is named relative to the circuit's folder."));
     }
     let dir = std::path::Path::new(circuit).parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
     bs_engine::hier::sheet_path_inside(dir, &dir.join(file)).map_err(|why| format!("{file}: {why}. A module file is read and saved only inside the folder of its circuit."))

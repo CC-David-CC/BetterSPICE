@@ -1777,6 +1777,16 @@ edits the same document you see, with the same operations as your own clicks.
   as live sliders (dk), or a wave digital filter of the Faust `wdmodels.lib` library for series-parallel circuits with
   one diode port (wdf). The dialog previews the program and lets you pick the inputs, outputs, sliders and sample
   rates, and for dk the op-amps (linear or clipping at their rails), the port solver and the oversampling. CLI: `bspice export-faust f.bsc -o f.dsp`. See [docs/FAUST_EXPORT.md](FAUST_EXPORT.md).
+  Using the dialog:
+  1. Open the audio circuit and pick File > Export Faust program (.dsp)….
+  2. Method: Auto picks dk when the circuit has diodes, transistors, pots or clipping op-amps, and sos otherwise.
+     Hover each row's name for what its choices do.
+  3. Inputs are the voltage sources, outputs are the voltage probes. Tick the ones the program should have; the
+     defaults are the AC source and every probe that is not on a source.
+  4. For dk: tick the sample rates the program should hold (one set of matrices per rate), pick Linear or Clip at
+     the rails for the op-amps, and turn on oversampling (2×, 4× or 8×) when clipping gives aliases.
+  5. The right pane shows the program as you change the options, with its notes under it. Long lines wrap.
+  6. Copy puts the program on the clipboard; Export .dsp saves it as `<circuit name>.dsp`.
 - **Share link** (File > Share link…) puts the open circuit into a web address and copies it. The circuit travels
   inside the address, after the `#`, compressed: nothing is uploaded and no server is involved. Whoever opens the
   link in a browser sees the circuit running in the [viewer](#15-the-browser-viewer-share-links-and-interactive-html),

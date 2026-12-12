@@ -41,7 +41,7 @@ This folder holds the end-to-end QA scripts. Most are Node scripts (`.mjs`) that
 | `first-run-one-at-a-time.mjs` | On a fresh profile the Welcome card and the key notice never stack, and toasts do not cover a dialog header. |
 | `gb-help.mjs` | F1 help proof: real mouse and real F1 over every mapped region, part type, dialog and view, in both themes. |
 | `interface-size.mjs` | View > Interface size at 100, 120 and 150 % in a 1920 x 1080 window, web (the slider, CSS zoom) and desktop (webview zoom emulated): page = window, panels inside, click and right-click on R1, canvases fill their boxes and stay sharp, text larger, slider applied on release, step-down in a small window. `--dir` a built UI, `--shots` a folder for pictures, `--plain-zoom` for code without the slider. |
-| `pin-cards.mjs` | Pinned live values cards (P27) with the real mouse and keys on `555-astable`: O pins three parts, each card dragged to a new spot, a part moved (its card follows), zoom, fold, unpin, the menu item, save and reopen, delete + Undo, copy / paste, Export image off by default and on. `--url` a dev server or `--dir` a built UI, `--shots` a folder for pictures; through `real-exe.py` it drives the desktop exe. |
+| `pin-cards.mjs` | Pinned live values cards (P27) with the real mouse and keys on `555-astable`: O pins three parts, each card dragged to a new spot, a part moved (its card follows), zoom, fold, unpin, the menu item, save and reopen, delete + Undo, copy / paste, Export image off by default and on. `--url` a dev server or `--dir` a built UI, `--shots` a folder for pictures. Through `real-exe.py` it drives the desktop exe. |
 | `p23-shots.mjs` | Screenshots (dark theme) of a part before and after Assign model: the LTspice symbol on a generic box, and the internal resistors of a passive network in a generated box (P23). |
 | `p13-shots.mjs` | Screenshots of a library part with its LTspice symbol and of a generated symbol with the no-connect pins left out (P13). |
 | `ha-editor-keys.mjs` | Edit > Mirror works while a part is being placed, and the empty-sheet hint follows rebound keys. |
@@ -106,7 +106,7 @@ This folder holds the end-to-end QA scripts. Most are Node scripts (`.mjs`) that
 | `physical-signals.mjs` | Quantity probes such as "rpm M1": live value, scope trace, Simulate trace and saved file, against the engine's own readout. |
 | `plot-zero-height-exe.mjs` | A plot squeezed to zero height must not stop later window updates. |
 | `power-flag-rename-exe.mjs` | A power flag named after its voltage follows the voltage set in the Inspector, with one undo step per slider drag. |
-| `probe-follows-net.mjs` | A voltage probe with its automatic name follows its net label (placed, renamed, deleted, undone); a name the user or a calculator gave stays. |
+| `probe-follows-net.mjs` | A voltage probe with its automatic name follows its net label (placed, renamed, deleted, undone). A name the user or a calculator gave stays. |
 | `probe-quantity.mjs` | One probe as voltage, current or both through the real UI, plus load and save of every example with probes unchanged. |
 | `probe-suggest-longname.mjs` | A very long net label must not run unbroken across the scope's suggested-probes row. |
 | `qa-target.mjs` | One `open` entry for scripts that run against a dev server (`lib.mjs`) or the real exe (`real-exe-lib.mjs`). |
@@ -156,6 +156,8 @@ This folder holds the end-to-end QA scripts. Most are Node scripts (`.mjs`) that
 | `web-share-live.mjs` | Live short-link round trip on the hosted web app: make a short link and open it in a fresh tab. |
 | `wizard-curves.mjs` | The Part Wizard Curves step: a pasted table and a digitized capacitance curve, then save, reopen, place and simulate. |
 | `wizard-walk.mjs` | Every part type of the Part Wizard through every step, empty and filled, collecting page errors and bad text. |
+| `import-multi-file.mjs` | File > Import with several files picked together in the web build. |
+| `p17-hier-menu.mjs` | File > Export SPICE netlist with sheets as subcircuits. |
 
 ## Folders
 

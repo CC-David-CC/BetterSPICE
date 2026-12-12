@@ -607,7 +607,7 @@ fn curve_operand(v: Val<'_>, n: usize, what: &str) -> Result<(Vec<f64>, String),
 /// are the same one-`E_PARAM`-`Diag` shape as [`eval`].
 pub fn eval_columns(expr: &Expr, cols: &[(&str, &[f64])], x: &[f64], x_name: &str, n: usize, scalar: bool) -> Result<Vec<f64>, Vec<Diag>> {
     if matches!(expr.root, Node::Xy { .. }) {
-        return Err(param("A curve of x/y pairs is not a measurement value.", "Measure a single waveform; xy is for a plot."));
+        return Err(param("A curve of x/y pairs is not a measurement value.", "Measure a single waveform. xy is for a plot."));
     }
     let src = ColumnSource { cols, x, x_name, n, scalar };
     match eval_node(&expr.root, &src)? {
@@ -965,7 +965,7 @@ fn eval_node<'a, S: Source<'a>>(n: &Node, s: &S) -> Result<Val<'a>, Vec<Diag>> {
             }
             if n < 2 {
                 return Err(param(
-                    format!("{} needs at least 2 samples; this result has {n}.", f.name()),
+                    format!("{} needs at least 2 samples. This result has {n}.", f.name()),
                     "Run a longer transient (a derivative or an integral needs two samples).",
                 ));
             }

@@ -1,0 +1,24 @@
+/* Language packs dialog and Languages menu (G2). Built from the app's own .dlg / .dlg-h / .dlg-f / .btn2. */
+.backdrop.clear.lang-bd { padding-top: 96px; }
+.dlg.lang { width: 640px; }
+.lang-b { padding-top: 0; overflow: auto; }
+/* many packs: the list scrolls, the rest of the dialog stays put */
+.lang-list { display: grid; gap: 4px; max-height: 188px; overflow-y: auto; }
+.lang-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 210px 64px 62px; align-items: center; gap: 14px;
+  padding: 6px 12px; color: var(--text); background: var(--raised); border: 1px solid var(--rule); border-radius: var(--radius-surface);
+}
+.lang-row.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.lang-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; line-height: 1.35; }
+.lang-name b { font-size: 15px; font-weight: 700; }
+.lang-name span { color: var(--muted); font-size: 12px; }
+.lang-name em { flex-basis: 100%; font-style: normal; color: var(--muted); font-size: 11px; }
+.lang-done { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.lang-bar { display: block; height: 4px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+.lang-bar i { display: block; height: 100%; background: var(--ok); }
+.lang-bar i.part { background: var(--warn); }
+.lang-use { color: var(--accent-text); font-size: 12px; font-weight: 600; text-align: right; white-space: nowrap; }
+.lang-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+.drop button kbd.lang-en { color: var(--muted); font-family: inherit; font-size: 12px; background: none; border: 0; padding: 0 0 0 12px; }
+.lang-base { color: var(--muted); font-size: 12px; text-align: center; }
+.lang-row { cursor: pointer; }
