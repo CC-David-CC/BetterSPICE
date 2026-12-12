@@ -24,11 +24,15 @@ const VERSION = opt('--version', JSON.parse(fs.readFileSync(path.join(repo, 'ui'
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-en-pack-'));
 try {
   execFileSync(process.execPath, [path.join(here, 'inventory.mjs'), '--out', tmp, '--summary', path.join(tmp, 'summary.md')], { stdio: 'ignore' });
-  const rows = JSON.parse(fs.readFileSync(path.join(tmp, 'inventory.json'), 'utf8'));
+  // not shown in the app: the symbol docs generator, the dev page, and the agent bridge's answers (MCP only)
+  const NOT_UI = /(^|\/)(editor\/symbols\/symdoc\.ts|editor\/dev\.tsx|agent\/bridge\.ts|agent\/simSummary\.ts)$/;
+  const rows = JSON.parse(fs.readFileSync(path.join(tmp, 'inventory.json'), 'utf8')).filter(r => !NOT_UI.test(r.file));
   // not text: markup from SVG and HTML templates, symbol pin maps ("IN:l OUT:r GND:b"), JSON templates for agents and
   // guide anchors ("drawing#Labels"), and _ keys (a pack's own fields)
   const keep = t => /[A-Za-z]{2}/.test(t) && !t.startsWith('_') && !/^"_/.test(t) && !/^\s*</.test(t) && !/^([^\s:]+:[lrtb])( [^\s:]+:[lrtb])*$/.test(t)
-    && !/^\{ ?"/.test(t) && !/^[a-z]+#\S/.test(t);
+    && !/^\{ ?"/.test(t) && !/^[a-z]+#\S/.test(t) && !formula(t);
+  // formulas and code samples ('-"Vin"*"Iin"', 'Pin("PA5", Pin.OUT)'): a quoted name next to an operator, no words
+  function formula(t) { return /"[^"]+"\s*[-+*\/^]|[-+*\/^(]\s*"[^"]+"/.test(t) && !/[A-Za-z]{3,} [A-Za-z]{3,}/.test(t.replace(/"[^"]*"/g, '')); }
   const texts = [...new Set(rows.map(r => r.text).filter(keep))].sort((a, b) => a.localeCompare(b, 'en'));
   const pack = { _language_native: 'English', _language_english: 'English', _code: 'en', _author: 'BetterSPICE', _version: VERSION };
   for (const t of texts) pack[t] = t;
@@ -42,9 +46,16 @@ try {
   } else {
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
     fs.writeFileSync(OUT, JSON.stringify(pack, null, 1) + '\n');
-    const first = new Map();
-    const firstLine = new Map();
-    for (const r of rows) if (!first.has(r.text)) { first.set(r.text, `${r.file.split('/').pop()} · ${r.shows}`); firstLine.set(r.text, r.line ?? 0); }
+    // a text used in several places gets the most visible one: the app's frame (toolbar, timebase, analysis tabs, status
+    // bar), then the shell, the panels, the rest
+    const score = f => /\/(Toolbar|Timebase|AnalysisTabs|AnalysisView|StatusBar)\.tsx$|panels\/analysis\/fields\.ts$/.test(f) ? 0
+      : /\/shell\//.test(f) ? 1 : /\/panels\//.test(f) ? 2 : 3;
+    const first = new Map(), firstLine = new Map(), best = new Map();
+    for (const r of rows) {
+      const sc = score(r.file);
+      if (best.has(r.text) && best.get(r.text) <= sc) continue;
+      best.set(r.text, sc); first.set(r.text, `${r.file.split('/').pop()} · ${r.shows}`); firstLine.set(r.text, r.line ?? 0);
+    }
     const places = [...new Set(texts.map(t => first.get(t)))], ix = new Map(places.map((p, i) => [p, i]));
     fs.writeFileSync(path.join(path.dirname(OUT), 'where.json'), JSON.stringify({ places, at: texts.map(t => ix.get(first.get(t))), line: texts.map(t => firstLine.get(t)) }) + '\n');
     console.log(`${texts.length} texts -> ${path.relative(repo, OUT)}`);
