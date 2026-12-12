@@ -639,8 +639,8 @@ fn out_label(c: &Circuit, out_n: usize, ref_n: usize) -> String {
 fn zero_transfer(c: &Circuit, source: &str, out_n: usize, ref_n: usize) -> Vec<Diag> {
     vec![Diag::error(
         codes::E_NUMERIC,
-        format!("The transfer from {source} to {} is zero at the operating point, so it has no zeros to find.", out_label(c, out_n, ref_n)),
-        "Likely reasons: a switch that is off at the DC point (a gate at 0 V at t=0 cuts the path), a symmetric rectifier whose two halves cancel, an output node that another ideal source holds, or a node held only by leakage. Pick another output or source, or change the circuit so a signal path conducts.",
+        format!("The transfer from {source} to {} is zero at the operating point. No zeros to find.", out_label(c, out_n, ref_n)),
+        "Likely causes: a switch off at DC, a symmetric rectifier whose halves cancel, or an output held by another ideal source. Pick another output or source.",
     )
     .with_parts([source.to_string()])]
 }
@@ -650,8 +650,8 @@ fn round_off_transfer(c: &Circuit, source: &str, out_n: usize, ref_n: usize, pea
     let db = -20.0 * (peak / scale).max(1e-300).cr_log10();
     vec![Diag::error(
         codes::E_NUMERIC,
-        format!("The transfer from {source} to {} is at round-off level ({db:.0} dB below the circuit's own response), so its poles and zeros would be noise and are not shown.", out_label(c, out_n, ref_n)),
-        "Likely reasons: a switch that is off at the DC point, a symmetric rectifier whose halves cancel, an output node that another ideal source holds, or a node held only by leakage. Pick another output or source.",
+        format!("The transfer from {source} to {} is at round-off level, {db:.0} dB below the circuit's response. Poles and zeros are not shown.", out_label(c, out_n, ref_n)),
+        "Likely causes: a switch off at DC, a symmetric rectifier whose halves cancel, or an output held by another ideal source. Pick another output or source.",
     )
     .with_parts([source.to_string()])]
 }
@@ -712,7 +712,7 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
         return Err(vec![Diag::error(
             codes::E_PARAM,
             format!("{} {} a delay (transmission line): its response has no finite set of poles and zeros.", irrational.join(", "), if irrational.len() == 1 { "is" } else { "are" }),
-            "Replace the line with a lumped model (an LC ladder) for the pole-zero analysis, or use the AC analysis.",
+            "Replace the line with a lumped model (an LC ladder), or use the AC analysis.",
         )
         .with_parts(irrational)]);
     }
@@ -733,7 +733,7 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
         vec![Diag::error(
             codes::E_NUMERIC,
             format!("The {what} could not be computed: the eigenvalue iteration did not converge."),
-            "Check the circuit for parts with extreme values (a huge capacitance next to a tiny one) or run the AC analysis instead.",
+            "Check for parts with extreme values, or run the AC analysis.",
         )]
     };
     let poles = poles_p.roots(&shifts).map_err(|why| {
@@ -741,7 +741,7 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
             vec![Diag::error(
                 codes::E_NUMERIC,
                 "The poles could not be computed: the small-signal matrix is singular at every frequency.".to_string(),
-                "Look for a node nothing sets (a floating node) or a loop of voltage sources.",
+                "Look for a floating node or a loop of voltage sources.",
             )]
         } else {
             qr_fail("poles")
@@ -839,8 +839,8 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
     if check > 1e-3 {
         diags.push(Diag::warning(
             codes::W_PZ,
-            format!("The poles and zeros found rebuild the AC response only to {:.1} %: a root may be missing or a pole and zero cancel.", 100.0 * check),
-            "Compare with the AC analysis. Poles and zeros far outside the circuit's frequency range are the least accurate.",
+            format!("The poles and zeros rebuild the AC response only to {:.1} %. A root may be missing.", 100.0 * check),
+            "Compare with the AC analysis.",
         ));
     }
     let dc_gain = transfer(&poles_p, &mut lu, C64::default(), &bvec, &cvec).filter(|h| h.re.is_finite()).map(|h| h.re);
@@ -896,7 +896,7 @@ mod tests {
         let e = pz(&c, "OUT", "V1", &SimOptions::default()).unwrap_err();
         let m = message(&e);
         assert!(m.contains("The transfer from V1 to OUT is zero at the operating point"), "{m}");
-        assert!(m.contains("switch") && m.contains("rectifier") && m.contains("leakage"), "the likely reasons are named: {m}");
+        assert!(m.contains("switch") && m.contains("rectifier") && m.contains("ideal source"), "the likely reasons are named: {m}");
         assert!(!m.contains("did not converge") && !m.contains("extreme values"), "{m}");
     }
 
@@ -929,7 +929,7 @@ mod tests {
             {"id":"R1","type":"res","pins":[[10,0],[10,4]],"p":{"r":1000}},{"id":"G2","type":"gnd","pins":[[10,4]]}"#);
         let out = crate::noise::net_index(&c, "OUT").unwrap();
         let m = message(&round_off_transfer(&c, "V1", out, 0, 3e-12, 1.0));
-        assert!(m.contains("The transfer from V1 to OUT is at round-off level (230 dB"), "{m}");
+        assert!(m.contains("The transfer from V1 to OUT is at round-off level, 230 dB"), "{m}");
         assert!(m.contains("not shown") && !m.contains("did not converge"), "{m}");
         // the floor is far below any response worth analysing
         assert!(ROUND_OFF_FLOOR <= 1e-7);

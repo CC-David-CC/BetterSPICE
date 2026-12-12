@@ -1,0 +1,82 @@
+/* Language packs dialog and Languages menu (G2). Built from the app's own .dlg / .dlg-h / .dlg-f / .btn2. */
+.backdrop.clear.lang-bd { padding-top: 96px; }
+.dlg.lang { width: 640px; }
+.lang-b { padding-top: 0; overflow: auto; }
+/* many packs: the list scrolls, the rest of the dialog stays put */
+.lang-list { display: grid; gap: 4px; max-height: 188px; overflow-y: auto; }
+.lang-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 210px 64px 62px; align-items: center; gap: 14px;
+  padding: 6px 12px; color: var(--text); background: var(--raised); border: 1px solid var(--rule); border-radius: var(--radius-surface);
+}
+.lang-row.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.lang-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; line-height: 1.35; }
+.lang-name b { font-size: 15px; font-weight: 700; }
+.lang-name span { color: var(--muted); font-size: 12px; }
+.lang-name em { flex-basis: 100%; font-style: normal; color: var(--muted); font-size: 11px; }
+.lang-done { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.lang-bar { display: block; height: 4px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+.lang-bar i { display: block; height: 100%; background: var(--ok); }
+.lang-bar i.part { background: var(--warn); }
+.lang-use { color: var(--accent-text); font-size: 12px; font-weight: 600; text-align: right; white-space: nowrap; }
+.lang-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+.drop button kbd.lang-en { color: var(--muted); font-family: inherit; font-size: 12px; background: none; border: 0; padding: 0 0 0 12px; }
+.lang-base { color: var(--muted); font-size: 12px; text-align: center; }
+/* Make a new pack, Check packs, Edit texts */
+.lang-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 6px 0 4px; }
+.lang-fld { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.lang-fld .input { color: var(--text); font-size: 13px; }
+.lang-mk { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.lang-path { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); }
+.lang-res { margin-top: 8px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: var(--ground); }
+.lang-res h3 { margin: 0 0 6px; font-size: 14px; }
+.lang-res p { margin: 2px 0; }
+.lang-res p.ok { color: var(--ok); }
+.lang-res p.warn { color: var(--warn); }
+.lang-res p.muted { color: var(--muted); margin-top: 8px; }
+.lang-keys { margin-top: 8px; display: grid; gap: 2px; font-size: 12px; }
+.lang-keys h4 { margin: 8px 0 2px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.lang-keys > div { display: flex; gap: 14px; }
+.lang-keys code { font-family: 'JetBrains Mono', monospace; color: var(--accent-text); min-width: 190px; }
+.lang-keys span { color: var(--text); }
+.lang-keys .more span { color: var(--muted); }
+.lang-code { display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: 4px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: var(--surface);
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 18px; overflow-x: auto; }
+.lang-gut { padding: 8px 8px 8px 6px; color: var(--muted); text-align: right; user-select: none; border-right: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.lang-code pre { margin: 0; padding: 8px 10px; font: inherit; white-space: pre; user-select: text; }
+.lc-key { color: var(--text); }
+.lc-str { color: var(--ok); }
+.lc-note { color: var(--muted); font-style: italic; }
+.dlg-f .btn2.on { border-color: var(--accent); }
+
+.lang-tabs { display: flex; gap: 14px; margin-top: 8px; border-bottom: 1px solid var(--rule); }
+.lang-tabs button { border: 0; background: none; color: var(--muted); font-weight: 600; height: 30px; padding: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; box-shadow: inset 0 -2px 0 transparent; }
+.lang-tabs button.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.lang-tabs .grow { flex: 1; }
+.lang-res p.muted { margin: 8px 0 0; font-size: 12px; }
+.lang-res .lang-code { margin-top: 0; border-top: 0; border-radius: 0; }
+/* in-app pack editor */
+.dlg.lang.wide { width: 960px; }
+.lang-edh { display: flex; align-items: center; gap: 12px; }
+.lang-edh b { font-size: 16px; }
+.lang-edh > span { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+.lang-edh .grow { flex: 1; }
+.lang-q { width: 260px; }
+.lang-chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.lang-chk input { accent-color: var(--accent); }
+.lang-edsum { display: flex; gap: 14px; align-items: baseline; margin: 10px 0 6px; font-size: 12px; color: var(--muted); }
+.lang-edsum .warn { color: var(--warn); font-size: 13px; }
+.lang-tbl { border: 1px solid var(--rule); border-radius: var(--radius-surface); max-height: 400px; overflow: auto; background: var(--ground); }
+.lang-th, .lang-tr { display: grid; grid-template-columns: 250px 240px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 10px; }
+.lang-th { position: sticky; top: 0; background: var(--raised); color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; border-bottom: 1px solid var(--rule); z-index: 1; }
+.lang-tr { border-bottom: 1px solid var(--rule); }
+.lang-tr .k { display: grid; line-height: 1.3; }
+.lang-tr .k code { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--accent-text); }
+.lang-tr .k em { font-style: normal; color: var(--muted); font-size: 11px; }
+.lang-tr .en { color: var(--text); }
+.lang-tr .input { height: 28px; width: 100%; box-sizing: border-box; }
+.lang-tr.new .input { border-color: var(--ok); }
+.lang-tr.typing .input { border-color: var(--accent); }
+.lang-tr .input:focus { border-color: var(--accent); }
+.lang-tr.more { display: block; color: var(--muted); font-size: 12px; }
+.lang-edsum .ok { color: var(--ok); font-size: 13px; }
+.lang-mk .btn2:disabled { opacity: .5; }

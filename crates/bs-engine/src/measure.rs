@@ -621,9 +621,10 @@ fn band_of(m: &MeasureDef) -> Result<Option<(f64, f64)>, FourierNote> {
 /// The window's mean square in the band `[lo, hi]` hertz: a brickwall bin sum, computed as the direct
 /// trapezoid Fourier integral of the raw samples over the core's own window `[from, to]` (bins `1/span` hertz apart,
 /// no window function, the whole periods the harmonic core reads). It is a band power, not a second THD: the THD and
-/// its harmonics stay the one core's. `None` when the window holds fewer than two samples or its ends fall outside the
-/// data.
-fn band_mean_square(t: &[f64], y: &[f64], from: f64, to: f64, lo: f64, hi: f64) -> Option<f64> {
+/// its harmonics stay the one core's. `skip` leaves out one bin, the fundamental's: subtracting the core's fundamental
+/// from this integral's instead would leave the difference of two interpolations, about 1 % of the fundamental at
+/// T/256. `None` when the window holds fewer than two samples or its ends fall outside the data.
+fn band_mean_square(t: &[f64], y: &[f64], from: f64, to: f64, lo: f64, hi: f64, skip: Option<usize>) -> Option<f64> {
     let span = to - from;
     if !(span > 0.0) || t.len() < 2 || t.len() != y.len() {
         return None;
@@ -648,6 +649,9 @@ fn band_mean_square(t: &[f64], y: &[f64], from: f64, to: f64, lo: f64, hi: f64) 
     let k1 = k1.min(intervals / 2);
     let mut ms = 0.0;
     for k in k0..=k1 {
+        if skip == Some(k) {
+            continue;
+        }
         let theta = 2.0 * std::f64::consts::PI * k as f64 / span;
         let (mut re, mut im) = (0.0, 0.0);
         for j in 1..x.len() {
@@ -779,7 +783,7 @@ fn fourier_value(m: &MeasureDef, t: &[f64], sigs: &[Sig]) -> (Result<f64, Fourie
                     Diag::warning(
                         codes::W_FOUR_WINDOW,
                         format!(
-                            "The {label} measurement \"{}\" cannot be read: a Fourier window of {} whole period(s) at {} Hz after {} s of settling must reach {} s; this run ends at {} s.",
+                            "The {label} measurement \"{}\" cannot be read. {} period(s) at {} Hz after {} s of settling must reach {} s. The run ends at {} s.",
                             m.name,
                             o.periods,
                             o.f0,
@@ -806,11 +810,13 @@ fn fourier_value(m: &MeasureDef, t: &[f64], sigs: &[Sig]) -> (Result<f64, Fourie
         let nonfundamental_ms = match band {
             None => ((f.rms * f.rms - f.dc * f.dc).max(0.0) - h1_ms).max(0.0),
             Some((lo, hi)) => {
-                let Some(p) = band_mean_square(t, &s.y, f.from, f.to, lo, hi) else {
+                // the fundamental's own bin of the same integral is left out (whole periods: bin `periods`)
+                let k_f = (f0 * (f.to - f.from)).round();
+                let skip = (k_f >= 1.0).then_some(k_f as usize);
+                let Some(p) = band_mean_square(t, &s.y, f.from, f.to, lo, hi, skip) else {
                     return (Err("The THD+N band could not be integrated: the window holds no samples.".into()), Vec::new(), None);
                 };
-                let fundamental_in_band = f0 >= lo && (hi.is_infinite() || f0 <= hi);
-                (p - if fundamental_in_band { h1_ms } else { 0.0 }).max(0.0)
+                p.max(0.0)
             }
         };
         (nonfundamental_ms.sqrt() / h1_ms.sqrt(), Some(100.0 * nonfundamental_ms.sqrt() / h1_ms.sqrt()))
@@ -891,13 +897,13 @@ fn sizing_f0(m: &MeasureDef) -> Result<f64, Vec<Diag>> {
         if fund.eq_ignore_ascii_case("auto") {
             return Err(vec![Diag::error(
                 codes::E_PARAM,
-                format!("The {label} measurement \"{}\" has fund = auto, and a run has to exist before the fundamental can be found; give f0 in hertz to size one.", m.name),
-                "Add f0 to the measurement, for example 1000 (1 kHz), or set fund to a frequency.",
+                format!("The {label} measurement \"{}\" has fund = auto. Give f0 in hertz to size the run.", m.name),
+                "Add f0 in hertz to the measurement, or set fund to a frequency.",
             )]);
         }
         return Err(vec![Diag::error(
             codes::E_PARAM,
-            format!("The {label} measurement \"{}\" takes its fundamental from the signal \"{fund}\", and a run has to exist before that frequency can be measured; give f0 in hertz to size one.", m.name),
+            format!("The {label} measurement \"{}\" takes its fundamental from the signal \"{fund}\". Give f0 in hertz to size the run.", m.name),
             "Add f0 to the measurement, for example 1000 (1 kHz).",
         )]);
     }
@@ -930,7 +936,7 @@ pub fn fourier_need(defs: &[MeasureDef]) -> Result<Option<FourierNeed>, Vec<Diag
             return Err(vec![Diag::error(
                 codes::E_PARAM,
                 format!(
-                    "The measurement \"{}\" needs a stop of {} s at a maximum step of {} s: more transient points than the 5,000,000 a run allows.",
+                    "The measurement \"{}\" needs a stop of {} s at max step {} s, over the 5,000,000 points a run allows.",
                     m.name, one.stop, one.max_step
                 ),
                 format!("Raise the maximum step to {fits} s or more, shorten the settle time, or use fewer periods."),
@@ -2221,6 +2227,21 @@ mod tests {
         assert!((hp - 20.0).abs() < 0.05, "10 kHz..30 kHz: {hp} % (only the 25 kHz tone)");
     }
 
+    /// A clean sine on a transient grid of T/256 has no THD+N in a 20 kHz band: the band leaves out the fundamental's
+    /// own bin, so the difference of two interpolations of the fundamental (about 1 %) is not read as noise.
+    #[test]
+    fn a_clean_sine_has_no_band_thdn() {
+        let w = fourier_wave(25.0, 256, sine);
+        let mut m = thd("thdn", Some(F0));
+        m.periods = Some(20);
+        m.settle = Some(5.0 / F0);
+        let full = val(&m, &w);
+        m.bw = Some(20_000.0);
+        let band = val(&m, &w);
+        assert!(band < 0.01, "20 kHz band: {band} % on a clean sine (no band: {full} %)");
+        assert!(band <= full + 1e-6, "a band never holds more than the whole window: {band} % against {full} %");
+    }
+
     /// `bw` without `high_pass` starts at the DC bin's neighbour; a THD+N with no declared band keeps the earlier
     /// number (the Fourier band) exactly.
     #[test]
@@ -2342,7 +2363,7 @@ mod tests {
         m.settle = Some(1e5);
         let e = fourier_need(&[m]).unwrap_err();
         assert_eq!(e[0].code, codes::E_PARAM);
-        assert!(e[0].message.contains("more transient points than the 5,000,000"), "{}", e[0].message);
+        assert!(e[0].message.contains("over the 5,000,000 points a run allows"), "{}", e[0].message);
         assert_eq!(crate::four::MAX_POINTS, 5_000_000, "the message states the cap as a literal");
         assert!(e[0].fix.contains("maximum step"), "{}", e[0].fix);
         let mut auto = thd("thd", None);

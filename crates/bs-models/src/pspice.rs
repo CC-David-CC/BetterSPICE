@@ -964,7 +964,7 @@ pub fn missing_diag(parts: &[String]) -> Diag {
     Diag::error(
         E_PSPICE_MISSING,
         format!(
-            "{who} {verb} encrypted by Cadence: only PSpice can run them (BetterSPICE never decrypts them), and {}. Simulate uses their fitted behavioural models instead (approximate).",
+            "{who} {verb} encrypted by Cadence: only PSpice can run them, and {}. Simulate uses their fitted behavioural models, which are approximate.",
             missing_text()
         ),
         enable_steps(),
@@ -1347,7 +1347,7 @@ pub(crate) fn simulate_pspice_resolved(c: &Circuit, analysis: &str, params: &ser
             let uic = matches!(params.get("uic"), Some(serde_json::Value::Bool(true))) || text(&["uic"]).is_some_and(|s| s.eq_ignore_ascii_case("yes") || s == "true");
             let m = text(&["method"]).unwrap_or_default().to_ascii_lowercase();
             if !m.is_empty() && m != "trap" {
-                notes.push(Diag::warning("W_PSPICE", format!("Integration method \"{m}\" is not passed to PSpice (it chooses its own). The run used PSpice's default."), "Nothing to do."));
+                notes.push(Diag::warning("W_PSPICE", format!("Integration method \"{m}\" is not passed to PSpice. The run used PSpice's default."), "Nothing to do."));
             }
             (vec![format!(".TRAN {} {} 0 {}{}", fmt_num(step), fmt_num(stop), fmt_num(step), if uic { " SKIPBP" } else { "" })], None)
         }
@@ -1379,7 +1379,7 @@ pub(crate) fn simulate_pspice_resolved(c: &Circuit, analysis: &str, params: &ser
     let total = full.len();
     let (list, narrowed) = crate::accurate::save_for_run(full, &probes, points);
     if narrowed {
-        diags.push(Diag::warning("W_SAVE_PROBES", format!("Long run (about {} points): only the {} probed signals were kept, not all {total} nets and currents, so the result stays small.", points.round(), list.len()), "Click a net or part to add its trace (the run repeats with it), or shorten the run / raise the maximum step to keep everything."));
+        diags.push(Diag::warning("W_SAVE_PROBES", format!("Long run (about {} points): only the {} probed signals were kept, not all {total} nets and currents.", points.round(), list.len()), "Click a net or part to add its trace, or shorten the run or raise the maximum step to keep everything."));
     }
     // PSpice has no current of a 3/4-terminal device or of an X instance as I(name): keep two-terminal ones
     let mut vars: Vec<(String, String, String)> = vec![]; // (pspice var, result name, raw)
@@ -1418,10 +1418,10 @@ pub(crate) fn simulate_pspice_resolved(c: &Circuit, analysis: &str, params: &ser
         diags.push(Diag::warning(
             "W_PSPICE_TRACES",
             format!(
-                "PSpice for TI saves at most {limit} traces per run in a circuit with imported vendor models (its licence limit): kept {}, left out {dropped} other nets and currents.",
+                "PSpice for TI saves at most {limit} traces per run with imported vendor models. Kept {}, left out {dropped} other nets and currents.",
                 ordered.iter().map(|v| v.1.as_str()).collect::<Vec<_>>().join(", ")
             ),
-            "Probe the signals you want to see (at most 4). The run repeats with them. The full Cadence PSpice has no such limit (BSPICE_PSPICE).",
+            "Probe the signals you want (at most 4). The run repeats with them. The full Cadence PSpice has no such limit.",
         ));
     }
     let vars = ordered;
@@ -1477,7 +1477,7 @@ pub(crate) fn simulate_pspice_resolved(c: &Circuit, analysis: &str, params: &ser
     let waves = serde_json::json!({ "analysis": an, "plot": format!("pspice-{an}"), "x_name": xname, "x": if op { vec![] } else { s.x.clone() }, "series": series, "warnings": [] });
     diags.push(Diag::warning(
         "I_PSPICE",
-        format!("Ran in PSpice ({}): {} use Cadence-encrypted vendor models, which PSpice decrypts itself. The whole circuit ran there.", find_pspice().map(|p| p.display().to_string()).unwrap_or_default(), encrypted_parts_resolved(c, resolved).join(", ")),
+        format!("Ran in PSpice ({}): {} use Cadence-encrypted vendor models. The whole circuit ran there.", find_pspice().map(|p| p.display().to_string()).unwrap_or_default(), encrypted_parts_resolved(c, resolved).join(", ")),
         "Nothing to do.",
     ));
     Ok(serde_json::json!({ "engine": "pspice", "analysis": analysis, "netlist": deck_text, "waves": waves, "diags": diags }))

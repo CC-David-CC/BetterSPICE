@@ -41,7 +41,7 @@ export const csvLast = signal<{ path: string; rows: number; ms: number } | null>
 export const analysisKind = signal<AnalysisKind>('tran');
 export const analysisParams = signal<Record<AnalysisKind, Params>>({
   tran: defaults('tran'), ac: defaults('ac'), dc: defaults('dc'), op: defaults('op'), step: defaults('step'), fft: defaults('fft'), tol: defaults('tol'), fail: defaults('fail'),
-  noise: defaults('noise'), pz: defaults('pz'), loop: defaults('loop'),
+  noise: defaults('noise'), pz: defaults('pz'), loop: defaults('loop'), thd: defaults('thd'),
 });
 /** The result the selected analysis tab shows: that tab's own last result (each tab keeps its own, see below). */
 export const analysisResult = signal<AnalysisResult | null>(null);
@@ -74,6 +74,7 @@ function setupWords(kind: AnalysisKind, p: Params): string {
   if (kind === 'fft') return p.signal || 'first probe';
   if (kind === 'noise') return `${p.out} · ${p.source} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   if (kind === 'pz') return `${p.out} / ${p.source}`;
+  if (kind === 'thd') return `${p.signal || 'first probe'}${p.f0mode === 'given' && p.f0 ? ` · ${e(p.f0, 'Hz')}` : ''} · ${p.periods || 20} periods`;
   if (kind === 'loop') return `at ${p.at} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   return '';
 }
@@ -114,7 +115,7 @@ export function setParam(kind: AnalysisKind, key: string, value: string) {
 }
 
 /** Where each analysis setup is saved in the circuit file (doc.sim.<key>), so it opens with the circuit. */
-const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol', fail: 'fmea', noise: 'noise', pz: 'pz', loop: 'loopgain' };
+const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol', fail: 'fmea', noise: 'noise', pz: 'pz', loop: 'loopgain', thd: 'thd' };
 /** Setup fields saved as numbers (the engines read sim.simulate.stop / sim.ac.fStart ... as numbers). */
 const NUMERIC = new Set(['stop', 'start', 'maxStep', 'fStart', 'fStop', 'ppd', 'step', 'points', 'from', 'runs', 'seed']);
 let ownWrite = false;

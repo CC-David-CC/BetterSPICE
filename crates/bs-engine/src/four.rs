@@ -97,8 +97,8 @@ impl FourPlan {
         if !(stop.is_finite() && stop > 0.0) || !(max_step.is_finite() && max_step > 0.0) {
             return Err(vec![Diag::error(
                 codes::E_PARAM,
-                format!("The Fourier window of {} period(s) at {} Hz needs a transient of {stop} s, which is not a finite time.", o.periods, o.f0),
-                "Use a lower frequency, fewer periods, or pass the stop time and maximum step of the transient yourself.",
+                format!("The Fourier window of {} period(s) at {} Hz needs a transient of {stop} s, which is not finite.", o.periods, o.f0),
+                "Use a lower frequency, fewer periods, or pass the stop time and max step yourself.",
             )]);
         }
         Ok(FourPlan { stop, max_step })
@@ -120,24 +120,24 @@ fn check_options(o: &FourOptions) -> Result<(), Vec<Diag>> {
     if o.harmonics == 0 || o.harmonics > fourier::MAX_HARMONICS {
         return Err(bad(
             format!("The Fourier analysis computes 1 to {} harmonics; {} were asked for.", fourier::MAX_HARMONICS, o.harmonics),
-            "Ask for up to 50 harmonics; the default is 9.",
+            "Ask for up to 50 harmonics. The default is 9.",
         ));
     }
     if o.grid < fourier::MIN_GRID {
         return Err(bad(
-            format!("The Fourier grid has {} points per period; at least {} are needed.", o.grid, fourier::MIN_GRID),
+            format!("The Fourier grid has {} points per period. At least {} are needed.", o.grid, fourier::MIN_GRID),
             "Use the default of 200 points per period, or a larger number.",
         ));
     }
     if o.grid > fourier::MAX_GRID_POINTS {
         return Err(bad(
-            format!("The Fourier grid has {} points per period; at most {} are taken.", o.grid, fourier::MAX_GRID_POINTS),
+            format!("The Fourier grid has {} points per period. At most {} are taken.", o.grid, fourier::MAX_GRID_POINTS),
             "Use the default of 200 points per period, or a smaller number.",
         ));
     }
     if 2 * o.harmonics >= o.grid {
         return Err(bad(
-            format!("Harmonic {} is the highest asked for, and it needs more than {} grid points per period; the grid has {}.", o.harmonics, 2 * o.harmonics, o.grid),
+            format!("Harmonic {} is the highest asked for, and it needs more than {} grid points per period. The grid has {}.", o.harmonics, 2 * o.harmonics, o.grid),
             &format!("Raise the grid to at least {} points per period, or ask for fewer harmonics.", 2 * o.harmonics + 1),
         ));
     }
@@ -152,7 +152,7 @@ fn check_options(o: &FourOptions) -> Result<(), Vec<Diag>> {
     if o.grid.checked_mul(o.periods).is_none_or(|n| n > fourier::MAX_GRID_POINTS) {
         return Err(bad(
             format!(
-                "A Fourier window of {} period(s) on {} grid points per period needs {} points; at most {} are taken.",
+                "A Fourier window of {} period(s) on {} grid points per period needs {} points. At most {} are taken.",
                 o.periods,
                 o.grid,
                 o.grid.saturating_mul(o.periods),
@@ -201,7 +201,7 @@ fn signal_values<'a>(w: &'a Waves, signal: &str) -> Result<SignalValues<'a>, Vec
         return Err(vec![Diag::error(
             codes::E_PARAM,
             "No Fourier signal is chosen.",
-            "Name the signal to analyse, for example --output OUT, V(OUT) or V(OUT,REF) for a difference.",
+            "Name the signal to analyse: --output OUT, V(OUT) or V(OUT,REF).",
         )]);
     }
     // an exact series name of the run (V(OUT), I(R1), @M1[rpm]), in any case
@@ -243,7 +243,7 @@ fn signal_values<'a>(w: &'a Waves, signal: &str) -> Result<SignalValues<'a>, Vec
     Err(vec![Diag::error(
         codes::E_PARAM,
         format!("There is no signal {asked} in the analysis' transient."),
-        format!("Name one of the transient's signals (V(OUT)), a net (OUT), or a difference (V(OUT,REF)) for two nets. {hint}"),
+        format!("Name a signal (V(OUT)), a net (OUT), or two nets for a difference (V(OUT,REF)). {hint}"),
     )])
 }
 
@@ -258,7 +258,7 @@ fn run_value(given: f64, planned: f64, what: &str, fix: &str) -> Result<f64, Vec
     }
     Err(vec![Diag::error(
         codes::E_PARAM,
-        format!("The Fourier analysis' transient {what} is {given} s; it must be a positive number of seconds."),
+        format!("The Fourier analysis' transient {what} is {given} s. It must be a positive number of seconds."),
         format!("{fix} The default is {} s.", crate::diag::eng(planned, "s")),
     )])
 }
@@ -298,7 +298,7 @@ fn check_points(stop: f64, max_step: f64) -> Result<(), Vec<Diag>> {
     let fits = stop / MAX_POINTS as f64;
     Err(vec![Diag::error(
         codes::E_PARAM,
-        format!("The Fourier analysis needs a stop of {stop} s at a maximum step of {max_step} s: more transient points than the 5,000,000 a run allows."),
+        format!("The Fourier analysis needs a stop of {stop} s at max step {max_step} s, over the 5,000,000 points a run allows."),
         format!("Raise the maximum step to {fits} s or more, or shorten the stop time."),
     )])
 }
@@ -334,7 +334,7 @@ mod tests {
         for (o, needle) in [
             (FourOptions::at(0.0), "not a positive number"),
             (FourOptions { harmonics: 0, ..FourOptions::at(1e3) }, "1 to 50"),
-            (FourOptions { grid: 4, ..FourOptions::at(1e3) }, "at least 8"),
+            (FourOptions { grid: 4, ..FourOptions::at(1e3) }, "At least 8"),
             (FourOptions { grid: 20, harmonics: 10, ..FourOptions::at(1e3) }, "grid points per period"),
             (FourOptions { periods: 0, ..FourOptions::at(1e3) }, "one whole period"),
             (FourOptions { settle: Some(-1.0), ..FourOptions::at(1e3) }, "settling time"),
@@ -357,8 +357,8 @@ mod tests {
         assert!(p.stop > 0.0 && p.max_step > 0.0, "{p:?}");
         FourPlan::of(&FourOptions { grid: fourier::MAX_GRID_POINTS / 2, periods: 2, ..FourOptions::at(1e3) }).expect("a product at the cap is valid");
         for (o, needle) in [
-            (FourOptions { grid: fourier::MAX_GRID_POINTS + 1, ..FourOptions::at(1e3) }, "at most 1048576 are taken"),
-            (FourOptions { grid: 524_288, periods: 3, ..FourOptions::at(1e3) }, "needs 1572864 points; at most 1048576 are taken"),
+            (FourOptions { grid: fourier::MAX_GRID_POINTS + 1, ..FourOptions::at(1e3) }, "At most 1048576 are taken"),
+            (FourOptions { grid: 524_288, periods: 3, ..FourOptions::at(1e3) }, "needs 1572864 points. At most 1048576 are taken"),
             (FourOptions { grid: 1048576, periods: 2, ..FourOptions::at(1e3) }, "needs 2097152 points"),
             // the core's resolving rule: the grid must be more than 2 × the highest harmonic
             (FourOptions { grid: 18, harmonics: 9, ..FourOptions::at(1e3) }, "grid points per period"),
@@ -378,7 +378,7 @@ mod tests {
         let e = check_points(1.0, 1e-8).expect_err("over the cap");
         assert_eq!(e.len(), 1);
         assert_eq!(e[0].code, codes::E_PARAM);
-        assert!(e[0].message.contains("more transient points than the 5,000,000"), "{}", e[0].message);
+        assert!(e[0].message.contains("over the 5,000,000 points a run allows"), "{}", e[0].message);
         assert!(e[0].fix.contains("0.0000002"), "the step that fits: {}", e[0].fix);
         // at the cap is fine, one point over it is not
         check_points(5.0, 1e-6).expect("exactly the cap");
@@ -390,7 +390,7 @@ mod tests {
         // through the analysis: the transient is never run (a 1 s stop at a 10 ns step would take far too long)
         let c = crate::parse(r#"{"bsc":1,"name":"t","parts":[{"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":1,"freq":1000}},{"id":"G","type":"gnd","pins":[[0,4]]},{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000}}],"wires":[],"labels":[]}"#).unwrap();
         let e = four(&c, "V(OUT)", &FourOptions::at(1e3), 1.0, 1e-8, &SimOptions::for_circuit(&c)).expect_err("refused");
-        assert!(e[0].message.contains("more transient points than the 5,000,000"), "{}", e[0].message);
+        assert!(e[0].message.contains("over the 5,000,000 points a run allows"), "{}", e[0].message);
         assert_eq!(MAX_POINTS, 5_000_000, "the message states the cap as a literal");
         assert!(e[0].fix.contains("0.0000002"), "{}", e[0].fix);
     }

@@ -21,6 +21,7 @@ import { FailView } from './FailView';
 import { NoiseView } from './NoiseView';
 import { PzView } from './PzView';
 import { LoopView } from './LoopView';
+import { ThdView } from './ThdView';
 import { refTraces, refBode } from './reference';
 import { MeasurePanel } from '@/panels/measure/MeasurePanel';
 import { fmtDuration } from './estimate';
@@ -44,10 +45,16 @@ import { tranReadoutInfo, sameCircuit } from './tranReadout';
 import { placeTraces, planCustom, seedFromPlans, moveToPane, removePaneAt, type Placement, type PaneChoice } from './panes';
 import { NO_PROBES_HINT, acLive } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
+import { thdSub } from './thdRun';
+/** The run button: "Run sweeps" on the THD sweeps view. */
+const runWords = () => (analysisKind.value === 'thd' && thdSub.value === 'Sweeps' ? 'Run sweeps' : `Run ${kindInText(analysisKind.value)}`);
 import { ScrollTabs } from '@/shell/ScrollTabs';
 import { analysisProgress, analysisCount } from './engineRun';
 import type { AnalysisKind, BodeResult, Series, Waves } from './types';
 import { AnalysisMenu, type MenuTrace } from './AnalysisMenu';
+import { anMathStore, addMathRow, dropMathRow, openMathRow, mathOnly, fftOpts } from './mathState';
+import { evalRows, aliases, mathSigsOf, type Sig } from './mathExpr';
+import { MathButton, MathPanel, MathFftPane, MathXyPane } from './MathPanel';
 import { KickNotice } from './KickNotice';
 import type { Limits } from '@/panels/scope/scale-limits';
 import { applyTraceOv, planPanes, canOverlay, scaleRanges, statCols, statRows, type PanePlan, type StatCol } from './view-options';
@@ -293,7 +300,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   );
 }
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'fail', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'thd', 'tol', 'fail', 'noise', 'pz', 'loop'];
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
   if (!popout && analysisOut.value) {
@@ -344,6 +351,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
   }, [r, prs]);
   // what the list plots before the user picks: the engine signals of the probes (V(OUT) for probe "V OUT"), in probe order
   const probeSigs = useMemo(() => (listWaves ? probeSignalNames(listWaves.series, listWaves.all!, sigProbe) : []), [listWaves, sigProbe]);
+  // waveform math: the rows of the Math panel worked out from this run (the signals the plot shows, and every saved signal)
+  const mathSigs = useMemo<Sig[]>(() => (r?.kind === 'tran' ? mathSigsOf(r.waves as Parameters<typeof mathSigsOf>[0]) : []), [r]);
+  const mathRows = anMathStore.rows.value;
+  const mathRes = useMemo(() => (r?.kind === 'tran' ? evalRows(mathRows, { t: r.waves.t, sigs: mathSigs, fft: fftOpts.value }) : []), [r, mathSigs, mathRows, fftOpts.value]);
   const shown = useMemo(() => {
     if (!r || r.kind === 'op') return null;
     // "All signals" on a board-sized circuit is thousands of traces (seconds per redraw, an unreadable legend):
@@ -355,10 +366,14 @@ function AnalysisBody({ popout }: { popout?: number }) {
       const idx = new Map(listWaves.all!.map((s, i) => [s.name, i]));
       return { ...listWaves, series: pickedNames(listWaves.all!, probeSigs, pick).slice(0, MAX_PLOT).map(n => { const i = idx.get(n)!, s = listWaves.all![i]; return s.color ? s : { ...s, color: sigProbe.get(n)?.color ?? signalColour(i, dark) }; }) };
     }
-    return { ...r.waves, series: [...r.waves.series, ...refTraces(references.value, r)] };
-  }, [r, all, references.value, pick, dark, sigProbe, probeSigs]);
+    // waveform math (mathExpr.ts): traces worked out from the run's samples, plotted like any other signal
+    const dv = mathRes.filter(x => x.row.on && x.values).map(x => ({ name: x.name, unit: x.unit ?? '', values: x.values!, color: x.row.colour, own: true }));
+    return { ...r.waves, series: [...r.waves.series.filter(s => !mathOnly.value.includes(s.name)), ...dv, ...refTraces(references.value, r)] };
+  }, [r, all, references.value, pick, dark, sigProbe, probeSigs, mathRes, mathOnly.value]);
   /** what a trace is called in the legend: its chosen name, else the pretty engine name. A Bode series keeps its |…| / ∠… wrapper. */
   const labelOf = (name: string) => {
+    const mr = mathRes.find(x => x.name === name);
+    if (mr) return mr.label;
     if (r?.kind === 'ac') {
       const m = /^([|∠])(.*?)\|?$/.exec(name);
       if (m) return ov.rename[m[2]] ? (m[1] === '|' ? `|${ov.rename[m[2]]}|` : `∠${ov.rename[m[2]]}`) : prettyName(name);
@@ -499,7 +514,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
     }
   };
   const menuTraces: MenuTrace[] = shown ? shown.series.filter(s => !ov.removed.includes(s.name)).map(s => ({
-    name: s.name, label: ov.rename[s.name] ?? prettyName(s.name), unit: 'unit' in s ? s.unit : 'dB', hidden: ov.hidden.includes(s.name), colour: ov.colour[s.name] ?? '', fft: canFft(s.name),
+    name: s.name, label: ov.rename[s.name] ?? prettyName(s.name), ...(mathRes.some(x => x.name === s.name) ? { math: true } : {}), unit: 'unit' in s ? s.unit : 'dB', hidden: ov.hidden.includes(s.name), colour: ov.colour[s.name] ?? '', fft: canFft(s.name),
     ...(isTran ? { pane: paneIdxOf(s.name) } : {}),
     ...(r?.kind === 'step' && stepOff(s.name) ? { fftWhy: stepOff(s.name)! } : {}),
     ...((() => { const pr = r?.kind === 'ac' ? undefined : doc.value.probes.find(p => p.label === s.name); return pr ? { onSchematic: pr.value === true } : {}; })()),
@@ -515,7 +530,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
     },
     setColour: (n: string, c: string) => setOv(ok, { colour: c ? { ...ov.colour, [n]: c } : withoutKey(ov.colour, n) }),
     // (a trace added from the "+" list or by Alt+click leaves the run's next plots too; a circuit probe is only hidden here)
-    remove: (n: string) => removeNames([n]),
+    remove: (n: string) => { const mr = mathRes.find(x => x.name === n); if (mr) { dropMathRow(anMathStore, mr.row.id); return; } removeNames([n]); },
     toggleOnSchematic: (n: string) => {
       const pr = doc.peek().probes.find(p => p.label === n);
       if (pr) applyOps({ op: 'set', id: probeId(pr), key: 'value', value: pr.value === true ? undefined : true } as any, 'user', { summary: `${n}: value ${pr.value === true ? 'hidden' : 'shown'} on the schematic` });
@@ -532,6 +547,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
     setStats: (on: boolean) => { anStats.value = on; },
     setCursors: (on: boolean) => { anCursors.value = on; },
     ...paneActions,
+    // waveform math: the Math panel opens with this trace filled in (or on the row of a math trace)
+    ...(isTran && shown ? { addMath: (n: string) => { const sg = mathSigs.find(x => x.name === n); addMathRow(anMathStore, (sg && aliases(sg).find(q => /^[VI]\(/.test(q))) ?? n); }, editMath: (n: string) => openMathRow(anMathStore, n) } : {}),
     zoom: zoomBy, resetZoom, csv: exportCsv, png: exportPng,
   };
   const plotted = view ? view.panes.flatMap(p => [...p.series, ...(p.series2 ?? [])]) : [];
@@ -556,7 +573,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const chipHover = useRef<string | null>(null);
   const chips = chipKind && !bigList ? chipSeries.map((x, k) => {
     const name = labelOf(x.name), v = ph !== null && view ? interpAt(view.x, x.values, ph) : NaN;
-    return [x, <TraceChip key={x.name} label={name} color={colourOf.get(x.name) ?? ov.colour[x.name] ?? `var(--tr${(k % 6) + 1})`} off={ov.hidden.includes(x.name)}
+    return [x, <TraceChip key={x.name} math={mathRes.some(m => m.name === x.name) ? { title: `${name}: click to open its row in the Math panel`, tip: `Click to edit ${x.name}`, onClick: () => openMathRow(anMathStore, x.name) } : undefined} label={name} color={colourOf.get(x.name) ?? ov.colour[x.name] ?? `var(--tr${(k % 6) + 1})`} off={ov.hidden.includes(x.name)}
       value={isFinite(v) ? readVal(v, x.unit, 4) : undefined}
       title={`${name}${autoHint(x.name)}: click to hide or show, right-click for options${isTran ? ', drag onto a pane to move it' : ''}`} removeTitle={`Take ${name} off the plot`}
       drag={isTran ? { type: AN_DRAG, data: x.name } : undefined}
@@ -675,7 +692,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup{hotkeyOf('sim.setup') && <> <kbd>{hotkeyOf('sim.setup')}</kbd></>}</button>
         {analysisBusy.value
           ? <button class="btn2 sm" onClick={cancelAnalysis} title="Stop the running simulation">Cancel</button>
-          : <button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button>}
+          : <button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{runWords()}</button>}
       </div>
       {analysisBusy.value && (() => {
         const s = runStatus.value;
@@ -779,7 +796,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         );
       })()}
       {!analysisBusy.value && analysisError.value && <EngineErrorBox message={analysisError.value} />}
-      <div class="an-tools">
+      {/* the THD view fills the whole area under the tab row: no plot tools */}
+      <div class="an-tools" hidden={r?.kind === 'thd'}>
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
@@ -794,6 +812,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
             <button class="an-ref-x" aria-label={`Delete ${ref.name}`} title={`Delete ${ref.name}`} onClick={() => dropReference(ref.name)}>×</button>
           </span>
         ))}
+        {isTran && <MathButton store={anMathStore} fft />}
         <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!view} onClick={() => zoomBy(1)}><Icon name="zin" /></button>
         <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!view} onClick={() => zoomBy(-1)}><Icon name="zout" /></button>
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => { anCursors.value = !cursors; }}><Icon name="cursor" /></button>
@@ -842,6 +861,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         })()}
         {(() => { const hint = `${viewMode.value === 'split' ? 'Alt+click a net or part on the schematic to add its trace · ' : ''}Drag to zoom a box · wheel zooms · Ctrl drag pans · double-click resets`; return <span class="an-hint" title={hint}>{hint}</span>; })()}
       </div>
+      {isTran && anMathStore.open.value && <MathPanel store={anMathStore} sigs={mathSigs} results={mathRes} fft />}
       {r?.kind === 'ac' && (() => { const m = bodeMargins(r.bode); if (!m) return null; return (
         <div class="an-margins">
           <span>{(() => { const n = (r.bode.series.find(x => /out/i.test(x.name)) ?? r.bode.series[r.bode.series.length - 1])?.name ?? ''; return ov.rename[n] ?? prettyName(n); })()}</span>
@@ -856,7 +876,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const part = i.netsSaved === i.nets && i.partsSaved === i.parts ? 'every net and part current is in the run' : `the run saved ${i.netsSaved} of ${i.nets} nets and ${i.partsSaved} of ${i.parts} part currents. The rest read –`;
         return <div class="an-readout" role="status">Schematic, Measurements and Inspector show this run at <b>{eng(i.t, 's', 5)}</b> ({part}). <button class="linkbtn" onClick={() => { anPlayhead.value = null; }}>Back to live</button></div>;
       })()}
-      <div class={'an-body' + (listMode ? ' has-siglist' : '')} onDragStart={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) anDragging.value = true; }} onDragEnd={() => { anDragging.value = false; }} onDrop={() => { anDragging.value = false; }}>
+      <div class={'an-body' + (listMode ? ' has-siglist' : '') + (isTran && mathRes.some(x => (x.fft || x.xy) && x.row.on) ? ' has-mfft' : '')} onDragStart={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) anDragging.value = true; }} onDragEnd={() => { anDragging.value = false; }} onDrop={() => { anDragging.value = false; }}>
         {!r && (analysisBusy.value
           ? (() => {
               const s = runStatus.value;
@@ -867,15 +887,16 @@ function AnalysisBody({ popout }: { popout?: number }) {
                 <div class={'an-run-bar big' + (st.frac == null ? ' indet' : '')}><i style={{ width: st.frac == null ? '30%' : `${(st.frac * 100).toFixed(1)}%` }} /></div>
                 <span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>;
             })()
-          : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button></span></div>)}
+          : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{runWords()}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r?.kind === 'tol' && <TolView r={r} />}
         {r?.kind === 'fail' && <FailView rep={r.fmea} circuit={docTitle.value.replace(/\.bsc$/i, '')} />}
         {r?.kind === 'noise' && <NoiseView r={r} />}
         {r?.kind === 'pz' && <PzView r={r} />}
         {r?.kind === 'loop' && <LoopView r={r} />}
+        {r?.kind === 'thd' && <ThdView r={r} />}
         {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}
-        {r && r.kind !== 'tol' && r.kind !== 'fail' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'loop' && !listMode && shown && !shown.series.length && (
+        {r && r.kind !== 'tol' && r.kind !== 'fail' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'loop' && r.kind !== 'thd' && !listMode && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.map(missingText).join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
@@ -886,6 +907,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
           {/* the readout digits, beside the trace values they set (the toolbar row has no room left at 1600 px) */}
           <DigitsControl />
         </>} scrub={!view.xLog && view.xUnit === 's'} />}
+        {isTran && view && <MathFftPane store={anMathStore} results={mathRes} pane={paneN + 1} />}
+        {isTran && view && <MathXyPane store={anMathStore} results={mathRes} pane={paneN + 1} />}
         {listWaves && (() => {
           const w = listWaves, all0 = w.all!, onNames = pickedNames(all0, probeSigs, pick);
           const set = (names: string[]) => { allPick.value = pickList(all0, names); };

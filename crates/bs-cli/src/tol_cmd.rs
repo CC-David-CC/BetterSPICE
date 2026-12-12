@@ -150,7 +150,7 @@ pub fn tolerance(doc: &Value, path: Option<&Path>, a: &Value, accurate: bool) ->
             if let Some(n) = need {
                 if stop + 1e-12 * n.min_stop < n.min_stop {
                     return Err(err(format!(
-                        "The THD measurement's Fourier window needs a transient that runs to at least {} s; the stop time is {} s. Run the transient to at least {} s, or leave the stop out and it is sized from the measurements.",
+                        "The THD measurement's Fourier window needs a transient that runs to at least {} s. The stop time is {} s. Run the transient to at least {} s, or leave the stop out and it is sized from the measurements.",
                         n.min_stop, stop, n.min_stop
                     )));
                 }
@@ -222,7 +222,7 @@ pub fn tolerance(doc: &Value, path: Option<&Path>, a: &Value, accurate: bool) ->
                 bs_engine::Diag::warning(
                     bs_engine::diag::codes::W_FOUR_STEP,
                     format!(
-                        "The transient is sampled too coarsely for the THD measurement: the maximum step is {} s, and the Fourier window needs {} s or less.",
+                        "The transient is too coarse for the THD measurement. Max step is {} s, the window needs {} s or less.",
                         max_step, n.step_bound
                     ),
                     format!("Set the transient maximum step to {} s or less.", n.step_bound),
@@ -425,7 +425,7 @@ mod tests {
         assert!(r.get("diags").is_none(), "1.25 µs is inside the guard's bound: {r}");
         // a present-but-too-short stop: one error naming the 1 ms the window needs, not ten null measurements
         let e = h.call("tolerance", &json!({"analysis": "tran", "stop": "0.5m", "runs": 10, "measurements": thd_def(Some(100.0))})).unwrap_err();
-        assert!(e.message.contains("at least 0.001 s") && e.message.contains("the stop time is"), "{}", e.message);
+        assert!(e.message.contains("at least 0.001 s") && e.message.contains("The stop time is"), "{}", e.message);
         // an absent f0: refused with the field it needs
         let e = h.call("tolerance", &json!({"analysis": "tran", "runs": 10, "measurements": [{"name": "THD", "kind": "thd", "signal": "V(OUT)"}]})).unwrap_err();
         assert!(e.message.contains("fundamental frequency f0"), "{}", e.message);

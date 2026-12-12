@@ -69,13 +69,18 @@ The desktop app opens `.bsc` files given on its command line but not `.kicad_sch
 | File | What |
 |---|---|
 | `plugins/plugin.json` | The KiCad action: name, icons, entry point |
-| `plugins/open_in_betterspice.py` | Entry point KiCad starts; asks KiCad for the project |
+| `plugins/open_in_betterspice.py` | Entry point KiCad starts. Asks KiCad for the project |
 | `plugins/betterspice_launch.py` | Schematic search, BetterSPICE search, import, launch |
 | `plugins/icon-24.png`, `icon-48.png` | Toolbar icon (the BetterSPICE profile mark, used for light and dark themes) |
 | `resources/icon.png` | 64 by 64 icon for the Plugin and Content Manager |
 | `metadata.json` | Plugin and Content Manager metadata |
 | `SUBMISSION.md` | Draft entry and merge request for KiCad's addon repository |
+| `.gitignore` | Files git leaves out of the plugin folder. |
+| `brand/` | The logo mark the plugin uses. |
+| `plugins/` | The plugin files KiCad loads. |
+| `resources/` | The plugin icon. |
+| `tests/` | The plugin tests. |
 
 ## License
 
-AGPL-3.0 with the Commons Clause, the same license as BetterSPICE; see `LICENSE`. Contact: info@bspicesim.com.
+AGPL-3.0 with the Commons Clause, the same license as BetterSPICE. See `LICENSE`. Contact: info@bspicesim.com.

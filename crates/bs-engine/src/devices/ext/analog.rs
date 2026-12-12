@@ -116,7 +116,7 @@ pub fn slew_floor_warning(p: &Part) -> Option<Diag> {
         Diag::warning(
             "W_PARAM",
             format!(
-                "{}: with gbw {} and slew {} the output would leave its linear range at {}. A real amplifier stays linear to at least 52 mV there, so the engine holds the range at {} and this part slews faster than its {} spec.",
+                "{}: with gbw {} and slew {} the output would leave its linear range at {}. The engine holds the range at {}, so this part slews faster than its {} spec.",
                 p.id,
                 crate::diag::eng(gbw, "Hz"),
                 crate::diag::eng(slew, "V/s"),

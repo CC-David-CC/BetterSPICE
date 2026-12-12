@@ -210,13 +210,13 @@ fn no_model_refusal(sorted: &pile::Pile) -> Vec<DiagJson> {
         return vec![error(E_MODEL_EMPTY, format!("{} is empty.", e.name), "Pass the model file the maker delivers.")];
     }
     if sorted.is_empty() {
-        return vec![error(E_MODEL_EMPTY, "The pile is empty: there is no file to read.", "Pass the maker's SPICE model file (.lib, .mod, .sub, .cir), its .asy, or the zip they came in.")];
+        return vec![error(E_MODEL_EMPTY, "The pile is empty: there is no file to read.", "Pass the maker's SPICE model file, its .asy, or the zip they came in.")];
     }
     let name = sorted.other.first().map(|f| f.name.clone()).unwrap_or_default();
     vec![error(
         E_MODEL_NONE,
         format!("{name} has no .model or .subckt card, so there is no model to import."),
-        "Pass the maker's SPICE model file (.lib, .mod, .sub, .cir) or the zip it came in.",
+        "Pass the maker's SPICE model file or the zip it came in.",
     )]
 }
 
@@ -349,7 +349,7 @@ fn read_model(sorted: &pile::Pile, file: &PileFile, req: &Request, diags: &mut V
         if let Some((asy, why)) = reasons.first() {
             diags.push(warning(
                 W_SYMBOL_UNFIT,
-                format!("{asy}: the symbol could not be used ({why}); the part uses the built-in {} symbol.", rec.device),
+                format!("{asy}: the symbol could not be used ({why}). The part uses the built-in {} symbol.", rec.device),
                 "Use the maker's zip with the model, or draw a symbol in the editor.",
             ));
         }
@@ -425,14 +425,14 @@ fn electrical(rec: &UserModel) -> Map<String, Value> {
             let vto = p("vto").map(f64::abs);
             put("vgs_th", quantity(vto, false, &unit("vgs_th"), "VTO", false, None));
             let rds = p("kp").filter(|k| *k > 0.0).zip(vto).filter(|(_, v)| *v < 10.0).map(|(k, v)| 1.0 / (k * (10.0 - v)));
-            put("rds_on", quantity(rds, false, &unit("rds_on"), "KP", true, Some("1 / (KP * (10 V - |VTO|)); the card gives KP, not a measured Rds(on)")));
+            put("rds_on", quantity(rds, false, &unit("rds_on"), "KP", true, Some("1 / (KP * (10 V - |VTO|)). The card gives KP, not a measured Rds(on)")));
             put("ciss", quantity(None, false, &unit("ciss"), "CGS", false, None));
             put("crss", quantity(p("cgd"), false, &unit("crss"), "CGD", false, None));
         }
         "jfet" => {
             put("vgs_off", quantity(p("vto"), false, &unit("vgs_off"), "VTO", false, None));
             let idss = p("beta").zip(p("vto")).map(|(b, v)| b * v * v);
-            put("idss", quantity(idss, false, &unit("idss"), "BETA", true, Some("BETA * VTO^2; the card gives BETA, not a measured I_DSS")));
+            put("idss", quantity(idss, false, &unit("idss"), "BETA", true, Some("BETA * VTO^2. The card gives BETA, not a measured I_DSS")));
         }
         "diode" | "schottky" | "led" => {
             let is = p("is");
@@ -485,11 +485,11 @@ fn provenance_notes(rec: &UserModel, source: &PileFile, symbol: &Option<Imported
     }
     match symbol {
         Some(sym) => s.push_str(&format!(" Symbol {} ({} pins) read from the maker's file and embedded in the part.", base_name(&sym.source), sym.sym_pins.len())),
-        None => s.push_str(&format!(" No symbol in the pile; the part uses the built-in {} symbol.", rec.device)),
+        None => s.push_str(&format!(" No symbol in the pile. The part uses the built-in {} symbol.", rec.device)),
     }
     if !rec.converter.is_empty() {
         let rules: Vec<String> = rec.converter.iter().take(6).map(|(r, _)| r.clone()).collect();
-        s.push_str(&format!(" The vendor text is LTspice syntax; Simulate converts it to ngspice ({}).", rules.join(", ")));
+        s.push_str(&format!(" The vendor text is LTspice syntax. Simulate converts it to ngspice ({}).", rules.join(", ")));
     }
     s
 }
@@ -700,9 +700,9 @@ fn parse_at(s: &str) -> Option<[i64; 2]> {
 /// atomically; a refusal names the element and writes nothing.
 fn place_into(circuit: &Path, value: &Value, at: Option<[i64; 2]>, id: Option<&str>, replace: bool) -> Result<Value, Vec<DiagJson>> {
     let shown = circuit.to_string_lossy().replace('\\', "/");
-    let text = crate::fsx::read_text(circuit).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: {e}"), "Fix the circuit first; nothing was written.")])?;
-    let mut doc: Value = serde_json::from_str(&text).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: it is not valid JSON ({e})."), "Fix the circuit first; nothing was written.")])?;
-    crate::doc::normalize(&mut doc).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: {e}"), "Fix the circuit first; nothing was written.")])?;
+    let text = crate::fsx::read_text(circuit).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: {e}"), "Fix the circuit first. Nothing was written.")])?;
+    let mut doc: Value = serde_json::from_str(&text).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: it is not valid JSON ({e})."), "Fix the circuit first. Nothing was written.")])?;
+    crate::doc::normalize(&mut doc).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: {e}"), "Fix the circuit first. Nothing was written.")])?;
     let part: bs_parts::Part = serde_json::from_value(value.clone()).map_err(|e| vec![error(E_MODEL_PART, format!("The imported part is not a valid .bspart: {e}."), "Report the model file.")])?;
     let bsc = bs_parts::to_bsc_part(&part).map_err(|e| vec![error(E_MODEL_PART, format!("The part cannot be placed: {e}."), "Report the model file.")])?;
 
@@ -762,7 +762,7 @@ fn place_into(circuit: &Path, value: &Value, at: Option<[i64; 2]>, id: Option<&s
             bp.insert("id".into(), json!(id));
         }
         let op = json!({"op": "add", "part": Value::Object(bp)});
-        let out = crate::doc::apply_op(&mut doc, &op).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: {e}"), "Fix the circuit first; nothing was written.")])?;
+        let out = crate::doc::apply_op(&mut doc, &op).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: {e}"), "Fix the circuit first. Nothing was written.")])?;
         let placed_id = out.part_ids.first().cloned().unwrap_or_default();
         let placed_at = doc["parts"].as_array().into_iter().flatten().find(|q| q["id"].as_str() == Some(placed_id.as_str())).and_then(|q| q["pins"].as_array().and_then(|a| a.first()).cloned()).unwrap_or(Value::Null);
         crate::fsx::write_text(circuit, &(serde_json::to_string_pretty(&doc).unwrap_or_default() + "\n")).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: {e}"), "Check the circuit file is writable.")])?;
@@ -775,7 +775,7 @@ fn place_into(circuit: &Path, value: &Value, at: Option<[i64; 2]>, id: Option<&s
         bp.insert("id".into(), json!(id));
     }
     let op = json!({"op": "add", "part": Value::Object(bp)});
-    let out = crate::doc::apply_op(&mut doc, &op).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: {e}"), "Fix the circuit first; nothing was written.")])?;
+    let out = crate::doc::apply_op(&mut doc, &op).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: {e}"), "Fix the circuit first. Nothing was written.")])?;
     let placed_id = out.part_ids.first().cloned().unwrap_or_default();
     let placed_at = doc["parts"].as_array().into_iter().flatten().find(|q| q["id"].as_str() == Some(placed_id.as_str())).and_then(|q| q["pins"].as_array().and_then(|a| a.first()).cloned()).unwrap_or(Value::Null);
     crate::fsx::write_text(circuit, &(serde_json::to_string_pretty(&doc).unwrap_or_default() + "\n")).map_err(|e| vec![error(E_MODEL_PLACE, format!("{shown}: {e}"), "Check the circuit file is writable.")])?;
@@ -864,7 +864,7 @@ pub fn import(req: &Request) -> Result<Outcome, Vec<DiagJson>> {
     if multi > 1 {
         diags.push(warning(
             W_MODEL_MULTI,
-            format!("The pile holds {multi} model files; imported {}.", base_name(&file.name)),
+            format!("The pile holds {multi} model files. Imported {}.", base_name(&file.name)),
             "Pass the single model file, or its zip, to import another.",
         ));
     }
@@ -954,8 +954,8 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> ExitC
     const USAGE: &str = "bspice models import: import a maker's SPICE model file as a part (docs/MODELS.md)
   bspice models import <file|folder|zip>... [--model NAME] [--name MPN] [--out FILE|DIR] [--place CIRCUIT.bsc]
                        [--at X,Y] [--id REF] [--save] [--replace] [--quiet]
-        sorts the pile (model, .asy symbol, zip or folder), classifies the model (BJT, MOSFET, JFET, diode, zener;
-        other subcircuits become a generic IC box), reads the card values with the model's parameters substituted,
+        sorts the pile (model, .asy symbol, zip or folder), classifies the model (BJT, MOSFET, JFET, diode, zener,
+        else a generic IC box), reads the card values with the model's parameters substituted,
         converts the maker's .asy when there is one, and prints the .bspart-shaped part as JSON. Writes only where
         told: --out (a .bspart or a folder), --save (the user parts library) or --place (a .bsc circuit).";
     let files: Vec<String> = pos.iter().skip(1).cloned().collect();

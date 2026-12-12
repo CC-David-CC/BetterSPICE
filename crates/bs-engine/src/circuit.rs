@@ -436,6 +436,24 @@ pub fn point_key(p: [i32; 2]) -> String {
 }
 
 impl Circuit {
+    /// Each net no label names (`N@x,y`, also in a sheet or a second one: `sub/N@x,y`, `N@x,y#2`) by its parts' pins:
+    /// `N@8,0` -> `R1.2/C1.1`, at most four pins, then `+n`. The agent summaries name such nets this way.
+    pub fn unlabelled_net_pins(&self) -> std::collections::BTreeMap<String, String> {
+        let mut out = std::collections::BTreeMap::new();
+        for n in &self.nets {
+            if !n.name.rsplit('/').next().is_some_and(|b| b.starts_with("N@")) {
+                continue;
+            }
+            let all: Vec<String> = n.pins.iter().filter_map(|p| self.parts.get(p.part).map(|q| format!("{}.{}", q.id, crate::params::pin_name_of(q, p.pin)))).collect();
+            let mut s = all.iter().take(4).cloned().collect::<Vec<_>>().join("/");
+            if all.len() > 4 {
+                s.push_str(&format!("/+{}", all.len() - 4));
+            }
+            out.insert(n.name.clone(), s);
+        }
+        out
+    }
+
     pub fn part(&self, id: &str) -> Option<&Part> {
         self.parts.iter().find(|p| p.id == id)
     }
@@ -526,7 +544,7 @@ pub fn parse_file(json: &str) -> Result<BscFile, Vec<Diag>> {
         return Err(vec![Diag::error(
             codes::E_PARSE,
             format!("graphics[{i}] needs \"kind\" and an [x, y] \"at\"."),
-            "Give each graphics entry a \"kind\" (text, line, rect, circle, arc or polyline) and an [x, y] \"at\", or remove it.",
+            "Give each graphics entry a \"kind\" and an [x, y] \"at\", or remove it.",
         )]);
     }
     Ok(file)
@@ -538,7 +556,7 @@ fn parse_json(json: &str) -> Result<BscFile, Vec<Diag>> {
         if let Some(i) = text.find(VERSION_ERR) {
             // the message without serde's " at line 1 column 12"
             let msg = &text[i..text.rfind(" at line ").filter(|&j| j > i).unwrap_or(text.len())];
-            return vec![Diag::error(codes::E_PARSE, msg.to_string(), "Set \"bsc\": 1 at the top of the file (the only format version), or re-save the file from BetterSPICE.")];
+            return vec![Diag::error(codes::E_PARSE, msg.to_string(), "Set \"bsc\": 1 at the top of the file, or re-save the file from BetterSPICE.")];
         }
         vec![Diag::error(
             codes::E_PARSE,

@@ -499,8 +499,8 @@ mod imp {
             let n = w.t.len();
             let d = e::Diag::error(
                 "E_RESULT_SIZE",
-                format!("The transient made {n} points of {} signals, too much to hand over as one JSON text.", w.series.len()),
-                "Read it with tranArrays (every signal as typed arrays) or tranPick (named signals), or use a shorter stop time or a larger maximum step.",
+                format!("The transient made {n} points of {} signals, too many for one JSON text.", w.series.len()),
+                "Use tranArrays or tranPick, or a shorter stop time or a larger maximum step.",
             );
             return Err(throw(&[d]));
         }
@@ -576,6 +576,7 @@ mod imp {
         let o = Object::new();
         set(&o, "netOfPoint", &to_js(&c.net_of_point));
         set(&o, "netNames", &to_js(&c.nets.iter().map(|n| n.name.clone()).collect::<Vec<_>>()));
+        set(&o, "netPins", &to_js(&c.unlabelled_net_pins()));
         Ok(o.into())
     }
     pub fn noise(json: &str, output: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {

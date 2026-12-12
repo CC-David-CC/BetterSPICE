@@ -929,7 +929,7 @@ fn convert(file: &str, comps: &[Comp], inst: &HashMap<String, BTreeMap<String, S
             Some(p) => c.parts.push(p),
             None => {
                 if interactive {
-                    c.notes.push(Diag::warning(codes::W_APPROX, format!("{} ({}) is an interactive Multisim part with no mapping of its own: it is read from its netlist template, so its knob or key setting is not carried over.", k.refdes, k.family()), "Check its value in the Inspector.").part(&k.refdes));
+                    c.notes.push(Diag::warning(codes::W_APPROX, format!("{} ({}) is an interactive Multisim part with no mapping. Its knob or key setting is not carried over.", k.refdes, k.family()), "Check its value in the Inspector.").part(&k.refdes));
                 }
                 generic.push(k);
             }

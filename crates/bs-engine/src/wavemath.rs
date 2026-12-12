@@ -242,7 +242,7 @@ pub fn parse(src: &str) -> Result<Expr, Vec<Diag>> {
         if matches!(root, Node::Xy { .. }) {
             return Err(param(
                 "xy needs a signal: a curve of two numbers is not a waveform.",
-                "Write xy(V(A),V(B)) with two signals of the run (one operand may be a number, a constant axis).",
+                "Write xy(V(A),V(B)) with two signals of the run.",
             ));
         }
         return Err(param("The expression is a number, not a waveform.", "Use a signal name (V(OUT)) or an expression such as 2*V(OUT)."));
@@ -607,7 +607,7 @@ fn curve_operand(v: Val<'_>, n: usize, what: &str) -> Result<(Vec<f64>, String),
 /// are the same one-`E_PARAM`-`Diag` shape as [`eval`].
 pub fn eval_columns(expr: &Expr, cols: &[(&str, &[f64])], x: &[f64], x_name: &str, n: usize, scalar: bool) -> Result<Vec<f64>, Vec<Diag>> {
     if matches!(expr.root, Node::Xy { .. }) {
-        return Err(param("A curve of x/y pairs is not a measurement value.", "Measure a single waveform; xy is for a plot."));
+        return Err(param("A curve of x/y pairs is not a measurement value.", "Measure a single waveform. xy is for a plot."));
     }
     let src = ColumnSource { cols, x, x_name, n, scalar };
     match eval_node(&expr.root, &src)? {
@@ -752,7 +752,7 @@ fn no_signal<'a>(asked: &str, names: impl Iterator<Item = &'a str>) -> Vec<Diag>
     let hint = if have.is_empty() { "The result has no signals.".to_string() } else { format!("The result has {}.", have.join(", ")) };
     param(
         format!("There is no signal \"{asked}\" in this result."),
-        format!("Name one of the result's signals (V(OUT), I(R1)), a net (OUT), or a difference (V(OUT,REF)). {hint}"),
+        format!("Name a signal like V(OUT) or I(R1), a net like OUT, or a difference like V(OUT,REF). {hint}"),
     )
 }
 
@@ -965,7 +965,7 @@ fn eval_node<'a, S: Source<'a>>(n: &Node, s: &S) -> Result<Val<'a>, Vec<Diag>> {
             }
             if n < 2 {
                 return Err(param(
-                    format!("{} needs at least 2 samples; this result has {n}.", f.name()),
+                    format!("{} needs at least 2 samples. This result has {n}.", f.name()),
                     "Run a longer transient (a derivative or an integral needs two samples).",
                 ));
             }

@@ -1,13 +1,14 @@
 // Analysis result shapes shared by the setup dialog, the waveform viewer and the engine adapter.
 import type { TolResult } from './tolerance';
 import type { FmeaReportJson } from './failure';
-export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'fail' | 'noise' | 'pz' | 'loop';
+export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'fail' | 'noise' | 'pz' | 'loop' | 'thd';
 
 export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** a parameter step's later values: the probe's colour mixed this far (0..1) toward the plot background, so every step of
    *  a probe keeps the probe's colour family (panels/analysis/WaveView.tsx seriesColor) */ shade?: number; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean; /** a reference trace: the live trace it compares with */ refOf?: string;
   /** the live tolerance band (state/band.ts): each corner's points, x in run time (the plot's x plus `off`), drawn as a
    *  shaded band under the trace */
-  band?: { off: number; corners: { x: ArrayLike<number>; v: ArrayLike<number> }[] } }
+  band?: { off: number; corners: { x: ArrayLike<number>; v: ArrayLike<number> }[] };
+  /** a waveform math trace: a pane of its own when the plot splits by unit */ own?: boolean }
 /** x axis values in `t` (time, frequency or swept value). `series` is what the plot shows: the circuit's probes and
  *  the cross-probed traces; `all` is every signal the engine returned (the "All signals" view), absent when the run
  *  only computed the probed ones. */
@@ -73,6 +74,8 @@ export type AnalysisResult = (
   | { kind: 'pz'; waves: Waves; pz: PzData; elapsedMs: number }
   /** loop gain has its own view (LoopView); `waves` stays empty */
   | { kind: 'loop'; waves: Waves; loop: LoopData; elapsedMs: number }
+  /** THD: the Fourier core's harmonics of one probe of a transient, its own view (ThdView); `waves` stays empty as for 'loop' */
+  | { kind: 'thd'; waves: Waves; thd: ThdData; elapsedMs: number }
 ) & {
   /** produced by the preview generator, not the engine */ synthetic?: boolean;
   /** an accurate-mode (ngspice, vendor models) run */ ngspice?: boolean;
@@ -85,3 +88,27 @@ export type AnalysisResult = (
 };
 
 export type Params = Record<string, string>;
+
+/** A THD run: the probe, the Fourier detail (fundamental, harmonics, THD and THD+N fractions) and how it was taken. */
+export interface ThdData {
+  signal: string; f0: number; from: number; to: number; periods: number; settle: number; step: number;
+  /** the probe's unit: V, or A for a current */
+  unit?: string;
+  harmonics: { n: number; freq: number; mag: number; normMag: number }[];
+  thd: number; thdn: number; band: [number, number] | null;
+  /** the dB spectrum of the analysed periods (x in hertz) */
+  spectrum: Waves;
+  /** signal to noise and spurious-free dynamic range of that spectrum, in dB */
+  snr?: number; sfdr?: number;
+  /** the THD limit in dB (pass at or below), when the setup gives one */
+  max?: number;
+  /** what makes the result unreliable, each with its fix (a setup key and value) */
+  problems: { what: string; fix: string; kind: 'tran' | 'thd'; key: string; value: string }[];
+  /** the units shown: 'both' (dB and %), 'db' or 'pct' */
+  show?: string;
+  /** THD against the sine source's amplitude and frequency, one run per point (Run sweeps) */
+  sweeps?: { source: string; amp: ThdSweepPoint[]; freq: ThdSweepPoint[] };
+}
+
+/** One sweep run: the swept value, its THD (a fraction, NaN when the run gave none) and the stop time it ran to. */
+export interface ThdSweepPoint { x: number; thd: number; stop: number; error?: string }

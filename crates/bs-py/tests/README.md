@@ -56,7 +56,7 @@ needs `BSPICE_PY_WHEEL` and `BSPICE_PYTHON`. Without them it prints `SKIPPED` (`
 
 The prerelease and weekly tiers run this suite: the entry `python-api-tests` calls `tools/test/py_api.py`, which builds
 the wheel, installs it in an offline venv under the tier's temp folder and runs every test here, so a broken Python test
-fails a release run. The entry names the interpreter in `BSPICE_PYTHON`; when no CPython 3.9+ is found it skips loudly
+fails a release run. The entry names the interpreter in `BSPICE_PYTHON`. When no CPython 3.9+ is found it skips loudly
 and `BS_REQUIRE_ALL=1` makes that a failure.
 
 ## Reading a failure

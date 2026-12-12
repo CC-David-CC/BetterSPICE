@@ -22,7 +22,7 @@ pub fn bom_of(json: &str, path: Option<&str>) -> Result<Value, Value> {
 pub async fn bom_build(json: String, path: Option<String>) -> Result<Value, Value> {
     match tauri::async_runtime::spawn_blocking(move || bom_of(&json, path.as_deref())).await {
         Ok(r) => r,
-        Err(e) => Err(Value::String(format!("The bill of materials thread crashed: {e}. Save the circuit and report it with the file attached."))),
+        Err(e) => Err(Value::String(format!("The bill of materials crashed: {e}. Report it with the circuit file."))),
     }
 }
 

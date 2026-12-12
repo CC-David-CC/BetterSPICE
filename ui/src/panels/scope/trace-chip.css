@@ -26,3 +26,7 @@
 .new-pane-drop { position: absolute; left: 10px; right: 10px; z-index: 6; display: flex; align-items: center; justify-content: center; gap: 8px; height: 34px;
   border: 1px dashed var(--accent); border-radius: var(--radius-surface); background: var(--scope-bg); color: var(--accent-text); font-size: 12px; font-weight: 500; }
 .new-pane-drop.over { border-style: solid; color: var(--text); background: color-mix(in srgb, var(--accent) 16%, var(--scope-bg)); }
+
+/* a math trace's chip: click opens its row in the Math panel */
+.lg.tr-chip.math { cursor: pointer; }
+.lg.tr-chip.math:hover { background: var(--raised); }

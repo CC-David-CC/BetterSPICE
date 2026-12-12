@@ -119,6 +119,7 @@ ${tbl(['Action', 'How'], [
   ['Zoom', 'Mouse wheel or touchpad pinch, at the cursor. Ctrl and the wheel zooms faster. ' + k('Ctrl+=') + ' and ' + k('Ctrl+-') + ' zoom at the centre. Range 2 % to 500 %.'],
   ['Pan', 'Middle-drag, right-drag, two-finger scroll on a touchpad, or hold Space and drag. '],
   ['Fit', k('F') + ' fits the whole sheet in the window. Opening a circuit fits it too.'],
+  ['Change a value', 'Hold the pointer over a number field or slider (the timebase too) and turn the wheel: one step (10, 20, 50), ' + k('Shift') + ' a fine step (10 to 11), ' + k('Alt') + ' ×10. ' + k('Alt') + ' and the wheel over a part steps its value through standard values: E12, or E24 / E96 for a resistor, capacitor or inductor with a tolerance of 5 % / 1 % or better. A small tile above the part shows the new value; one ' + k('Ctrl+Z') + ' undoes the whole turn.'],
   ['Overview', 'The <b>Overview</b> button at the bottom right opens a minimap of the whole sheet with the visible area marked. Click or drag in it to move. It shows the number of parts and the zoom, and opens by itself on sheets with more than 300 parts. <b>Hide</b> closes it.'],
 ])}
 ${fig('overview', 'The overview minimap, bottom right of the canvas.')}

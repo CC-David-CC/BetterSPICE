@@ -91,7 +91,7 @@ test('the preview names every field of the body, each picture and says no diagno
 test('the dialog: opened from Help under Report a problem, boxes off, only Send sends, no diagnostics', () => {
   const core = src('shell/coreCommands.ts');
   const i = core.indexOf("id: 'help.report'"), j = core.indexOf("id: 'help.suggest'");
-  assert.ok(i > 0 && j > i && core.indexOf('\n', i) === core.lastIndexOf("\n", j) , 'Suggest a feature is the line after Report a problem');
+  assert.ok(i > 0 && j > i && core.slice(i, j).split('\n').length === 3, 'Suggest a feature follows Report a problem and Contact');
   assert.match(core, /help\.suggest.*label: 'Suggest a feature…'.*menuPath: 'Help\/Suggest a feature'.*group: 2.*openDialog\('suggest'\)/);
   assert.match(src('shell/App.tsx'), /dialog\.value === 'suggest'.*SuggestFeatureDialog/);
   const d = src('shell/SuggestFeature.tsx');

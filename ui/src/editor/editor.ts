@@ -7,10 +7,13 @@ import { effect, signal } from '@preact/signals';
 import { cssZoom, toCss } from '../shell/uiZoom';
 import type { BscDoc, BscPart, BscProbe, Diag, Pt } from '../engine/types';
 import { pkey, sheetPinAt, gndDomain } from '../engine/types';
-import { eng, TS } from '../engine/format';
+import { eng, engv, engineValue, TS } from '../engine/format';
 import { eng as engUnit } from '../shell/format';
 import { readoutLabel } from '../panels/inspector/ext-readouts';
 import { buildTopology, type Topology } from '../engine/topology';
+import { wheelDir, partWheelStep } from '../shell/wheelStep';
+import { showWheelBadge, wheelBadgeOn } from '../shell/wheelNumbers';
+import { MAIN_PARAM } from './menu';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { openFile, saveFile, isDesktop } from './file';
@@ -26,7 +29,7 @@ import { drawnWireOp } from './wireJoin';
 import { diagTag, isNoteCode, noteTagFill } from './diagtag';
 import { DUTY_TYPES, DUTY_SIZE, dutyLabels } from './symbols/ic';
 import { bypassOf, type BypassMode } from './bypass';
-import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
+import { buildGeometry, fuseValueKey, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic, energyView, energyAverage, energyPanel } from './signals';
 import { meter as energyMeter } from '../state/energy';
@@ -50,6 +53,9 @@ import { liveLook } from '../state/ui';
 import { VoltLegend, voltLegend } from './legend';
 import { opOnSchematic, opNow, opLabels, startOpWatch, ARROW, type OpLabel, type OpValues } from './oplabels';
 import { placeLabels } from './opPlace';
+
+/** the unit a part's main value is shown in, by parameter (Alt+Wheel's tile) */
+const WHEEL_UNIT: Record<string, string> = { r: 'Ω', c: 'F', l: 'H', v: 'V', vset: 'V', i: 'A', itrip: 'A', irated: 'A', t_open: '°C', freq: 'Hz', fs: 'Hz', gbw: 'Hz', gm: 'S', rt: 'Ω' };
 export { hotkeysEnabled, uiRequest };
 
 interface Theme {
@@ -1077,7 +1083,7 @@ export class Editor {
       if (ex && !(pv === null && id === graphicId(editingNote()))) markRect(ex.box, solid);
     };
     for (const id of sel) { mark(id, true); marked.add(id); }
-    if (!ex && this.hover && !marked.has(this.hover) && !this.drag) mark(this.hover, false);
+    if (!ex && this.hover && !marked.has(this.hover) && !this.drag && !wheelBadgeOn()) mark(this.hover, false);
 
     // net / part emphasised from the waveform viewer (trace hover)
     const nh = ex ? null : C.netHighlight.peek();
@@ -1942,7 +1948,7 @@ export class Editor {
       this.placeTip(m);
       return null;
     }
-    if (!h || !m || this.drag || !f || this.preview) { if (tip.classList.contains('on')) tip.classList.remove('on'); return null; }
+    if (!h || !m || this.drag || !f || this.preview || wheelBadgeOn()) { if (tip.classList.contains('on')) tip.classList.remove('on'); return null; }
     let html = '', mv: number | null = null;
     if (/^(pw|g|po):/.test(h)) {
       const m = /^(pw|g|po):(.*)@(-?\d+),(-?\d+)$/.exec(h);
@@ -2108,6 +2114,8 @@ export class Editor {
     on(c, 'dblclick', e => this.onDbl(e, pos(e)));
     on(c, 'wheel', e => {
       e.preventDefault();
+      // Alt+Wheel over a part steps its value (standard values); anywhere else Alt+Wheel zooms as before
+      if (e.altKey && !e.ctrlKey && this.wheelPart(e)) return;
       // trackpad two-finger scroll pans; mouse wheel and pinch (ctrlKey) zoom around the cursor
       const trackpadPan = !e.ctrlKey && e.deltaMode === 0 && (e.deltaX !== 0 || (Math.abs(e.deltaY) < 40 && !Number.isInteger(e.deltaY)));
       if (trackpadPan) {
@@ -2140,6 +2148,35 @@ export class Editor {
         if (!this.spaceUsed && !isTyping(e) && hotkeysEnabled.peek()) this.tapSpace(this.spaceShift);
       }
     });
+  }
+
+  /** Alt+Wheel over a part steps its main value: a resistor, capacitor or inductor through standard values (E12, or E24 /
+   *  E96 when its tolerance is 5 % / 1 % or better), any other part's main value 1-2-5. The whole gesture is one undo
+   *  step (a pause of 0.8 s starts the next). A small tile above the part shows the new value and its series. */
+  private wheelGest: { id: string; t: number; n: number } | null = null;
+  wheelPart(e: WheelEvent): boolean {
+    const id = this.hover;
+    if (!id || !allCommands().length) return false;
+    const parts = C.doc.peek().parts, idx = parts.findIndex(p => p.id === id), part = parts[idx];
+    const key = part ? (part.type === 'fuse' ? fuseValueKey(part) : MAIN_PARAM[part.type]) : undefined;
+    if (!part || !key) return false;
+    const dir = wheelDir(e);
+    if (!dir) return true;
+    const raw = part.p?.[key] ?? CATALOG[part.type]?.params[key];
+    const cur = typeof raw === 'number' ? raw : typeof raw === 'string' ? engineValue(raw, part.type, key) : NaN;
+    if (!isFinite(cur)) return false;
+    const { value: nv, series } = partWheelStep(part.type, cur, dir, part.p?.tol);
+    if (nv === cur) return true;
+    const now = performance.now(), g = this.wheelGest;
+    if (!g || g.id !== id || now - g.t > 800) this.wheelGest = { id, t: now, n: (g?.n ?? 0) + 1 }; else g.t = now;
+    const unit = WHEEL_UNIT[key] ?? (key === 'amp' ? (part.type === 'isin' ? 'A' : 'V') : '');
+    const text = engv(nv, unit);
+    C.applyOps({ op: 'set', id, key, value: nv }, 'user', { merge: `wheel|${this.wheelGest!.n}|${id}.${key}`, mergeAny: true, summary: `${id}: ${text}` });
+    // the ring takes in the part's body and its value label (the label beside a resistor, as on the approved screen)
+    const pg = partGeom(parts[idx], idx), lb = this.ensureGeo().labels.get(id), r = this.canvas.getBoundingClientRect(), s = this.scale;
+    const w = lb ? [Math.min(pg.box[0], lb.x), Math.min(pg.box[1], lb.y), Math.max(pg.box[2], lb.x + lb.w), Math.max(pg.box[3], lb.y + lb.h)] : pg.box;
+    showWheelBadge({ left: r.left + w[0] * s + this.ox, top: r.top + w[1] * s + this.oy, right: r.left + w[2] * s + this.ox, bottom: r.top + w[3] * s + this.oy }, text, series);
+    return true;
   }
 
   onDown(e: MouseEvent, [sx, sy]: [number, number]) {

@@ -68,7 +68,7 @@
 //!     "properties":{"path":{
 //!       "type":"string",
 //!       "title":"Circuit file",
-//!       "description":"Absolute path, or a path relative to the working folder."}},
+//!       "description":"Absolute path, or relative to the working folder."}},
 //!     "required":["path"]}}}
 //! ```
 //!
@@ -568,7 +568,7 @@ fn requested_schema() -> Value {
             "path": {
                 "type": "string",
                 "title": "Circuit file",
-                "description": "Absolute path, or a path relative to the working folder."
+                "description": "Absolute path, or relative to the working folder."
             }
         },
         "required": ["path"]

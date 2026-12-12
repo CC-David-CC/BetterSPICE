@@ -16,6 +16,8 @@ import { ScaleLimits } from './ScaleLimits';
 import { bandOn, bandEvery, toggleBand, setBandEvery } from '@/state/band';
 import { DigitsControl } from '@/shell/DigitsControl';
 import { toCss } from '@/shell/uiZoom';
+import { liveMathStore, addMathRow, rowByName, openMathRow, isLiveMath } from '@/panels/analysis/mathState';
+import { aliases } from '@/panels/analysis/mathExpr';
 
 export interface MenuTrace { name: string; /** the probe's name to show (engine/probeName.ts) */ shown?: string; unit: string; values: ArrayLike<number> }
 
@@ -25,9 +27,14 @@ interface Props { at: { x: number; y: number }; doc: Document; home: number; sco
 
 /** Take a trace off the scope: its probe is deleted (one undo step). */
 export function removeTrace(name: string) {
+  const mr = rowByName(liveMathStore, name);
+  if (mr) { liveMathStore.rows.value = liveMathStore.rows.peek().filter(r => r.id !== mr.id); return; }
   const pr = C.doc.peek().probes.find(p => p.label === name);
   if (pr) C.applyOps({ op: 'del', ids: [C.probeId(pr)] } as any, 'user', { summary: `Removed ${name} from the scope` });
 }
+
+/** the name a math expression uses for a scope trace: V(OUT) for a voltage probe */
+const aliasOf = (t: { name: string; unit: string; values: ArrayLike<number> }) => aliases(t).find(a => /^[VI]\(/.test(a)) ?? t.name;
 
 export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, range, only, onClose }: Props) {
   const view = doc.defaultView ?? window;
@@ -106,6 +113,8 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
   if (one) {
     const t = one, hidden = o.hidden.includes(t.name);
     const mixed = list.some(u => u.unit !== t.unit);
+    // a math trace (M1) is drawn from its row: its pane, name and colour are the row's, and the FFT tab shows probes
+    const isMath = isLiveMath(t.name);
     return createPortal(
       <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`${t.name} options`} style={{ left: toCss(at.x, doc) + 'px', top: toCss(at.y, doc) + 'px' }}>
         <div class="ctx-h">{t.shown ?? t.name}</div>
@@ -114,18 +123,29 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
         {(() => { const pr = C.doc.peek().probes.find(p => p.label === t.name); const on = pr?.value === true; return pr && (
           <button role="menuitemcheckbox" aria-checked={on} onClick={act(() => C.applyOps({ op: 'set', id: C.probeId(pr), key: 'value', value: on ? undefined : true } as any, 'user', { summary: `${t.name}: value ${on ? 'hidden' : 'shown'} on the schematic` }))}>{ck(on)}Show value on the schematic<span /></button>
         ); })()}
-        {renaming === t.name
+        {!isMath && (renaming === t.name
           ? <input class="input ctx-rename" aria-label={`New name for ${t.name}`} value={t.shown ?? t.name} ref={el => el?.focus()}
               onKeyDown={e => { if (e.key === 'Enter') { renameTrace(t.name, (e.currentTarget as HTMLInputElement).value); onClose(); } else if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} />
-          : <button onClick={() => setRenaming(t.name)}><span />Rename…<span /></button>}
-        <div class="ctx-trace"><span class="ctx-note">Colour</span><span class="ctx-swatches" role="group" aria-label={`Colour of ${t.name}`}>
+          : <button onClick={() => setRenaming(t.name)}><span />Rename…<span /></button>)}
+        {!isMath && <div class="ctx-trace"><span class="ctx-note">Colour</span><span class="ctx-swatches" role="group" aria-label={`Colour of ${t.name}`}>
           {SWATCHES.map(c => <button key={c} class={'sw' + ((colourOf(t.name) ?? '') === c ? ' on' : '')} title={c ? 'Colour' : 'Default colour (by order)'} style={{ background: c || 'transparent' }} onClick={() => setColour(t.name, c)}>{c ? '' : '×'}</button>)}
-        </span></div>
+        </span></div>}
         {mixed && <button onClick={act(() => set({ currents: o.currents === 'overlay' ? 'own' : 'overlay' }))}>{ck(o.currents === 'overlay')}Currents on a right axis<span /></button>}
-        <hr />
-        {others.map(i => <button key={i} onClick={act(() => moveTrace(t.name, i))}><span />Move to pane {i + 1}<span /></button>)}
-        <button onClick={act(() => { const k = addScope(); if (home) sendScope(k, home); moveTrace(t.name, k); })}><span />Move to a new pane<span /></button>
-        <button onClick={act(() => { fftTrace.value = t.name; scopeTab.value = 'fft'; })}><span />Spectrum (FFT)<span /></button>
+        {!isMath && <>
+          <hr />
+          {others.map(i => <button key={i} onClick={act(() => moveTrace(t.name, i))}><span />Move to pane {i + 1}<span /></button>)}
+          <button onClick={act(() => { const k = addScope(); if (home) sendScope(k, home); moveTrace(t.name, k); })}><span />Move to a new pane<span /></button>
+          <button onClick={act(() => { fftTrace.value = t.name; scopeTab.value = 'fft'; })}><span />Spectrum (FFT)<span /></button>
+        </>}
+        {(() => {
+          // waveform math: the live Math panel with this trace filled in (the same panel as the Analysis plot's)
+          return <>
+            <hr />
+            {isMath
+              ? <button role="menuitem" title="Open this trace's row in the Math panel" onClick={act(() => openMathRow(liveMathStore, t.name))}><span />Edit math…<span /></button>
+              : <button role="menuitem" title="Open the Math panel with this trace filled in" onClick={act(() => addMathRow(liveMathStore, aliasOf(t)))}><span />Add math…<span /></button>}
+          </>;
+        })()}
       </div>,
       doc.body,
     );
@@ -143,12 +163,14 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
               ? <input class="input ctx-rename" aria-label={`New name for ${t.name}`} value={t.shown ?? t.name} ref={el => el?.focus()}
                   onKeyDown={e => { if (e.key === 'Enter') { renameTrace(t.name, (e.currentTarget as HTMLInputElement).value); onClose(); } else if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} />
               : <button role="menuitemcheckbox" aria-checked={!o.hidden.includes(t.name)} onClick={() => toggleHidden(t.name)}>{ck(!o.hidden.includes(t.name))}<span>{t.shown ?? t.name}</span><span /></button>}
-            <button class="mini" title={`Rename ${t.name}`} onClick={() => setRenaming(t.name)}>Rename</button>
-            <span class="ctx-swatches" role="group" aria-label={`Colour of ${t.name}`}>
-              {SWATCHES.map(c => <button key={c} class={'sw' + ((colourOf(t.name) ?? '') === c ? ' on' : '')} title={c ? 'Colour' : 'Default colour (by order)'} style={{ background: c || 'transparent' }} onClick={() => setColour(t.name, c)}>{c ? '' : '×'}</button>)}
-            </span>
-            {others.slice(0, 3).map(i => <button key={i} class="mini" title={`Move ${t.name} to pane ${i + 1}`} onClick={act(() => moveTrace(t.name, i))}>→ {i + 1}</button>)}
-            <button class="mini" title={`Spectrum of ${t.name}`} onClick={act(() => { fftTrace.value = t.name; scopeTab.value = 'fft'; })}>FFT</button>
+            {!isLiveMath(t.name) && <>
+              <button class="mini" title={`Rename ${t.name}`} onClick={() => setRenaming(t.name)}>Rename</button>
+              <span class="ctx-swatches" role="group" aria-label={`Colour of ${t.name}`}>
+                {SWATCHES.map(c => <button key={c} class={'sw' + ((colourOf(t.name) ?? '') === c ? ' on' : '')} title={c ? 'Colour' : 'Default colour (by order)'} style={{ background: c || 'transparent' }} onClick={() => setColour(t.name, c)}>{c ? '' : '×'}</button>)}
+              </span>
+              {others.slice(0, 3).map(i => <button key={i} class="mini" title={`Move ${t.name} to pane ${i + 1}`} onClick={act(() => moveTrace(t.name, i))}>→ {i + 1}</button>)}
+              <button class="mini" title={`Spectrum of ${t.name}`} onClick={act(() => { fftTrace.value = t.name; scopeTab.value = 'fft'; })}>FFT</button>
+            </>}
             <button class="mini" title={`Remove ${t.name}`} onClick={act(() => removeTrace(t.name))}>Remove</button>
           </div>
         ))}
@@ -194,7 +216,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
           <button key={p.id} onClick={act(() => sendScope(scope, p.id))}><span />Move pane {scope + 1} to scope window {k + 1}<span /></button>
         ))}
         {home === 0 && scopesShown.value > 1 && <button onClick={act(() => popOut('scopes', Array.from({ length: scopesShown.peek() }, (_, k) => k).filter(k => homeOf(k) === 0)))}><span />Pop all panes out into one window<span /></button>}
-        {home === 0 && <button onClick={act(() => popOut('dock'))}><span />Pop the whole dock out<span /></button>}
+        {home === 0 && <button onClick={act(() => popOut('dock'))}><span />Pop out dock<span /></button>}
       </>)}
       <hr />
       <button onClick={act(exportCsv)} disabled={!list.length || !x.length}><span />Export CSV<span /></button>

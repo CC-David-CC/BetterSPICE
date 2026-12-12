@@ -811,7 +811,7 @@ export function WaveView(props: WaveViewProps) {
         onMouseDown={onDown} onContextMenu={e => { e.preventDefault(); props.onContextMenu?.(e as unknown as MouseEvent, props.linked ? nearestAt(local(e as unknown as MouseEvent) as [number, number])?.hot ?? null : undefined); }}
         onWheel={e => { e.preventDefault(); const [mx] = local(e); wheelZoom(e.deltaY > 0 ? 1.25 : 0.8, mx); }}
         onDblClick={() => { setXr(null); setYr([]); setYr2([]); }}
-        onMouseMove={e => { if (drag.current) return; const [mx, my] = local(e); hover(n && mx >= PAD_L && mx <= PAD_L + plotW && my >= PAD_T && my <= size.h - PAD_B ? [mx, my] : null); }}
+        onMouseMove={e => { if (drag.current) return; const [mx, my] = local(e); hover(n && !(e.target as Element).closest?.('.wave-pane-head') && mx >= PAD_L && mx <= PAD_L + plotW && my >= PAD_T && my <= size.h - PAD_B ? [mx, my] : null); }}
         onMouseLeave={() => hover(null)}
         onDragOver={props.dropType ? (e => { if (!e.dataTransfer?.types.includes(props.dropType!)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const py = local(e as unknown as MouseEvent)[1]; setDropPane(props.newPane && py > size.h - NEW_PANE_B - NEW_PANE_H ? -1 : paneAt(py)); }) : undefined}
         onDragLeave={props.dropType ? (e => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) setDropPane(null); }) : undefined}
