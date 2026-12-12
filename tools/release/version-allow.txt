@@ -75,3 +75,4 @@ scripts/release/release.py ||| REL-H6 ||| the story of the 1.1.0 verify-figure r
 tools/manual/content/catalogue.mjs ||| catalog of {V} ||| the catalog figure of that release, dated
 tools/manual/content/part5.mjs ||| catalog \({V}, \d ||| the catalog figure of that release, dated
 docs/manual/manual.html ||| catalog of {V} ||| the catalog figure of that release, dated (built from catalogue.mjs)
+docs/manual/manual.html ||| catalog \({V}, \d ||| the catalog figure of that release, dated (built from part5.mjs)
