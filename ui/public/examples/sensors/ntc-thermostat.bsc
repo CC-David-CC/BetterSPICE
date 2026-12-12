@@ -8,22 +8,23 @@
     {"id":"VT","type":"vpwl","pins":[[2,10],[2,14]],"p":{"points":[[0,3.5],[5,6.5],[10,3.5]]}},
     {"id":"RNTC","type":"res","pins":[[8,6],[8,10]],"p":{"r":10000}},
     {"id":"R1","type":"res","pins":[[8,10],[8,14]],"p":{"r":10000}},
-    {"id":"U1","type":"comparator","pins":[[14,10],[14,12],[20,11],[17,13],[17,9]],"p":{"hyst":0.2,"tpd":0.000001}},
-    {"id":"VREF","type":"vref","pins":[[12,14],[12,18]],"p":{"v":2.5,"rout":0.1}},
-    {"id":"GND1","type":"gnd","pins":[[17,7]]},
+    {"id":"U1","type":"comparator","pins":[[14,12],[14,10],[20,11],[17,9],[17,13]],"p":{"hyst":0.2,"tpd":0.000001}},
+    {"id":"VREF","type":"vref","pins":[[12,4],[12,8]],"p":{"v":2.5,"rout":0.1}},
+    {"id":"GND1","type":"gnd","pins":[[12,8]]},
+    {"id":"GND2","type":"gnd","pins":[[17,14]]},
     {"id":"R2","type":"res","pins":[[23,11],[27,11]],"p":{"r":330}},
     {"id":"D1","type":"led","pins":[[28,13],[28,17]],"p":{"color":"blue"}},
     {"id":"V5","type":"vdc","pins":[[32,13],[32,17]],"p":{"v":5}},
-    {"id":"GND2","type":"gnd","pins":[[24,18]]}
+    {"id":"GND3","type":"gnd","pins":[[24,18]]}
   ],
   "wires": [
-    [2,6,2,10], [2,14,2,18], [2,6,8,6], [8,14,8,18], [8,10,14,10], [12,12,14,12],
-    [12,12,12,14], [17,13,17,14], [17,7,17,9], [20,11,22,11], [22,11,23,11], [27,11,28,11],
-    [28,11,28,13], [28,17,28,18], [32,11,32,13], [32,17,32,18], [2,18,8,18], [8,18,12,18],
-    [12,18,24,18], [24,18,28,18], [28,18,32,18]
+    [2,6,2,10], [2,14,2,18], [2,6,8,6], [8,14,8,18], [8,10,10,10], [10,10,10,12],
+    [10,12,14,12], [12,4,14,4], [14,4,14,10], [17,7,17,9], [17,13,17,14], [20,11,22,11],
+    [22,11,23,11], [27,11,28,11], [28,11,28,13], [28,17,28,18], [32,11,32,13], [32,17,32,18],
+    [2,18,8,18], [8,18,24,18], [24,18,28,18], [28,18,32,18]
   ],
   "labels": [
-    {"name":"V5","at":[17,14]},
+    {"name":"V5","at":[17,7]},
     {"name":"V5","at":[32,11]},
     {"name":"SENSE","at":[8,10]},
     {"name":"COMPARATOR_OUT","at":[20,11]}
@@ -34,8 +35,8 @@
     {"label":"I fan LED","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[1.05,-7.86],"text":"WHAT IT DOES: switches a fan LED on when a temperature rises past a set point and off\nagain only when it has fallen a good way below it.\n\nHOW IT WORKS: RNTC is a thermistor, a resistor that gets smaller as it warms, and R1 is a\nfixed resistor below it. With them as a voltage divider, V sense rises as the sensor\nwarms. To keep things simple, the divider's supply VT ramps up and down slowly, standing\nin for the temperature rising and falling. The comparator U1 compares V sense with the 2.5\nV reference VREF but has hysteresis: it turns on when V sense rises past 2.6 V and does\nnot turn off until V sense falls below 2.4 V. The 0.2 V band between them prevents the\noutput from switching on and off repeatedly when the temperature hovers near the set\npoint. The output drives the fan LED D1 through R2.\n\nWATCH: V sense ramps from 1.75 V up to 3.25 V and back over 10 s. Comparator out goes high\nat 2.8 s (V sense 2.6 V) and does not fall again until 7.8 s (V sense 2.4 V), 5 s later on\nthe way down. I fan LED is 5.7 mA while it is on.\n\nTRY: set U1's hyst to 0.6. The band widens to 2.2 V to 2.8 V: the fan LED comes on later,\nat 3.5 s, and goes off later still, at 8.5 s.","explain":true},
-    {"kind":"text","at":[10.8,5.58],"text":"RNTC and R1\ndivide VT. As\nRNTC warms, V\nsense rises.","explain":true},
+    {"kind":"text","at":[1.05,-9.86],"text":"WHAT IT DOES: switches a fan LED on when a temperature rises past a set point and off\nagain only when it has fallen a good way below it.\n\nHOW IT WORKS: RNTC is a thermistor, a resistor that gets smaller as it warms, and R1 is a\nfixed resistor below it. With them as a voltage divider, V sense rises as the sensor\nwarms. To keep things simple, the divider's supply VT ramps up and down slowly, standing\nin for the temperature rising and falling. The comparator U1 compares V sense with the 2.5\nV reference VREF but has hysteresis: it turns on when V sense rises past 2.6 V and does\nnot turn off until V sense falls below 2.4 V. The 0.2 V band between them prevents the\noutput from switching on and off repeatedly when the temperature hovers near the set\npoint. The output drives the fan LED D1 through R2.\n\nWATCH: V sense ramps from 1.75 V up to 3.25 V and back over 10 s. Comparator out goes high\nat 2.8 s (V sense 2.6 V) and does not fall again until 7.8 s (V sense 2.4 V), 5 s later on\nthe way down. I fan LED is 5.7 mA while it is on.\n\nTRY: set U1's hyst to 0.6. The band widens to 2.2 V to 2.8 V: the fan LED comes on later,\nat 3.5 s, and goes off later still, at 8.5 s.","explain":true},
+    {"kind":"text","at":[9.5,14],"text":"RNTC and R1\ndivide VT. As\nRNTC warms, V\nsense rises.","explain":true},
     {"kind":"text","at":[-2.91,10.58],"text":"VT is a slow\nramp standing\nin for\ntemperature.","explain":true},
     {"kind":"text","at":[11.75,18.66],"text":"U1 compares V sense with\nthe 2.5 V reference and\nhas 0.2 V of hysteresis.","explain":true},
     {"kind":"text","at":[24.9,18.6],"text":"The fan LED and\nits resistor stand\nfor the fan: lit\nwhile the\nthermostat has\nswitched it on.","explain":true}
