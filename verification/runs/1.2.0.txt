@@ -1,0 +1,30 @@
+BetterSPICE verification run of the 1.2.0 release
+version: 1.2.0
+commit: 366cda8d732c5796a0f463926a4b442ab841e1b1 (the 1.2.0 freeze)
+date: 2026-12-12
+ngspice: the vendored ngspice 47 (vendor/ngspice/bin), the suite's own settings
+threads: 6 (circuits in 16.2 s), release build of bs-cli at the commit
+
+command: bspice verify verification/circuits --threads 6 --json v120-verify.json --html v120-verify.html
+circuits: 462/462
+analyses: 865/865
+signals: 5818/5818
+signals_against_ngspice: 4698
+signals_against_closed_form_or_datasheet_window: 1120
+failures: none
+
+command: bspice verify verification/params --threads 6 --json v120-params.json
+param_circuits: 74/74
+param_analyses: 117/117
+param_signals: 417/417
+param_failures: none
+
+command: bspice verify examples --all --threads 6 --json v120-examples.json (BSPICE_MODELS set to the installed Model library)
+example_circuits: 239/239
+example_analyses: 566/566
+example_signals: 4224/4224
+example_skipped: 763 of the 1,002 examples hold approximate-class or vendor parts and are skipped, with the parts named
+example_failures: none
+
+note: the JSON lists 463 result entries for verification/circuits; one, vendor/lm358_equiv.bsc, has no analyses and is not counted in the 462.
+note: the 1.1.0 figures were 455 circuits, 858 analyses, 5,767 signals (4,647 against ngspice); 1.2.0 adds 7 circuits, 7 analyses and 51 signals (all against ngspice).
