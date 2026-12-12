@@ -1,17 +1,62 @@
-/* The MCP App page: a bar, the schematic, the plot under it. Sized for a chat panel; full screen fills the host. */
-html, body, #app { margin: 0; background: var(--bg); }
-.mv { display: grid; grid-template-rows: 34px 340px; grid-template-columns: minmax(0, 1fr); height: auto; color: var(--text); font-family: var(--font-sans); }
-.mv.has-plot { grid-template-rows: 34px 300px 300px; }
-.mv.full { height: 100vh; grid-template-rows: 34px minmax(0, 1fr); }
-.mv.full.has-plot { grid-template-rows: 34px minmax(0, 1fr) minmax(0, 1fr); }
-.mv-bar { display: flex; align-items: center; gap: 10px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--rule); background: var(--surface); min-width: 0; }
-.mv-bar .grow { flex: 1; }
-.mv-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.mv-kind { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.mv-sch { position: relative; min-height: 0; overflow: hidden; }
-.mv-plot { position: relative; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
-.mv-plot > * { flex: 1; min-height: 0; }
-.mv-more { flex: none; padding: 2px 10px; font-size: 11px; color: var(--muted); }
-.mv-values { position: absolute; right: 8px; top: 8px; max-height: calc(100% - 16px); overflow: auto; background: var(--surface); border: 1px solid var(--rule); padding: 4px 0; font-size: 12px; z-index: 4; }
-.mv-values > div { display: flex; justify-content: space-between; gap: 16px; padding: 2px 10px; }
-.mv-values b { font-weight: 500; }
+/* The MCP App card (the design mockup, mcp-upload-in-claude.html). Every colour is set here:
+   always dark, nothing taken from the host. */
+html { color-scheme: dark; }
+html, body, #app { margin: 0; background: transparent; }
+.mv { color: #e9edf2; font-family: Barlow, system-ui, sans-serif; font-size: 14px; line-height: 1.55; }
+.mv * { box-sizing: border-box; }
+
+.c-app { background: #0e0f10; border: 1px solid #3a414b; border-radius: 12px; overflow: hidden; color: #e9edf2; }
+.c-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #2a2f36; min-width: 0; }
+.c-logo { display: block; flex: 0 0 auto; height: 20px; line-height: 0; }
+.c-logo svg.c-logo-svg { height: 20px; width: auto; display: block; }
+.mv .c-name { color: #9aa4b2; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mv .c-grow { flex: 1 1 0%; }
+.mv .c-btn { font: 600 13px Barlow, system-ui, sans-serif; color: #e9edf2; background: #1b1e22; border: 1px solid #3a414b; border-radius: 6px; padding: 6px 12px; white-space: nowrap; flex: 0 0 auto; cursor: pointer; }
+.mv .c-btn:hover { border-color: #5a6470; }
+.mv .c-btn:disabled { opacity: 0.6; cursor: default; }
+.mv .c-btn.c-pri { background: #ff6b00; border-color: #ff6b00; color: #111; }
+.mv .c-btn.c-pri:hover { background: #ff7f24; }
+.mv .c-btn:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+
+.c-tabs { display: flex; gap: 18px; padding: 0 14px; border-bottom: 1px solid #2a2f36; }
+.c-tabs span { padding: 9px 0; line-height: 20px; font-weight: 600; font-size: 13px; color: #9aa4b2; cursor: pointer; user-select: none; }
+.c-tabs span:hover { color: #c9d1db; }
+.c-tabs span.c-on { color: #e9edf2; box-shadow: #ff6b00 0 -2px inset; }
+
+/* the schematic: 0.36 of the width (the mockup's 295 px at 823), so a 600 px panel shows the card in one screen */
+.c-sch { position: relative; width: 100%; height: clamp(200px, 36vw, 320px); background: #0b0c0d; overflow: hidden; }
+.c-foot { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid #2a2f36; font-size: 12px; color: #7d8794; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-foot b { color: #e9edf2; font-weight: 600; margin-right: 4px; }
+
+.c-plot { display: block; width: 100%; height: auto; background: #0b0c0d; }
+.c-plot .c-gr { stroke: #23272d; stroke-width: 1; }
+.c-plot .c-ax { fill: #7d8794; font-size: 11px; font-family: Barlow, system-ui, sans-serif; }
+.c-plot .c-mk { stroke: #3b82f6; stroke-dasharray: 4, 4; }
+.c-plot .c-mkd { fill: #3b82f6; }
+.c-plot .c-mt { fill: #5b9bff; font-size: 12px; font-weight: 600; font-family: Barlow, system-ui, sans-serif; }
+.c-leg { display: flex; gap: 16px; flex-wrap: wrap; padding: 8px 14px 0; font-size: 12px; color: #9aa4b2; background: #0e0f10; }
+.c-leg i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+.c-chips { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 14px 12px; }
+.c-chip { font-size: 12px; background: #1b1e22; border: 1px solid #2a2f36; border-radius: 12px; padding: 3px 10px; color: #e9edf2; }
+.c-chip span { color: #9aa4b2; }
+.c-chip.c-ok { border-color: #2f6b3a; }
+.c-chip.c-ok b { color: #5fd07a; }
+
+.c-body { padding: 6px 14px 12px; max-height: 320px; overflow: auto; }
+.c-rows { border-collapse: collapse; width: 100%; font-size: 13px; }
+.c-rows td { padding: 3px 8px 3px 0; border-top: 1px solid #2a2f36; }
+.c-rows td:first-child { color: #9ba3ad; width: 38%; }
+.c-rows .c-ok { color: #3fb950; }
+.c-rows .c-warn { color: #f0b429; }
+
+/* an import: the upload card */
+.c-card { line-height: normal; background: #1a1b1d; border: 1px solid #3d444d; border-top: 2px solid #ff6b00; border-radius: 10px; padding: 12px 14px; color: #e9edf2; }
+.c-card .c-hd { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-width: 0; }
+.c-card .c-name { color: #9ba3ad; }
+
+.c-msg { padding: 14px; font-size: 13px; color: #9aa4b2; }
+.c-msg b { color: #e9edf2; font-weight: 600; margin-right: 6px; }
+.c-msg.c-err b { color: #ff8a8a; }
+
+/* the card shows the circuit, not the editor's overview map */
+.c-sch .bs-minimap, .c-sch .bs-maptoggle { display: none !important; }

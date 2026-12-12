@@ -250,6 +250,14 @@ function stats(v: number[], t?: number[]) {
   }
   return { min: mn, max: mx, mean, rms, pp: mx - mn, final: v[v.length - 1], points: v.length };
 }
+/** An AC run's phase per signal (degrees), as `measure` gives the gain: `{name: stats}`, or nothing. */
+function phaseOf(r: Json): { phaseDeg?: Record<string, Json> } {
+  if (!Array.isArray(r?.f) || !Array.isArray(r?.series)) return {};
+  const out: Record<string, Json> = {};
+  for (const s of r.series) { const p = s.phase_deg ?? s.phaseDeg; if (Array.isArray(p) && p.length) out[s.name] = stats(p); }
+  return Object.keys(out).length ? { phaseDeg: out } : {};
+}
+
 function measure(r: Json, names?: string[]) {
   const want = names?.map(n => n.toLowerCase());
   const out: Record<string, Json> = {};
@@ -556,7 +564,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const series = Array.isArray(result?.series) ? result.series.map((s: any) => s.name) : undefined;
     const np = noisePzSummary(result);
     if (np) return { analysis, ...np, diags: result?.diags || [] };
-    return { analysis, signals: series, points: (result?.t || result?.f || []).length, measurements: measure(result), diags: result?.diags || [] };
+    return { analysis, signals: series, points: (result?.t || result?.f || []).length, measurements: measure(result), ...phaseOf(result), diags: result?.diags || [] };
   },
   async get_measurements(p) {
     const last = lastSimulation.peek();
@@ -804,7 +812,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const np = noisePzSummary(result);
     if (np) return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), ...np };
     const none = analysis !== 'op' && !all && !(result.series || []).length;
-    return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), synthetic: !!r.synthetic, signals: (result.series || []).map((s: any) => s.name), points: (result.t || result.f || []).length, measurements: measure(result),
+    return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), synthetic: !!r.synthetic, signals: (result.series || []).map((s: any) => s.name), points: (result.t || result.f || []).length, measurements: measure(result), ...phaseOf(result),
       ...(r.missing?.length ? { missing: r.missing } : {}), ...(none ? { note: 'The circuit has no probes. Add some with the apply op "probe", or pass all: true for every voltage and current.' } : {}) };
   },
   async get_report(p, author) {

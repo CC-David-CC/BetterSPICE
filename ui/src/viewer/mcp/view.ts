@@ -4,9 +4,13 @@
 export const META_KEY = 'betterspice/view';
 
 export interface ViewSeries { name: string; unit: string; y: (number | null)[] }
-export interface ViewPlot { analysis: string; xName?: string; xUnit: string; xLog?: boolean; x: number[]; series: ViewSeries[]; more?: number }
+export interface ViewPlot { analysis: string; xName?: string; xUnit: string; xLog?: boolean; x: number[]; series: ViewSeries[]; more?: number; probed?: number }
 export interface ViewValue { name: string; value: number | null; unit: string }
-export interface ViewPayload { v: number; tool: string; mode?: string; circuit?: object | null; plot?: ViewPlot | null; values?: ViewValue[] | null }
+/** A summary row of an import (`tone`: ok or warn). */
+export interface ViewRow { k: string; v: string; tone?: string }
+/** The run's net voltages on the schematic's points: `at` holds [x, y, index into v]. */
+export interface ViewNets { at: [number, number, number][]; v: number[] }
+export interface ViewPayload { v: number; tool: string; mode?: string; circuit?: object | null; plot?: ViewPlot | null; values?: ViewValue[] | null; file?: string | null; rows?: ViewRow[] | null; nets?: ViewNets | null; upload?: boolean; plots?: Record<string, ViewPlot> | null }
 
 /** The payload of a tool result: `_meta[META_KEY]`, else `structuredContent` when it has the same shape. */
 export function payloadOf(r: { _meta?: Record<string, unknown>; structuredContent?: unknown } | null | undefined): ViewPayload | null {

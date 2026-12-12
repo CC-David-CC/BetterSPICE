@@ -854,6 +854,10 @@ pub struct Headless {
     pub disk: std::cell::RefCell<Option<(PathBuf, String)>>,
     /// The circuit an upload of this call ran on (M3): the MCP App view shows it beside its run, not the open one.
     pub view_doc: Option<Value>,
+    /// The page's last plot per analysis and the last net voltages, each with the circuit they ran on: a card shows
+    /// the runs of the circuit it shows (its Bode and Transient tabs), never a run of another circuit.
+    pub view_runs: Vec<(String, u64, Value)>,
+    pub view_nets: Option<(u64, Value)>,
 }
 
 /// The last `simulate` result of a headless session: `v` is the result object with each long number column (the time
@@ -3125,8 +3129,31 @@ impl Session {
         }
         let file = ma::file_name(args, v, self.headless.path.as_deref(), circuit.as_ref());
         let rows = ma::rows_of(name, v);
-        let nets = circuit.as_ref().filter(|_| !volts.is_empty()).and_then(|d| ma::net_view(d, &volts));
+        let mut nets = circuit.as_ref().filter(|_| !volts.is_empty()).and_then(|d| ma::net_view(d, &volts));
+        // the other runs of this circuit (an upload's runs are its own: not kept)
+        let mut plots = serde_json::Map::new();
+        if let Some(fp) = circuit.as_ref().map(ma::fingerprint) {
+            let h = &mut self.headless;
+            if !uploaded {
+                if let Some(p) = &plot {
+                    let a = p["analysis"].as_str().unwrap_or("").to_string();
+                    h.view_runs.retain(|r| r.0 != a);
+                    h.view_runs.push((a, fp, p.clone()));
+                }
+                match &nets {
+                    Some(n) => h.view_nets = Some((fp, n.clone())),
+                    None => nets = h.view_nets.as_ref().filter(|n| n.0 == fp).map(|n| n.1.clone()),
+                }
+                let now = plot.as_ref().and_then(|p| p["analysis"].as_str()).unwrap_or("");
+                for (a, f, p) in &h.view_runs {
+                    if *f == fp && a != now {
+                        plots.insert(a.clone(), p.clone());
+                    }
+                }
+            }
+        }
         let mut p = ma::payload(name, mode, circuit, plot, values);
+        p["plots"] = Value::Object(plots);
         p["file"] = file.map(Value::from).unwrap_or(Value::Null);
         p["rows"] = rows.unwrap_or(Value::Null);
         p["nets"] = nets.unwrap_or(Value::Null);
@@ -6468,6 +6495,17 @@ mod platform_tests {
         let ph = &text["phaseDeg"]["V(OUT)"];
         assert!(ph["min"].as_f64().is_some_and(|m| m < -80.0 && m > -91.0), "AC phase in the summary: {text}");
         assert_eq!(ac["_meta"][ma::META_KEY]["plot"]["xLog"], json!(true));
+        // the card of this circuit carries its other runs and the run's wire colours; another circuit gets none
+        assert!(ac["_meta"][ma::META_KEY]["plots"]["tran"]["series"].is_array(), "the AC card has the transient run");
+        let g = handle(&mut ui, &req(6, "get_circuit", json!({}))).unwrap()["result"].clone();
+        let gv = &g["_meta"][ma::META_KEY];
+        assert!(gv["plots"]["tran"].is_object() && gv["plots"]["ac"].is_object() && gv["nets"]["at"].is_array(), "get_circuit after runs: {}", gv["plots"].to_string().chars().take(200).collect::<String>());
+        let mut other = doc.clone();
+        other["parts"][1]["p"]["r"] = json!(2200);
+        handle(&mut ui, &req(7, "open_circuit", json!({"json": other})));
+        let o = handle(&mut ui, &req(8, "get_circuit", json!({}))).unwrap()["result"].clone();
+        let ov = &o["_meta"][ma::META_KEY];
+        assert!(ov["plots"].as_object().is_some_and(|m| m.is_empty()) && ov["nets"].is_null(), "a changed circuit shows no old run: {}", ov["plots"]);
     }
 
     #[test]

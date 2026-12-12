@@ -371,6 +371,15 @@ pub fn net_view(doc: &Value, volts: &[(String, f64)]) -> Option<Value> {
     (index.keys().any(|&n| n != 0)).then(|| json!({"at": at, "v": vs}))
 }
 
+/// A circuit's parts and wires as one number: runs kept for the card belong to the circuit with the same one.
+pub fn fingerprint(doc: &Value) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    doc["parts"].to_string().hash(&mut h);
+    doc["wires"].to_string().hash(&mut h);
+    h.finish()
+}
+
 /// The circuit's file name for the card: the upload's or the path's, else the circuit's own name.
 pub fn file_name(args: &Value, v: &Value, open: Option<&std::path::Path>, doc: Option<&Value>) -> Option<String> {
     let base = |p: &str| p.rsplit(['/', '\\']).next().unwrap_or(p).to_string();
@@ -394,9 +403,12 @@ pub fn rows_of(tool: &str, v: &Value) -> Option<Value> {
             if let Some(n) = r["nets"]["bsc"].as_u64().or(r["nets"]["source"].as_u64()) {
                 rows.push(row("Nets", n.to_string(), ""));
             }
-            let sheets: Vec<String> = r["sheets"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|p| p.rsplit(['/', '\\']).next().unwrap_or(p).split('.').next().unwrap_or(p).to_string()).collect();
-            if !sheets.is_empty() {
-                rows.push(row("Sheets", format!("{} ({})", sheets.len(), sheets.join(", ")), ""));
+            let all = r["sheets"].as_array().map(Vec::len).unwrap_or(0);
+            let named: Vec<String> = r["sheets"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|p| p.rsplit(['/', '\\']).next().unwrap_or(p).split('.').next().unwrap_or(p).to_string()).filter(|n| !n.is_empty()).collect();
+            if all > 1 && named.len() == all {
+                rows.push(row("Sheets", format!("{all} ({})", named.join(", ")), ""));
+            } else if all > 0 {
+                rows.push(row("Sheets", all.to_string(), ""));
             }
             let e = r["errors"].as_array().map(Vec::len).unwrap_or(0);
             rows.push(if e == 0 { row("Check", "no errors".into(), "ok") } else { row("Check", format!("{e} error{}", if e == 1 { "" } else { "s" }), "warn") });
