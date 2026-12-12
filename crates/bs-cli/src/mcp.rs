@@ -2316,6 +2316,7 @@ fn fmea_doc_named(json: &str, path: Option<&std::path::Path>, label: Option<&str
         structure,
         temperature,
         rate_spread,
+        fails_at: fmea_num(a, &["failsAt", "fails_at"])?.filter(|x| x.is_finite() && *x > 0.0).unwrap_or(1.0),
     };
     let rep = {
         // the budget watch of the app tools (D03): a transient that keeps more points than the memory limit is

@@ -17,6 +17,7 @@ import { AN_DRAG, parseDrop, selTraces, plotHot, anDragging, listHover } from '.
 import { SignalList, allPick, pickedNames, pickList, signalColour, MAX_PLOT, type SigItem } from './SignalList';
 import { probeSignalMap, probeSignalNames, type ProbedTrace } from './probeSignals';
 import { TolView } from './TolView';
+import { FailView } from './FailView';
 import { DerateResultView } from '../derate/DerateResult';
 import { derateCsv } from '../derate/derate';
 import { addToReport } from '../report/ReportDialog';
@@ -312,7 +313,7 @@ function roleParts(): { parts: RolePart[]; names: Map<number, string> } {
   const d = doc.value, t = topology.value;
   return { parts: d.parts.map((p, i) => ({ id: p.id, type: p.type, nets: t.pinNets[i] ?? [], p: p.p as Record<string, unknown> | undefined })), names: t.netNames };
 }
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'derate', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'derate', 'fail', 'noise', 'pz', 'loop'];
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
   if (!popout && analysisOut.value) {
@@ -808,8 +809,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         );
       })()}
       {!analysisBusy.value && analysisError.value && <EngineErrorBox message={analysisError.value} />}
-      {/* the THD view fills the whole area under the tab row, derating, sensitivity and the transfer function are tables: no plot tools */}
-      <div class="an-tools" hidden={r?.kind === 'thd'} style={analysisKind.value === 'derate' || analysisKind.value === 'sens' || analysisKind.value === 'tf' ? { display: 'none' } : undefined}>
+      {/* the THD and failure views fill the whole area under the tab row, derating, sensitivity and the transfer function are tables: no plot tools */}
+      <div class="an-tools" hidden={r?.kind === 'thd' || analysisKind.value === 'fail'} style={analysisKind.value === 'derate' || analysisKind.value === 'sens' || analysisKind.value === 'tf' ? { display: 'none' } : undefined}>
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
@@ -902,6 +903,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{runWords()}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r?.kind === 'tol' && <TolView r={r} />}
+        {r?.kind === 'fail' && <FailView rep={r.fmea} circuit={docTitle.value.replace(/\.bsc$/i, '')} signals={Object.fromEntries((((root.value as { measurements?: { name: string; signal: string }[] }).measurements) ?? []).map(m => [m.name, m.signal]))} editRates={() => openDialog('simsetup')} first={analysisParams.value.fail?.prop} />}
         {r?.kind === 'derate' && (() => {
           const p = analysisParams.value.derate, show = { power: p.power !== 'off', voltage: p.voltage !== 'off', current: p.current !== 'off' };
           return <DerateResultView result={r.derate} title={docTitle.value.replace(/[.]bsc$/i, '')} show={show} parts={root.value.parts} onAddToReport={() => addToReport('derate')} onExportCsv={() => saveCsv('derating.csv', derateCsv(r.derate, show))} />;
@@ -913,7 +915,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {r?.kind === 'loop' && <LoopView r={r} />}
         {r?.kind === 'thd' && <ThdView r={r} />}
         {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}
-        {r && r.kind !== 'tol' && r.kind !== 'derate' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'tf' && r.kind !== 'sens' && r.kind !== 'loop' && r.kind !== 'thd' && !listMode && shown && !shown.series.length && (
+        {r && r.kind !== 'tol' && r.kind !== 'derate' && r.kind !== 'fail' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'tf' && r.kind !== 'sens' && r.kind !== 'loop' && r.kind !== 'thd' && !listMode && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.map(missingText).join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}

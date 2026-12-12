@@ -16,6 +16,7 @@ Every mutation goes through a function that records `{ author: 'user' | 'ai:<nam
 | `crashCore.ts` | Pure part of that recovery: what is set aside and what reopens. |
 | `dragRamp.ts` | How a dragged slider value reaches the live engine as a ramp. |
 | `energy.ts` | Drives the energy meter and publishes the ledger at 10 Hz. |
+| `liveFault.ts` | Failed parts of the live view: the fault per part and the circuit copy the live engine runs. |
 | `liveKick.ts` | The start-up kick of the live view for circuits that could oscillate. |
 | `modelDiags.ts` | Notices about the models of the open sheet's parts. |
 | `overstress.ts` | Standing overstress warnings for the live view. |
