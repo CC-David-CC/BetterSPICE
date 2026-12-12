@@ -96,5 +96,7 @@ test('the inspector: chip sizes only on resistors, capacitors, inductors and LED
   }
   // transistors carry maximum ratings (voltage classes, never chip sizes): see the check on the chip names above
   assert.ok(KINDS.find(k => k.has('nmos', undefined))?.pkgs.every(p => p.group === 'Voltage class'));
-  for (const t of ['ldo', 'reg', 'opamp', 'comparator', 'ctrl', 'timer555']) assert.equal(KINDS.find(k => k.has(t, undefined)), undefined, `${t} shows a package list`);
+  for (const t of ['ldo', 'reg', 'opamp', 'comparator', 'ctrl', 'timer555']) assert.equal(KINDS.find(k => k.has(t, undefined))?.pkgs.length ?? 0, 0, `${t} shows a package list`);
+  // a regulator carries only its thermal ratings, for Derating's Temperature row
+  assert.deepEqual(KINDS.find(k => k.has('reg', undefined))?.limits.map(l => l.key), ['tjmax', 'rth']);
 });

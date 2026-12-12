@@ -31,7 +31,7 @@ export function PartRating({ parts }: { parts: Part[] }) {
   };
   return (
     <>
-      <div class="insp-field wide">
+      {kind.pkgs.length === 0 ? <span class="insp-note">{kind.note ? kind.note + ' ' : ''}Notes only: the simulation does not use them.</span> : <div class="insp-field wide">
         <label class="insp-lab" for="f-pkg">Package</label>
         <select id="f-pkg" class="input" value={mixedPkg ? '' : pkg || 'none'} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; if (v !== '') pick(v); }}>
           {mixedPkg && <option value="">mixed</option>}
@@ -44,7 +44,7 @@ export function PartRating({ parts }: { parts: Part[] }) {
           {!mixedPkg && pkg !== '' && pkg !== CUSTOM_PKG && !kind.pkgs.some(k => k.id === pkg) && <option value={pkg}>{pkg}</option>}
         </select>
         <span class="insp-note">{kind.note ? kind.note + ' ' : ''}Notes only: the simulation does not use them.</span>
-      </div>
+      </div>}
       {kind.limits.map((l, n) => <LimitField key={l.key} parts={parts} kind={kind} l={l} set={set} pkg={pkg} last={n === kind.limits.length - 1} />)}
     </>
   );

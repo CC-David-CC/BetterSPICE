@@ -188,9 +188,6 @@ const RTH: Limit = {
   of: () => NaN, sense: 'abs', said: (v, r) => `${v}: over the ${r} maximum`,
 };
 const THERMAL = [TJMAX, RTH];
-const rpk = (name: string, rth: number) => mk(name, 'Package, no heatsink', name, rth, `${name} · ${rth} °C/W`);
-/** Typical junction-to-ambient figures with no heatsink on a small board: a starting point, the datasheet's θJA is the one to type. */
-const REG_PKGS = [rpk('SOT-23-5', 250), rpk('TO-92', 200), rpk('SOT-89', 110), rpk('SOT-223', 60), rpk('DPAK', 80), rpk('D2PAK', 40), rpk('TO-220', 50)];
 
 // ---------- the table ----------
 export const KINDS: Kind[] = [
@@ -208,8 +205,8 @@ export const KINDS: Kind[] = [
   diodeKind('led', t => t === 'led', [IFMAX], D_LED, 'Indicator LEDs run on about 20 mA, power LEDs by their watts.'),
   { id: 'transistor', has: t => ['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf', 'igbt'].includes(t), limits: [VMAX, IMAX, PMAX, ...THERMAL], pkgKey: 'vmax', groups: ['Voltage class'], pkgs: TR_PKGS,
     note: 'Absolute maximum ratings from the datasheet. The voltage class sets only the voltage: type the current and power.' },
-  { id: 'reg', has: t => t === 'reg', limits: [TJMAX, RTH], pkgKey: 'rth', groups: groupsOf(REG_PKGS), pkgs: REG_PKGS,
-    note: 'Typical thermal resistance with no heatsink. Derating checks the junction temperature.' },
+  // a regulator has no package list, only its two thermal ratings
+  { id: 'reg', has: t => t === 'reg', limits: [TJMAX, RTH], pkgKey: 'rth', groups: [], pkgs: [], note: 'Derating checks the junction temperature.' },
   // capacitors by variant; the last one also takes a capacitor with no variant or one the table does not know
   capKind('cap-al', ['polarized'], groupsOf(ELEC_PKGS), ELEC_PKGS, 'Typical working voltages of aluminium electrolytics. Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),
   capKind('cap-ta', ['tantalum'], groupsOf(TANT_PKGS), TANT_PKGS, 'Typical working voltages of tantalum capacitors (derate by half in a power rail). Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),
