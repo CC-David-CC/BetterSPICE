@@ -131,7 +131,7 @@ try {
   check('the model text is unchanged', R.tran.result.content?.[0]?.type === 'text' && !R.tran.result.structuredContent);
   R.ra = await call('run_analysis', { analysis: 'ac', source: 'V1', fStart: '10', fStop: '100k', ptsPerDec: 20 });
   check('run_analysis carries the plot', (R.ra.result?._meta?.[KEY]?.plot?.series?.length ?? 0) > 0);
-  check('run_analysis gives the AC phase', /phaseDeg/.test(R.ra.result?.content?.[0]?.text ?? ''));
+  check('run_analysis gives the AC phase', /phaseLast/.test(R.ra.result?.content?.[0]?.text ?? ''));
   R.wave = await call('get_waveform', { name: 'V(OUT)' });
   R.circ = await call('get_circuit', {});
   check('get_circuit after the runs has their tabs and wire colours', !!R.circ.result?._meta?.[KEY]?.plots?.tran && !!R.circ.result?._meta?.[KEY]?.plots?.ac && (R.circ.result?._meta?.[KEY]?.nets?.at?.length ?? 0) > 3);
