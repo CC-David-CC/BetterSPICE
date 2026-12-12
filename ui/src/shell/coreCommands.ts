@@ -348,8 +348,8 @@ export function registerCoreCommands() {
       run: () => { analysisKind.value = k; if (k === 'op' || hasSetup(k)) { runCurrentAnalysis(); revealResults(); } else openDialog('simsetup'); },
     })),
     // noise and pole-zero: no key of their own (the F-keys are taken); the menu and the setup tabs run them
-    ...(['noise', 'pz', 'loop'] as const).map((k): Command => ({
-      id: `analysis.${k}`, label: k === 'noise' ? 'Noise (.noise)' : k === 'pz' ? 'Pole-zero (.pz)' : 'Loop gain (stability)', menuPath: `Analysis/${k}`, group: 0, ...whenParts,
+    ...(['tf', 'sens', 'derate', 'noise', 'pz', 'loop'] as const).map((k): Command => ({
+      id: `analysis.${k}`, label: k === 'tf' ? 'Transfer function (.tf)' : k === 'sens' ? 'Sensitivity (.sens)' : k === 'derate' ? 'Derating' : k === 'noise' ? 'Noise (.noise)' : k === 'pz' ? 'Pole-zero (.pz)' : 'Loop gain (stability)', menuPath: `Analysis/${k}`, group: 0, ...whenParts,
       run: () => { analysisKind.value = k; if (hasSetup(k)) { runCurrentAnalysis(); revealResults(); } else openDialog('simsetup'); },
     })),
     { id: 'analysis.view', label: 'Show results (Analysis view)', hotkey: 'Ctrl+Shift+W', menuPath: 'Analysis/View', group: 1, run: () => { viewMode.value = 'analysis'; } },

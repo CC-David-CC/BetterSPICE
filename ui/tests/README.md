@@ -163,6 +163,8 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `netlist-export-notes.test.mjs` | File > Export SPICE netlist through the WASM engine: the note of parts left out stays one comment line, whatever their ids and types hold. |
 | `no-wasm-analyses.test.mjs` | With the WASM engine not loaded, AC, DC sweep, noise, pole-zero and loop gain say what is missing and why. |
 | `noise-pz.test.mjs` | Noise and pole-zero analyses in the UI: band integration, result shapes, setup defaults and refusals. |
+| `sens-result.test.mjs` | Sensitivity result: ranking, units, worst case, summary, CSV and the setup refusal. |
+| `tf-result.test.mjs` | Transfer function result: gain, dB, resistances and CSV. |
 | `noteops.test.mjs` | An in-place note edit writes one op list, so it is one undo step. |
 | `open-bad-files.test.mjs` | A file that is not a circuit is refused in plain words, and a part of an unknown type opens with a note. |
 | `open-into-blank-start.test.mjs` | File > Open replaces the untouched blank sheet of the start-up and keeps a sheet that has content. |

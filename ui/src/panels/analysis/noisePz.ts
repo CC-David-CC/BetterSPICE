@@ -14,7 +14,7 @@ function outNet(d: { labels?: { name: string }[]; globals?: { name: string }[] }
 }
 
 /** Setup defaults of the noise / pole-zero tab: the AC tab's source and output node (or a net named OUT). */
-export function noiseDefaults(kind: 'noise' | 'pz', d: { labels?: { name: string }[]; globals?: { name: string }[] }, ac: Params): Params {
+export function noiseDefaults(kind: 'noise' | 'pz' | 'tf', d: { labels?: { name: string }[]; globals?: { name: string }[] }, ac: Params): Params {
   const p = { ...defaults(kind) };
   if (ac.source) p.source = ac.source;
   p.out = (ac.out ?? '').trim() || outNet(d);
@@ -88,12 +88,12 @@ export function bandRms(f: ArrayLike<number>, dens: ArrayLike<number>, f1: numbe
 
 /** Run a noise or pole-zero analysis. `wasm(call, args)` runs the WASM engine (the analysis pool), `native(kind, args)`
  *  the desktop app's (null in the browser). */
-export async function runNoisePz(kind: 'noise' | 'pz', p: Params, d: { parts: { id: string; type: string }[] }, json: string,
-  wasm: (call: 'noise' | 'pz', args: unknown[]) => Promise<any>, native: null | ((kind: string, args: Record<string, unknown>) => Promise<any>)): Promise<AnalysisResult> {
+export async function runNoisePz(kind: 'noise' | 'pz' | 'tf', p: Params, d: { parts: { id: string; type: string }[] }, json: string,
+  wasm: (call: 'noise' | 'pz' | 'tf', args: unknown[]) => Promise<any>, native: null | ((kind: string, args: Record<string, unknown>) => Promise<any>)): Promise<AnalysisResult> {
   const t0 = performance.now();
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
   const out = (p.out ?? '').trim();
-  if (!out) throw new Error(`The ${kind === 'noise' ? 'noise' : 'pole-zero'} analysis needs an output net. Name it in Setup (F6).`);
+  if (!out) throw new Error(`The ${kind === 'noise' ? 'noise' : kind === 'tf' ? 'transfer function' : 'pole-zero'} analysis needs an output net. Name it in Setup (F6).`);
   const sources = d.parts.filter(x => /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/.test(x.type));
   const want = (p.source ?? '').trim();
   const named = want ? d.parts.find(x => x.id === want) ?? d.parts.find(x => x.id.toLowerCase() === want.toLowerCase()) : sources[0];
@@ -106,6 +106,7 @@ export async function runNoisePz(kind: 'noise' | 'pz', p: Params, d: { parts: { 
   const ms = performance.now() - t0;
   const warns = (Array.isArray(v?.diags) ? v.diags : []).filter((x: any) => String(x.severity ?? '').toLowerCase() === 'warning').map((x: any) => String(x.message));
   const note = warns.length ? [...new Set(warns)].slice(0, 3).join(' ') : undefined;
+  if (kind === 'tf') return { kind, waves: EMPTY, tf: v, elapsedMs: ms, ...(note ? { note } : {}) } as AnalysisResult;
   return kind === 'noise'
     ? { kind, waves: EMPTY, noise: noiseFromJson(v), elapsedMs: ms, ...(v?.engine === 'ngspice' ? { ngspice: true } : {}), ...(note ? { note } : {}) }
     : { kind, waves: EMPTY, pz: pzFromJson(v), elapsedMs: ms, ...(v?.engine === 'ngspice' ? { ngspice: true } : {}), ...(note ? { note } : {}) };
