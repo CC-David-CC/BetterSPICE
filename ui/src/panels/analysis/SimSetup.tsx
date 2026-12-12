@@ -18,7 +18,9 @@ import { loadWasmModule, noWasmMessage, onWasmLoadFailure, wasmAvailable } from 
 import { isDesktop } from '@/agent/desktop';
 import type { BscDoc } from '@/engine/types';
 import './autostep.css';
-import { thdPlan, planText } from './thdSweep';
+import { thdPlan, planText, sineSource } from './thdSweep';
+/** The sine source's frequency in hertz. */
+const sineFreq = (x: { p?: Record<string, unknown> }) => { const v = x.p?.freq; return typeof v === 'number' ? v : parseEng(String(v ?? '')); };
 import { predictorOn, predictorNote, predictorDetail } from '@/state/predictor';
 
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'thd', 'tol', 'noise', 'pz', 'loop'];
@@ -72,6 +74,7 @@ export function SimSetup() {
   // its key runs this analysis directly once the circuit has a setup for it (QL-13); F6 comes back here
   const key = getCommand(`analysis.${kind}`)?.hotkey;
   const d = analysisDoc().doc, opts = picks(d);
+  const sine = kind === 'thd' ? sineSource(d as never) : null;
   // a DC sweep of a current source is in amperes
   const srcType = d.parts.find(x => x.id === (p.source ?? '').trim())?.type ?? '';
   const unitOf = (u: string | undefined) => (kind === 'dc' && u === 'V' && srcType.startsWith('i') ? 'A' : u);
@@ -82,7 +85,7 @@ export function SimSetup() {
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg setup" role="dialog" aria-label="Simulation setup"
         onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON' && !blocked) { e.preventDefault(); run(); } }}>
-        <div class="dlg-h"><h2>Simulation setup</h2><span class="x">{key && kind !== 'op' ? `${key} runs it from now on · ${hotkeyOf('sim.setup') ? `${hotkeyOf('sim.setup')} opens this setup · ` : ''}` : ''}Esc to close · Enter runs</span></div>
+        <div class="dlg-h"><h2>Simulation setup</h2><span class="x">{key && kind !== 'op' ? `${key} runs it from now on · ` : ''}{hotkeyOf('sim.setup') ? `${hotkeyOf('sim.setup')} opens this setup · ` : ''}Esc to close · Enter runs</span></div>
         <div class="tabs" role="tablist">
           {KINDS.map(k => <button key={k} role="tab" aria-selected={k === kind} class={k === kind ? 'on' : ''} onClick={() => { analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
         </div>
@@ -101,17 +104,18 @@ export function SimSetup() {
                 <div class="setup-in">
                   {f.options ? (
                     <select id={`s-${f.key}`} class="input" value={v} onChange={e => setParam(kind, f.key, (e.currentTarget as HTMLSelectElement).value)}>
-                      {f.options.map(o => <option key={o} value={o}>{f.labels?.[o] ?? o}</option>)}
+                      {f.options.map(o => <option key={o} value={o}>{kind === 'thd' && f.key === 'f0mode' && o === 'source' && sine ? `From source ${sine.id}` : f.labels?.[o] ?? o}</option>)}
                     </select>
                   ) : (
-                    <input id={`s-${f.key}`} class={'input' + (invalid ? ' bad' : '') + (isStep && autoOn ? ' auto' : '')} value={isStep && autoOn ? '' : v} placeholder={ph} spellcheck={false} list={f.pick ? `dl-${f.key}` : undefined} onInput={e => setParam(kind, f.key, (e.currentTarget as HTMLInputElement).value)} />
+                    <input id={`s-${f.key}`} class={'input' + (invalid ? ' bad' : '') + (isStep && autoOn ? ' auto' : '')} value={isStep && autoOn ? '' : v} placeholder={ph} spellcheck={false} list={f.pick && !f.pickText ? `dl-${f.key}` : undefined} onInput={e => setParam(kind, f.key, (e.currentTarget as HTMLInputElement).value)} />
                   )}
-                  {f.pick && <datalist id={`dl-${f.key}`}>{opts[f.pick].map(o => <option key={o} value={o} />)}</datalist>}
-                  {f.pick && f.pick !== 'param' && <button class="btn2 sm setup-pick" title={`Pick on the schematic: click ${f.pick === 'source' ? 'a source' : f.pick === 'node' ? 'a net' : f.pick === 'break' ? 'a wire of the loop' : 'a probed net or part'}`} aria-label={`Pick ${f.label} on the schematic`} onClick={() => startPick(kind, f.key, f.pick as 'source' | 'node' | 'probe' | 'break')}><Icon name="probe" size={14} /></button>}
+                  {f.pick && !f.pickText && <datalist id={`dl-${f.key}`}>{opts[f.pick].map(o => <option key={o} value={o} />)}</datalist>}
+                  {f.pick && f.pick !== 'param' && <button class="btn2 sm setup-pick" title={`Pick on the schematic: click ${f.pick === 'source' ? 'a source' : f.pick === 'node' ? 'a net' : f.pick === 'break' ? 'a wire of the loop' : 'a probed net or part'}`} aria-label={`Pick ${f.label} on the schematic`} onClick={() => startPick(kind, f.key, f.pick as 'source' | 'node' | 'probe' | 'break')}>{f.pickText ? 'Pick' : <Icon name="probe" size={14} />}</button>}
+                  {kind === 'thd' && f.key === 'f0mode' && v === 'source' && sine && <span class="unit" style="min-width:60px">{eng(sineFreq(sine), 'Hz', 4)}</span>}
                   {f.unit && <span class="unit">{unitOf(f.unit)}</span>}
                 </div>
                 <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use values like 200m, 1u, 10k, 1Meg.</b> : refused[f.key] ? <b class="badtxt">{refused[f.key]}</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
-                  : f.pick && f.pick !== 'node' && f.pick !== 'break' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === v.trim().toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `. Pick one: ${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''}` : ''}.</b>
+                  : f.pick && f.pick !== 'node' && f.pick !== 'break' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === (f.pickText ? v.trim().replace(/^[vi]\((.*)\)$/i, '$1') : v.trim()).toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `. Pick one: ${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''}` : ''}.</b>
                   : isStep && auto ? <AutoWords on={autoOn} reason={auto.reason} value={auto.value} />
                   : f.key === 'from' && fftLate ? <b class="badtxt">Past the first half of the transient (stop {eng(tStop, 's')}): the FFT uses data from {eng(tStop / 2, 's')}.</b> : f.help}</span>
               </div>

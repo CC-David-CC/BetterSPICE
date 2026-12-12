@@ -113,3 +113,11 @@ test('setup: a harmonics or periods count that is not a number is refused before
   assert.ok(C.setupProblem('thd', { ...S, periods: 'five' }));
   assert.equal(C.setupProblem('thd', S), null);
 });
+
+test('the THD setup keeps the limit for the result, which edits it, and has no row for it', async () => {
+  const F = await import('../src/panels/analysis/fields.ts');
+  const max = F.FIELDS.thd.find(f => f.key === 'max');
+  assert.equal(F.defaults('thd').max, '-40');
+  assert.equal(max.when({}), false);
+  assert.ok(F.FIELDS.thd.find(f => f.key === 'signal').pickText);
+});

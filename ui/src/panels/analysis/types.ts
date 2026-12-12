@@ -95,6 +95,8 @@ export interface ThdData {
   thd: number; thdn: number; band: [number, number] | null;
   /** the dB spectrum of the analysed periods (x in hertz) */
   spectrum: Waves;
+  /** signal to noise and spurious-free dynamic range of that spectrum, in dB */
+  snr?: number; sfdr?: number;
   /** the THD limit in dB (pass at or below), when the setup gives one */
   max?: number;
   /** what makes the result unreliable, each with its fix (a setup key and value) */

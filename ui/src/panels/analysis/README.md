@@ -55,6 +55,7 @@ The Analysis view runs and shows the offline analyses: transient (Simulate), AC,
 | `synthetic.ts` | Synthetic analysis results (`synthesize`, `fftOf`) that `shell/adapters.ts` returns when no engine result exists. |
 | `timeLeft.ts` | The percent and time left shown on a run's progress line. |
 | `tipFit.ts` | Where the waveform hover card goes and how much of it fits. |
+| `thd.css` | Styles of the THD result: sub-tabs, spectrum, figures, harmonic table, warning bar. |
 | `tolerance.css` | Styles of the tolerance result. |
 | `thdRun.ts` | THD runs: a transient over whole periods, the Fourier core, and the sweeps of the sine source. |
 | `thdSweep.ts` | THD run plan, swept values, the sweeps' verdict and CSV. |

@@ -10,7 +10,7 @@ import { parseEng, eng } from '@/shell/format';
 import { fourierDetail, setFourier, type MeasureDef } from '@/panels/measure/measure';
 import { engineTran, warningNote, joinNotes, analysisCount, analysisProgress } from './engineRun';
 import { runTrans } from './pool';
-import { fftOf, fftUnit } from './synthetic';
+import { spectrumOf, uniformGrid, displayLevels, distortion, windowInfo } from '@/panels/scope/spectrum';
 import { AnalysisError } from './engineRun';
 import type { AnalysisResult, Params, ThdSweepPoint } from './types';
 import { thdPlan as plan0, thdProblems, sineSource, sweepAmps, SWEEP_FREQS, type ThdPlan } from './thdSweep';
@@ -47,20 +47,24 @@ export async function engineThd(src: BscDoc, p: Params, _tran: Params, extra: Bs
   const r = await engineTran(src, plan.stop, plan.maxStep, 0, extra);
   const s = pick(r.series, p.signal);
   const settle = plan.settle / plan.f0;
-  const def: MeasureDef = { name: 'THD', kind: 'thdn', signal: s.name, f0: plan.f0, harmonics: plan.harmonics, periods: plan.periods, settle, bw: opt(p.bw) };
+  const def: MeasureDef = { name: 'THD', kind: 'thdn', signal: s.name, f0: plan.f0, harmonics: plan.harmonics, periods: plan.periods, settle, ...(opt(p.bw) !== undefined ? { bw: opt(p.bw), high_pass: 22 } : {}) };
   let d;
   try { d = fourierDetail(def, r.t, s.values); } catch (e) { throw new AnalysisError(String((e as Error).message ?? e)); }
-  // the spectrum of the analysed periods, for the plot
+  // the spectrum of the analysed periods, for the plot (the live FFT's maths: Blackman-Harris, dBV), with its SNR and SFDR
   let i0 = 0; while (i0 < r.t.length && r.t[i0] < d.from) i0++;
-  const w = fftOf(r.t.subarray(i0), s.values.subarray(i0), 'blackman', 65536);
-  w.series[0].name = `|${s.name}|`; w.series[0].unit = fftUnit(s.unit);
+  const g = uniformGrid(r.t.subarray(i0), s.values.subarray(i0), 16384, 1 << 16);
+  const sp = spectrumOf(g.u, g.dt, 'blackmanharris');
+  const q = s.unit === 'A' ? 'A' : 'V';
+  const lv = displayLevels({ amp: sp.amp, df: sp.df }, 'dBV', 50, q);
+  const dist = distortion(sp.amp, sp.df, sp.enbw, windowInfo('blackmanharris').lobe, plan.harmonics);
+  const w = { t: lv.f, series: [{ name: `${s.name} spectrum`, unit: q === 'A' ? 'dBA' : 'dBV', values: lv.y }] };
   let step = 0; for (let k = i0 + 1; k < r.t.length; k++) step = Math.max(step, r.t[k] - r.t[k - 1]);
   // what makes the figures unreliable, graded as the engine grades the same definition
   const problems = thdProblems({ ...def, f0: d.f0, harmonics: plan.harmonics, periods: plan.periods }, plan.settle, r.t, s.values);
   const note = joinNotes(warningNote(r.diags));
   return {
     kind: 'thd', waves: { t: new Float64Array(0), series: [] }, elapsedMs: performance.now() - t0, ...(note ? { note } : {}),
-    thd: { signal: s.name, unit: s.unit, f0: d.f0, from: d.from, to: d.to, periods: plan.periods, settle: plan.settle, step, harmonics: d.harmonics, thd: d.thd, thdn: d.thdn, band: d.band, spectrum: w, problems, show: p.show || 'both', ...(opt(p.max) !== undefined ? { max: opt(p.max) } : {}) },
+    thd: { signal: s.name, unit: s.unit, f0: d.f0, from: d.from, to: d.to, periods: plan.periods, settle: plan.settle, step, harmonics: d.harmonics, thd: d.thd, thdn: d.thdn, band: d.band, spectrum: w, ...(dist ? { snr: dist.snr, sfdr: dist.sfdr } : {}), problems, show: p.show || 'both', ...(opt(p.max) !== undefined ? { max: opt(p.max) } : {}) },
   } as AnalysisResult;
 }
 

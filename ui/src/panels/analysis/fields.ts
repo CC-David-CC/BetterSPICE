@@ -6,6 +6,7 @@ export interface Field {
   key: string; label: string; unit?: string; def: string; help: string; options?: string[]; /** placeholder when empty */ ph?: string;
   /** words shown for the option codes (the codes stay the saved values) */ labels?: Record<string, string>;
   /** suggestions from the circuit: its sources, named nets, probes, or part.key values; 'break': a loop break point */ pick?: 'source' | 'node' | 'probe' | 'param' | 'measure' | 'break';
+  /** the pick button reads Pick, and the field has no suggestion list */ pickText?: boolean;
   /** shown only when this holds for the setup (the parameter step's fields for a part value, a temperature step or corners) */
   when?: (p: Params) => boolean;
 }
@@ -30,7 +31,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   noise: 'Noise at an output over frequency: the density, each part\'s share, the input-referred noise and the total over a band.',
   pz: 'Finds the poles and zeros of the transfer function from an input source to an output node at the operating point: their frequency, damping and Q, on the s-plane and in a table.',
   loop: 'Loop gain of a feedback loop and its stability: crossover, phase margin and gain margin. Opened at a point you mark, the circuit stays as it is.',
-  thd: 'Distortion of one signal over whole periods of its fundamental. THD counts harmonics, THD+N everything else in the band.',
+  thd: 'Distortion of one signal over whole periods of its fundamental. THD counts harmonics. THD+N counts everything else in the band.',
 };
 
 export const FIELDS: Record<AnalysisKind, Field[]> = {
@@ -99,15 +100,15 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'from', label: 'Use data from', unit: 's', def: '100m', help: 'Skips start-up transients: only data after this time is analysed.' },
   ],
   thd: [
-    { key: 'signal', label: 'Signal', def: '', pick: 'probe', ph: 'empty: the first probe', help: 'The probe whose distortion is measured.' },
-    { key: 'f0mode', label: 'Fundamental', def: 'source', options: ['source', 'given'], labels: { source: 'From the source', given: 'Given' }, help: 'The sine source frequency, or a given value.' },
+    { key: 'signal', label: 'Signal', def: '', pick: 'probe', pickText: true, ph: 'empty: the first probe', help: 'The net to measure. Pick a probed net or type one.' },
+    { key: 'f0mode', label: 'Fundamental', def: 'source', options: ['source', 'given'], labels: { source: 'From the source', given: 'Given' }, help: 'Auto uses the source frequency. Given takes a value below. Never guessed.' },
     { key: 'f0', label: 'Frequency', unit: 'Hz', def: '', help: 'The fundamental.', when: p => p.f0mode === 'given' },
-    { key: 'harmonics', label: 'Harmonics', def: '9', help: 'THD sums harmonics 2 to this number. At most 50.' },
+    { key: 'harmonics', label: 'Harmonics', def: '9', help: 'Counted from H2. 1 to 50.' },
     { key: 'settleP', label: 'Settle periods', def: '5', help: 'Whole periods skipped before the measurement starts.' },
-    { key: 'periods', label: 'Analysed periods', def: '20', help: 'Whole periods measured.' },
-    { key: 'bw', label: 'THD+N bandwidth', unit: 'Hz', def: '20k', ph: 'empty: whole spectrum', help: 'The top of the THD+N noise band.' },
-    { key: 'show', label: 'Show', def: 'both', options: ['both', 'db', 'pct'], labels: { both: 'dB and %', db: 'dB', pct: '%' }, help: 'The units shown.' },
-    { key: 'max', label: 'Highest THD', unit: 'dB', def: '-40', ph: 'empty: no limit', help: 'The THD limit: the result passes at or below it.' },
+    { key: 'periods', label: 'Analysed periods', def: '20', help: 'Whole periods measured. No window, so no leakage.' },
+    { key: 'bw', label: 'THD+N bandwidth', unit: 'Hz', def: '20k', ph: 'empty: whole spectrum', help: 'THD+N counts everything from 22 Hz up to here, minus the fundamental.' },
+    { key: 'show', label: 'Show', def: 'both', options: ['both', 'db', 'pct'], labels: { both: 'dB and %', db: 'dB', pct: '%' }, help: 'Both units appear together. A limit can be typed in either.' },
+    { key: 'max', label: 'Highest THD', unit: 'dB', def: '-40', ph: 'empty: no limit', help: 'The THD limit in dB. Set in the result.', when: () => false },
   ],
 };
 
