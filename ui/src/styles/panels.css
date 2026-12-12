@@ -636,6 +636,20 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .expfaust .seg[aria-label="Method"] button { min-height: 28px; }
 .fx-prev { display: flex; flex-direction: column; align-items: stretch; gap: 8px; overflow: hidden; }
 .fx-prev pre { flex: 1; min-height: 0; min-width: 0; margin: 0; font: 11.5px/1.45 'JetBrains Mono', monospace; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
+.dlg.expnet { width: 1240px; max-width: 96vw; height: 760px; max-height: 92vh; }
+.expnet .exp-b { grid-template-columns: 300px minmax(0, 1fr); }
+.expnet .seg { width: fit-content; }
+.expnet .exp-opts { gap: 12px; overflow: auto; }
+.expnet .exp-prev { background: var(--ground); }
+.en-sec h3 { margin: 0 0 6px; font-size: 12px; font-weight: 700; }
+.en-note { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.en-written { margin: 0; color: var(--muted); font-size: 12px; }
+.en-written b { color: var(--text); font-weight: 700; }
+.en-tab th, .en-tab td { white-space: nowrap; }
+.en-tab { width: 100%; border-collapse: collapse; font-size: 12px; }
+.en-tab th { text-align: left; font-weight: 400; color: var(--muted); padding: 2px 4px 4px 0; border-bottom: 1px solid var(--rule); }
+.en-tab td { padding: 4px 4px 4px 0; border-bottom: 1px solid var(--rule); }
+.en-tab .r { text-align: right; padding-right: 0; }
 .fx-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 400; }
 .fx-checks label { display: inline-flex; align-items: center; gap: 4px; }
 .fx-notes { flex: none; margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; }

@@ -54,6 +54,7 @@ import { ModelDialog, openModelDialog } from '@/panels/model/ModelDialog';
 const ImportReport = lazyComponent(() => import('@/panels/import/ImportReport').then(m => m.ImportReport));
 const ExportImage = lazyComponent(() => import('@/panels/export/ExportImage').then(m => m.ExportImage));
 const ExportFaust = lazyComponent(() => import('@/panels/export/ExportFaust').then(m => m.ExportFaust));
+const ExportNetlist = lazyComponent(() => import('@/panels/export/ExportNetlist').then(m => m.ExportNetlist));
 const ExportBom = lazyComponent(() => import('@/panels/export/ExportBom').then(m => m.ExportBom));
 const ImportModel = lazyComponent(() => import('@/panels/import/ImportModel').then(m => m.ImportModel));
 // automated runs (?e2e=1): open the Model found card with a backend answer, as the screen tests take it
@@ -184,6 +185,7 @@ export function App() {
       {dialog.value === 'import' && <Modal><ImportReport /></Modal>}
       {dialog.value === 'export' && <Modal><ExportImage /></Modal>}
       {dialog.value === 'faust' && <Modal><ExportFaust /></Modal>}
+      {dialog.value === 'netlist' && <Modal><ExportNetlist /></Modal>}
       {dialog.value === 'bom' && <Modal><ExportBom /></Modal>}
       {dialog.value === 'modelimport' && <Modal><ImportModel /></Modal>}
       {dialog.value === 'easyeda' && <Modal><ExportSchematic target="easyeda" /></Modal>}

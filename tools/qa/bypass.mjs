@@ -107,7 +107,7 @@ ok(await part('RL') === 'open', 'reopened: RL is still bypassed (open)');
 const svg = await ev(() => window.__bsState.exportSvg());
 ok(/>OPEN</.test(svg) && /bypassed/.test(svg), 'the exported SVG shows the OPEN tag and "bypassed"');
 await ev(() => { window.__blobs = []; const o = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { b.text().then(t => window.__blobs.push(t)); return o(b); }; HTMLAnchorElement.prototype.click = function () {}; });
-await ev(() => window.__bs.run('file.exportNetlist')); await sleep(1500);
+await ev(() => window.__bs.exportNetlistNow()); await sleep(1500);
 const net = await ev(() => window.__blobs[0] ?? '');
 ok(/\* RL bypassed \(open: left out\)/.test(net) && !/^RL /m.test(net), 'the SPICE netlist leaves RL out with a comment', net.split('\n').filter(l => /RL|bypass/.test(l)).join(' / '));
 

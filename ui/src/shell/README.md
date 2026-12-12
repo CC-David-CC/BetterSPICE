@@ -55,6 +55,7 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `digits.css` | Styles of the Digits control. |
 | `dropFiles.ts` | Files dropped on the window: circuits, parts, symbols and importable files. A schematic dropped with its `.asy` / `.lib` files, or a dropped folder, is one import. |
 | `editor-slot.tsx` | Re-exports the editor canvas as the shell's slot component. |
+| `netlistExport.ts` | The SPICE netlist for File > Export: text (flat or hierarchical), the facts the dialog shows, saving, and the direct export the QA scripts use. |
 | `files.ts` | File helpers: a download in the browser, the native Save dialog on the desktop. |
 | `focusBack.ts` | Returns keyboard focus to what had it, or to the canvas, when a panel closes. |
 | `format.ts` | Engineering number formatting and parsing for the shell. |
