@@ -1136,11 +1136,19 @@ the circuit's working life. Each part fails open, short or drifts, one part at a
 by that fault fails too.
 
 Setup:
-- **Analysis to repeat**: Operating point or Transient. Each fault reruns it and checks the measurements.
-- **Mission time** (years): how long the circuit is in use, 10 by default (87 600 h).
+- **Property**: the measurement with limits whose result card comes first.
+- **Mission time**: how long the circuit is in use, in years or hours, 10 years by default (87 600 h).
 - **Temperature** (°C): rates grow with heat. Empty: the circuit temperature.
 - **Cascades**: On or Off. On: a part pushed past its rating fails too, then the circuit is checked again.
+- **Fails at** (× rating): 1.0 by default. 0.8 counts a part as failed at 80 % of its rating.
 - **Rate spread** (×): each rate may be this much higher or lower, 1.2 by default. It sets the interval.
+- **Analysis to repeat**: Operating point or Transient. Each fault reruns it and checks the measurements.
+
+**Rates and modes** lists each group of like parts with its rate in FIT and its failure modes with their shares.
+Type a new FIT or share to change it for the whole group. A part changed on its own gets an **Edited** row.
+**Import CSV** reads rates and modes from a file. **Reset to generic** goes back to the starting values. The MIL
+figures apply to film resistors. The other rows are starting guesses to replace with your own data. **Edit rates**
+in the result opens this table.
 
 The header shows the mission time, the temperature and the rate spread, three views and **Export CSV**.
 
@@ -1163,7 +1171,7 @@ Pick **Derating** in the analysis setup to check every rated part against its ra
 Setup:
 - **Allowed share of rating** (%): 80 by default. Parts above it are marked.
 - **Temperature around the parts** (°C): empty uses the circuit temperature.
-- **Power**, **Voltage**, **Current**: the stresses checked, all on by default.
+- **Power**, **Voltage**, **Current**, **Temperature**: the stresses checked, all on by default.
 - **Window** (s): the part of the transient read, from a start to an end. Empty: the whole run.
 
 The header shows the allowed share, the run it reads (the worst case of a transient window, or the operating point
@@ -1176,6 +1184,11 @@ only), **Export CSV** and **Add to report**.
 - **Likely to smoke first**: up to three parts above the limit or beyond their rating, the heaviest first, each with
   its worst value against its rating and the next rating up to use.
 - **No rating to check**: parts that have no rating, so they are not checked.
+
+The **Temperature** row needs two ratings on the part: **Max junction temperature** and **Thermal resistance**
+(°C/W, junction to air). Diodes, transistors and regulators take them in the Inspector. The junction temperature is
+the temperature around the part plus its mean power times the thermal resistance. Its percent is the share of the
+rise allowed above the temperature around the part. A part with only one of the two has no Temperature row.
 
 **Add to report** opens the report with its **Derating and smoke** section ticked. That section counts the parts
 beyond a rating and above the limit, lists every rated stress largest first with how far it is over, names the parts
