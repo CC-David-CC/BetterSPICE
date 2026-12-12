@@ -35,11 +35,11 @@
    "root": "sources/models/VA-Models"
   },
   "raw": {
-   "count": 246606,
+   "count": 245943,
    "root": "library/raw"
   },
   "rawfix": {
-   "count": 2632,
+   "count": 3295,
    "root": "library/raw-fix"
   },
   "ltspice": {
