@@ -505,8 +505,10 @@ An agent's run on an empty circuit gets the same answer instead of a missing-gro
 - **Diagnostics**: when the engine cannot go on it stops with a red *Halted* button on the canvas. **Alt+6** lists
   every problem with its code, a sentence naming the part and net, and the fix. Click a row to highlight the parts.
   The canvas marks problems with a short tag in words ("Floating net", "ISO1 tied to GND"). Frequent problems have
-  one-click fixes in the row: *Add ground*, *Add 1 GΩ to ground*, *Wire it*, *Delete*, *Show the tie*. A pin left open
-  while you draw is counted only once the edits pause. The counts are red when there is an error and amber for
+  one-click fixes in the row: *Add ground*, *Add 1 GΩ to ground*, *Add pull-down*, *Wire it*, *Delete*, *Show the tie*. A pin left open
+  while you draw is counted only once the edits pause. An input nothing sets (`W_FLOATING_INPUT`: a logic input, a
+  transistor gate, an amplifier, enable or MCU input with no path to ground, a source or a driving output) shows an
+  amber line in its part label, such as *in2 floating* or *Gate floating*. The counts are red when there is an error and amber for
   warnings only. Examples: `E_NO_GROUND`, `E_FLOATING_NET`, `E_VSRC_LOOP`, `E_NEWTON`, `W_ISO_TIED`.
   The tab groups the rows by severity or by part (**Group**), hides errors or warnings with the two chips, and
   filters by code, part or text. Each row gives a one-line reason for its code and a **Guide** link. Long lists draw

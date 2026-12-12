@@ -112,6 +112,7 @@ Required codes (detect **before** solving where possible):
 | `E_NO_GROUND` | no main ground part in the circuit (isolated grounds alone are not enough) |
 | `E_FLOATING_NET` | a net with no DC path to ground (only caps / current sources / nothing) |
 | `E_UNCONNECTED_PIN` (warning) | a pin touching nothing |
+| `W_FLOATING_INPUT` (warning) | an input nothing sets: a logic input, transistor gate, amplifier input, enable or MCU input whose net has no DC path to ground, a source or a driving output (an open switch, a capacitor, another input or an open-drain output with no pull-up is not a path). One per part, `parts: [id]`, `at` the floating pins. Pin roles: `crates/bs-engine/src/pin_roles.rs` |
 | `E_VSRC_LOOP` | a loop made only of voltage sources and/or inductors |
 | `E_VSRC_SHORT` | a voltage source with both pins on the same net |
 | `E_ISRC_OPEN` | a current source with no path (series with caps or open) |
