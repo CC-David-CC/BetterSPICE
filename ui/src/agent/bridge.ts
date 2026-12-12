@@ -742,12 +742,13 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const opts = { flat: !!p.flat, addSupplies: p.addSupplies !== false };
     let src: any;
     if (p.path) {
-      if (!D.isDesktop()) throw new RpcError(E_TOOL, 'import_file with a path needs the desktop app. In the browser, pass name + base64.');
+      if (!D.isDesktop()) throw new RpcError(E_TOOL, 'import_file with a path needs the desktop app. In the browser, pass name + base64 or content.');
       src = { name: String(p.path).split(/[\\/]/).pop(), path: String(p.path), bytes: [] };
-    } else if (p.name && (p.base64 || p.text)) {
-      const bytes = p.base64 ? Uint8Array.from(atob(String(p.base64)), c => c.charCodeAt(0)) : new TextEncoder().encode(String(p.text));
+    } else if (p.name && (p.base64 || p.content || p.text)) {
+      // `content` is the text form the tool list offers (the desktop server's upload argument), `text` its older name
+      const bytes = p.base64 ? Uint8Array.from(atob(String(p.base64)), c => c.charCodeAt(0)) : new TextEncoder().encode(String(p.content ?? p.text));
       src = { name: String(p.name), bytes };
-    } else throw new RpcError(E_PARAMS, 'import_file needs path (a .kicad_sch / .kicad_pro / .zip / .epro file) or name + base64 / text.');
+    } else throw new RpcError(E_PARAMS, 'import_file needs a path, or name + base64 or content.');
     let r;
     try { r = await importFile(src, opts); } catch (e: any) { throw new RpcError(E_TOOL, e?.message || String(e), { diags: e?.diags }); }
     if (p.open !== false) {
