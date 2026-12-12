@@ -32,18 +32,56 @@ def wsl(args, **kw):
     return subprocess.run(['wsl.exe', '-d', DISTRO, '--cd', '/root', '-e', *args], stdin=subprocess.DEVNULL, **kw)
 
 
+def to_linux(p):
+    """A Windows path as the distro sees it (D:/x or D:\\x -> /mnt/d/x); a Linux path as it is; anything else None."""
+    p = p.strip()
+    if p.startswith('/'):
+        return p
+    m = re.match(r'^([A-Za-z]):[\\/](.*)$', p)
+    return f'/mnt/{m.group(1).lower()}/' + m.group(2).replace('\\', '/') if m else None
+
+
+# data folders the tests read from a variable, forwarded as /mnt paths (read only)
+DATA_VARS = ('BSPICE_MODELS', 'BSPICE_LTSPICE_NETS', 'BS_ALTIUM_SAMPLES', 'BSPICE_P28_VENDOR')
+
+
 def linux_exports():
     """Variables the Linux runs inherit from the tier. wsl.exe starts the distro with none of this shell's variables, so
     without this the cargo lane ran with no BS_REQUIRE_ALL and its ngspice tests printed their skip line and counted as
     passes (the release switch never reached them). BSPICE_NGSPICE is forwarded only as a Linux path: a Windows path
-    means nothing in the distro."""
+    means nothing in the distro. BS_WSL_NGSPICE names the Linux library when BSPICE_NGSPICE is the Windows one (a
+    weekly run has both lanes): the libngspice.so of the Linux package, unpacked in the distro. The DATA_VARS are
+    forwarded with their drive paths as /mnt paths."""
     out = []
     if 'BS_REQUIRE_ALL' in os.environ:
         out.append('BS_REQUIRE_ALL=' + shlex.quote(os.environ['BS_REQUIRE_ALL']))
     ng = os.environ.get('BSPICE_NGSPICE', '')
+    if not ng.startswith('/'):
+        ng = os.environ.get('BS_WSL_NGSPICE', '')
     if ng.startswith('/'):
         out.append('BSPICE_NGSPICE=' + shlex.quote(ng))
+    for v in DATA_VARS:
+        p = to_linux(os.environ.get(v, ''))
+        if p:
+            out.append(f'{v}=' + shlex.quote(p))
     return out
+
+
+def local_tests_linux():
+    """The git-ignored local-tests.txt (folders on this PC) with every drive path as the distro sees it, or None."""
+    f = os.path.join(REPO, 'local-tests.txt')
+    if not os.path.isfile(f):
+        return None
+    out = []
+    for line in open(f, encoding='utf-8').read().splitlines():
+        k, sep, v = line.partition('=')
+        if line.lstrip().startswith('#') or not sep:
+            out.append(line)
+            continue
+        if v.strip().lower().endswith('.exe'):  # a Windows program (bspice_python) means nothing in the distro
+            continue
+        out.append(k + '= ' + '; '.join(to_linux(x) or x.strip() for x in v.split(';') if x.strip()))
+    return '\n'.join(out) + '\n'
 
 
 def env_prefix():
@@ -54,14 +92,26 @@ def env_prefix():
 
 def cargo_command():
     jobs = int(os.environ.get('CARGO_BUILD_JOBS', '3'))
+    # bs-py builds as on Unix for its wheel (extension-module: no libpython on the link line, the distro has none), and the
+    # Linux wheel is packed first, so its Rust check (wheel_record) runs on it
     return (f'export PATH={PATHADD}:$PATH; cd {SRC} && export CARGO_BUILD_JOBS={jobs} CARGO_TARGET_DIR=/root/target && '
-            f'{env_prefix()}cargo test --profile quick --workspace --exclude betterspice --lib --bins --tests --no-fail-fast -- --nocapture 2>&1')
+            f'{env_prefix()}'
+            f'{{ cargo build --profile quick -p bs-py --features extension-module > /tmp/bs-py.log 2>&1 && rm -rf /root/wheel && '
+            f'python3 tools/py/wheel.py build --module /root/target/quick/libbetterspice.so --out /root/wheel --platform linux_x86_64 >> /tmp/bs-py.log 2>&1 || '
+            f'{{ tail -20 /tmp/bs-py.log; exit 3; }}; }} && export BSPICE_PY_WHEEL="$(ls /root/wheel/betterspice-*.whl)" BSPICE_PYTHON=python3 && '
+            f'cargo test --profile quick --workspace --exclude betterspice --features bs-py/extension-module --lib --bins --tests --no-fail-fast -- --nocapture 2>&1')
 
 
 def ui_command(tests):
-    return (f'export PATH={PATHADD}:$PATH BS_MIRROR_RULES={SRC}/.bs-mirror-rules; cd {SRC}/ui && '
+    # the tests that run bspice get a Linux one built from the copy (the cargo lane's target, so it is built once); a
+    # Windows BSPICE_BIN means nothing here, and without one they skipped, which BS_REQUIRE_ALL counts as failures
+    jobs = int(os.environ.get('CARGO_BUILD_JOBS', '3'))
+    exe = '/root/target/quick/bspice'
+    return (f'export PATH={PATHADD}:$PATH BS_MIRROR_RULES={SRC}/.bs-mirror-rules; cd {SRC} && '
+            f'{{ CARGO_BUILD_JOBS={jobs} CARGO_TARGET_DIR=/root/target cargo build --profile quick -p bs-cli --bin bspice > /tmp/bspice.log 2>&1 || '
+            f'{{ tail -20 /tmp/bspice.log; exit 3; }}; }} && cd ui && '
             f'([ -d node_modules ] || cp -a /root/src/ui/node_modules . 2>/dev/null || cp -a /root/bs/ui/node_modules . 2>/dev/null || npm ci --no-audit --no-fund >/tmp/npm.log 2>&1 || {{ tail -20 /tmp/npm.log; exit 3; }}) && '
-            f'{env_prefix()}BSPICE_BIN= node --test --test-concurrency=4 {tests} 2>&1')
+            f'{env_prefix()}BSPICE={exe} BSPICE_BIN={exe} node --test --test-concurrency=4 {tests} 2>&1')
 
 
 def registered():
@@ -80,6 +130,13 @@ def setup():
     return subprocess.run(['wsl.exe', '--import', DISTRO, DISK, TAR, '--version', '2'], stdin=subprocess.DEVNULL).returncode
 
 
+PRUNE = (f'cd {SRC} && LC_ALL=C sort -u > /tmp/bs-want && '
+         'find crates src-tauri ui/src ui/tests tools \\( -name target -o -name node_modules -o -name __pycache__ '
+         '-o -path src-tauri/binaries -o -path src-tauri/gen \\) -prune -o -type f -print 2>/dev/null | LC_ALL=C sort > /tmp/bs-have && '
+         "LC_ALL=C comm -23 /tmp/bs-have /tmp/bs-want > /tmp/bs-stale; xargs -r -d '\\n' rm -f -- < /tmp/bs-stale; "
+         'echo "wsl: $(wc -l < /tmp/bs-stale) stale file(s) dropped from the copy" >&2')
+
+
 def sync():
     """working tree (tracked + untracked, not ignored, deleted files dropped) plus the built WASM package into /root/bs."""
     files = subprocess.run(['git', '-C', REPO, 'ls-files', '-z', '-c', '-o', '--exclude-standard'], capture_output=True).stdout.split(b'\0')
@@ -91,6 +148,22 @@ def sync():
     pkg = 'ui/src/engine/wasm/pkg'
     for f in os.listdir(os.path.join(REPO, pkg)):
         files.append(f'{pkg}/{f}')
+    # the web build's page and share picture (git-ignored ui/dist-web, built on Windows): web-share-preview reads them
+    for f in ('ui/dist-web/index.html', 'ui/dist-web/og-app.png'):
+        if os.path.isfile(os.path.join(REPO, f)):
+            files.append(f)
+    # the site's source pages (git-ignored the design mockup, on this PC only): the voice lint reads them as
+    # tools/voice/texts.mjs websiteFiles lists them, and skipped without them
+    site = 'the design mockup'
+    if os.path.isdir(os.path.join(REPO, site)):
+        for f in sorted(os.listdir(os.path.join(REPO, site))):
+            if f.endswith('.html') or f in ('llms.txt', 'robots.txt'):
+                files.append(f'{site}/{f}')
+        for sub in ('calc/index.html', 'view/index.html'):
+            if os.path.isfile(os.path.join(REPO, site, sub)):
+                files.append(f'{site}/{sub}')
+        for dp, _, fs in os.walk(os.path.join(REPO, site, 'calculators')):
+            files += [os.path.relpath(os.path.join(dp, f), REPO).replace(os.sep, '/') for f in fs if f.endswith('.html')]
     lst = os.path.join(os.environ.get('TMP', '.'), 'wsl-files.txt')
     open(lst, 'w', encoding='utf-8', newline='\n').write('\n'.join(dict.fromkeys(files)) + '\n')
     wsl(['bash', '-c', f'mkdir -p {SRC}'])
@@ -98,8 +171,19 @@ def sync():
     p2 = subprocess.Popen(['wsl.exe', '-d', DISTRO, '--cd', '/root', '-e', 'tar', '-xf', '-', '-C', SRC], stdin=p1.stdout)
     p1.stdout.close()
     rc = p2.wait()
+    # tar only adds: a file deleted or moved since the last sync stayed in the copy, and cargo built it (the old
+    # crates/bs-engine/tests/subckt.rs, merged into tests/it on 6 Dec, broke wsl-cargo). Such files are dropped from the
+    # source trees; build output, node_modules and the ignored folders stay.
+    if rc == 0:
+        with open(lst, 'rb') as g:
+            rc = subprocess.run(['wsl.exe', '-d', DISTRO, '--cd', '/root', '-e', 'bash', '-c', PRUNE], stdin=g).returncode
     with open(gitlist, 'rb') as g:
         rc = rc or subprocess.run(['wsl.exe', '-d', DISTRO, '--cd', '/root', '-e', 'bash', '-c', f'cat > {SRC}/.bs-git-files'], stdin=g).returncode
+    # the tests that read this PC's folders (real_projects.rs and others) find them through local-tests.txt
+    lt = local_tests_linux()
+    if rc == 0 and lt is not None:
+        rc = subprocess.run(['wsl.exe', '-d', DISTRO, '--cd', '/root', '-e', 'bash', '-c', f'cat > {SRC}/local-tests.txt'],
+                            input=lt.encode('utf-8')).returncode
     # the README check also needs the public mirror's rules (BS_MIRROR_RULES or git config bspice.mirrorRules); the copy has no git config
     rules = os.environ.get('BS_MIRROR_RULES') or subprocess.run(['git', '-C', REPO, 'config', '--get', 'bspice.mirrorRules'], capture_output=True, text=True).stdout.strip()
     if rc == 0 and rules and os.path.isfile(os.path.join(rules, 'public-exclude.txt')):
