@@ -945,7 +945,7 @@ fn run_tol(cx: &mut Ctx) {
             }
             Err(d) => {
                 let msg = run_diags_of(&d);
-                let measures = defs.iter().map(|m| MeasureResult { name: m.name.clone(), kind: m.kind.clone(), value: None, unit: String::new(), pass: measure::verdict(None, m.min, m.max), min: m.min, max: m.max, note: Some(msg.clone()) }).collect();
+                let measures = defs.iter().map(|m| MeasureResult { name: m.name.clone(), kind: m.kind.clone(), value: None, unit: String::new(), pass: measure::verdict(None, m.min, m.max), min: m.min, max: m.max, note: Some(msg.clone()) , phase: None }).collect();
                 (RunResult { values, measures, out: None, error: Some(msg) }, Out::Op(OpResult::default()))
             }
         }
