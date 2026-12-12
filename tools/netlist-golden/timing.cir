@@ -158,7 +158,7 @@ VCC V5 0 DC 5e0
 V5 VCC 0 DC 5e0
 RC1 VCC OSC_27P 2.2e3
 Q1 OSC_27P N_7_10 0 QM_Q1
-* Y1 (xtal): BVD model, series resonance 3.9992632936038096e6 Hz; the engine's start-up kick is not exported
+* Y1 (xtal): BVD model, series resonance 3.9992632936038096e6 Hz, no start-up kick
 RY1_ESR N_7_10 xy1_rm 6e1
 LY1_LM xy1_rm xy1_lm 2.2624668736083345e-1
 CY1_CM xy1_lm OSC_27P 7e-15
@@ -169,7 +169,7 @@ C21 OSC_27P 0 2.7e-11
 CS1 OSC_27P 0 3e-12
 RC2 VCC OSC_10P 2.2e3
 Q2 OSC_10P N_15_33 0 QM_Q2
-* Y2 (xtal): BVD model, series resonance 3.9992632936038096e6 Hz; the engine's start-up kick is not exported
+* Y2 (xtal): BVD model, series resonance 3.9992632936038096e6 Hz, no start-up kick
 RY2_ESR N_15_33 xy2_rm 6e1
 LY2_LM xy2_rm xy2_lm 2.2624668736083345e-1
 CY2_CM xy2_lm OSC_10P 7e-15
@@ -180,7 +180,7 @@ C22 OSC_10P 0 1e-11
 CS2 OSC_10P 0 3e-12
 RC3 VCC OSC_100P 2.2e3
 Q3 OSC_100P N_23_33 0 QM_Q3
-* Y3 (xtal): BVD model, series resonance 3.9992632936038096e6 Hz; the engine's start-up kick is not exported
+* Y3 (xtal): BVD model, series resonance 3.9992632936038096e6 Hz, no start-up kick
 RY3_ESR N_23_33 xy3_rm 6e1
 LY3_LM xy3_rm xy3_lm 2.2624668736083345e-1
 CY3_CM xy3_lm OSC_100P 7e-15
@@ -198,7 +198,7 @@ CS3 OSC_100P 0 3e-12
 VCC N_2_2 0 DC 5e0
 RC N_2_2 XOUT 2.2e3
 Q1 XOUT XIN 0 QM_Q1
-* Y1 (xtal): BVD model, series resonance 3.9992632936038096e6 Hz; the engine's start-up kick is not exported
+* Y1 (xtal): BVD model, series resonance 3.9992632936038096e6 Hz, no start-up kick
 RY1_ESR XIN xy1_rm 6e1
 LY1_LM xy1_rm xy1_lm 2.2624668736083345e-1
 CY1_CM xy1_lm XOUT 7e-15

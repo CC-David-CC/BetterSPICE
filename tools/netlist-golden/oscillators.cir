@@ -570,12 +570,12 @@ D2 N_8_23 N_24_9 DM_D2
 *#### oscillators/wien-bridge.bsc
 * Wien-bridge oscillator with diode amplitude control
 * exported by bs-engine for ngspice
-C1 IN N_19_2 1.6e-8 IC=5e-1
-R1 N_19_2 VOUT 1e4
+C1 IN N_19_14 1.6e-8 IC=5e-1
+R1 N_19_14 VOUT 1e4
 R2 IN 0 1e4
 C2 IN 0 1.6e-8
 * U1 (opamp): behavioural op-amp, gain 2e5 gbw 3e6 slew 1.3e7 rail 1.5e0
-BU1_DRV 0 xu1_pole I = ((max(1.3793428401297596e5, 1.05*max(abs(V(VCC)), abs(V(VEE)))))*tanh(2e5*(V(IN) - V(N_18_13) + 0)/(max(1.3793428401297596e5, 1.05*max(abs(V(VCC)), abs(V(VEE)))))))
+BU1_DRV 0 xu1_pole I = ((max(1.3793428401297596e5, 1.05*max(abs(V(VCC)), abs(V(VEE)))))*tanh(2e5*(V(IN) - V(N_18_4) + 0)/(max(1.3793428401297596e5, 1.05*max(abs(V(VCC)), abs(V(VEE)))))))
 RU1_POLE xu1_pole 0 1
 CU1_POLE xu1_pole 0 1.0610329539459689e-2
 BU1_HI xu1_hi 0 V = V(VCC) - 1.5e0
@@ -587,11 +587,11 @@ BU1_IO xu1_io 0 V = 1e-2*(V(VOUT) - V(xu1_vt))
 BU1_OUT VOUT 0 I = V(xu1_io)
 BU1_VP VCC 0 I = 1.4e-3*((max(min(V(VCC) - V(VEE) - 0.5, 1), 0))*(max(min(V(VCC) - V(VEE) - 0.5, 1), 0))*(3 - 2*(max(min(V(VCC) - V(VEE) - 0.5, 1), 0)))) + ((-V(xu1_io)) > 0 ? ((-V(xu1_io)) < 1e-6 ? (-V(xu1_io))*(-V(xu1_io))/(2*1e-6) : (-V(xu1_io)) - 0.5*1e-6) : 0)
 BU1_VN VEE 0 I = -(1.4e-3*((max(min(V(VCC) - V(VEE) - 0.5, 1), 0))*(max(min(V(VCC) - V(VEE) - 0.5, 1), 0))*(3 - 2*(max(min(V(VCC) - V(VEE) - 0.5, 1), 0)))) + ((-V(xu1_io)) > 0 ? ((-V(xu1_io)) < 1e-6 ? (-V(xu1_io))*(-V(xu1_io))/(2*1e-6) : (-V(xu1_io)) - 0.5*1e-6) : 0) + V(xu1_io))
-RG N_18_13 0 1e4
-RF1 N_18_13 N_25_13 1.5e4
-RF2 N_25_13 VOUT 1e4
-D1 N_25_13 VOUT DM_D1
-D2 VOUT N_25_13 DM_D2
+RG N_18_4 0 1e4
+RF1 N_18_4 N_25_4 1.5e4
+RF2 N_25_4 VOUT 1e4
+D1 N_25_4 VOUT DM_D1
+D2 VOUT N_25_4 DM_D2
 VP VCC 0 DC 1.2e1
 VN 0 VEE DC 1.2e1
 .model DM_D1 D(IS=2.52e-9 N=1.752e0 RS=5.68e-1 CJO=4e-12 VJ=1e0 M=5e-1 FC=5e-1 TT=0 BV=1e2 IBV=1e-3)

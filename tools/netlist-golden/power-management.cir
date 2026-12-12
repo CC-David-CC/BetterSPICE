@@ -25,7 +25,7 @@ VS1 N_39_6 0 DC 0 PWL(0 0 5e-3 0 5.01e-3 5e0 1e-2 5e0)
 * Isolated 5 V supply for an RS-485 port with a B0505S module and a ferrite filter
 * exported by bs-engine for ngspice
 V5 N_2_7 0 DC 5e0
-* FB1 (ferrite bead): exported at zero DC bias; the engine derates L and Rp with the DC current
+* FB1 (ferrite bead): exported at zero DC bias, without DC derating
 RFB1_DCR N_2_7 xfb1_bead 1.5e-1
 LFB1_L xfb1_bead VF 9.54929658551372e-7
 RFB1_RP xfb1_bead VF 9e2
@@ -157,7 +157,7 @@ C31 C31_esr 0 1e-7
 * High-side shunt monitor: the failure estimate of the load losing power
 * exported by bs-engine for ngspice
 V12 N_2_8 0 DC 1.2e1
-* F1 (fuse): exported at its cold resistance; ngspice does not blow it
+* F1 (fuse): exported at its cold resistance, ngspice does not blow it
 RF1 N_2_8 N_10_8 4e-2
 RS1 N_10_8 N_19_4 1e-2
 RS2 N_10_8 N_19_4 1e-2
@@ -174,9 +174,9 @@ VR N_23_20 0 DC 1.65e0
 VM N_8_12 0 DC 0 SIN(0 3.25e2 5e1 0 0 0)
 VSG N_8_7 N_8_12 DC 0 PWL(0 0 6e-2 0 6.00001e-2 1.5e3 6.005e-2 1.5e3 6.00501e-2 0 1e-1 0)
 RLN N_8_7 LINE 2e1
-* F1 (fuse): exported at its cold resistance; ngspice does not blow it
+* F1 (fuse): exported at its cold resistance, ngspice does not blow it
 RF1 LINE LF 1e-1
-* Z1 (varistor): bulk resistance, power-law branch, capacitance (the energy account is the engine's)
+* Z1 (varistor): bulk resistance, power-law branch, capacitance
 RZ1_RB LF xz1_core 1e0
 BZ1_I xz1_core 0 I = ((V(xz1_core) - 0) > 0 ? 1 : -1)*1e-3*(exp(min(3e1*ln(max(abs((V(xz1_core) - 0)), 1e-30)/4.3e2), 8e1)/8)**8) + 1e-12*(V(xz1_core) - 0)
 CZ1_C LF 0 1e-10

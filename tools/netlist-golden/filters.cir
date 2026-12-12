@@ -228,7 +228,7 @@ C4 BUFFERED 0 1e-7
 * exported by bs-engine for ngspice
 V1 IN 0 DC 0 SIN(0 1e0 4.55e5 0 0 0)
 R1 IN N_16_10 1e3
-* X1 (resonator): BVD model, series resonance 4.554385964912281e5 Hz; the engine's start-up kick is not exported
+* X1 (resonator): BVD model, series resonance 4.554385964912281e5 Hz, no start-up kick
 RX1_ESR N_16_10 x1_rm 3e1
 LX1_LM x1_rm x1_lm 6.1059128697973815e-2
 CX1_CM x1_lm OUT 2e-12
@@ -344,7 +344,7 @@ RB OUT_NO_CHOKE 0 2.5e1
 * exported by bs-engine for ngspice
 V1 N_2_7 0 DC 0 SIN(0 1e0 1e8 0 0 0)
 RS N_2_7 A 5e1
-* FB1 (ferrite bead): exported at zero DC bias; the engine derates L and Rp with the DC current
+* FB1 (ferrite bead): exported at zero DC bias, without DC derating
 RFB1_DCR A xfb1_bead 1.5e-1
 LFB1_L xfb1_bead B 9.54929658551372e-7
 RFB1_RP xfb1_bead B 9e2
