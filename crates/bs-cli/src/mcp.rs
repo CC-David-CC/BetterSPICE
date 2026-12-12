@@ -4652,6 +4652,9 @@ struct TaskEntry {
     /// The first `tasks/get` poll of this task was logged (retrieval logging, spec SHOULD): polling every 100 ms must
     /// not write a stderr line each time.
     retrieval_logged: bool,
+    /// The MCP Apps card of this task (a `tolerance` run for a client that shows cards): its working view, which the
+    /// card's polls, Cancel and the terminal results turn into the other states.
+    card: Option<Value>,
 }
 
 impl TaskEntry {
@@ -4913,6 +4916,8 @@ struct TaskJob {
     /// The note a client without the elicitation capability gets with a missing-input failure. The plain call appends
     /// it to the tool error; the task's stored result does the same (a declined question never reaches a worker).
     no_caps: Option<&'static str>,
+    /// The task's card (see [`TaskEntry::card`]): the worker adds the finished view to the stored result.
+    card: Option<Value>,
 }
 
 /// The worker thread of one task. It owns a `Headless` built from the snapshot, so it never borrows `Session` (the loop
@@ -4969,7 +4974,7 @@ fn run_task_worker(job: TaskJob, run_tool: impl FnOnce(&mut Headless, &str, &Val
     } else {
         (None, 0)
     };
-    let (status, status_message, result) = match &run {
+    let (status, status_message, mut result) = match &run {
         Ok(v) => (TaskStatus::Completed, None, tool_ok_result(&job.tool, v, "headless", job.app_problem.as_deref(), false)),
         Err(e) => {
             let mut e = clip_error(e);
@@ -4981,6 +4986,14 @@ fn run_task_worker(job: TaskJob, run_tool: impl FnOnce(&mut Headless, &str, &Val
             (TaskStatus::Failed, Some(message), tool_error_result(&job.tool, e))
         }
     };
+    // MCP Apps: the card's finished view rides in the result's `_meta` (the model does not read it)
+    let view = job.card.as_ref().and_then(|card| match &run {
+        Ok(v) => crate::mcp_apps::tolerance_done(card, v),
+        Err(_) => Some(crate::mcp_apps::card_state(card, "failed", None, status_message.as_deref())),
+    });
+    if let Some(view) = &view {
+        crate::mcp_apps::attach(&mut result, view.clone());
+    }
     let (object, waiters, stored) = {
         let mut t = job.tasks.lock().unwrap_or_else(|e| e.into_inner());
         let Some(entry) = t.entries.get_mut(&job.id) else {
@@ -4998,7 +5011,11 @@ fn run_task_worker(job: TaskJob, run_tool: impl FnOnce(&mut Headless, &str, &Val
         let stored = entry.result.clone().unwrap_or(Value::Null);
         (entry.object(), std::mem::take(&mut entry.waiters), stored)
     };
-    job.emit(&task_notice(&object));
+    let mut notice = task_notice(&object);
+    if let Some(view) = view {
+        notice["params"]["_meta"] = json!({crate::mcp_apps::META_KEY: view});
+    }
+    job.emit(&notice);
     answer_waiters_from(&job.out, &waiters, Ok(result_with_task_meta(&job.id, stored)));
     eprintln!("bspice mcp: task {} {}", job.id, object["status"].as_str().unwrap_or("?"));
 }
@@ -5084,7 +5101,8 @@ fn create_task(srv: &mut Session, name: &str, args: &Value, task: &Value, progre
     let (doc, path, no_save, scratch, doc_gen, app_problem) =
         (srv.headless.doc.clone(), srv.headless.path.clone(), srv.headless.no_save, srv.headless.scratch, srv.headless.doc_gen, srv.app_problem.clone());
     let now = now_epoch();
-    let (id, object, owner, cancel) = {
+    let card_wanted = srv.apps_on() && crate::mcp_apps::card_tool(name);
+    let (id, object, owner, cancel, card) = {
         let mut t = srv.tasks.lock().unwrap_or_else(|e| e.into_inner());
         let running = t.running();
         if running >= TASK_LIMIT {
@@ -5102,6 +5120,7 @@ fn create_task(srv: &mut Session, name: &str, args: &Value, task: &Value, progre
         };
         let owner = t.next_owner();
         let cancel = Arc::new(AtomicBool::new(false));
+        let card = card_wanted.then(|| crate::mcp_apps::task_card(name, args, doc.as_ref(), Some(&id)));
         let entry = TaskEntry {
             id: id.clone(),
             tool: name.to_string(),
@@ -5122,10 +5141,11 @@ fn create_task(srv: &mut Session, name: &str, args: &Value, task: &Value, progre
             doc_gen,
             finished_seq: 0,
             retrieval_logged: false,
+            card: card.clone(),
         };
         let object = entry.object();
         t.entries.insert(id.clone(), entry);
-        (id, object, owner, cancel)
+        (id, object, owner, cancel, card)
     };
     let job = TaskJob {
         id: id.clone(),
@@ -5142,6 +5162,7 @@ fn create_task(srv: &mut Session, name: &str, args: &Value, task: &Value, progre
         out: out.clone(),
         app_problem,
         no_caps,
+        card: card.clone(),
     };
     let spawned = std::thread::Builder::new().name(format!("mcp-task-{}", &id[..8])).spawn(move || task_worker(job));
     if let Err(e) = spawned {
@@ -5158,7 +5179,11 @@ fn create_task(srv: &mut Session, name: &str, args: &Value, task: &Value, progre
     }
     srv.emit(&task_notice(&object));
     eprintln!("bspice mcp: task {id} created ({name}, ttl {ttl_ms} ms)");
-    Ok(json!({"task": object}))
+    let mut created = json!({"task": object});
+    if let Some(card) = &card {
+        crate::mcp_apps::attach(&mut created, crate::mcp_apps::card_state(card, "working", None, Some(TASK_WORKING_MESSAGE)));
+    }
+    Ok(created)
 }
 
 /// `tasks/get`: the Task object, wrapped as `task` (the CreateTaskResult shape, so a client reads `result.task`). A poll
@@ -5496,6 +5521,10 @@ fn tools_call(srv: &mut Session, params: &Value) -> Result<Value, hub::RpcError>
         let r = crate::mcp_apps::open_in_app(&args, srv.headless.path.as_deref(), crate::mcp_apps::app_exe(), crate::mcp_apps::launch);
         return Ok(crate::mcp_apps::open_result(r));
     }
+    // MCP Apps: the background card's poll, Cancel and Run again (app-only tools, like the open tool)
+    if crate::mcp_apps::task_tool(&name) && srv.apps_on() {
+        return Ok(card_tool_call(srv, &name, &args));
+    }
     if !tools().iter().any(|t| t["name"] == name.as_str()) {
         return Err(hub::RpcError::new(hub::E_PARAMS, format!("Unknown tool `{name}`. Call tools/list for the available tools.")));
     }
@@ -5518,7 +5547,11 @@ fn tools_call(srv: &mut Session, params: &Value) -> Result<Value, hub::RpcError>
             let mut r = tool_ok_result(&name, &v, mode, srv.app_problem.as_deref(), has_upload(&args) && mode == "headless" && srv.app_connected());
             // MCP Apps: the page's data rides in `_meta`, which the model does not read; other clients get none
             if srv.apps_on() && crate::mcp_apps::linked(&name) {
-                let view = srv.view_for(&name, &args, &v, mode);
+                // a tolerance run is the Done card; one without statistics is the circuit's card
+                let done = crate::mcp_apps::card_tool(&name)
+                    .then(|| crate::mcp_apps::tolerance_done(&crate::mcp_apps::task_card(&name, &args, srv.headless.doc.as_ref(), None), &v))
+                    .flatten();
+                let view = done.unwrap_or_else(|| srv.view_for(&name, &args, &v, mode));
                 crate::mcp_apps::attach(&mut r, view);
             }
             Ok(r)
@@ -5529,6 +5562,53 @@ fn tools_call(srv: &mut Session, params: &Value) -> Result<Value, hub::RpcError>
         Err(e) if e.code == E_MISSING_CAPABILITY => Err(e),
         // Tool errors are results with isError so the model sees the message.
         Err(e) => Ok(tool_error_result(&name, e)),
+    }
+}
+
+/// The card's view of a task now: working with the engine's honest progress, or its finished state (the stored result
+/// carries the done view). None for a task without a card.
+fn task_card_view(srv: &Session, id: &str) -> Option<Value> {
+    let t = srv.tasks.lock().unwrap_or_else(|e| e.into_inner());
+    let e = t.entries.get(id)?;
+    let card = e.card.as_ref()?;
+    match e.status {
+        TaskStatus::Working => {
+            let fraction = bs_engine::analysis::run_state::progress_of(e.owner).map(|p| p.0);
+            Some(crate::mcp_apps::card_state(card, "working", fraction, Some(TASK_WORKING_MESSAGE)))
+        }
+        TaskStatus::Completed => e.result.as_ref().and_then(|r| r["_meta"].get(crate::mcp_apps::META_KEY)).cloned().or_else(|| Some(crate::mcp_apps::card_state(card, "done", Some(1.0), None))),
+        TaskStatus::Failed => Some(crate::mcp_apps::card_state(card, "failed", None, e.status_message.as_deref())),
+        TaskStatus::Cancelled => Some(crate::mcp_apps::card_state(card, "cancelled", None, e.status_message.as_deref())),
+    }
+}
+
+/// The background card's app-only tools: `task_state` (its poll), `task_cancel` (Cancel) and `task_start` (Run again).
+/// The answer is a CallToolResult whose `_meta` carries the card's view.
+fn card_tool_call(srv: &mut Session, name: &str, args: &Value) -> Value {
+    use crate::mcp_apps as ma;
+    let fail = |text: String| json!({"content": [{"type": "text", "text": text}], "isError": true});
+    if name == ma::TASK_START_TOOL {
+        let tool = args.get("tool").and_then(Value::as_str).unwrap_or("");
+        if !ma::card_tool(tool) {
+            return fail(format!("`{tool}` has no background card."));
+        }
+        let call = args.get("arguments").cloned().unwrap_or_else(|| json!({}));
+        return match create_task(srv, tool, &call, &json!({}), None) {
+            Ok(created) => match created["_meta"].get(ma::META_KEY).cloned() {
+                Some(view) => ma::task_state_result(view),
+                None => fail("The run did not start.".into()),
+            },
+            Err(e) => fail(clip_text(&e.message, ERROR_TEXT_MAX)),
+        };
+    }
+    let id = args.get("taskId").and_then(Value::as_str).unwrap_or("").to_string();
+    if name == ma::TASK_CANCEL_TOOL {
+        // a run that already ended keeps its state: the card shows it as it is
+        let _ = task_cancel(srv, &json!({"taskId": id}));
+    }
+    match task_card_view(srv, &id) {
+        Some(view) => ma::task_state_result(view),
+        None => fail("No such run.".into()),
     }
 }
 
@@ -5860,6 +5940,7 @@ mod platform_tests {
             doc_gen: 0,
             finished_seq: 0,
             retrieval_logged: false,
+            card: None,
         }
     }
 
@@ -6273,6 +6354,7 @@ mod platform_tests {
             out,
             app_problem: None,
             no_caps: None,
+            card: None,
         };
         run_task_worker(job, |_, _, _| panic!("boom in the tool"));
         std::panic::set_hook(hook);

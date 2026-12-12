@@ -26,7 +26,7 @@ pub const PAGE: &str = include_str!("../assets/mcp-app.html");
 /// The tools whose result the page shows: opening, importing, batch editing, simulating a circuit and reading a signal.
 /// Single-part edits are left out on purpose: a host draws one panel per call, and a circuit built part by part would
 /// fill the chat with panels.
-pub const LINKED: [&str; 9] = ["open_circuit", "open_example", "import_file", "import_model", "get_circuit", "apply", "simulate", "run_analysis", "get_waveform"];
+pub const LINKED: [&str; 10] = ["open_circuit", "open_example", "import_file", "import_model", "get_circuit", "apply", "simulate", "run_analysis", "tolerance", "get_waveform"];
 
 /// Most signals the plot carries (the probed ones first), and the sample budget of the shared x axis.
 const MAX_SERIES: usize = 8;
@@ -79,7 +79,8 @@ pub fn tool_meta() -> Value {
     json!({"ui": {"resourceUri": URI}, "ui/resourceUri": URI})
 }
 
-/// `tools/list` with the page linked on the [`LINKED`] tools, plus the card's app-only [`OPEN_TOOL`].
+/// `tools/list` with the page linked on the [`LINKED`] tools, plus the card's app-only tools ([`OPEN_TOOL`] and the
+/// background-run ones).
 pub fn link_tools(mut tools: Vec<Value>) -> Vec<Value> {
     for t in &mut tools {
         if t["name"].as_str().is_some_and(linked) {
@@ -91,6 +92,7 @@ pub fn link_tools(mut tools: Vec<Value>) -> Vec<Value> {
         }
     }
     tools.push(open_tool());
+    tools.extend(task_tools());
     tools
 }
 
@@ -591,6 +593,158 @@ pub fn open_result(r: Result<Value, String>) -> Value {
     }
 }
 
+
+// ---------------------------------------------------------------- the card of a background run (M2)
+//
+// A `tolerance` run (a plain call or an MCP task) shows as a Working card (progress, Cancel) and then a Done card (yield,
+// the statistics, what moves the corner, Run again), as the board's mcp-background-run-in-claude. The data is
+// `_meta["betterspice/view"].task`: the card's state and title, and `.tol` once it is done. A task's creation result, its
+// `tasks/result`, the terminal status notification and the card's own polls (the app-only tools below) all carry it.
+
+/// App-only tools of the background card: its poll, its Cancel and its Run again.
+pub const TASK_STATE_TOOL: &str = "task_state";
+pub const TASK_CANCEL_TOOL: &str = "task_cancel";
+pub const TASK_START_TOOL: &str = "task_start";
+
+/// The tools whose runs the card shows.
+pub fn card_tool(tool: &str) -> bool {
+    tool == "tolerance"
+}
+
+pub fn task_tool(name: &str) -> bool {
+    matches!(name, TASK_STATE_TOOL | TASK_CANCEL_TOOL | TASK_START_TOOL)
+}
+
+/// The three app-only tools' `tools/list` entries.
+pub fn task_tools() -> Vec<Value> {
+    let id = json!({"type": "object", "properties": {"taskId": {"type": "string", "description": "The task the card shows."}}, "required": ["taskId"]});
+    let app = json!({"ui": {"visibility": ["app"]}});
+    vec![
+        json!({"name": TASK_STATE_TOOL, "title": "Background run state", "description": "The state of the card's background run. For the card only.", "inputSchema": id, "_meta": app}),
+        json!({"name": TASK_CANCEL_TOOL, "title": "Cancel background run", "description": "Cancels the card's background run. For the card only.", "inputSchema": id, "_meta": app}),
+        json!({"name": TASK_START_TOOL, "title": "Start background run", "description": "Runs the card's tool again in the background. For the card only.",
+            "inputSchema": {"type": "object", "properties": {"tool": {"type": "string"}, "arguments": {"type": "object"}}, "required": ["tool"]}, "_meta": app}),
+    ]
+}
+
+fn as_count(v: Option<&Value>) -> Option<f64> {
+    match v {
+        Some(Value::Number(n)) => n.as_f64(),
+        Some(Value::String(s)) => s.trim().parse::<f64>().ok(),
+        _ => None,
+    }
+}
+
+/// The measurement a tolerance call reads: the one named by `metric`, else the first, from the call's own list or the
+/// circuit's saved one.
+fn main_measure(args: &Value, doc: Option<&Value>) -> Option<Value> {
+    let list = args.get("measurements").and_then(Value::as_array).or_else(|| doc.and_then(|d| d.get("measurements")).and_then(Value::as_array))?;
+    let metric = args.get("metric").and_then(Value::as_str).map(str::trim).filter(|m| !m.is_empty());
+    metric.and_then(|m| list.iter().find(|d| d["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(m)))).or_else(|| list.first()).cloned()
+}
+
+/// The card's title: how it ran and what it measured, "Monte Carlo · 200 runs · f3db of V(OUT)".
+fn card_title(mode: &str, runs: Option<u64>, name: &str, signal: &str) -> String {
+    let mut t = vec![if mode == "worst" { "Worst case".to_string() } else { "Monte Carlo".to_string() }];
+    if let Some(r) = runs {
+        t.push(format!("{r} runs"));
+    }
+    match (name.is_empty(), signal.is_empty()) {
+        (false, false) => t.push(format!("{name} of {signal}")),
+        (false, true) => t.push(name.to_string()),
+        _ => {}
+    }
+    t.join(" \u{b7} ")
+}
+
+fn tol_mode(args: &Value) -> &'static str {
+    match args.get("mode").and_then(Value::as_str).unwrap_or("mc").to_ascii_lowercase().as_str() {
+        "worst" | "worstcase" | "worst_case" => "worst",
+        _ => "mc",
+    }
+}
+
+/// The base of a tolerance card, from the call that starts it: the working state (`id` is the task's, null for a plain
+/// call). [`card_state`] turns it into the other states.
+pub fn task_card(tool: &str, args: &Value, doc: Option<&Value>, id: Option<&str>) -> Value {
+    let mode = tol_mode(args);
+    let runs = (mode == "mc").then(|| as_count(args.get("runs").or_else(|| args.get("n"))).unwrap_or(200.0).max(1.0) as u64);
+    let m = main_measure(args, doc);
+    let name = m.as_ref().and_then(|d| d["name"].as_str()).unwrap_or("");
+    let signal = m.as_ref().and_then(|d| d["signal"].as_str()).unwrap_or("");
+    let mut p = payload(tool, "headless", doc.cloned(), None, None);
+    p["task"] = json!({
+        "id": id, "state": "working", "title": card_title(mode, runs, name, signal), "runs": runs,
+        "fraction": Value::Null, "message": Value::Null, "args": args, "async": id.is_some(),
+    });
+    p
+}
+
+/// The card in one state. `fraction`: the engine's honest share of the runs done, `None` when it cannot count.
+pub fn card_state(card: &Value, state: &str, fraction: Option<f64>, message: Option<&str>) -> Value {
+    let mut c = card.clone();
+    c["task"]["state"] = json!(state);
+    c["task"]["fraction"] = fraction.filter(|f| f.is_finite()).map(|f| json!(f.clamp(0.0, 1.0))).unwrap_or(Value::Null);
+    c["task"]["message"] = message.map(Value::from).unwrap_or(Value::Null);
+    c
+}
+
+/// The Done card: the statistics of the measurement the card is about, from the tolerance result. `None` when the result
+/// has no statistics (a call without measurements).
+pub fn tolerance_done(card: &Value, v: &Value) -> Option<Value> {
+    let stats = v.get("measurements").and_then(Value::as_array)?;
+    let args = &card["task"]["args"];
+    let doc = card.get("circuit").filter(|c| c.is_object());
+    let want = main_measure(args, doc).and_then(|d| d["name"].as_str().map(String::from));
+    let s = want.as_ref().and_then(|w| stats.iter().find(|s| s["name"].as_str() == Some(w))).or_else(|| stats.first())?;
+    let name = s["name"].as_str().unwrap_or("");
+    let kind = main_measure(args, doc).and_then(|d| d["kind"].as_str().map(String::from)).unwrap_or_default();
+    let mut sens: Vec<Value> = Vec::new();
+    if let Some(list) = v["sensitivity"].get(name).and_then(Value::as_array) {
+        for x in list.iter().take(6) {
+            let part = v["parts"].as_array().and_then(|ps| ps.iter().find(|p| p["id"] == x["id"]));
+            sens.push(json!({
+                "id": x["id"], "key": x["key"], "share": x["share"],
+                "nominal": part.map(|p| p["nominal"].clone()).unwrap_or(Value::Null),
+                "tolPct": part.map(|p| p["tolPct"].clone()).unwrap_or(Value::Null),
+            }));
+        }
+    }
+    let dists: Vec<&str> = v["parts"].as_array().map(|ps| ps.iter().filter_map(|p| p["dist"].as_str()).collect()).unwrap_or_default();
+    let dist = match dists.first() {
+        Some(f) if dists.iter().all(|d| d == f) => *f,
+        Some(_) => "mixed",
+        None => "",
+    };
+    let runs = v["runs"].as_u64();
+    let mode = if v["tolMode"].as_str() == Some("worst") { "worst" } else { "mc" };
+    let mut c = card_state(card, "done", Some(1.0), None);
+    c["task"]["runs"] = json!(if mode == "mc" { runs } else { None });
+    let signal = main_measure(args, doc).and_then(|d| d["signal"].as_str().map(String::from)).unwrap_or_default();
+    c["task"]["title"] = json!(card_title(mode, if mode == "mc" { runs } else { None }, name, &signal));
+    c["task"]["tol"] = json!({
+        "mode": mode, "name": name, "kind": kind, "unit": s["unit"], "runs": runs, "failed": v["failedRuns"], "seed": v["seed"], "dist": dist,
+        "yieldPct": s["yieldPct"], "pass": s["pass"], "count": s["count"], "limitMin": s["limitMin"], "limitMax": s["limitMax"],
+        "nominal": s["nominal"], "mean": s["mean"], "sigma": s["sigma"], "min": s["min"], "max": s["max"], "minRun": s["minRun"], "maxRun": s["maxRun"],
+        "sens": sens,
+    });
+    Some(c)
+}
+
+/// A card-tool call's CallToolResult: the card's one line for the model, and the view in `_meta`.
+pub fn task_state_result(view: Value) -> Value {
+    let state = view["task"]["state"].as_str().unwrap_or("working");
+    let text = match state {
+        "done" => "The run is done.",
+        "cancelled" => "The run was cancelled.",
+        "failed" => view["task"]["message"].as_str().unwrap_or("The run failed."),
+        _ => "The run is working.",
+    }
+    .to_string();
+    let mut r = json!({"content": [{"type": "text", "text": text}]});
+    attach(&mut r, view);
+    r
+}
 
 #[cfg(test)]
 mod tests {
