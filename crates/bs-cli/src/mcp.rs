@@ -697,10 +697,11 @@ pub const TASK_OPTIONAL: &[&str] = &["fmea", "get_derating", "get_report", "run_
 
 // ---------------------------------------------------------------- app connection
 
-/// `ws://127.0.0.1:<port>/?token=..&agent=..` with the agent name percent-encoded (a name with `&`, `#`, `%` or a
-/// non-ASCII letter used to break the URL, so the connection silently fell back to headless mode).
-fn agent_url(port: u16, token: &str, agent: &str) -> String {
-    format!("ws://127.0.0.1:{port}/?token={token}&agent={}", hub::pct_encode(agent))
+/// `ws://127.0.0.1:<port>/?agent=..` with the agent name percent-encoded (a name with `&`, `#`, `%` or a non-ASCII letter
+/// used to break the URL, so the connection silently fell back to headless mode). No token: it goes in `auth` once the
+/// server has proved it holds it.
+fn agent_url(port: u16, agent: &str) -> String {
+    format!("ws://127.0.0.1:{port}/?agent={}", hub::pct_encode(agent))
 }
 
 struct AppConn {
@@ -741,10 +742,19 @@ impl AppConn {
             ConnectFail::Problem(format!("something listens on 127.0.0.1:{port} but there is no agent token at {} (start the BetterSPICE app once to create it)", hub::token_path().display()))
         })?;
         let _ = tcp.set_nodelay(true);
-        let url = agent_url(port, &token, agent);
+        let url = agent_url(port, agent);
         let (ws, _) = tungstenite::client(url.as_str(), MaybeTlsStream::Plain(tcp))
             .map_err(|e| ConnectFail::Problem(format!("127.0.0.1:{port} is not a BetterSPICE control API ({e}). Another program may own the port, set BSPICE_PORT")))?;
         let mut c = AppConn { ws, next: 1, events: vec![], hello: Value::Null };
+        // the server proves it holds the token before the token is sent: another program on the port gets nothing
+        let nonce = hub::new_nonce();
+        let proved = c.call("prove", json!({"nonce": nonce}), Duration::from_secs(3)).ok().and_then(|r| r.get("proof").and_then(|p| p.as_str()).map(str::to_string));
+        if !proved.is_some_and(|p| hub::token_eq(&p, &hub::server_proof(&token, "control-api", port, &nonce))) {
+            return Err(ConnectFail::Problem(format!("Connection refused: 127.0.0.1:{port} did not prove it holds the token in {}. The token was not sent. Restart the app, or set BSPICE_PORT", hub::token_path().display())));
+        }
+        c.call("auth", json!({"token": token, "agent": agent}), Duration::from_secs(3)).map_err(|e| {
+            ConnectFail::Problem(format!("BetterSPICE on 127.0.0.1:{port} refused the token: {}", e.message))
+        })?;
         let hello = c.call("hello", json!({"agent": agent}), Duration::from_secs(3)).map_err(|e| {
             ConnectFail::Problem(format!("BetterSPICE on 127.0.0.1:{port} refused the connection: {} (the token in {} may be stale, restart the app)", e.message, hub::token_path().display()))
         })?;
@@ -6133,7 +6143,7 @@ mod platform_tests {
         use tungstenite::client::IntoClientRequest;
         for raw in ["Claude Code", "Claud\u{e9}", "\u{65e5}\u{672c}\u{8a9e} agent", "a&b=c#d%e", "x.y_z-1"] {
             let name = hub::sanitize_agent(raw); // what `initialize` stores
-            let u = agent_url(47800, "tok", &name);
+            let u = agent_url(47800, &name);
             let req = u.as_str().into_client_request().unwrap_or_else(|e| panic!("{u} is not a valid URL: {e}"));
             let q = req.uri().query().unwrap().to_string();
             let back = hub::pct_decode(q.split_once("agent=").unwrap().1);

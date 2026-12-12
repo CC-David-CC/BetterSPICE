@@ -80,14 +80,15 @@ comparing agents with and without it.
 ### Raw WebSocket
 
 1. Read the token from `%USERPROFILE%\.bspice\agent-token` on Windows (outside AppData on purpose: a packaged app such as the Claude desktop app gets a private copy of AppData), `~/.config/BetterSPICE/agent-token` elsewhere. The app or `bspice serve` creates it on first run; `BSPICE_AGENT_TOKEN` names another file. Older bspice (before 0.2.3) read the copy in `%APPDATA%\BetterSPICE\`, which the app keeps up to date. On Linux and macOS the file is created with mode 0600 (folder 0700) and is never readable by other accounts: when the app or `bspice serve` finds a token file that group or others can read, or that another account owns, it makes a new token and writes it to both places, so a running app's older token no longer matches the file (a client then reads the new token; restart the app that kept the old one).
-2. Connect to `ws://127.0.0.1:47800/?token=<token>&agent=<name>` (or send `{"jsonrpc":"2.0","id":1,"method":"auth","params":{"token":"…","agent":"…"}}` first, or pass `Authorization: Bearer <token>`).
-3. Call `hello`, then `subscribe` to receive events.
+2. Optional, and what `bspice mcp` and `bspice app` do: connect without the token, send `prove {nonce}` (32 to 128 random hex digits) and check that `proof` is HMAC-SHA256 under the token of `bspice-server-proof|control-api|<port>|<nonce>` (hex) before sending the token with `auth`. Another program on the port cannot answer it.
+3. Connect to `ws://127.0.0.1:47800/?token=<token>&agent=<name>` (or send `{"jsonrpc":"2.0","id":1,"method":"auth","params":{"token":"…","agent":"…"}}` first, or pass `Authorization: Bearer <token>`).
+4. Call `hello`, then `subscribe` to receive events.
 
 Only 127.0.0.1 is bound. Browser pages from non-local origins are refused.
 
 ### Browser UI (dev mode)
 
-`bspice serve` runs the same server without a window. A UI tab on `http://localhost:5173` connects its agent bridge to `ws://127.0.0.1:47800/ui`, and agents connect as usual. Only that origin (and those in `BSPICE_UI_ORIGIN`, comma separated) may connect as the UI without the token; a tab on another port sets `localStorage.setItem('bspice.agentToken', '<token>')`. Turn the tab's relay off with `localStorage.setItem('bspice.agentRelay', 'off')`.
+`bspice serve` runs the same server without a window. A UI tab on `http://localhost:5173` connects its agent bridge to `ws://127.0.0.1:47800/ui`, and agents connect as usual. The tab needs the token: `localStorage.setItem('bspice.agentToken', '<token>')`. Origins named in `BSPICE_UI_ORIGIN` (comma separated, none by default) may connect without it. Turn the tab's relay off with `localStorage.setItem('bspice.agentRelay', 'off')`.
 
 ## Coordinates, ids and ops
 
@@ -126,6 +127,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 49 tools (`t
 |---|---|---|
 | `hello` | `{agent?}` | `{app, version, agent, author, ui, methods, events}`; `ui` tells whether a window is connected. |
 | `auth` | `{token, agent?}` | as `hello` |
+| `prove` | `{nonce}` (32 to 128 hex digits) | `{proof}`: the server holds the token (see Raw WebSocket). Open before `auth` |
 | `subscribe` | `{events?: string[]}` (default all) | `{subscribed}` |
 | `unsubscribe` | | |
 | `ping` | | `"pong"` |

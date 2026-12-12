@@ -6,14 +6,16 @@
 //!   `ws://127.0.0.1:47800/ui` in relay mode); the UI's reply goes back to the agent.
 //! - The UI pushes events (`circuit.changed`, `sim.frame`, ...) which are fanned out to subscribed agents;
 //!   `sim.frame` is throttled to 10 Hz per agent.
-//! - A few methods are answered by the hub itself (auth, hello, subscribe, unsubscribe, ping) and some have
+//! - Before it sends the token a client can make the server prove it holds the token: `prove {nonce}` answers
+//!   [`server_proof`] for this port (the only call besides `auth` open before authentication).
+//! - A few methods are answered by the hub itself (auth, prove, hello, subscribe, unsubscribe, ping) and some have
 //!   a headless fallback when no UI is connected (list_examples, validate, simulate with `json`).
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::io::ErrorKind;
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -175,6 +177,8 @@ pub struct Hub {
     max_unauth: AtomicUsize,
     max_auth: AtomicUsize,
     auth_deadline_ms: AtomicU64,
+    /// The port [`Hub::listen`] serves: part of every proof, so a proof from a server on another port does not pass.
+    port: AtomicU16,
 }
 
 /// Poison-tolerant guard: each write below is one replace/insert/remove/push, so a panic cannot leave the data invalid.
@@ -187,6 +191,37 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 pub fn token_eq(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// HMAC-SHA256 (RFC 2104) of `msg` under `key`, as 64 hex digits.
+pub fn hmac_hex(key: &[u8], msg: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    let mut k = [0u8; 64];
+    if key.len() > 64 {
+        k[..32].copy_from_slice(&Sha256::digest(key));
+    } else {
+        k[..key.len()].copy_from_slice(key);
+    }
+    let pad = |x: u8| k.iter().map(|b| b ^ x).collect::<Vec<u8>>();
+    let inner = Sha256::new().chain_update(pad(0x36)).chain_update(msg).finalize();
+    let outer = Sha256::new().chain_update(pad(0x5c)).chain_update(inner).finalize();
+    outer.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// The answer that shows a server holds `token`, for the client's `nonce`, bound to what it serves (`what`) and its
+/// port. A client checks it before it sends the token (the control API's `prove`, browser mode's `/bs-ping`).
+pub fn server_proof(token: &str, what: &str, port: u16, nonce: &str) -> String {
+    hmac_hex(token.as_bytes(), format!("bspice-server-proof|{what}|{port}|{nonce}").as_bytes())
+}
+
+/// A client's nonce for [`server_proof`]: 32 bytes from the OS random source, 64 hex digits.
+pub fn new_nonce() -> String {
+    random_token()
+}
+
+/// A nonce a server answers: 32 to 128 hex digits.
+pub fn nonce_ok(n: &str) -> bool {
+    (32..=128).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// 32 bytes from the OS: BCryptGenRandom on Windows, /dev/urandom elsewhere. The repo's std-only way, the same one
@@ -330,8 +365,9 @@ fn keep_token(p: &std::path::Path, t: &str) -> std::io::Result<()> {
 
 /// Is the file `p` there, owned by this user, with no access for the group or others (Linux, macOS)? The token gives
 /// control of the app: other users of the machine must not read it. Windows keeps the user's profile folder private
-/// (the token lives under `%USERPROFILE%` and `%APPDATA%`), so there it is only "the file is there".
-fn private_to_user(p: &std::path::Path) -> bool {
+/// (the token lives under `%USERPROFILE%` and `%APPDATA%`), so there it is only "the file is there". Browser mode's
+/// token file is held to the same rule.
+pub fn private_to_user(p: &std::path::Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -397,14 +433,15 @@ fn origin_is_local(o: &str) -> bool {
         .any(|p| o == *p || o.starts_with(&format!("{p}:")) || o.starts_with(&format!("{p}/")))
 }
 
-/// Origins whose pages may connect as the relay's UI (`/ui`) without the token: the Vite dev server of docs/AGENT_API.md
-/// (`http://localhost:5173`), plus `BSPICE_UI_ORIGIN` (comma separated). Any local page used to be accepted, so any
-/// localhost site could take over as the window and receive every agent request.
+/// Origins whose pages may connect as the relay's UI (`/ui`) without the token: only those the user names in
+/// `BSPICE_UI_ORIGIN` (comma separated). Any program can send an Origin header, so none is trusted by default.
 fn ui_origin_ok(o: &str) -> bool {
+    origin_listed(o, &std::env::var("BSPICE_UI_ORIGIN").unwrap_or_default())
+}
+
+fn origin_listed(o: &str, list: &str) -> bool {
     let o = o.trim_end_matches('/').to_ascii_lowercase();
-    let extra = std::env::var("BSPICE_UI_ORIGIN").unwrap_or_default();
-    ["http://localhost:5173", "http://127.0.0.1:5173"].iter().any(|a| o == *a)
-        || extra.split(',').map(|s| s.trim().trim_end_matches('/').to_ascii_lowercase()).any(|a| !a.is_empty() && a == o)
+    list.split(',').map(|s| s.trim().trim_end_matches('/').to_ascii_lowercase()).any(|a| !a.is_empty() && a == o)
 }
 
 impl Hub {
@@ -424,6 +461,7 @@ impl Hub {
             max_unauth: AtomicUsize::new(MAX_UNAUTH),
             max_auth: AtomicUsize::new(MAX_AUTH),
             auth_deadline_ms: AtomicU64::new(AUTH_DEADLINE.as_millis() as u64),
+            port: AtomicU16::new(0),
         })
     }
 
@@ -586,6 +624,7 @@ impl Hub {
         let l = TcpListener::bind(("127.0.0.1", port)).map_err(|e| {
             format!("Cannot listen on 127.0.0.1:{port}: {e}. Another BetterSPICE window or `bspice serve` probably owns the port. Close it or pass --port.")
         })?;
+        self.port.store(port, Ordering::SeqCst);
         let hub = self.clone();
         std::thread::Builder::new()
             .name("bs-agent-accept".into())
@@ -706,6 +745,15 @@ impl Hub {
                         continue;
                     };
                     let params = v.get("params").cloned().unwrap_or(Value::Null);
+                    if method == "prove" {
+                        // the client checks the server before it sends the token: an HMAC of its nonce, never the token
+                        let r = match params.get("nonce").and_then(|n| n.as_str()).filter(|n| nonce_ok(n)) {
+                            Some(n) => Ok(json!({"proof": server_proof(&self.token, "control-api", self.port.load(Ordering::SeqCst), n)})),
+                            None => Err(RpcError::new(-32602, "prove needs a nonce of 32 to 128 hex digits.")),
+                        };
+                        let _ = tx.send(rpc_response(&rid, r).to_string());
+                        continue;
+                    }
                     if !authed {
                         if method == "auth" && params.get("token").and_then(|t| t.as_str()).is_some_and(|t| token_eq(t, &self.token)) {
                             if !slot.promote() {
@@ -1095,13 +1143,14 @@ mod conn_tests {
         assert!(!hub.ui_connected());
     }
 
-    /// The relay takes a browser tab as its window only from the development server's origin (or with the token).
+    /// The relay takes a browser tab as its window only with the token, or from an origin the user named in
+    /// `BSPICE_UI_ORIGIN` (none by default: any program can send an Origin header).
     #[test]
-    fn a_ui_socket_takes_only_a_development_origin_or_the_token() {
+    fn a_ui_socket_takes_only_the_token_or_a_named_origin() {
         let hub = Hub::new("0123456789abcdef".into(), None, true, "t");
         let port = free_port();
         hub.listen(port).unwrap();
-        for origin in ["http://localhost:9999", "http://localhost:5173.evil.example"] {
+        for origin in ["http://localhost:9999", "http://localhost:5173", "http://localhost:5173.evil.example"] {
             let mut bad = connect_with(port, "/ui", &[("Origin", origin)]);
             for _ in 0..4 {
                 match bad.read() {
@@ -1111,7 +1160,7 @@ mod conn_tests {
             }
             assert!(!hub.ui_connected(), "{origin} became the window");
         }
-        let mut ok = connect_with(port, "/ui", &[("Origin", "http://localhost:5173")]);
+        let mut ok = connect_with(port, "/ui?token=0123456789abcdef", &[("Origin", "http://localhost:5173")]);
         let mut connected = false;
         for _ in 0..40 {
             if hub.ui_connected() {
@@ -1120,8 +1169,24 @@ mod conn_tests {
             }
             std::thread::sleep(Duration::from_millis(25));
         }
-        assert!(connected, "the dev server origin was not accepted as the window");
+        assert!(connected, "a tab with the token was not accepted as the window");
         let _ = ok.close(None);
+        assert!(origin_listed("http://localhost:5173/", "http://127.0.0.1:5173, http://localhost:5173"));
+        assert!(!origin_listed("http://localhost:5173", ""));
+        assert!(!origin_listed("http://localhost:51730", "http://localhost:5173"));
+    }
+
+    /// The server proof is an HMAC-SHA256 (RFC 4231 case 2) bound to the port and the nonce.
+    #[test]
+    fn the_server_proof_is_an_hmac_of_port_and_nonce() {
+        assert_eq!(hmac_hex(b"Jefe", b"what do ya want for nothing?"), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+        let n = new_nonce();
+        assert!(nonce_ok(&n) && !nonce_ok("abc") && !nonce_ok(&"g".repeat(40)));
+        let p = server_proof("tok", "control-api", 47800, &n);
+        assert_ne!(p, server_proof("tok", "control-api", 47801, &n), "another port");
+        assert_ne!(p, server_proof("tok", "browser", 47800, &n), "another service");
+        assert_ne!(p, server_proof("tok2", "control-api", 47800, &n), "another token");
+        assert!(!p.contains("tok"));
     }
 
     /// A message over the pre-auth limit is refused by its size, before it is parsed.
