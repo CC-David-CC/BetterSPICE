@@ -21,7 +21,7 @@ import { sampleEnergy } from '../state/energy';
 import './desktop-shell'; // recent files, Explorer opens, close prompt, About versions (desktop)
 import type { Pt, BscProbe } from '../engine/types';
 import { probeName } from '../engine/probeName';
-import { evalAll, type MData, type MeasureDef } from '../panels/measure/measure';
+import { evalAll, allPassOf, type MData, type MeasureDef } from '../panels/measure/measure';
 import { autoStepOf } from '../panels/analysis/autoStepDoc';
 import { LIMITS } from '../web/claude/shape';
 import { loopSummary, loopToJson } from '../panels/analysis/loopGain';
@@ -297,7 +297,7 @@ async function evaluateNamed(defs: MeasureDef[]): Promise<Json> {
   const data = measureData(await probeAliased(last.result));
   if (!data) throw new RpcError(E_TOOL, `The last ${last.analysis} run has nothing to measure.`);
   const results = evalAll(defs, data);
-  return { results, allPass: results.every(r => r.pass !== false) };
+  return { results, allPass: allPassOf(results) };
 }
 
 function liveProbes(): Record<string, number> {
