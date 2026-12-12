@@ -68,7 +68,8 @@ import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anFitY, an
 import { windowIdx, type TraceStats } from '@/panels/scope/trace-stats';
 import { rangeMinMax, interpAt } from './decimate';
 import { prettyNetText } from '@/editor/netname';
-import { root, doc, applyOps, probeId, setTool, onChange } from '@/state/circuit';
+import { root, doc, applyOps, probeId, setTool, onChange, topology } from '@/state/circuit';
+import { partRoles, tfWhy, netByName, type RolePart } from './roles';
 import { clearViews } from './viewMemory';
 import { traceProbes, probeColoured } from '@/shell/adapters';
 import { probeBypass } from '@/engine/probe';
@@ -306,6 +307,11 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   );
 }
 
+/** The open sheet's parts with their nets, for the roles of the tf and sens tables. */
+function roleParts(): { parts: RolePart[]; names: Map<number, string> } {
+  const d = doc.value, t = topology.value;
+  return { parts: d.parts.map((p, i) => ({ id: p.id, type: p.type, nets: t.pinNets[i] ?? [], p: p.p as Record<string, unknown> | undefined })), names: t.netNames };
+}
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'derate', 'noise', 'pz', 'loop'];
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
@@ -902,8 +908,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         })()}
         {r?.kind === 'noise' && <NoiseView r={r} />}
         {r?.kind === 'pz' && <PzView r={r} />}
-        {r?.kind === 'tf' && <TfView r={r.tf} circuit={docTitle.value.replace(/[.]bsc$/i, '')} onExportCsv={() => saveCsv('transfer-function.csv', tfCsv(r.tf))} />}
-        {r?.kind === 'sens' && <SensView r={r.sens} circuit={docTitle.value.replace(/[.]bsc$/i, '')} wtol={analysisParams.value.sens.wtol} parts={root.value.parts} onExportCsv={() => saveCsv('sensitivity.csv', sensCsv(r.sens))} />}
+        {r?.kind === 'tf' && <TfView r={r.tf} circuit={docTitle.value.replace(/[.]bsc$/i, '')} why={(() => { const c = roleParts(); return tfWhy(c.parts, netByName(r.tf.output, c.names), r.tf.source, r.tf.v_out); })()} onExportCsv={() => saveCsv('transfer-function.csv', tfCsv(r.tf))} />}
+        {r?.kind === 'sens' && <SensView r={r.sens} circuit={docTitle.value.replace(/[.]bsc$/i, '')} wtol={analysisParams.value.sens.wtol} parts={root.value.parts} roles={(() => { const c = roleParts(); return partRoles(c.parts, netByName(r.sens.output, c.names)); })()} onExportCsv={() => saveCsv('sensitivity.csv', sensCsv(r.sens))} />}
         {r?.kind === 'loop' && <LoopView r={r} />}
         {r?.kind === 'thd' && <ThdView r={r} />}
         {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}

@@ -4,8 +4,8 @@
 /** bs_engine::tf::TfResult as JSON. input_impedance is null when the source drives an insulated input (infinite). */
 export interface TfJson { output: string; source: string; transfer: string; gain: number; input_impedance: number | null; output_impedance: number; v_out: number }
 export interface TfCard { title: string; value: string; unit: string; note: string }
-export interface TfRow { what: string; value: string; unit: string }
-export interface TfData { output: string; source: string; current: boolean; cards: TfCard[]; rows: TfRow[] }
+export interface TfRow { what: string; value: string; unit: string; /** what sets it (roles.ts), a dash when not read */ why?: string }
+export interface TfData { output: string; source: string; current: boolean; cards: TfCard[]; rows: TfRow[]; /** the gain by hand: "By hand: −RF / RIN = −10." */ hand: string | null }
 
 const PREFIX: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
 /** `digits` significant figures with an SI prefix: [number text, prefix]. `keep`: trailing zeros stay (1.000). The minus
@@ -27,7 +27,7 @@ function tabValue(v: number): string {
 }
 const fix = (v: number, d: number) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d).replace('-', '−');
 
-export function tfFromJson(j: TfJson): TfData {
+export function tfFromJson(j: TfJson, why?: { gain: string; db: string; rin: string; rout: string; rest: string; hand: string | null }): TfData {
   const current = /\/I\(/i.test(j.transfer);
   const gUnit = current ? 'Ω' : 'V/V';
   const db = !current && j.gain !== 0 ? 20 * Math.log10(Math.abs(j.gain)) : NaN;
@@ -40,13 +40,13 @@ export function tfFromJson(j: TfJson): TfData {
     { title: 'Output resistance', value: ov, unit: op + 'Ω', note: `at ${j.output}` },
   ];
   const rows: TfRow[] = [
-    { what: `${current ? 'Transresistance' : 'Gain'}, ${j.output} / ${j.source}`, value: tabValue(j.gain), unit: gUnit },
-    ...(current ? [] : [{ what: 'Gain in dB', value: isFinite(db) ? fix(db, 2) : '−∞', unit: 'dB' }]),
-    { what: `Input resistance at ${j.source}`, value: tabValue(rin), unit: 'Ω' },
-    { what: `Output resistance at ${j.output}`, value: tabValue(j.output_impedance), unit: 'Ω' },
-    { what: `${j.output} at rest`, value: fix(j.v_out, 3), unit: 'V' },
+    { what: `${current ? 'Transresistance' : 'Gain'}, ${j.output} / ${j.source}`, value: tabValue(j.gain), unit: gUnit, why: why?.gain },
+    ...(current ? [] : [{ what: 'Gain in dB', value: isFinite(db) ? fix(db, 2) : '−∞', unit: 'dB', why: why?.db }]),
+    { what: `Input resistance at ${j.source}`, value: tabValue(rin), unit: 'Ω', why: why?.rin },
+    { what: `Output resistance at ${j.output}`, value: tabValue(j.output_impedance), unit: 'Ω', why: why?.rout },
+    { what: `${j.output} at rest`, value: fix(j.v_out, 3), unit: 'V', why: why?.rest },
   ];
-  return { output: j.output, source: j.source, current, cards, rows };
+  return { output: j.output, source: j.source, current, cards, rows, hand: why?.hand ?? null };
 }
 
 /** The table as CSV: quantity, value, unit. */

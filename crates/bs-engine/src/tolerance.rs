@@ -458,7 +458,7 @@ fn one(c: &Circuit, spec: &Spec, defs: &[MeasureDef], parts: &[TolPart], values:
             let msg = d.iter().find(|x| x.severity == crate::diag::Severity::Error).or(d.first()).map(|x| format!("{} {}", x.message, x.fix).trim().to_string()).unwrap_or_else(|| "The run failed.".into());
             let measures = defs
                 .iter()
-                .map(|m| MeasureResult { name: m.name.clone(), kind: m.kind.clone(), value: None, unit: String::new(), pass: measure::verdict(None, m.min, m.max), min: m.min, max: m.max, note: Some(msg.clone()) })
+                .map(|m| MeasureResult { name: m.name.clone(), kind: m.kind.clone(), value: None, unit: String::new(), pass: measure::verdict(None, m.min, m.max), min: m.min, max: m.max, note: Some(msg.clone()) , phase: None })
                 .collect();
             RunResult { values, measures, out: None, error: Some(msg) }
         }
