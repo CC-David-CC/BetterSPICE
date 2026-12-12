@@ -13,7 +13,7 @@
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::io::ErrorKind;
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -27,6 +27,14 @@ pub const UI_TIMEOUT: Duration = Duration::from_secs(30);
 /// Analyses run in the window can take minutes (`bspice mcp` waits up to 600 s for them): a 30 s cap made
 /// `simulate` / `run_analysis` fail with -32003 while the window was still computing.
 pub const UI_TIMEOUT_LONG: Duration = Duration::from_secs(600);
+
+/// The address the control API listens on: the IPv4 loopback address and nothing else. A wildcard (`0.0.0.0`) or an
+/// interface address would put the token-checked API on the network, and a program does not have to send an `Origin`
+/// that [`origin_is_local`] could judge. Clients are told `127.0.0.1` (module docs, `docs/AGENT_API.md`). A function of
+/// its own so the choice is tested on every platform; the bind itself then refuses a port another program holds.
+fn listen_addr(port: u16) -> SocketAddr {
+    SocketAddr::from(([127, 0, 0, 1], port))
+}
 
 /// How long the hub waits for the window's answer to `method`.
 pub fn ui_timeout(method: &str) -> Duration {
@@ -363,6 +371,23 @@ fn keep_token(p: &std::path::Path, t: &str) -> std::io::Result<()> {
     r
 }
 
+/// The facts the token-file privacy check decides on. Unix reads them from the file itself; Windows has no mode or
+/// owner bits and passes the profile folder's guarantee in (see [`private_to_user`]).
+struct TokenFileFacts {
+    is_file: bool,
+    /// Unix permission bits (`std::os::unix::fs::MetadataExt::mode`).
+    mode: u32,
+    /// The file belongs to the user running this process.
+    owned_by_me: bool,
+}
+
+/// A token file is private to the user when it is a regular file this user owns that the group and others cannot read,
+/// write or enter (mode `& 0o077 == 0`). One decision for every platform so it is tested on every platform; Windows
+/// has no mode bits and passes the profile folder's guarantee in as `0o600`, owned.
+fn token_file_is_private(f: &TokenFileFacts) -> bool {
+    f.is_file && f.mode & 0o077 == 0 && f.owned_by_me
+}
+
 /// Is the file `p` there, owned by this user, with no access for the group or others (Linux, macOS)? The token gives
 /// control of the app: other users of the machine must not read it. Windows keeps the user's profile folder private
 /// (the token lives under `%USERPROFILE%` and `%APPDATA%`), so there it is only "the file is there". Browser mode's
@@ -376,10 +401,10 @@ pub fn private_to_user(p: &std::path::Path) -> bool {
         }
         // SAFETY: geteuid takes no arguments, cannot fail and touches no memory.
         let me = unsafe { geteuid() };
-        std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.mode() & 0o077 == 0 && m.uid() == me)
+        std::fs::metadata(p).is_ok_and(|m| token_file_is_private(&TokenFileFacts { is_file: m.is_file(), mode: m.mode(), owned_by_me: m.uid() == me }))
     }
     #[cfg(not(unix))]
-    p.is_file()
+    token_file_is_private(&TokenFileFacts { is_file: p.is_file(), mode: 0o600, owned_by_me: true })
 }
 
 /// Token for clients (MCP server): the shared file, else the one older app versions write.
@@ -621,7 +646,7 @@ impl Hub {
 
     /// Start listening on 127.0.0.1:`port` (background thread). Errors name the port and the likely cause.
     pub fn listen(self: &Arc<Self>, port: u16) -> Result<(), String> {
-        let l = TcpListener::bind(("127.0.0.1", port)).map_err(|e| {
+        let l = TcpListener::bind(listen_addr(port)).map_err(|e| {
             format!("Cannot listen on 127.0.0.1:{port}: {e}. Another BetterSPICE window or `bspice serve` probably owns the port. Close it or pass --port.")
         })?;
         self.port.store(port, Ordering::SeqCst);
@@ -999,6 +1024,50 @@ mod token_tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    /// The privacy decision every platform uses: a regular file this user owns, with no access for the group or
+    /// others. Windows passes its profile folder's guarantee in (a file that is there is private, `0o600`, owned);
+    /// Unix passes the real mode and owner, so a token file another account could read is not private and is rotated.
+    #[test]
+    fn a_token_file_other_accounts_could_read_is_not_private() {
+        let file = |mode: u32, owned_by_me: bool| TokenFileFacts { is_file: true, mode, owned_by_me };
+        assert!(token_file_is_private(&file(0o600, true)), "0600 is private");
+        assert!(token_file_is_private(&file(0o400, true)), "0400 is private");
+        assert!(token_file_is_private(&file(0o700, true)), "0700 is private");
+        for mode in [0o644, 0o640, 0o604, 0o660, 0o606, 0o666, 0o777, 0o601, 0o610, 0o701] {
+            assert!(!token_file_is_private(&file(mode, true)), "{mode:04o} lets the group or others in");
+        }
+        assert!(!token_file_is_private(&file(0o600, false)), "a file another account owns is not private to this user");
+        assert!(!token_file_is_private(&TokenFileFacts { is_file: false, mode: 0o600, owned_by_me: true }), "a missing file is not private");
+    }
+
+    /// The decision is wired to the real file on every platform: the file a new token is kept in is private and a
+    /// path with no file is not. On Windows this is the `is_file` branch, which keeps the profile folder's guarantee.
+    #[test]
+    fn a_token_file_that_is_there_is_private_and_a_missing_one_is_not() {
+        let d = scratch("there");
+        let p = d.join("cfg").join("agent-token");
+        assert!(!private_to_user(&p), "a missing token file is not private");
+        load_or_create_token_at(&p, None).unwrap();
+        assert!(private_to_user(&p), "the file a new token is kept in is private");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// On Unix the decision reads the file's real mode and owner: 0600 is private, 0644 is readable by others.
+    #[cfg(unix)]
+    #[test]
+    fn the_privacy_decision_reads_the_real_file_mode_on_unix() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = scratch("decide");
+        let p = d.join("cfg").join("agent-token");
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, "0123456789abcdef").unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(private_to_user(&p), "0600 is private");
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(!private_to_user(&p), "0644 is readable by others");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// The token compare is constant time: one comparison for the agent token and the browser token, true only for the
     /// same bytes.
     #[test]
@@ -1049,6 +1118,7 @@ mod token_tests {
 #[cfg(test)]
 mod conn_tests {
     use super::*;
+    use std::net::{IpAddr, Ipv4Addr};
 
     fn free_port() -> u16 {
         TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port()
@@ -1093,6 +1163,22 @@ mod conn_tests {
             }
         }
         false
+    }
+
+    /// The control API listens on the IPv4 loopback address only. A wildcard or an interface address would put the
+    /// token-checked API on the network, where another program can connect without an `Origin` header to judge. The
+    /// socket is bound here as well, so the address the OS reports is the chosen one. Runtime check on a machine with
+    /// a second address: `netstat -ano | findstr :<port>` lists `127.0.0.1:<port>` only, and a connection to the
+    /// machine's LAN address on that port is refused.
+    #[test]
+    fn the_control_api_listens_on_loopback_only() {
+        let port = free_port();
+        let addr = listen_addr(port);
+        assert!(addr.is_ipv4(), "the control API keeps the IPv4 address every client is told: {addr}");
+        assert_eq!(addr.ip(), IpAddr::V4(Ipv4Addr::LOCALHOST), "the control API must listen on 127.0.0.1, not {addr}");
+        assert_eq!(addr.port(), port, "the port asked for is the port listened on");
+        let l = TcpListener::bind(addr).unwrap();
+        assert_eq!(l.local_addr().unwrap(), addr, "the bound socket is the chosen loopback address");
     }
 
     /// A page of another site may not speak to the control API without the token, and a host name that only starts
