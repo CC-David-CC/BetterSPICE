@@ -127,3 +127,21 @@ test('the Temperature row: its own switch, steady, the temperature around the pa
   assert.equal(nextRating(t, 80), null);
   assert.deepEqual(smokeList(r).find(x => x.part === 'U1'), { part: 'U1', text: '117 °C on a 125 °C part. Lower its power or thermal resistance.' });
 });
+
+// Analysis > Derating sent the engine document, which leaves the parts' ratings out, so the desktop read every part
+// as "no rating". The document it sends now carries the ratings and the temperature.
+test('the derating document keeps the parts\' ratings and the temperature', async () => {
+  const { derateDoc } = await import('../src/panels/derate/derate.ts');
+  const { RATING_KEYS } = await import('../src/editor/rating.ts');
+  const { readFileSync } = await import('node:fs');
+  const root = JSON.parse(readFileSync(new URL('../../examples/power-management/high-side-shunt-failure-estimate.bsc', import.meta.url), 'utf8'));
+  const rl = root.parts.find(p => p.id === 'RL');
+  assert.ok(rl && 'prated' in rl, 'the example rates RL');
+  // what analysisDoc gives the analyses: the parts without their rating notes (editor/flatten.ts withoutNotes)
+  const engine = { ...root, parts: root.parts.map(p => Object.fromEntries(Object.entries(p).filter(([k]) => !RATING_KEYS.includes(k)))) };
+  assert.ok(!('prated' in engine.parts.find(p => p.id === 'RL')), 'the engine document leaves the rating out');
+  const doc = derateDoc(engine, root, false, 55);
+  assert.equal(doc.parts.find(p => p.id === 'RL').prated, rl.prated);
+  assert.equal(doc.sim.temp, 55);
+  assert.equal(derateDoc(engine, root, false).sim?.temp, root.sim?.temp);
+});

@@ -1,6 +1,8 @@
 // The derating and smoke result as the backend returns it (bspice derate / get_derating / the engine's stress::derate),
 // sorted and counted for the Derating tab and the report section. Pure functions, no UI.
 import { eng } from '../../engine/format';
+import { withRatings } from '../analysis/failure';
+import type { BscDoc } from '../../engine/types';
 
 export type DerateState = 'PASS' | 'DERATE' | 'SMOKE' | 'NO_RATING' | 'NOT_CHECKED';
 
@@ -206,4 +208,12 @@ export function derateCsv(r: DerateResult, show: DerateShow = SHOW_ALL): string 
   const lines = ['part,stress,rating,worst,unit,time_s,percent_of_rating,status'];
   for (const x of shownRows(r, show)) lines.push([q(x.part), q(x.what ?? ''), n(x.rating), n(x.value), x.unit ?? '', n(x.time), n(x.percent), statusText(x, r.limit)].join(','));
   return lines.join('\n') + '\n';
+}
+
+/** The document Analysis > Derating sends to the desktop: the engine document with the parts' ratings put back (the
+ *  engine document leaves them out, and without them every part reads "no rating"), and the temperature around the
+ *  parts when one is set. A flattened multi-sheet document keeps its ratings already. */
+export function derateDoc(engineDoc: BscDoc, root: BscDoc, sheets: boolean, temp?: number): BscDoc {
+  const rated = sheets ? engineDoc : withRatings(engineDoc, root);
+  return temp === undefined ? rated : { ...rated, sim: { ...(rated.sim ?? {}), temp } };
 }

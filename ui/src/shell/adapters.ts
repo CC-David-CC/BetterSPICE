@@ -23,7 +23,7 @@ import { withRatings, type FmeaReportJson } from '@/panels/analysis/failure';
 import { leadDiag } from '@/panels/analysis/engineError';
 import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
 import type { BscProbe } from '@/engine/types';
-import type { DerateResult } from '@/panels/derate/derate';
+import { derateDoc, type DerateResult } from '@/panels/derate/derate';
 import { probeColour, probeName } from '@/engine/probeName';
 import { probeColoured } from '@/panels/analysis/probeColours';
 import { runTolerance, TolError } from '@/panels/analysis/toleranceRun';
@@ -425,7 +425,7 @@ async function derating(d: Doc, p: Params, tran: Params): Promise<AnalysisResult
   const t0 = performance.now();
   const num = (s: string | undefined) => { const t = (s ?? '').trim(); const v = t ? parseEng(t) : NaN; return isFinite(v) ? v : undefined; };
   const temp = num(p.temp);
-  const doc = temp === undefined ? d : { ...d, sim: { ...(d.sim ?? {}), temp } };
+  const doc = derateDoc(d, C.root.peek(), hasSheets(C.root.peek()), temp);
   const params: Record<string, number> = { limit: num(p.limit) ?? 80 };
   const stop = num(p.stop) ?? num(tran.stop), step = num(tran.maxStep), start = num(p.start);
   if (stop !== undefined) params.stop = stop;

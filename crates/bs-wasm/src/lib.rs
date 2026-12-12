@@ -591,6 +591,14 @@ mod imp {
         let r = e::loopgain::loopgain(&c, at, f_start, f_stop, pts_per_dec, &o).map_err(|d| throw(&d))?;
         Ok(to_js(&r))
     }
+    /// The failure estimate options' `structure`, read by the engine's parser: a group that leaves `k` out is parallel,
+    /// as in the desktop app and bspice (a plain serde read refused the shipped examples, which leave it out).
+    pub fn fmea_structure(o: &serde_json::Value) -> Result<Option<e::probability::Structure>, String> {
+        match o.get("structure") {
+            None | Some(serde_json::Value::Null) => Ok(None),
+            Some(v) => e::probability::Structure::from_json(v).map(Some).map_err(|d| format!("{} {}", d.message, d.fix).trim().to_string()),
+        }
+    }
     /// Every part's failure modes, shares and rate as the failure estimate uses them (the setup's rates table).
     pub fn fmea_modes(json: &str) -> Result<String, JsValue> {
         let c = load(json)?;
@@ -611,10 +619,7 @@ mod imp {
             None => e::tolerance::Base::Op,
         };
         let f = |k: &str| o.get(k).and_then(|v| v.as_f64());
-        let structure = match o.get("structure") {
-            None | Some(serde_json::Value::Null) => None,
-            Some(v) => Some(serde_json::from_value(v.clone()).map_err(|e| JsValue::from_str(&format!("bad fmea structure: {e}")))?),
-        };
+        let structure = fmea_structure(&o).map_err(|m| JsValue::from_str(&m))?;
         let opts = e::fmea::FmeaOptions {
             base,
             mission_hours: f("missionHours").unwrap_or(0.0),
@@ -1236,6 +1241,22 @@ pub fn import_file(bytes: &[u8], name: &str, options: Option<String>, extra_name
 
 #[cfg(test)]
 mod tests {
+    /// The web failure estimate reads the reliability structure of the shipped example, whose group leaves `k` out
+    /// (parallel). It refused it with "bad fmea structure: missing field `k`" before.
+    #[cfg(feature = "engine")]
+    #[test]
+    fn web_failure_estimate_reads_the_example_structure_without_k() {
+        let f = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/power-management/high-side-shunt-failure-estimate.bsc");
+        let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).expect("the example")).expect("json");
+        let st = doc["sim"]["failure"]["structure"].clone();
+        assert!(st["groups"][0].get("k").is_none(), "the example still leaves k out: {st}");
+        // the old read (plain serde) refuses it: "missing field `k`"
+        assert!(serde_json::from_value::<bs_engine::probability::Structure>(st.clone()).is_err());
+        let s = super::imp::fmea_structure(&serde_json::json!({ "structure": st })).expect("the structure is read").expect("one");
+        assert_eq!(s.groups[0].k, s.groups[0].parts.len(), "k left out means parallel");
+        assert!(super::imp::fmea_structure(&serde_json::json!({})).unwrap().is_none());
+    }
+
     #[cfg(feature = "engine")]
     use super::export_spice_deck;
 
