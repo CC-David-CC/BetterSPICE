@@ -248,6 +248,8 @@ export function evaluate(src: string, env: Env): Result {
         const get = (txt: string, kind: string): Sig => {
           const key = nd.fn ? `${kind}(${txt.toUpperCase()})` : txt.toUpperCase();
           const s = find(key);
+          // a long run keeps its All signals on a coarser axis of their own (Waves.allT): never read them on the run's axis
+          if (s && s.values.length !== n && s.values.length !== 1) throw new MathError(`${s.name} is not on this run's time axis`, nd.at);
           if (s) return s;
           if (!nd.fn) {
             if (key === 'TIME') return { name: 'time', unit: 's', values: t };
@@ -330,7 +332,7 @@ export function evaluate(src: string, env: Env): Result {
             const o = new Float64Array(n), q = new Float64Array(n);
             let s = 0, j = 0;
             for (let i = 0; i < n; i++) {
-              q[i] = i ? v[i] * v[i] * (t[i] - t[i - 1]) : 0; s += q[i];
+              q[i] = i ? 0.5 * (v[i] * v[i] + v[i - 1] * v[i - 1]) * (t[i] - t[i - 1]) : 0; s += q[i]; // the trapezoid of v², as the engine's rms
               while (j < i && t[i] - t[j] > win) { j++; s -= q[j]; }
               const w = t[i] - t[j]; // the span the sum covers (a step longer than the window is not divided by the window)
               o[i] = w > 0 ? Math.sqrt(Math.max(0, s) / w) : Math.abs(v[i]);
@@ -412,12 +414,31 @@ export function suggestions(src: string, caret: number, sigs: Sig[]): { from: nu
 export interface MathRow { id: number; n: number; expr: string; colour: string; on: boolean }
 export interface RowResult { row: MathRow; name: string; label: string; unit?: string; error?: string; values?: Float64Array; fft?: Result['fft']; xy?: XyCurve; uses: string[] }
 export const rowName = (r: MathRow) => `M${r.n}`;
-/** the rows as the .bsc file keeps them (`math`), in order: M1 first */
-export const rowsToDoc = (rows: MathRow[]): BscMathRow[] => [...rows].sort((a, b) => a.n - b.n).map(r => ({ expr: r.expr, colour: r.colour, ...(r.on ? {} : { on: false }) }));
+/** the rows as the .bsc file keeps them (`math`), in order: M1 first. A row whose name is not its place (M1 deleted, M2
+ *  left) keeps its number (`n`), so an expression that names it (M2*2) still finds it when the file is opened again. */
+export const rowsToDoc = (rows: MathRow[]): BscMathRow[] => [...rows].sort((a, b) => a.n - b.n).map((r, k) => ({ expr: r.expr, colour: r.colour, ...(r.on ? {} : { on: false }), ...(r.n === k + 1 ? {} : { n: r.n }) }));
 /** the rows of a .bsc file's `math` (absent or not a list: none); ids from `firstId` up */
 export function rowsFromDoc(m: unknown, firstId = 1): MathRow[] {
   if (!Array.isArray(m)) return [];
-  return m.filter(x => x && typeof x.expr === 'string').map((x, k) => ({ id: firstId + k, n: k + 1, expr: x.expr as string, colour: typeof x.colour === 'string' ? x.colour : PALETTE[k % PALETTE.length], on: x.on !== false }));
+  const taken = new Set<number>();
+  return m.filter(x => x && typeof x.expr === 'string').map((x, k) => {
+    let n = Number.isInteger(x.n) && x.n > 0 && !taken.has(x.n) ? (x.n as number) : k + 1;
+    while (taken.has(n)) n++;
+    taken.add(n);
+    return { id: firstId + k, n, expr: x.expr as string, colour: typeof x.colour === 'string' ? x.colour : PALETTE[k % PALETTE.length], on: x.on !== false };
+  });
+}
+/** the signals a Transient run gives the math: its traces, and its All signals when they share the run's time axis
+ *  (a long run keeps them on a coarser axis of their own, allT: math on them would be read on the wrong axis) */
+export function mathSigsOf(w: { t: ArrayLike<number>; series: Sig[]; all?: Sig[]; allT?: ArrayLike<number> }): Sig[] {
+  const extra = (w.all ?? []).filter(a => !w.series.some(s => s.name === a.name) && a.values.length === w.t.length && (!w.allT || w.allT.length === w.t.length));
+  return [...w.series, ...extra];
+}
+/** the y range of a math FFT pane: dB from 110 below the top bin (not below -160 unless the spectrum is), a linear unit from 0 */
+export function fftPaneRange(hi: number, unit: string): [number, number] {
+  if (!/^dB/.test(unit)) return [0, hi > 0 && isFinite(hi) ? hi * 1.1 : 1];
+  const top = isFinite(hi) ? hi : -300;
+  return [Math.min(Math.max(-160, top - 110), top - 10), top + 6];
 }
 export const rowLabel = (r: MathRow) => `M${r.n} = ${r.expr.trim()}`;
 export const PALETTE = ['var(--tr3)', 'var(--tr4)', 'var(--tr5)', 'var(--tr6)', 'var(--tr1)', 'var(--tr2)'];

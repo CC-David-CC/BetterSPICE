@@ -89,7 +89,7 @@ export interface BscSim {
 }
 
 /** one waveform math row as saved: its expression, trace colour and whether it is drawn */
-export interface BscMathRow { expr: string; colour?: string; on?: boolean }
+export interface BscMathRow { expr: string; colour?: string; on?: boolean; /** its number (M2) when that is not its place in the list */ n?: number }
 
 export interface BscDoc {
   bsc: 1;
