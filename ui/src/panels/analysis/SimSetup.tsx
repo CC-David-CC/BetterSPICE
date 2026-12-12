@@ -22,6 +22,8 @@ import { thdPlan, planText, sineSource } from './thdSweep';
 /** The sine source's frequency in hertz. */
 const sineFreq = (x: { p?: Record<string, unknown> }) => { const v = x.p?.freq; return typeof v === 'number' ? v : parseEng(String(v ?? '')); };
 import { predictorOn, predictorNote, predictorDetail } from '@/state/predictor';
+import { FailRates } from './FailRates';
+import { signalText, limText } from './FailView';
 
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'thd', 'tol', 'fail', 'noise', 'pz', 'loop'];
 /** The analyses that have no built-in JavaScript path (the JS fallback engine runs the live view and the operating point only). */
@@ -94,6 +96,7 @@ export function SimSetup() {
           {unavailable && <p class="setup-help" role="alert"><b class="badtxt">Unavailable: {unavailable}</b></p>}
           {FIELDS[kind].filter(f => !f.when || f.when(p)).map(f => {
             const v = p[f.key] ?? f.def;
+            if (kind === 'fail' && f.key === 'prop') return <PropRow key={f.key} label={f.label} value={v} />;
             const isStep = f.key === 'maxStep' && kind === 'tran';
             const ph = isStep && auto ? `Auto: ${eng(auto.value, 's').replace(/⁠/g, '')}` : f.key === 'supplyValues' ? (defaultSupplyValues(d, p.supply) || f.ph) : f.ph;
             const tooLate = late && f.key === 'start';
@@ -112,17 +115,23 @@ export function SimSetup() {
                   {f.pick && !f.pickText && <datalist id={`dl-${f.key}`}>{opts[f.pick].map(o => <option key={o} value={o} />)}</datalist>}
                   {f.pick && f.pick !== 'param' && <button class="btn2 sm setup-pick" title={`Pick on the schematic: click ${f.pick === 'source' ? 'a source' : f.pick === 'node' ? 'a net' : f.pick === 'break' ? 'a wire of the loop' : 'a probed net or part'}`} aria-label={`Pick ${f.label} on the schematic`} onClick={() => startPick(kind, f.key, f.pick as 'source' | 'node' | 'probe' | 'break')}>{f.pickText ? 'Pick' : <Icon name="probe" size={14} />}</button>}
                   {kind === 'thd' && f.key === 'f0mode' && v === 'source' && sine && <span class="unit" style="min-width:60px">{eng(sineFreq(sine), 'Hz', 4)}</span>}
-                  {f.unit && <span class="unit">{unitOf(f.unit)}</span>}
+                  {kind === 'fail' && f.key === 'years' ? (
+                    <select class="input fr-unit" aria-label="Mission time unit" value={p.yunit === 'hours' ? 'hours' : 'years'} onChange={e => setParam(kind, 'yunit', (e.currentTarget as HTMLSelectElement).value)}>
+                      <option value="years">years</option><option value="hours">hours</option>
+                    </select>
+                  ) : f.unit && <span class="unit">{unitOf(f.unit)}</span>}
                 </div>
                 <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use values like 200m, 1u, 10k, 1Meg.</b> : refused[f.key] ? <b class="badtxt">{refused[f.key]}</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
                   : f.pick && f.pick !== 'node' && f.pick !== 'break' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === (f.pickText ? v.trim().replace(/^[vi]\((.*)\)$/i, '$1') : v.trim()).toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `. Pick one: ${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''}` : ''}.</b>
                   : isStep && auto ? <AutoWords on={autoOn} reason={auto.reason} value={auto.value} />
+                  : kind === 'fail' && f.key === 'years' && parseEng(v) > 0 ? (p.yunit === 'hours' ? `${+(parseEng(v) / 8760).toPrecision(3)} years of use.` : `${Math.round(parseEng(v) * 8760).toLocaleString('en').replace(/,/g, ' ')} h of use.`)
                   : f.key === 'from' && fftLate ? <b class="badtxt">Past the first half of the transient (stop {eng(tStop, 's')}): the FFT uses data from {eng(tStop / 2, 's')}.</b> : f.help}</span>
               </div>
             );
           })}
           {kind === 'tran' && <PredictorRow />}
           {kind === 'thd' && <ThdRunRow p={p} />}
+          {kind === 'fail' && <FailRates />}
           {/* the failure estimate has its own Temperature row (empty: the circuit temperature): one place per action */}
           {kind !== 'fail' && <TempRow stepped={kind === 'step' && (p.mode === 'temp' || p.mode === 'corners')} />}
         </div>
@@ -133,6 +142,24 @@ export function SimSetup() {
           <button class="btn2 pri" disabled={blocked} onClick={run}>Run {kindInText(kind)}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The failure estimate's property: one of the circuit's measurements with limits. */
+function PropRow({ label, value }: { label: string; value: string }) {
+  const ms = (((root.value as { measurements?: { name: string; signal?: string; min?: number | null; max?: number | null }[] }).measurements) ?? []).filter(m => m && m.min != null && m.max != null);
+  const m = ms.find(x => x.name === value) ?? ms[0];
+  const unit = /^i\(/i.test(m?.signal ?? '') ? 'A' : 'V';
+  return (
+    <div class="setup-row">
+      <label for="s-prop" class="setup-lab">{label}</label>
+      <div class="setup-in">
+        <select id="s-prop" class="input" value={m?.name ?? ''} disabled={!ms.length} onChange={e => setParam('fail', 'prop', (e.currentTarget as HTMLSelectElement).value)}>
+          {ms.length ? ms.map(x => <option key={x.name} value={x.name}>{x.name}{x.signal ? `: ${signalText(x.signal)}` : ''}</option>) : <option value="">None</option>}
+        </select>
+      </div>
+      <span class="setup-exp">{m ? `A measurement with limits: ${m.signal ? signalText(m.signal) + ' ' : ''}${limText(m.min!, m.max!, unit)}. The estimate is the chance it leaves them.` : <b class="badtxt">Add a measurement with limits.</b>}</span>
     </div>
   );
 }

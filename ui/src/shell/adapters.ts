@@ -384,8 +384,8 @@ async function engineFailure(d: Doc, p: Params, tran: Params): Promise<AnalysisR
   const temp = (p.temp ?? '').trim();
   const opts = {
     base: p.base === 'tran' ? { tran: { stop: n(tran.stop, 0.2), maxStep: n(tran.maxStep, 1e-6) } } : 'op',
-    missionHours: n(p.years, 10) * 8760, temperature: temp ? n(temp, NaN) : null,
-    maxDepth: p.cascades === 'off' ? 0 : null, rateSpread: Math.max(1, n(p.spread, 1.2)),
+    missionHours: n(p.years, 10) * (p.yunit === 'hours' ? 1 : 8760), temperature: temp ? n(temp, NaN) : null,
+    maxDepth: p.cascades === 'off' ? 0 : null, rateSpread: Math.max(1, n(p.spread, 1.2)), failsAt: n(p.failsAt, 1),
     // the declared reliability structure of the saved setup, as the report uses it
     structure: ((d as any).sim?.failure?.structure ?? null),
   };

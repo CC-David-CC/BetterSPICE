@@ -54,14 +54,18 @@ export function failFromSaved(s: Record<string, unknown>): Record<string, string
   const num = (k: string) => (typeof s[k] === 'number' && isFinite(s[k] as number) ? (s[k] as number) : undefined);
   const a = typeof s.analysis === 'string' ? s.analysis.toLowerCase() : '';
   if (a === 'op' || a === 'tran' || a === 'transient') out.base = a === 'op' ? 'op' : 'tran';
-  const h = num('missionHours');
-  if (h !== undefined) out.years = String(+(h / 8760).toPrecision(6));
+  const h = num('missionHours'), hours = s.missionUnit === 'hours';
+  if (hours) out.yunit = 'hours';
+  if (h !== undefined) out.years = String(+(hours ? h : h / 8760).toPrecision(6));
   const t = num('temperature');
   if (t !== undefined) out.temp = String(t);
   const d = num('maxDepth');
   if (d !== undefined) out.cascades = d > 0 ? 'on' : 'off';
   const sp = num('rateSpread');
   if (sp !== undefined) out.spread = String(sp);
+  const fa = num('failsAt');
+  if (fa !== undefined) out.failsAt = String(fa);
+  if (typeof s.property === 'string') out.prop = s.property;
   return out;
 }
 
@@ -72,13 +76,17 @@ export function failToSaved(p: Record<string, string | undefined>, prev: Record<
   const val = (k: string) => { const v = (p[k] ?? '').trim(); const x = parse(v); return v && isFinite(x) ? x : undefined; };
   out.analysis = p.base === 'tran' ? 'tran' : 'op';
   const y = val('years');
-  if (y !== undefined) out.missionHours = +(y * 8760).toPrecision(12); else delete out.missionHours;
+  if (y !== undefined) out.missionHours = +(p.yunit === 'hours' ? y : y * 8760).toPrecision(12); else delete out.missionHours;
+  if (p.yunit === 'hours') out.missionUnit = 'hours'; else delete out.missionUnit;
   const t = val('temp');
   if (t !== undefined) out.temperature = t; else delete out.temperature;
   if (p.cascades === 'off') out.maxDepth = 0;
   else if (!(typeof prev.maxDepth === 'number' && prev.maxDepth > 0)) delete out.maxDepth;
   const sp = val('spread');
   if (sp !== undefined) out.rateSpread = sp; else delete out.rateSpread;
+  const fa = val('failsAt');
+  if (fa !== undefined && fa !== 1) out.failsAt = fa; else delete out.failsAt;
+  if (p.prop) out.property = p.prop; else delete out.property;
   return out;
 }
 

@@ -31,3 +31,20 @@
 .fail .cas .cas-n.f { border-color: var(--danger); color: var(--danger); }
 .fail .cas b { font-weight: 600; }
 .fail .tol-tab td.l, .fail .tol-tab th.l { text-align: left; }
+
+/* Simulation setup: the failure estimate's Rates and modes table */
+.fail-rates { padding: 10px 0 4px; }
+.fr-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.fr-head > b { white-space: nowrap; }
+.fr-head .setup-exp { flex: 1; }
+.fr-t { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fr-t th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 8px; }
+.fr-t th.n, .fr-t td.n { text-align: right; }
+.fr-t td { padding: 3px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.fr-t td:first-child { width: 42%; }
+.fr-t tr.fr-g td { background: var(--panel2, rgba(255, 255, 255, 0.04)); padding-top: 5px; padding-bottom: 5px; }
+.fr-t td.fr-m { padding-left: 22px; }
+.fr-t .fr-num { width: 62px; text-align: right; font-weight: 600; padding: 3px 6px; }
+.fr-t .fr-ed { color: var(--accent); font-weight: 600; }
+.fr-foot { margin-top: 8px; }
+.setup-in .fr-unit { flex: 0 0 auto; width: 92px; }

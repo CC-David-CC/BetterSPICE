@@ -19,6 +19,8 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
   if (kind === 'tran') {
     if (v('stop') <= 0) out.stop = 'Must be greater than zero.';
     if (v('maxStep') <= 0) out.maxStep = 'Must be greater than zero, for example 1u, or empty for Auto.';
+  } else if (kind === 'fail') {
+    if (!(v('failsAt') > 0)) out.failsAt = 'Must be above zero.';
   } else if (kind === 'ac') {
     if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
     if (v('fStop') < v('fStart')) out.fStop = 'Must not be below the start frequency.';

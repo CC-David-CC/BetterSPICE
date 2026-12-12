@@ -16,20 +16,20 @@ const PAGES: [FailPage, string][] = [['result', 'Result'], ['fmea', 'FMEA table'
 const e3 = (v: number, u: string) => eng(v, u, 3);
 const fitText = (v: number | null) => (v == null ? '–' : v.toFixed(2));
 /** A measurement's signal as the plot names it: a net is V(net). */
-const signalText = (s: string) => (/^[VI]\(/i.test(s) ? s : `V(${s})`);
+export const signalText = (s: string) => (/^[VI]\(/i.test(s) ? s : `V(${s})`);
 /** "4.75 to 5.25 V", "10 to 20 mA": the unit once when both ends share it. */
 export function limText(min: number, max: number, unit: string): string {
   const a = e3(min, unit), b = e3(max, unit), ua = a.replace(/^[-−\d.,\s]+/, ''), ub = b.replace(/^[-−\d.,\s]+/, '');
   return ua === ub && ua ? `${a.slice(0, a.length - ua.length).trim()} to ${b}` : `${a} to ${b}`;
 }
 
-export function FailView({ rep, circuit, page: page0 = 'result', pick: pick0, signals = {}, editRates }: { rep: FmeaReportJson; circuit: string; page?: FailPage; pick?: number; signals?: Record<string, string>; editRates?: () => void }) {
+export function FailView({ rep, circuit, page: page0 = 'result', pick: pick0, signals = {}, editRates, first }: { rep: FmeaReportJson; circuit: string; page?: FailPage; pick?: number; signals?: Record<string, string>; editRates?: () => void; /** the setup's Property: its card comes first */ first?: string }) {
   const [page, setPage] = useState<FailPage>(page0);
   const [f, setF] = useState<FailFilter>(NO_FILTER);
   const firstCascade = rep.rows.findIndex(r => r.cascade.length);
   const [sel, setSel] = useState<number>(pick0 ?? (firstCascade >= 0 ? firstCascade : 0));
   const est = useMemo(() => estimate(rep), [rep]);
-  const byM = useMemo(() => estimatesByMeasure(rep), [rep]);
+  const byM = useMemo(() => { const l = estimatesByMeasure(rep); const i = l.findIndex(m => m.name === first); return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l; }, [rep, first]);
   const rows = useMemo(() => filterRows(rep.rows, f), [rep, f]);
   const names = rep.nominal.map(m => m.name);
   const selRow: FmeaRowJson | undefined = rep.rows[sel];
