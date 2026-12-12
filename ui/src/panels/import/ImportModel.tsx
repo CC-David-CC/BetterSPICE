@@ -3,7 +3,7 @@
 import { Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import { closeDialog, showToast, logActivity } from '@/state/ui';
-import { pending, toCard, saveModelImport, useForPart, DS_FIELDS, dsValue, parseValue, deviceRoles, nodeRoles, eng, type Card, type Diag } from './modelImport';
+import { pending, toCard, saveModelImport, useForPart, DS_FIELDS, dsValue, parseValue, deviceRoles, nodeRoles, eng, modelTextProblem, type Card, type Diag } from './modelImport';
 
 /** the symbol for the part type, with the pins named (BJT or MOSFET; other types show no picture) */
 function Symbol({ c }: { c: Card }) {
@@ -34,7 +34,7 @@ function Symbol({ c }: { c: Card }) {
   return null;
 }
 
-const ROLE = { model: 'Model', symbol: 'Symbol', ignored: 'Left out' } as const;
+const ROLE = { model: 'Model', symbol: 'Symbol', picture: 'Picture', ignored: 'Left out' } as const;
 
 function Refused({ diags, from }: { diags: Diag[]; from: string }) {
   return (
@@ -54,8 +54,10 @@ export function ImportModel() {
   const [roles, setRoles] = useState<string[] | null>(null);
   const [dsOpen, setDsOpen] = useState(false);
   const [editSym, setEditSym] = useState(false);
-  const [showText, setShowText] = useState(false);
-  const [builtin, setBuiltin] = useState(false);
+  const [editText, setEditText] = useState(false);
+  const [text, setText] = useState<string | null>(null);
+  // the symbol: the maker's drawing, the built-in one, or the built-in one opened in the symbol editor after adding
+  const [sym, setSym] = useState<'file' | 'builtin' | 'draw' | null>(null);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const backdrop = (body: preact.ComponentChildren) => <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>{body}</div>;
   if (!p) return null;
@@ -71,7 +73,12 @@ export function ImportModel() {
   if (roles) c.rows[0] = ['Pins', roles.map(r => r || '–').join('  '), 'set by you'];
   const makerSym = c.symbolFromFile;
   const modelText: string = p.outcome.part?.model?.spice?.text ?? '';
-  if (builtin) { c.rows[2] = ['Symbol', 'Built-in', 'chosen by you']; c.symbolFromFile = false; }
+  const symChoice = sym ?? (makerSym ? 'file' : 'builtin');
+  const builtin = symChoice === 'builtin';
+  if (sym === 'builtin' && makerSym) { c.rows[2] = ['Symbol', 'Built-in', 'chosen by you']; c.symbolFromFile = false; }
+  if (sym === 'draw') { c.rows[2] = ['Symbol', 'Draw my own', 'opens after adding']; c.symbolFromFile = false; }
+  const textBad = text !== null ? modelTextProblem(text, String(p.outcome.part?.model?.spice?.name ?? p.outcome.summary?.model ?? '')) : null;
+  if (text !== null && text !== modelText) c.rows[1] = [c.rows[1][0], c.rows[1][1], 'edited, kept in this part'];
   const ds = (DS_FIELDS[c.device] ?? []).map(([label, key, slot, unit]) => {
     const v = dsValue(p.outcome!.part, key, slot);
     return { label, key, unit, from: typeof v === 'number' ? eng(v, unit === '°C' ? '' : unit) + (unit === '°C' ? ' °C' : '') : '' };
@@ -82,15 +89,21 @@ export function ImportModel() {
   const twice = shown.find((n, i) => n && shown.indexOf(n) !== i);
   if (twice) c.notes = [{ lvl: 'warn', text: `${twice} is picked twice. Pick each pin once.` }, ...c.notes];
   if (unread.length) c.notes = [...unread.map(f => ({ lvl: 'bad' as const, text: `${f.label}: not a number` })), ...c.notes];
-  const hold = !!twice || unread.length > 0;
+  if (textBad) c.notes = [{ lvl: 'bad', text: textBad }, ...c.notes];
+  const hold = !!twice || unread.length > 0 || !!textBad;
   const add = async (place: boolean, to: string | null = null) => {
     setSaving(true); setErr(null);
-    const r = await saveModelImport(roles, typed, builtin);
+    const r = await saveModelImport(roles, typed, builtin, text !== null && text !== modelText ? text : null);
     setSaving(false);
     if (!r.ok) { setErr(r.diags); return; }
     const what = to ? await useForPart(r.id, to) : place ? `${r.name} added. Click to place it.` : `${r.name} added to My parts`;
     showToast(what, 3000, { kind: 'ok' }); logActivity('user', what); closeDialog();
     if (place) { const { placeUserPart } = await import('@/editor/userlib'); placeUserPart(r.id); }
+    if (symChoice === 'draw') {
+      const [{ userParts }, { openSymbolEditorFor }] = await Promise.all([import('@/editor/userlib'), import('@/panels/library/MyParts')]);
+      const it = userParts.peek().find(x => x.id === r.id);
+      if (it) void openSymbolEditorFor(it);
+    }
   };
   return backdrop(
     <div class="dlg mimp" role="dialog" aria-label="Model found">
@@ -105,11 +118,13 @@ export function ImportModel() {
             <div class="mi-title"><b>{c.name}</b><span>{c.type} · {c.maker}</span></div>
             <dl class="mi-rows">{c.rows.map(([k, v, s]) => <Fragment key={k}><dt>{k}</dt><dd><b>{v}</b>{s && <span> · {s}</span>}
               {k === 'Pins' && names.length > 1 && <button class="mi-ed" onClick={() => setEditPins(!editPins)}>{editPins ? 'Done' : 'Edit'}</button>}
-              {k === 'Model' && modelText && <button class="mi-ed" onClick={() => setShowText(!showText)}>{showText ? 'Hide text' : 'Show text'}</button>}
-              {k === 'Symbol' && makerSym && <button class="mi-ed" onClick={() => setEditSym(!editSym)}>{editSym ? 'Done' : 'Edit'}</button>}</dd>
-              {k === 'Model' && showText && <pre class="mi-text" aria-label="Model text">{modelText}</pre>}
-              {k === 'Symbol' && editSym && <div class="mi-edit"><label>Symbol<select value={builtin ? 'builtin' : 'file'} onChange={e => setBuiltin((e.currentTarget as HTMLSelectElement).value === 'builtin')}>
-                <option value="file">From the maker's file</option><option value="builtin">Built-in</option></select></label></div>}
+              {k === 'Model' && modelText && <button class="mi-ed" onClick={() => { if (text === null) setText(modelText); setEditText(!editText); }}>{editText ? 'Done' : 'Edit'}</button>}
+              {k === 'Symbol' && <button class="mi-ed" onClick={() => setEditSym(!editSym)}>{editSym ? 'Done' : 'Edit'}</button>}</dd>
+              {k === 'Model' && editText && <div class="mi-edit mi-textw"><textarea class="mi-text" aria-label="Model text" spellcheck={false} value={text ?? modelText}
+                onInput={e => setText((e.currentTarget as HTMLTextAreaElement).value)} /><span class="muted">Kept in this part. The maker's file stays as it was.</span>
+                {text !== null && text !== modelText && <button class="mi-ed" onClick={() => setText(modelText)}>Undo edits</button>}</div>}
+              {k === 'Symbol' && editSym && <div class="mi-edit"><label>Symbol<select value={symChoice} onChange={e => setSym((e.currentTarget as HTMLSelectElement).value as 'file' | 'builtin' | 'draw')}>
+                {makerSym && <option value="file">From the maker's file</option>}<option value="builtin">Built-in</option><option value="draw">Draw my own…</option></select></label></div>}
               {k === 'Pins' && editPins && <div class="mi-edit">{shown.map((n, i) => <label key={i}>Pin {i + 1}<select value={n} onChange={e => { const r = [...shown]; r[i] = (e.currentTarget as HTMLSelectElement).value; setRoles(r); }}>{opts.length < shown.length && <option value="">None</option>}{opts.map(x => <option key={x} value={x}>{x}</option>)}</select></label>)}
                 <span class="muted">Set them to the datasheet's pinout</span></div>}</Fragment>)}</dl>
             {c.live.length > 0 && <div class="mi-live"><span class="mi-lt">Live view values, from the model card</span>

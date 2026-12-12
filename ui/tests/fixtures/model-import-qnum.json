@@ -77,7 +77,7 @@
    ]
   },
   "provenance": {
-   "created": "2026-12-12T01:31:26Z",
+   "created": "2026-12-12T02:50:55Z",
    "notes": "Imported from model-import-qnum.lib (127 bytes, sha256 e8d75505b5704eff2aefb892ecd60d39b142abe01a4102dde36321fcf459b2f2). No symbol in the pile. The part uses the built-in npn symbol.",
    "tool": "bspice models import 1.1.0"
   }
@@ -86,6 +86,14 @@
  "summary": {
   "description": "NPN subcircuit with numbered nodes, in the order C B E",
   "dialect": "spice3",
+  "files": [
+   {
+    "bytes": 127,
+    "encrypted": false,
+    "name": "model-import-qnum.lib",
+    "role": "model"
+   }
+  ],
   "kind": "transistor.npn",
   "live": {
    "class": "exact",
@@ -101,6 +109,7 @@
   "manufacturer": null,
   "model": "QNUM",
   "modelType": "subckt",
+  "mos": null,
   "mpn": "QNUM",
   "pins": [
    {

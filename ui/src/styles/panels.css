@@ -1311,6 +1311,7 @@ span.bom-tog { cursor: default; }
 .mi-ed:hover { text-decoration: underline; }
 .mi-edit { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 6px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--ground); font-size: 12px; }
 .mi-edit label { display: inline-flex; align-items: center; gap: 4px; }
+.mi-textw .mi-text { width: 100%; min-height: 160px; margin: 0; resize: vertical; box-sizing: border-box; }
 .mi-edit select, .mi-ds input { font: inherit; font-size: 12px; color: var(--text); background: var(--surface, #1d1f22); border: 1px solid var(--rule); border-radius: 4px; padding: 2px 6px; }
 .mi-ds { display: grid; gap: 6px; margin-top: 10px; }
 .mi-ds-h { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }

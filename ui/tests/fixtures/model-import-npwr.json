@@ -1,0 +1,183 @@
+{
+ "diags": [
+  {
+   "at": [],
+   "code": "W_IMPORT_MODEL_LEFT_OUT",
+   "fix": "Ask the maker for a plain-text model.",
+   "message": "encrypted.lib is encrypted and was left out.",
+   "parts": [],
+   "severity": "Warning"
+  },
+  {
+   "at": [],
+   "code": "W_IMPORT_PINS_BY_ORDER",
+   "fix": "Nothing to do.",
+   "message": "subckt_nmos_rd.lib: the pin names do not say which pin is which. Using the .subckt order D, G, S.",
+   "parts": [],
+   "severity": "Warning"
+  }
+ ],
+ "ok": true,
+ "part": {
+  "bspart": "1.2",
+  "electrical": {
+   "rds_on": {
+    "note": "1 / (KP * (10 V - |VTO|)). The card gives KP, not a measured Rds(on)",
+    "source": {
+     "row": "KP",
+     "table": "SPICE model card"
+    },
+    "typ": 0.006038647342995168,
+    "unit": "Ohm",
+    "unverified": true
+   },
+   "vgs_th": {
+    "source": {
+     "row": "VTO",
+     "table": "SPICE model card"
+    },
+    "typ": 3.1,
+    "unit": "V"
+   }
+  },
+  "identity": {
+   "description": "N-channel power MOSFET with numbered nodes: drain and source resistors, a body diode",
+   "mpn": "NPWR",
+   "polarity": "n"
+  },
+  "kind": "transistor.nmos",
+  "model": {
+   "live": {
+    "device": "nmos",
+    "p": {
+     "kp": 24.0,
+     "lambda": 0.0,
+     "vto": 3.1
+    },
+    "pins": {
+     "d": "1",
+     "g": "2",
+     "s": "3"
+    }
+   },
+   "spice": {
+    "dialect": "spice3",
+    "encrypted": false,
+    "file": "",
+    "name": "NPWR",
+    "pins": [
+     "1",
+     "2",
+     "3"
+    ],
+    "sha256": "b1ceba01099b03abbb2a5909b5ced3dfa6de97b8ae4a85a8536a6371391b5e5b",
+    "text": "* NPWR from subckt_nmos_rd.lib: the vendor definition, imported for Simulate.\n.SUBCKT NPWR 1 2 3\nM1 9 7 8 8 MM L=100u W=100u\nRD 9 1 30m\nRS 8 3 0.006\nRG 2 7 3.4\nDSD 3 1 DSUB\n.MODEL MM NMOS LEVEL=1 VTO=3.1 KP=24\n.MODEL DSUB D IS=1e-10 N=1.5 RS=0.01 BV=100\n.ends\n",
+    "type": "subckt"
+   }
+  },
+  "package": {
+   "pins": [
+    {
+     "function": "d",
+     "name": "1",
+     "number": "1"
+    },
+    {
+     "function": "g",
+     "name": "2",
+     "number": "2"
+    },
+    {
+     "function": "s",
+     "name": "3",
+     "number": "3"
+    }
+   ]
+  },
+  "provenance": {
+   "created": "2026-12-12T02:50:55Z",
+   "notes": "Imported from subckt_nmos_rd.lib (269 bytes, sha256 25f38e9de92749d00d3006dfa9ef9a6f135064fc0cd924cadd5bf2cc23ff255a). No symbol in the pile. The part uses the built-in nmos symbol.",
+   "tool": "bspice models import 1.1.0"
+  }
+ },
+ "placed": null,
+ "summary": {
+  "description": "N-channel power MOSFET with numbered nodes: drain and source resistors, a body diode",
+  "dialect": "spice3",
+  "files": [
+   {
+    "bytes": 269,
+    "encrypted": false,
+    "name": "subckt_nmos_rd.lib",
+    "role": "model"
+   },
+   {
+    "bytes": 107,
+    "encrypted": true,
+    "name": "encrypted.lib",
+    "role": "ignored"
+   },
+   {
+    "bytes": 293,
+    "encrypted": false,
+    "name": "picture.svg",
+    "role": "picture"
+   }
+  ],
+  "kind": "transistor.nmos",
+  "live": {
+   "class": "exact",
+   "device": "nmos",
+   "note": "",
+   "params": {
+    "kp": 24.0,
+    "lambda": 0.0,
+    "vto": 3.1
+   },
+   "variant": "4pin"
+  },
+  "manufacturer": null,
+  "model": "NPWR",
+  "modelType": "subckt",
+  "mos": {
+   "bodyDiode": true,
+   "rdsOn": 0.042038647342995165
+  },
+  "mpn": "NPWR",
+  "pins": [
+   {
+    "name": "1",
+    "role": "d"
+   },
+   {
+    "name": "2",
+    "role": "g"
+   },
+   {
+    "name": "3",
+    "role": "s"
+   }
+  ],
+  "provenance": {
+   "bytes": 269,
+   "dialect": "spice3",
+   "encoding": "utf-8",
+   "file": "subckt_nmos_rd.lib",
+   "sha256": "25f38e9de92749d00d3006dfa9ef9a6f135064fc0cd924cadd5bf2cc23ff255a"
+  },
+  "symbol": null,
+  "text": {
+   "bytes": 260,
+   "definitions": [
+    "NPWR"
+   ],
+   "sha256": "b1ceba01099b03abbb2a5909b5ced3dfa6de97b8ae4a85a8536a6371391b5e5b"
+  },
+  "type": "nmos",
+  "variant": "4pin"
+ },
+ "written": {
+  "library": null,
+  "part": null
+ }
+}

@@ -129,7 +129,7 @@
    ]
   },
   "provenance": {
-   "created": "2026-12-12T01:31:11Z",
+   "created": "2026-12-12T02:50:55Z",
    "notes": "Imported from qdemo.lib (490 bytes, sha256 c729123a5185f1ab068f0756b5a33fd9aa4cb6dd3cd1ed9dbd2d1f3642a70689). Maker: Acme Semiconductors. Symbol qdemo.asy (3 pins) read from the maker's file and embedded in the part. The vendor text is LTspice syntax. Simulate converts it to ngspice (TEMP->temper (.model parameters), unknown params removed).",
    "tool": "bspice models import 1.1.0"
   },
@@ -241,6 +241,20 @@
  "summary": {
   "description": "NPN bipolar transistor QDEMO",
   "dialect": "ltspice",
+  "files": [
+   {
+    "bytes": 490,
+    "encrypted": false,
+    "name": "qdemo.lib",
+    "role": "model"
+   },
+   {
+    "bytes": 391,
+    "encrypted": false,
+    "name": "qdemo.asy",
+    "role": "symbol"
+   }
+  ],
   "kind": "transistor.npn",
   "live": {
    "class": "exact",
@@ -265,6 +279,7 @@
   "manufacturer": "Acme Semiconductors",
   "model": "QDEMO",
   "modelType": "subckt",
+  "mos": null,
   "mpn": "QDEMO",
   "pins": [
    {

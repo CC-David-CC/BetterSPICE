@@ -73,7 +73,7 @@
    ]
   },
   "provenance": {
-   "created": "2026-12-12T01:31:26Z",
+   "created": "2026-12-12T02:50:55Z",
    "notes": "Imported from plain_nmos.lib (73 bytes, sha256 62fc95db557857e267ffabeeb6fa56c63dfb04843cc79f8ea6b56acbc6041e34). No symbol in the pile. The part uses the built-in nmos symbol.",
    "tool": "bspice models import 1.1.0"
   }
@@ -82,6 +82,20 @@
  "summary": {
   "description": "A level-1 N-channel MOSFET card",
   "dialect": "spice3",
+  "files": [
+   {
+    "bytes": 73,
+    "encrypted": false,
+    "name": "plain_nmos.lib",
+    "role": "model"
+   },
+   {
+    "bytes": 293,
+    "encrypted": false,
+    "name": "picture.svg",
+    "role": "picture"
+   }
+  ],
   "kind": "transistor.nmos",
   "live": {
    "class": "exact",
@@ -97,6 +111,7 @@
   "manufacturer": null,
   "model": "NMOS1",
   "modelType": "model",
+  "mos": null,
   "mpn": "NMOS1",
   "pins": [
    {

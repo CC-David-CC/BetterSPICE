@@ -8,7 +8,7 @@ export interface PileEntry { name: string; size: number }
 export interface Diag { severity: string; code: string; message: string; fix?: string }
 export interface Outcome { ok: boolean; summary: any; part: any; written?: { part: string | null; library: string | null }; diags: Diag[] }
 
-export type Role = 'model' | 'symbol' | 'ignored';
+export type Role = 'model' | 'symbol' | 'picture' | 'ignored';
 export interface Card {
   from: string;
   files: { name: string; size: string; role: Role; note?: string }[];
@@ -47,6 +47,8 @@ export function eng(v: number, unit: string): string {
   return `${+(v / m).toPrecision(3)} ${p}${unit}`;
 }
 
+const LEFT_OUT = 'W_IMPORT_MODEL_LEFT_OUT';
+
 export function kB(n: number): string { return n < 100 ? `${n} B` : `${(n / 1024).toFixed(1)} kB`; }
 
 const ext = (n: string) => n.slice(n.lastIndexOf('.') + 1).toLowerCase();
@@ -58,30 +60,38 @@ export function toCard(o: Outcome, pile: PileEntry[]): Card {
   const modelFile: string | null = s.provenance?.file ?? null;
   const zip = pile.find(f => ext(f.name) === 'zip');
   // the zip is where the files came from (the From pill), never a file of its own
-  const files = pile.filter(f => f !== zip).map(f => {
+  // the backend lists every file of the pile (a zip's too) with what it did with it
+  const listed: { name: string; bytes: number; role: Role; encrypted?: boolean }[] | null = Array.isArray(s.files) ? s.files : null;
+  const files = listed ? listed.map(f => ({ name: f.name, size: kB(f.bytes), role: f.role,
+    note: f.encrypted ? 'encrypted, no tool can read it' : f.role === 'picture' ? 'a picture, no pins' : f.role === 'ignored' ? 'not used' : undefined }))
+  : pile.filter(f => f !== zip).map(f => {
     const role: Role = f.name === modelFile ? 'model' : f.name === symSrc ? 'symbol' : 'ignored';
     const d = role === 'ignored' ? o.diags.find(x => x.message.startsWith(f.name)) : undefined;
     return { name: f.name, size: kB(f.size), role, note: d ? d.message.slice(f.name.length).replace(/^[:\s]+/, '') : role === 'ignored' ? 'not used' : undefined };
   });
-  if (zip && modelFile && !files.some(f => f.name === modelFile)) files.unshift({ name: modelFile, size: kB(s.provenance.bytes ?? 0), role: 'model', note: undefined });
-  if (zip && symSrc && !files.some(f => f.name === symSrc)) files.splice(1, 0, { name: symSrc, size: '', role: 'symbol', note: undefined });
+  if (!listed && zip && modelFile && !files.some(f => f.name === modelFile)) files.unshift({ name: modelFile, size: kB(s.provenance.bytes ?? 0), role: 'model', note: undefined });
+  if (!listed && zip && symSrc && !files.some(f => f.name === symSrc)) files.splice(1, 0, { name: symSrc, size: '', role: 'symbol', note: undefined });
   // pins by name only from a subcircuit whose node names say the role; else the roles in SPICE order
   const named = s.modelType === 'subckt' && !o.diags.some(d => d.code === 'W_IMPORT_PINS_BY_ORDER');
+  const picture = files.find(f => f.role === 'picture');
   const pins: string[] = (s.pins ?? []).map((p: any) => String(named || !p.role ? p.name : p.role).toUpperCase());
   const dialect = s.dialect ? `${s.dialect === 'ltspice' ? 'LTspice' : s.dialect === 'pspice' ? 'PSpice' : s.dialect === 'spice3' ? 'SPICE' : s.dialect} syntax` : undefined;
   const rows: [string, string, string?][] = [
     ['Pins', pins.join('  '), named ? 'matched by name' : 'SPICE order'],
     ['Model', `${s.modelType === 'subckt' ? 'Subcircuit' : 'Model'} ${s.model ?? ''}`.trim(), dialect],
-    ['Symbol', symSrc ?? 'Built-in', symSrc ? 'the maker’s drawing' : undefined],
+    ['Symbol', symSrc ?? 'Built-in', symSrc ? 'the maker’s drawing' : picture ? `the .${ext(picture.name)} is only a picture` : undefined],
     ['Stored', 'In the part', 'the circuit opens on any computer'],
   ];
   const params: Record<string, number> = { ...(s.live?.params ?? {}) };
   // a BJT's transit time reads as the datasheet's transition frequency
   if (params.tf > 0) params.ft = 1 / (2 * Math.PI * params.tf);
   const live: [string, string][] = Object.keys(PARAM).filter(k => k in params).slice(0, LIVE_MAX).map(k => [PARAM[k][0], eng(params[k], PARAM[k][1])]);
+  // a MOSFET subcircuit: its on-resistance at 10 V gate drive (an estimate) and its body diode
+  if (typeof s.mos?.rdsOn === 'number') live.push(['Rds(on)', `about ${eng(s.mos.rdsOn, 'Ω')}`]);
+  if (s.mos?.bodyDiode) live.push(['Body diode', 'yes']);
   // the symbol's edge note is informational; the card lists only what needs a look
-  const notes = o.diags.filter(d => d.code !== 'W_IMPORT_SYMBOL_EDGE' && !files.some(f => f.note && d.message.startsWith(f.name)))
-    .map(d => ({ lvl: (d.severity === 'Error' ? 'bad' : 'warn') as 'bad' | 'warn', text: d.message }));
+  const notes = o.diags.filter(d => d.code !== 'W_IMPORT_SYMBOL_EDGE' && (d.code === LEFT_OUT || !files.some(f => f.note && d.message.startsWith(f.name))))
+    .map(d => ({ lvl: (d.severity === 'Error' || d.code === LEFT_OUT ? 'bad' : 'warn') as 'bad' | 'warn', text: d.message }));
   return { from: zip?.name ?? modelFile ?? pile[0]?.name ?? '', files, name: s.mpn ?? 'Part', type, maker: s.manufacturer || 'maker not named in the file', rows, live, notes, device: s.type ?? '', symbolFromFile: !!symSrc, shelf };
 }
 
@@ -158,4 +168,21 @@ export function withDatasheet(part: any, device: string, typed: Record<string, s
     out[sec][key] = { ...(out[sec][key] ?? {}), [slot]: v, ...(u ? { unit: u } : {}), source: { table: 'datasheet', row: label } };
   }
   return out;
+}
+
+/** Why an edited model text cannot be saved, or null: it must still define the model the part runs. */
+export function modelTextProblem(text: string, name: string): string | null {
+  if (!text.trim()) return 'The model text is empty';
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^\\s*\\.(subckt|model)\\s+${esc}(\\s|\\(|$)`, 'im').test(text) ? null : `The text no longer defines ${name}`;
+}
+
+/** The part with its model text edited on the card: the text and its hash change, the maker's file does not. */
+export async function withModelText(part: any, text: string): Promise<any> {
+  const p = JSON.parse(JSON.stringify(part));
+  const bytes = new TextEncoder().encode(text);
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  p.model.spice.text = text;
+  p.model.spice.sha256 = Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
+  return p;
 }
