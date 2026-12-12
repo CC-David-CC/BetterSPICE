@@ -48,6 +48,7 @@ The Analysis view runs and shows the offline analyses: transient (Simulate), AC,
 | `probeSignals.ts` | Maps engine signals to the probes that read them under their own names. |
 | `probed.ts` | What an analysis plots: the circuit's probes plus cross-probed traces. |
 | `reference.ts` | Keep as reference: draws a kept result dashed behind later runs. |
+| `roles.ts` | Each part's role from its nets, and what sets each transfer function figure. |
 | `runMemory.ts` | Estimates how big an ngspice transient is heading to be (desktop app). |
 | `runStep.ts` | Every Simulate run as numbered steps with their own progress. |
 | `setup-check.ts` | Says before the run what a refused setup looks like. The Setup dialog greys Run with it. |
