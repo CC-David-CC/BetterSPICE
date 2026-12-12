@@ -17087,5 +17087,8 @@
  "Thermal": "热",
  "Ultraviolet": "紫外",
  "White": "白色",
- "Yellow": "黄色"
+ "Yellow": "黄色",
+ "by {x}": "作者 {x}",
+ "File > Export Faust program writes an audio circuit as a Faust plugin. Linear, nonlinear or wave digital, with pots as sliders.": "文件 > 导出 Faust 程序：把音频电路写成 Faust 插件。可选线性、非线性或波数字，电位器变为滑块。",
+ "The app speaks Chinese (Simplified). Languages > Manage language packs edits a pack, makes a new one and checks what is missing.": "应用支持简体中文。语言 > 管理语言包：编辑语言包、新建语言包、检查缺失的文本。"
 }
