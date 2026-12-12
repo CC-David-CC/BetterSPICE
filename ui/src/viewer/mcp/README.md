@@ -6,8 +6,8 @@ The page `bspice mcp` serves at `ui://betterspice/view` for hosts with MCP Apps 
 
 | File | What it does |
 |---|---|
-| `McpApp.tsx` | The page: card header, tabs, schematic canvas with wires coloured by the run, plot, parts, import table. |
-| `cards.ts` | The card's plot and text: axes, traces, the -3 dB marker, chips, titles, part counts. |
+| `McpApp.tsx` | The page: card header, tabs, schematic canvas with wires coloured by the run, plot, parts, import table, and the background run card (Working with its bar and Cancel, Done with the statistics and Run again). |
+| `cards.ts` | The card's plot and text: axes, traces, the -3 dB marker, chips, titles, part counts, and the words and figures of a tolerance run's card. |
 | `bridge.ts` | JSON-RPC over postMessage with the host: handshake, tool result, size, display mode. |
 | `main.tsx` | Entry of the page build. |
 | `mcp.css` | The card layout and its fixed dark colours. |

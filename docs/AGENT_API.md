@@ -112,7 +112,21 @@ and the parts. An import shows its summary table. The card is always dark and fi
 - **Who gets it.** Only a client that declares the extension: `capabilities.extensions["io.modelcontextprotocol/ui"]`
   in `initialize`, or on each request in the `2026-07-28` era, with `text/html;profile=mcp-app` among its `mimeTypes`
   when it lists them. Every other client gets today's output unchanged. `BSPICE_MCP_APPS=1` turns it on for any
-  client, `0` turns it off. Other clients cannot read the page. A task-augmented call (`params.task`) carries no view.
+  client, `0` turns it off. Other clients cannot read the page. A task-augmented call carries a view for `tolerance` only
+  (next point).
+- **A background run (`tolerance`).** `tolerance` links the page too. Its plain result is the Done card; as a task it is
+  a Working card, then the Done card, as the board's mcp-background-run-in-claude. The view is
+  `{v, tool, circuit, task}`; `task` is `{id, state: working|done|cancelled|failed, title, runs, fraction, message, args,
+  async, tol?}`. `fraction` is the share of the runs done, `null` until the engine can count them (the tolerance
+  analysis plans `runs + 1` steps and counts each finished run: `run_state::plan` / `step`). `tol` (done) is `{mode, name,
+  kind, unit, runs, failed, seed, dist, yieldPct, pass, count, limitMin, limitMax, nominal, mean, sigma, min, max, minRun,
+  maxRun, sens: [{id, key, share, nominal, tolPct}]}`, from the real result, six parts at most. The view rides in the
+  creation result's `_meta` (Working), `tasks/result` and the terminal `notifications/tasks/status` `params._meta`
+  (Done, Cancelled, Failed). A host that forwards none of them still works: the card polls the app-only tools
+  `task_state {taskId}` (the view now), `task_cancel {taskId}` (Cancel) and `task_start {tool, arguments}` (Run again, a
+  new task from the card's own arguments). All three answer a CallToolResult with the view in `_meta`, are listed only
+  for a card client, and are `_meta.ui.visibility: ["app"]`. A tolerance call with no measurements has no statistics and
+  keeps the circuit's card.
 - **Tests:** `cargo test -p bs-cli --lib apps` (resource list, read, tool metadata, the data, uploads, runs per
   circuit) and `cargo test -p bs-cli --test mcp_apps_view` (through a fake window), `node --test
   ui/tests/mcp-app-view.test.mjs` (axes, chips, titles), and `node tools/qa/mcp-app-check.mjs --bspice <bspice.exe>`:

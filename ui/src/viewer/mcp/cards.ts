@@ -1,6 +1,6 @@
 // What a result card shows (the design mockup): the plot drawn into a 640 x 240 box, its axis
 // ticks, the chips under it and the card's title line. Pure: tests/mcp-app-view.test.mjs runs it in node.
-import type { ViewPlot, ViewSeries } from './view';
+import type { ViewPlot, ViewSeries, ViewTask, ViewTol } from './view';
 
 /** The plot box (viewBox 0 0 640 240): the traces fill x 48..628, y 14..210. */
 export const BOX = { w: 640, h: 240, x0: 48, x1: 628, y0: 14, y1: 210 };
@@ -289,4 +289,89 @@ export function partCounts(parts: { type?: string }[]): string {
     n.set(w, (n.get(w) ?? 0) + 1);
   }
   return [...n.entries()].map(([w, k]) => `${k} ${w}`).join(', ');
+}
+
+// ---- the card of a background tolerance run (the design mockup)
+
+const UNIT: Record<string, string> = { r: 'Ω', c: 'F', l: 'H', v: 'V', i: 'A' };
+
+/** A plain number without trailing zeros: 1050, 4.9. */
+const plain = (v: number) => String(+v.toPrecision(6));
+
+/** One statistic. A frequency keeps its hertz and the decimals of the nominal (1162.1 Hz); other units get four figures. */
+export function figure(v: number | null | undefined, unit: string, nominal: number | null | undefined): string {
+  if (v === null || v === undefined || !isFinite(v)) return '–';
+  const ref = Math.abs(nominal ?? v);
+  if (unit === 'Hz' && ref >= 1 && ref < 1e4) return `${v.toFixed(Math.max(0, Math.min(3, 4 - Math.floor(Math.log10(ref)))))} Hz`;
+  return si(v, unit, 4);
+}
+
+/** The limits as the chip says them: "1050 to 1280 Hz", "at most 1280 Hz". */
+export function limitsText(t: ViewTol): string {
+  const { limitMin: lo, limitMax: hi, unit } = t;
+  const u = unit ? ` ${unit}` : '';
+  if (lo !== null && hi !== null) return `${plain(lo)} to ${plain(hi)}${u}`;
+  if (hi !== null) return `at most ${plain(hi)}${u}`;
+  if (lo !== null) return `at least ${plain(lo)}${u}`;
+  return '';
+}
+
+export interface TolChip { k: string; v: string; note?: string; ok?: boolean }
+
+/** The chips of the Done card: Yield (only when limits were set), Nominal, Mean, σ, Lowest, Highest. */
+export function tolChips(t: ViewTol): TolChip[] {
+  const f = (v: number | null | undefined) => figure(v, t.unit, t.nominal);
+  const out: TolChip[] = [];
+  if (t.yieldPct !== null && isFinite(t.yieldPct)) {
+    const all = t.runs ?? t.count;
+    out.push({ k: 'Yield', v: `${+t.yieldPct.toFixed(1)} %`, note: t.pass !== null ? `${t.pass} of ${all} in ${limitsText(t)}` : undefined, ok: t.yieldPct >= 100 });
+  }
+  out.push({ k: 'Nominal', v: f(t.nominal) });
+  if (t.mode === 'mc') { out.push({ k: 'Mean', v: f(t.mean) }); out.push({ k: 'σ', v: f(t.sigma) }); }
+  const run = (r: number | null) => (r === null ? undefined : `run ${r + 1}`);
+  out.push({ k: 'Lowest', v: f(t.min), note: run(t.minRun) });
+  out.push({ k: 'Highest', v: f(t.max), note: run(t.maxRun) });
+  return out;
+}
+
+export interface SensRow { id: string; value: string; share: string; width: number }
+
+/** "What moves the corner": the parts by their share of the spread, the biggest first. */
+export function sensRows(t: ViewTol): SensRow[] {
+  return t.sens.map(s => {
+    const unit = UNIT[s.key] ?? '';
+    const value = s.nominal === null ? '' : si(s.nominal, unit, 3);
+    const tol = s.tolPct === null ? '' : ` ±${+s.tolPct.toPrecision(3)} %`;
+    return { id: s.id, value: `${value}${tol}`.trim(), share: `${s.share.toFixed(1)} %`, width: Math.max(0, Math.min(100, s.share)) };
+  });
+}
+
+/** The heading over the bars: the corner for a -3 dB measurement, else the measurement's name; and its aside. */
+export function sensTitle(t: ViewTol): { head: string; aside: string } {
+  return { head: `What moves ${t.kind === 'bw3db' ? 'the corner' : t.name || 'the result'}`, aside: 'share of the spread' };
+}
+
+/** The footer of the Done card. */
+export function footText(task: ViewTask): string {
+  const t = task.tol;
+  if (!t) return '';
+  const spread = t.dist === 'uniform' ? 'Uniform spread' : t.dist === 'mixed' ? 'Mixed spreads' : t.dist === 'gauss' ? 'Gaussian spread' : '';
+  const parts = t.mode === 'worst' ? ['Worst case'] : [`Seed ${t.seed}`, spread];
+  parts.push(`failed runs ${t.failed}`);
+  if (task.async) parts.push('the same result as the plain call, only collected later');
+  return parts.filter(Boolean).join(' · ');
+}
+
+/** Runs done so far, counted from the engine's share (null while it cannot count). */
+export function runsDone(task: ViewTask): number | null {
+  if (task.fraction === null || task.runs === null) return null;
+  return Math.max(0, Math.min(task.runs, Math.round(task.fraction * task.runs)));
+}
+
+/** The line under the bar. */
+export function progressLine(task: ViewTask): string {
+  const k = runsDone(task);
+  if (k !== null) return `Run ${k} of ${task.runs} · progress is shown only when the run can count it honestly`;
+  if (task.fraction !== null) return `${Math.round(task.fraction * 100)} %`;
+  return 'Starting';
 }

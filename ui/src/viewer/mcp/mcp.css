@@ -61,3 +61,29 @@ html, body, #app { margin: 0; background: transparent; }
 
 /* the card shows the circuit, not the editor's overview map */
 .c-sch .bs-minimap, .c-sch .bs-maptoggle { display: none !important; }
+
+/* a background run (the design mockup): Working and Done */
+.mv .c-st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; border-radius: 12px; padding: 2px 10px; white-space: nowrap; flex: 0 0 auto; }
+.c-st.c-w { color: #ffb27a; background: #3a2414; }
+.c-st.c-w i { width: 8px; height: 8px; border-radius: 50%; background: #ff6b00; display: inline-block; }
+.c-st.c-d { color: #5fd07a; background: #163222; }
+.c-st.c-x { color: #9aa4b2; background: #1b1e22; }
+.c-st.c-e { color: #ff8a8a; background: #3a1c1c; }
+.c-tb { padding: 12px 14px; }
+.c-small { font-size: 12px; color: #7d8794; }
+.c-bar { height: 8px; background: #1b1e22; border-radius: 4px; overflow: hidden; margin: 6px 0 4px; }
+.c-bar i { display: block; height: 100%; background: #ff6b00; }
+.c-ms { display: flex; gap: 8px; flex-wrap: wrap; margin: 2px 0 12px; }
+.c-m { font-size: 12px; background: #1b1e22; border: 1px solid #2a2f36; border-radius: 12px; padding: 3px 10px; }
+.c-m span { color: #9aa4b2; }
+.c-m.c-ok { border-color: #2f6b3a; }
+.c-m.c-ok b { color: #5fd07a; }
+.c-h5 .c-aside { font-weight: 600; letter-spacing: 0.04em; opacity: 0.8; }
+.c-h5 { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #7d8794; margin: 4px 0 8px; }
+.c-sens { display: grid; grid-template-columns: 120px 1fr 58px; gap: 6px 10px; align-items: center; font-size: 13px; }
+.c-sens .c-k { color: #c9d1db; }
+.c-sens .c-k span { color: #7d8794; font-size: 12px; }
+.c-sens .c-v { text-align: right; color: #9aa4b2; font-variant-numeric: tabular-nums; }
+.c-sens .c-g { height: 10px; background: #1b1e22; border-radius: 3px; overflow: hidden; }
+.c-sens .c-g i { display: block; height: 100%; background: #3b82f6; }
+.c-tf { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid #2a2f36; font-size: 12px; color: #7d8794; }
