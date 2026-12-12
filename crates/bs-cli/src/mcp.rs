@@ -852,6 +852,8 @@ pub struct Headless {
     /// one's edits although both had answered "applied" (HO5; `bspice app --file` takes a lock, D02, a session holds its
     /// document between calls, so a lock alone cannot help).
     pub disk: std::cell::RefCell<Option<(PathBuf, String)>>,
+    /// The circuit an upload of this call ran on (M3): the MCP App view shows it beside its run, not the open one.
+    pub view_doc: Option<Value>,
 }
 
 /// The last `simulate` result of a headless session: `v` is the result object with each long number column (the time
@@ -1078,10 +1080,12 @@ impl Headless {
         let r = one.call("simulate", a)?;
         self.last = one.last.take();
         self.last_seq = one.last_seq;
+        self.view_doc = one.doc.take();
         Ok(r)
     }
 
     pub fn call(&mut self, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
+        self.view_doc = None;
         // M3: `content` or `base64` plus `name` is a file uploaded for this one call. It is decoded into a private
         // temporary directory (removed when this call returns) and the arguments are stripped of it before any arm
         // sees them, so every existing argument keeps its meaning and a tool that takes no upload refuses one by name.
@@ -2688,6 +2692,11 @@ fn sim_summary(last: &Last) -> Value {
         let n = last.len(r.get("t").or(r.get("f"))).unwrap_or(0);
         out["points"] = json!(n);
         out["measurements"] = measurements(last, None)["measurements"].clone();
+        // AC: each signal's phase beside its gain
+        let ph: serde_json::Map<String, Value> = series.iter().filter(|s| s.get("phase_deg").is_some()).map(|s| (s["name"].as_str().unwrap_or("?").to_string(), stats(&last.present(s.get("phase_deg")), None))).collect();
+        if !ph.is_empty() {
+            out["phaseDeg"] = Value::Object(ph);
+        }
     }
     // noise: the totals and the largest shares; pole-zero: the roots (no waveform series)
     if let Some(on) = r.get("onoise").and_then(|x| x.as_array()) {
@@ -3058,35 +3067,71 @@ impl Session {
 
     /// The view data of a linked tool's result (mcp_apps.rs): the open circuit, and after `simulate` the plot of the run
     /// or its operating point. Built from the session's own state, so a failure here never fails the tool.
-    fn view_for(&mut self, name: &str, v: &Value, mode: &str) -> Value {
+    fn view_for(&mut self, name: &str, args: &Value, v: &Value, mode: &str) -> Value {
         use crate::mcp_apps as ma;
-        let circuit = if mode == "app" { self.doc_now() } else { self.headless.doc.clone() };
-        let (mut plot, mut values) = (None, None);
-        if name == "simulate" {
+        // an uploaded circuit ran in this call: show it, not the session's open one
+        let upload_doc = self.headless.view_doc.take();
+        let uploaded = upload_doc.is_some();
+        let circuit = if mode == "app" && !uploaded { self.doc_now() } else { upload_doc.or_else(|| self.headless.doc.clone()) };
+        let (mut plot, mut values, mut volts) = (None, None, Vec::new());
+        if matches!(name, "simulate" | "run_analysis") {
             if mode == "app" {
                 let analysis = v.get("analysis").and_then(Value::as_str).unwrap_or("").to_string();
                 let names: Vec<String> = v.get("signals").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+                let names = ma::plot_order(&names, circuit.as_ref());
                 let more = names.len().saturating_sub(8);
+                let source = args.get("source").and_then(Value::as_str).map(String::from).or_else(|| circuit.as_ref().and_then(|d| d["sim"]["dc"]["source"].as_str().map(String::from))).unwrap_or_default();
+                let unit = ma::sweep_unit(circuit.as_ref(), &source);
                 let mut waves = Vec::new();
+                // one budget for every signal: a window that stops answering costs one wait, not eight, and the result
+                // still carries the circuit
+                let end = Instant::now() + Duration::from_secs(10);
                 if let Some(app) = self.app() {
                     for n in names.iter().take(8) {
-                        if let Ok(w) = app.call("get_waveform", json!({"name": n, "maxPoints": 2000}), Duration::from_secs(30)) {
-                            waves.push(w);
+                        let wait = end.saturating_duration_since(Instant::now()).min(Duration::from_secs(5));
+                        if wait.is_zero() {
+                            break;
+                        }
+                        let t = Instant::now();
+                        match app.call("get_waveform", json!({"name": n, "maxPoints": 2000}), wait) {
+                            Ok(w) => waves.push(w),
+                            // no answer in time: stop asking
+                            Err(_) if t.elapsed() + Duration::from_millis(100) >= wait => break,
+                            Err(_) => {}
                         }
                     }
                 }
-                plot = ma::plot_from_waveforms(&analysis, &waves, more);
+                plot = ma::plot_from_waveforms(&analysis, unit, &waves, more);
+                if let Some(p) = plot.as_mut() {
+                    p["probed"] = json!(ma::probed_count(&names, circuit.as_ref()).min(waves.len()));
+                }
                 if plot.is_none() {
                     values = ma::values_from_answer(v);
                 }
+                volts = ma::volts_of(plot.as_ref(), values.as_ref());
             } else if let Some(last) = &self.headless.last {
                 plot = ma::plot_of(last, circuit.as_ref());
                 if plot.is_none() {
                     values = ma::values_of(last);
                 }
+                volts = ma::volts_of_last(last);
             }
+        } else if name == "get_waveform" {
+            let analysis = self.headless.last.as_ref().and_then(|l| l.v.get("analysis").and_then(Value::as_str).map(String::from)).unwrap_or_default();
+            let unit = v.get("unit").and_then(Value::as_str).filter(|_| analysis == "dc").map(|u| if u == "A" { "A" } else { "V" });
+            let source = v.get("xName").and_then(Value::as_str).unwrap_or("");
+            let sweep = unit.unwrap_or_else(|| ma::sweep_unit(circuit.as_ref(), source));
+            plot = ma::plot_from_waveforms(if analysis.is_empty() { "tran" } else { &analysis }, sweep, std::slice::from_ref(v), 0);
         }
-        ma::payload(name, mode, circuit, plot, values)
+        let file = ma::file_name(args, v, self.headless.path.as_deref(), circuit.as_ref());
+        let rows = ma::rows_of(name, v);
+        let nets = circuit.as_ref().filter(|_| !volts.is_empty()).and_then(|d| ma::net_view(d, &volts));
+        let mut p = ma::payload(name, mode, circuit, plot, values);
+        p["file"] = file.map(Value::from).unwrap_or(Value::Null);
+        p["rows"] = rows.unwrap_or(Value::Null);
+        p["nets"] = nets.unwrap_or(Value::Null);
+        p["upload"] = json!(uploaded);
+        p
     }
 
     /// Write one JSON-RPC message (a reply or a notification). Dropped when the session has no writer.
@@ -5252,7 +5297,8 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
         "resources/templates/list" => Ok(json!({"resourceTemplates": []})),
         "resources/read" => {
             let u = uri_param();
-            crate::mcp_apps::read(&u).or_else(|| crate::mcp_skills::read(&u)).ok_or_else(|| hub::RpcError::new(hub::E_PARAMS, format!("Unknown resource `{u}`. resources/list names them.")))
+            // the page only for a client that declared the extension: others keep today's answers
+            srv.apps_on().then(|| crate::mcp_apps::read(&u)).flatten().or_else(|| crate::mcp_skills::read(&u)).ok_or_else(|| hub::RpcError::new(hub::E_PARAMS, format!("Unknown resource `{u}`. resources/list names them.")))
         }
         "skills/list" => Ok(crate::mcp_skills::list()),
         "skills/get" => {
@@ -5297,7 +5343,7 @@ fn tools_call(srv: &mut Session, params: &Value) -> Result<Value, hub::RpcError>
             let mut r = tool_ok_result(&name, &v, mode, srv.app_problem.as_deref(), has_upload(&args) && mode == "headless" && srv.app_connected());
             // MCP Apps: the page's data rides in `_meta`, which the model does not read; other clients get none
             if srv.apps_on() && crate::mcp_apps::linked(&name) {
-                let view = srv.view_for(&name, &v, mode);
+                let view = srv.view_for(&name, &args, &v, mode);
                 crate::mcp_apps::attach(&mut r, view);
             }
             Ok(r)
@@ -6348,6 +6394,82 @@ mod platform_tests {
 
     /// M4 MCP Apps: a client that declares io.modelcontextprotocol/ui gets the page linked on the circuit tools, the
     /// `ui://` resource and the view data in `_meta`; a client that does not gets none of it, its answers unchanged.
+    /// Review F1 and F7: an uploaded `simulate` shows the uploaded circuit beside its run (not the session's open one, not
+    /// a blank sheet), and a client that never declared the extension cannot read the page either.
+    #[test]
+    fn mcp_apps_view_of_an_upload_and_a_plain_read() {
+        use crate::mcp_apps as ma;
+        if ma::env_mode().is_some() {
+            return;
+        }
+        let ui_caps = json!({"extensions": {ma::EXTENSION: {"mimeTypes": [ma::MIME]}}});
+        let init = |caps: Value| json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": caps, "clientInfo": {"name": "x"}}});
+        let req = |id: i64, method: &str, params: Value| json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        let b: Value = serde_json::from_str(include_str!("../tests/fixtures/rc.bsc")).unwrap();
+        let mut a = b.clone();
+        a["name"] = json!("A");
+        let up = json!({"name": "simulate", "arguments": {"analysis": "op", "content": b.to_string(), "name": "b.bsc"}});
+        for open_first in [true, false] {
+            let mut ui = Server::new("t".into(), 1);
+            handle(&mut ui, &init(ui_caps.clone()));
+            if open_first {
+                handle(&mut ui, &req(2, "tools/call", json!({"name": "open_circuit", "arguments": {"json": a}})));
+            }
+            let r = handle(&mut ui, &req(3, "tools/call", up.clone())).unwrap()["result"].clone();
+            let v = &r["_meta"][ma::META_KEY];
+            assert_eq!(v["circuit"]["name"], b["name"], "open first: {open_first}");
+            assert_eq!(v["circuit"]["parts"].as_array().map(Vec::len), b["parts"].as_array().map(Vec::len));
+            assert!(v["values"].as_array().is_some_and(|x| !x.is_empty()), "{v}");
+            // the next call shows the session's circuit again
+            let g = handle(&mut ui, &req(4, "tools/call", json!({"name": "get_circuit", "arguments": {}}))).unwrap()["result"].clone();
+            let name = g["_meta"][ma::META_KEY]["circuit"]["name"].clone();
+            // the session's own circuit (A, or the blank one), not the upload
+            assert!(if open_first { name == json!("A") } else { name != b["name"] }, "open first: {open_first}: {name}");
+        }
+        let mut plain = Server::new("t".into(), 1);
+        handle(&mut plain, &init(json!({})));
+        let r = handle(&mut plain, &req(2, "resources/read", json!({"uri": ma::URI}))).unwrap();
+        assert_eq!(r["error"]["code"], json!(-32602), "{}", r.to_string().chars().take(200).collect::<String>());
+    }
+
+    /// run_analysis and get_waveform show the card too; an AC summary gives the phase beside the gain; a run colours
+    /// the wires (net voltages on the schematic's points) and names the file.
+    #[test]
+    fn mcp_apps_run_analysis_and_get_waveform_show_the_card() {
+        use crate::mcp_apps as ma;
+        if ma::env_mode().is_some() {
+            return;
+        }
+        let ui_caps = json!({"extensions": {ma::EXTENSION: {"mimeTypes": [ma::MIME]}}});
+        let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": ui_caps, "clientInfo": {"name": "x"}}});
+        let req = |id: i64, name: &str, args: Value| json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": name, "arguments": args}});
+        let doc: Value = serde_json::from_str(include_str!("../tests/fixtures/rc.bsc")).unwrap();
+        let mut ui = Server::new("t".into(), 1);
+        handle(&mut ui, &init);
+        let listed = handle(&mut ui, &json!({"jsonrpc": "2.0", "id": 9, "method": "tools/list"})).unwrap();
+        let linked = |n: &str| listed["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == n && t["_meta"]["ui"]["resourceUri"] == ma::URI);
+        assert!(linked("run_analysis") && linked("get_waveform"), "run_analysis and get_waveform carry the page");
+        let says = |n: &str| listed["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == n && t["description"].as_str().is_some_and(|d| d.ends_with(ma::SHOWN)));
+        assert!(says("simulate") && says("run_analysis") && !says("add_part"), "the descriptions name the card");
+        handle(&mut ui, &req(2, "open_circuit", json!({"json": doc})));
+        let r = handle(&mut ui, &req(3, "run_analysis", json!({"analysis": "tran", "stop": "5m", "maxStep": "10u"}))).unwrap()["result"].clone();
+        let v = &r["_meta"][ma::META_KEY];
+        assert!(v["plot"]["series"].as_array().is_some_and(|s| !s.is_empty()), "run_analysis plot: {v}");
+        assert!(v["circuit"]["parts"].is_array(), "run_analysis circuit");
+        let nets = &v["nets"];
+        assert!(nets["at"].as_array().is_some_and(|a| a.len() >= 3) && nets["v"].as_array().is_some_and(|a| a.iter().any(|x| x.as_f64().is_some_and(|x| x > 0.5))), "wires coloured by the run: {nets}");
+        let w = handle(&mut ui, &req(4, "get_waveform", json!({"name": "V(OUT)"}))).unwrap()["result"].clone();
+        let wv = &w["_meta"][ma::META_KEY];
+        assert_eq!(wv["plot"]["series"][0]["name"], json!("V(OUT)"), "get_waveform plot: {wv}");
+        assert_eq!(wv["plot"]["xUnit"], json!("s"));
+        let ac = handle(&mut ui, &req(5, "run_analysis", json!({"analysis": "ac", "fStart": "10", "fStop": "100k", "ptsPerDec": 20}))).unwrap()["result"].clone();
+        let raw = ac["content"][0]["text"].as_str().unwrap();
+        let text: Value = serde_json::from_str(&raw[raw.find('{').unwrap()..=raw.rfind('}').unwrap()]).unwrap();
+        let ph = &text["phaseDeg"]["V(OUT)"];
+        assert!(ph["min"].as_f64().is_some_and(|m| m < -80.0 && m > -91.0), "AC phase in the summary: {text}");
+        assert_eq!(ac["_meta"][ma::META_KEY]["plot"]["xLog"], json!(true));
+    }
+
     #[test]
     fn mcp_apps_only_for_a_client_that_declares_the_extension() {
         use crate::mcp_apps as ma;
@@ -6383,7 +6505,7 @@ mod platform_tests {
         for n in ma::LINKED {
             assert_eq!(meta(n), Some(json!({"ui": {"resourceUri": ma::URI}, "ui/resourceUri": ma::URI})), "{n}");
         }
-        for n in ["add_part", "add_wire", "set_param", "get_waveform", "screenshot"] {
+        for n in ["add_part", "add_wire", "set_param", "measure", "screenshot"] {
             assert_eq!(meta(n), None, "{n}");
         }
         let rl = handle(&mut ui, &req(3, "resources/list", json!({}))).unwrap()["result"]["resources"].clone();
