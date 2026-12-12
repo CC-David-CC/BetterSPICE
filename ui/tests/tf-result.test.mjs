@@ -38,3 +38,10 @@ test('CSV of the transfer function table', async () => {
   assert.equal(lines[1], '"Gain, V(OUT)/V1",-9.9994,V/V');
   assert.equal(lines.length, 6);
 });
+
+test('a value that rounds to zero has no sign of its own', async () => {
+  const T = await import('../src/panels/analysis/tfResult.ts');
+  const d = T.tfFromJson({ output: 'V(OUT)', source: 'V1', transfer: 'V(OUT)/V(V1)', gain: 0.99999, input_impedance: 1000, output_impedance: 4.7, v_out: -0.0004 });
+  assert.equal(d.cards[0].note, '0.00 dB');
+  assert.ok(!d.rows.some(r => /^[−-]0[.,]0+(\s|$)/.test(r.value)), JSON.stringify(d.rows));
+});

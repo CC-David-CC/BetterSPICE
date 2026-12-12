@@ -75,3 +75,9 @@ test('the sensitivity setup needs an output', async () => {
   assert.ok(C.refusals('sens', { output: '', param: '', wtol: 'parts' }).output);
   assert.deepEqual(C.refusals('sens', { output: 'OUT', param: '', wtol: 'parts' }), {});
 });
+
+test('the Sensitivity tab exists: a setup, a label and a refusal without an output', async () => {
+  const F = await import('../src/panels/analysis/fields.ts');
+  assert.ok(F.FIELDS.sens.some(f => f.key === 'output'));
+  assert.equal(F.KIND_LABEL.sens, 'Sensitivity');
+});

@@ -39,6 +39,13 @@ export interface MeasureResult {
 }
 
 export interface Sig { name: string; unit: string; values: ArrayLike<number> }
+
+/** The PASS / FAIL badge of the Measurements header: null with no data to judge (a result with its own view) or no
+ *  limits, else FAIL when any judged row fails. */
+export function badgeOf(runs: { pass: boolean | null }[][], anyLimit: boolean): 'pass' | 'fail' | null {
+  if (!runs.length || !anyLimit) return null;
+  return runs.every(r => r.every(m => m.pass !== false)) ? 'pass' : 'fail';
+}
 export interface AcSig { name: string; magDb: ArrayLike<number>; phaseDeg: ArrayLike<number> }
 export type MData =
   | { kind: 'time'; x: ArrayLike<number>; series: Sig[] }
