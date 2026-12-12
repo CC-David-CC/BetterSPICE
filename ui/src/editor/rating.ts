@@ -7,7 +7,7 @@
 // figure of the reading is compared, in which direction) and the package presets (a package sets the first limit named by
 // `pkgKey`). A new kind of part is one more entry.
 
-export type Unit = 'W' | 'V' | 'A';
+export type Unit = 'W' | 'V' | 'A' | '°C' | '°C/W';
 /** The readings of a part as the inspector and Measurements show them (state/sim.ts partReading): V across the first and
  *  last pin, I into the first pin, P the power taken in. */
 export interface Fig { v: number; i: number; p: number }
@@ -176,6 +176,19 @@ const PMAX: Limit = {
 /** Voltage classes of the usual parts: a small-signal bipolar is 40 V, a logic-level FET 20 to 60 V. The maker's own figure is the one to type. */
 const TR_PKGS = [12, 20, 30, 40, 60, 100, 200, 600].map(v => volts(`Class ${v} V`, 'Voltage class', `${v} V`, v, `${v} V class`));
 
+// ---------- junction temperature ----------
+/** Maximum junction temperature and the junction-to-ambient thermal resistance: Derating's Temperature row, Tj = Ta + P x
+ *  Rth against Tj max. Neither is a reading the live view can compare, so neither warns on the canvas. */
+const TJMAX: Limit = {
+  key: 'tjmax', label: 'Max junction temperature', unit: '°C', presets: [100, 125, 150, 175, 200],
+  of: () => NaN, sense: 'abs', said: (v, r) => `${v}: over the ${r} maximum`,
+};
+const RTH: Limit = {
+  key: 'rth', label: 'Thermal resistance', unit: '°C/W', presets: [1, 2, 5, 10, 20, 40, 50, 60, 80, 100, 150, 200, 250, 350],
+  of: () => NaN, sense: 'abs', said: (v, r) => `${v}: over the ${r} maximum`,
+};
+const THERMAL = [TJMAX, RTH];
+
 // ---------- the table ----------
 export const KINDS: Kind[] = [
   { id: 'res', has: t => t === 'res', limits: [POWER], pkgKey: 'prated', groups: ['Surface mount', 'Through-hole axial', 'Current sense (shunt)', 'Power'], pkgs: RES_PACKAGES,
@@ -186,12 +199,14 @@ export const KINDS: Kind[] = [
     note: 'Typical rated or saturation currents at about 10 µH (they fall as L rises). A toroid depends entirely on its core.' },
   // diodes by variant; a TVS and a varactor carry none (a TVS is meant to conduct in reverse, its limit is a pulse power)
   diodeKind('diode-zener', (t, v) => t === 'diode' && v === 'zener', [ZPOWER, IFMAX], D_ZENER, 'Typical powers of the usual zener packages. The package sets the power, the forward current is typed.'),
-  diodeKind('diode-schottky', (t, v) => t === 'diode' && v === 'schottky', [IFMAX, VRMAX], D_SCHOTTKY, 'Typical average forward currents of the usual packages (SS1x/SS2x/SS3x style).'),
-  diodeKind('diode-signal', (t, v) => t === 'diode' && (v === 'signal' || v === 'switching'), [IFMAX, VRMAX], D_SIG, 'Typical forward currents of small-signal packages (1N4148, BAS16 style).'),
-  diodeKind('diode-rect', (t, v) => t === 'diode' && v !== 'tvs' && v !== 'varactor', [IFMAX, VRMAX], D_RECT, 'Typical average forward currents of rectifier packages.'),
+  diodeKind('diode-schottky', (t, v) => t === 'diode' && v === 'schottky', [IFMAX, VRMAX, ...THERMAL], D_SCHOTTKY, 'Typical average forward currents of the usual packages (SS1x/SS2x/SS3x style).'),
+  diodeKind('diode-signal', (t, v) => t === 'diode' && (v === 'signal' || v === 'switching'), [IFMAX, VRMAX, ...THERMAL], D_SIG, 'Typical forward currents of small-signal packages (1N4148, BAS16 style).'),
+  diodeKind('diode-rect', (t, v) => t === 'diode' && v !== 'tvs' && v !== 'varactor', [IFMAX, VRMAX, ...THERMAL], D_RECT, 'Typical average forward currents of rectifier packages.'),
   diodeKind('led', t => t === 'led', [IFMAX], D_LED, 'Indicator LEDs run on about 20 mA, power LEDs by their watts.'),
-  { id: 'transistor', has: t => ['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf', 'igbt'].includes(t), limits: [VMAX, IMAX, PMAX], pkgKey: 'vmax', groups: ['Voltage class'], pkgs: TR_PKGS,
+  { id: 'transistor', has: t => ['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf', 'igbt'].includes(t), limits: [VMAX, IMAX, PMAX, ...THERMAL], pkgKey: 'vmax', groups: ['Voltage class'], pkgs: TR_PKGS,
     note: 'Absolute maximum ratings from the datasheet. The voltage class sets only the voltage: type the current and power.' },
+  // a regulator has no package list, only its two thermal ratings
+  { id: 'reg', has: t => t === 'reg', limits: [TJMAX, RTH], pkgKey: 'rth', groups: [], pkgs: [], note: 'Derating checks the junction temperature.' },
   // capacitors by variant; the last one also takes a capacitor with no variant or one the table does not know
   capKind('cap-al', ['polarized'], groupsOf(ELEC_PKGS), ELEC_PKGS, 'Typical working voltages of aluminium electrolytics. Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),
   capKind('cap-ta', ['tantalum'], groupsOf(TANT_PKGS), TANT_PKGS, 'Typical working voltages of tantalum capacitors (derate by half in a power rail). Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),

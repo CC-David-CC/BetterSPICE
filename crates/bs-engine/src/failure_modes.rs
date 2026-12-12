@@ -139,7 +139,7 @@ pub const OVERSTRESS_MODES: &[&str] = &["open", "short", "pin_short"];
 
 /// The rating keys an overstress entry may name: exactly the keys `stress::derate` can report a `SMOKE` on (the keys
 /// `stress::limits` reads per kind), plus the polarised capacitor's derived `vreverse` margin.
-pub const OVERSTRESS_KEYS: &[&str] = &["prated", "vwork", "iwork", "ifmax", "vrmax", "vmax", "imax", "pmax", "vreverse"];
+pub const OVERSTRESS_KEYS: &[&str] = &["prated", "vwork", "iwork", "ifmax", "vrmax", "vmax", "imax", "pmax", "vreverse", "tjmax"];
 
 /// One overstress entry: the transform a part takes when a rating the derating report finds it over is exceeded
 /// (E3 stage 2). The table's entries name one of [`OVERSTRESS_MODES`] and carry a source; a part's own
@@ -1376,7 +1376,8 @@ mod tests {
 
     /// E3: every kind and rating key P4's derating report can smoke has an overstress transform, the resistor opens (the
     /// brief's mode), every transistor takes a `pin_short` (a whole-part short is refused above two pins), and every
-    /// entry carries a source under the own-estimate rule. A kind that can never smoke has no entry.
+    /// entry carries a source under the own-estimate rule. A kind that can never smoke has no entry. A regulator smokes
+    /// only past its junction temperature.
     #[test]
     fn the_overstress_table_covers_every_smokeable_rating() {
         struct Want(&'static str, Option<&'static str>, &'static [&'static str], &'static str, &'static [&'static str]);
@@ -1385,16 +1386,17 @@ mod tests {
             Want("pot", None, &["prated"], "open", &[]),
             Want("ind", None, &["iwork"], "open", &[]),
             Want("cap", None, &["vwork", "vreverse"], "short", &[]),
-            Want("diode", None, &["ifmax", "vrmax"], "short", &[]),
+            Want("diode", None, &["ifmax", "vrmax", "tjmax"], "short", &[]),
             Want("diode", Some("zener"), &["prated", "ifmax"], "short", &[]),
             Want("led", None, &["ifmax"], "open", &[]),
-            Want("npn", None, &["vmax", "imax", "pmax"], "pin_short", &["c", "e"]),
-            Want("pnp", None, &["vmax", "imax", "pmax"], "pin_short", &["c", "e"]),
-            Want("nmos", None, &["vmax", "imax", "pmax"], "pin_short", &["d", "s"]),
-            Want("pmos", None, &["vmax", "imax", "pmax"], "pin_short", &["d", "s"]),
-            Want("njf", None, &["vmax", "imax", "pmax"], "pin_short", &["d", "s"]),
-            Want("pjf", None, &["vmax", "imax", "pmax"], "pin_short", &["d", "s"]),
-            Want("igbt", None, &["vmax", "imax", "pmax"], "pin_short", &["c", "e"]),
+            Want("npn", None, &["vmax", "imax", "pmax", "tjmax"], "pin_short", &["c", "e"]),
+            Want("pnp", None, &["vmax", "imax", "pmax", "tjmax"], "pin_short", &["c", "e"]),
+            Want("nmos", None, &["vmax", "imax", "pmax", "tjmax"], "pin_short", &["d", "s"]),
+            Want("pmos", None, &["vmax", "imax", "pmax", "tjmax"], "pin_short", &["d", "s"]),
+            Want("njf", None, &["vmax", "imax", "pmax", "tjmax"], "pin_short", &["d", "s"]),
+            Want("pjf", None, &["vmax", "imax", "pmax", "tjmax"], "pin_short", &["d", "s"]),
+            Want("igbt", None, &["vmax", "imax", "pmax", "tjmax"], "pin_short", &["c", "e"]),
+            Want("reg", None, &["tjmax"], "pin_short", &["in", "out"]),
         ];
         let t = Table::builtin();
         for w in wants {
@@ -1412,7 +1414,7 @@ mod tests {
         for kind_key in t.overstress.keys() {
             let (kind, _variant, _pins) = overstress_kind_pins(kind_key).unwrap_or_else(|e| panic!("{e}"));
             assert!(
-                matches!(kind, "res" | "pot" | "ind" | "cap" | "diode" | "led" | "npn" | "pnp" | "nmos" | "pmos" | "njf" | "pjf" | "igbt"),
+                matches!(kind, "res" | "pot" | "ind" | "cap" | "diode" | "led" | "npn" | "pnp" | "nmos" | "pmos" | "njf" | "pjf" | "igbt" | "reg"),
                 "overstress names {kind}, which the derating report cannot smoke"
             );
         }

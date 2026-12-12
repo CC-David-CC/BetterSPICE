@@ -84,7 +84,7 @@ pub const CASCADE_LIMIT_PCT: f64 = 80.0;
 pub const W_CASCADE_DEPTH: &str = "W_CASCADE_DEPTH";
 
 /// The rating notes the stress module reads (top-level part fields, never `p`: `stress::rating`).
-pub const RATING_KEYS: &[&str] = &["prated", "vwork", "iwork", "ifmax", "vrmax", "vmax", "imax", "pmax"];
+pub const RATING_KEYS: &[&str] = &["prated", "vwork", "iwork", "ifmax", "vrmax", "vmax", "imax", "pmax", "tjmax"];
 
 /// The request of one FMEA run.
 #[derive(Clone, Debug)]

@@ -100,6 +100,19 @@ fn limits(kind: &str, variant: Option<&str>) -> Vec<Limit> {
     }
 }
 
+/// The kinds with a junction temperature: a `tjmax` rating (degC) and a junction-to-ambient `rth` (degC/W) give the
+/// Temperature row, Tj = Ta + P x Rth against Tj max.
+fn thermal(kind: &str, variant: Option<&str>) -> bool {
+    match kind {
+        "diode" => !matches!(variant, Some("zener") | Some("tvs") | Some("varactor")),
+        "npn" | "pnp" | "nmos" | "pmos" | "njf" | "pjf" | "igbt" | "reg" => true,
+        _ => false,
+    }
+}
+
+/// The Temperature row's words.
+pub const TEMP_WHAT: &str = "temperature";
+
 fn polarised(variant: Option<&str>) -> bool {
     matches!(variant, Some("polarized") | Some("tantalum") | Some("polymer") | Some("supercap"))
 }
@@ -297,6 +310,7 @@ fn what_of(key: &str) -> &'static str {
         "iwork" => "rated current",
         "ifmax" => "forward current",
         "imax" => "maximum current",
+        "tjmax" => TEMP_WHAT,
         _ => "rating",
     }
 }
@@ -356,6 +370,8 @@ struct FullPeaks {
     i_rms: f64,
     /// Time-weighted RMS of the power over the run.
     p_rms: f64,
+    /// Time-weighted mean of |P| over the run: the heat a junction settles on.
+    p_mean: f64,
 }
 
 /// Peak figures of one part over a recorded run: voltage peaks and current peaks as [abs, positive, negative], and the
@@ -436,10 +452,12 @@ fn peaks_full(s: &Sampler, pi: usize) -> Option<FullPeaks> {
         out.v_rms = (sa_v / span).sqrt();
         out.i_rms = (sa_i / span).sqrt();
         out.p_rms = (sa_p / span).sqrt();
+        out.p_mean = acc / span;
     } else {
         out.v_rms = v0.abs();
         out.i_rms = i0.abs();
         out.p_rms = p0.abs();
+        out.p_mean = p0.abs();
     }
     Some(out)
 }
@@ -599,7 +617,7 @@ pub struct DeratingRow {
     pub key: &'static str,
     /// The rating in words: "power", "working voltage", "reverse voltage", "forward current", ... (empty with no rating).
     pub what: &'static str,
-    /// "W", "V" or "A" (empty with no rating).
+    /// "W", "V", "A" or "°C" (empty with no rating).
     pub unit: &'static str,
     /// The worst figure over the run, the sign rule of the rating already applied (power: the peak |P|).
     pub value: f64,
@@ -611,7 +629,8 @@ pub struct DeratingRow {
     pub time: Option<f64>,
     /// Time-weighted RMS of the figure over the recorded run, information only (`None` with no rating).
     pub rms: Option<f64>,
-    /// Power rows: the 1 %-window average the `W_OVER_POWER` warning judges (information beside the peak).
+    /// Power rows: the 1 %-window average the `W_OVER_POWER` warning judges (information beside the peak). Temperature
+    /// rows: the mean power over the run that sets the junction temperature.
     pub avg: Option<f64>,
     /// Power rows: `100 * avg / rating`.
     pub avg_percent: Option<f64>,
@@ -774,7 +793,9 @@ pub fn derate(c: &Circuit, op: Option<&OpResult>, waves: Option<&Waves>, limit_p
         let have: Vec<(Limit, f64)> = limits(&p.kind, p.variant.as_deref()).into_iter().filter_map(|l| rating(c, pi, l.key).map(|r| (l, r))).collect();
         // a polarised capacitor's reverse margin is a second rating, derived from the 0.5 V a polarised part takes
         let rev = p.kind == "cap" && polarised(p.variant.as_deref()) && rating(c, pi, "vwork").is_some();
-        if have.is_empty() && !rev {
+        // the junction temperature: Tj max and Rth both set
+        let therm = if thermal(&p.kind, p.variant.as_deref()) { rating(c, pi, "tjmax").zip(rating(c, pi, "rth")) } else { None };
+        if have.is_empty() && !rev && therm.is_none() {
             rows.push(no_rating_row(p));
             continue;
         }
@@ -816,6 +837,9 @@ pub fn derate(c: &Circuit, op: Option<&OpResult>, waves: Option<&Waves>, limit_p
             }
             if rev {
                 push("vreverse", REVERSE_WHAT, "V", REVERSE_MARGIN);
+            }
+            if let Some((tj, _)) = therm {
+                push("tjmax", TEMP_WHAT, "°C", tj);
             }
             continue;
         }
@@ -889,6 +913,36 @@ pub fn derate(c: &Circuit, op: Option<&OpResult>, waves: Option<&Waves>, limit_p
                 avg: None,
                 avg_percent: None,
                 statistic: "peak",
+                continuous: None,
+                state: classify(percent, limit),
+                note: None,
+            });
+        }
+        if let Some((tjmax, rth)) = therm {
+            // Tj = Ta + P x Rth on the run's mean power (the junction does not follow the mains cycle); the percent is the
+            // share of the rise allowed above the temperature around the part
+            let ta = crate::temperature::circuit_temp(&c.file).unwrap_or(25.0);
+            let (pwr, time) = match (po.map(|x| (x.p_mean, x.tp)), pw.map(|x| (x.p_mean, x.tp))) {
+                (Some(a), Some(b)) => if b.0 > a.0 { b } else { a },
+                (Some(a), None) | (None, Some(a)) => a,
+                (None, None) => (0.0, None),
+            };
+            let tj = ta + pwr.max(0.0) * rth;
+            let percent = if tjmax > ta { 100.0 * (tj - ta) / (tjmax - ta) } else { f64::INFINITY };
+            rows.push(DeratingRow {
+                part: p.id.clone(),
+                kind: p.kind.clone(),
+                key: "tjmax",
+                what: TEMP_WHAT,
+                unit: "°C",
+                value: tj,
+                rating: tjmax,
+                percent,
+                time,
+                rms: None,
+                avg: Some(pwr),
+                avg_percent: None,
+                statistic: "average",
                 continuous: None,
                 state: classify(percent, limit),
                 note: None,
@@ -970,6 +1024,32 @@ mod tests {
 
     fn op_of(c: &Circuit) -> OpResult {
         crate::analysis::op(c).unwrap_or_else(|d| panic!("{d:#?}"))
+    }
+
+    /// The Temperature row: Tj = Ta + P x Rth on the part's power, its percent the share of the rise allowed above the
+    /// circuit temperature; a part with Tj max but no Rth has no such row, and one with neither has no rating.
+    #[test]
+    fn the_temperature_row_is_the_share_of_the_allowed_rise() {
+        let json = |extra: &str| format!(
+            r#"{{"bsc":1,"name":"t","sim":{{"temp":55}},"parts":[
+                {{"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{{"v":5}}}},
+                {{"id":"G","type":"gnd","pins":[[0,8]]}},
+                {{"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{{"r":100}}}},
+                {{"id":"D1","type":"diode","pins":[[10,0],[10,8]],"p":{{}}{extra}}}],
+                "wires":[[0,8,10,8]],"labels":[]}}"#
+        );
+        let c = crate::load(&json(r#","tjmax":125,"rth":500"#)).unwrap_or_else(|d| panic!("{d:#?}"));
+        let op = op_of(&c);
+        let (_, rows) = derate(&c, Some(&op), None, 80.0);
+        let r = rows.iter().find(|r| r.part == "D1" && r.key == "tjmax").unwrap_or_else(|| panic!("{rows:#?}"));
+        let pw = r.avg.unwrap_or_else(|| panic!("{r:#?}"));
+        assert!(pw > 0.02 && pw < 0.05, "about 43 mA at 0.7 V: {r:#?}");
+        assert!((r.value - (55.0 + pw * 500.0)).abs() < 1e-9, "{r:#?}");
+        assert!((r.percent - 100.0 * pw * 500.0 / 70.0).abs() < 1e-9, "{r:#?}");
+        assert_eq!((r.unit, r.what, r.rating), ("°C", TEMP_WHAT, 125.0));
+        let c = crate::load(&json(r#","tjmax":125"#)).unwrap_or_else(|d| panic!("{d:#?}"));
+        let (_, rows) = derate(&c, Some(&op_of(&c)), None, 80.0);
+        assert!(rows.iter().any(|r| r.part == "D1" && r.state == DeratingState::NoRating), "Tj max without Rth: {rows:#?}");
     }
 
     #[test]

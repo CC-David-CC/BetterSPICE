@@ -1,6 +1,6 @@
 // The Derating tab's result: every rated stress the heaviest first with a bar against the rating (the line at the limit),
 // the count, the parts likely to smoke first, then the parts with no rating. Reads the backend's rows (derate.ts).
-import { shownRows, groupedRows, rowCounts, fig, pct, barWidth, smokeList, overBy, whenText, stressName, statusText, TRACK, type DerateResult, type DerateRow, type DerateShow, type DeratePart } from './derate';
+import { ambientOf, shownRows, groupedRows, rowCounts, fig, pct, barWidth, smokeList, overBy, whenText, stressName, statusText, TRACK, type DerateResult, type DerateRow, type DerateShow, type DeratePart } from './derate';
 import { eng } from '../../engine/format';
 import '../analysis/tolerance.css';
 import './derate.css';
@@ -9,6 +9,7 @@ const cls = (r: DerateRow) => (r.state === 'SMOKE' ? 'der-smoke' : r.state === '
 
 export function DerateResultView({ result, title, show, parts, onExportCsv, onAddToReport }: { result: DerateResult; title: string; show?: DerateShow; parts?: DeratePart[]; onExportCsv?: () => void; onAddToReport?: () => void }) {
   const rows = groupedRows(shownRows(result, show), parts);
+  const ta = rows.some(x => x.unit === '°C') ? (result.temp ?? ambientOf(result.rows)) : null;
   const c = rowCounts(rows);
   const first = smokeList(result, 3, rows);
   const tr = result.analysis.tran;
@@ -48,7 +49,7 @@ export function DerateResultView({ result, title, show, parts, onExportCsv, onAd
               ))}
             </tbody>
           </table>
-          <p class="tol-note">The line on each bar is {result.limit} % of the rating.</p>
+          <p class="tol-note">The line on each bar is {result.limit} % of the rating.{ta != null ? ` Temperature is the share of the rise allowed above ${ta} °C.` : ''}</p>
         </div>
         <div class="der-side">
           <div class="tol-card cnt">
