@@ -23,6 +23,7 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -73,6 +74,14 @@ def read(path):
     if b'\0' in b[:4096]:
         return None
     return b.decode('utf-8', errors='replace')
+
+
+def read_many(paths, chunk=256):
+    """read() of each path, in order. A file not read for a while costs about 5 ms to open (disk and virus scan, not
+    CPU), so 14000 site files took over 100 s after a full test run. Eight threads read each chunk at once."""
+    with ThreadPoolExecutor(8) as ex:
+        for i in range(0, len(paths), chunk):
+            yield from ex.map(read, paths[i:i + chunk])
 
 
 def git_files(root):
@@ -353,11 +362,9 @@ def scan(a):
     hits = []
     nfiles = 0
     for prefix, root, files, kind in sources(a):
-        for rel in files:
+        todo = [rel for rel in files if not any(s in '/' + prefix + rel for s in SKIP_ANY)]
+        for rel, text in zip(todo, read_many([os.path.join(root, rel) for rel in todo])):
             label = prefix + rel
-            if any(s in '/' + label for s in SKIP_ANY):
-                continue
-            text = read(os.path.join(root, rel))
             if text is None:
                 continue
             nfiles += 1
