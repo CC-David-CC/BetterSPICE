@@ -182,7 +182,3 @@ The viewer (share links on bspicesim.com/view/, Interactive HTML files, the webs
 | `.` | Step one timestep |
 
 Touch: two fingers move and zoom the circuit, and a tap is a click. In a web page (`?embed`) one finger scrolls the page; in its own tab one finger on a part, pin or wire is the mouse, and with the Wire tool on every finger draws.
-
-## Conflicts
-
-- Shift+O: shell command place.tax.optocoupler, but the editor treats Shift+O like O (Pin or unpin live values)
