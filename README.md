@@ -67,7 +67,7 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 
 | | | |
 |---|---|---|
-| **5,818 of 5,818** signals of 462 test circuits pass, 4,698 of them against ngspice (our own run, rerun with `bspice verify verification/circuits`) | **160,784** vendor SPICE models in the catalog (1.1.0, 5 December 2026) from more than 70 manufacturers | **1,000** example circuits that open and run, every part type in at least three |
+| **5,818 of 5,818** signals of 462 test circuits pass, 4,698 of them against ngspice (our own run, rerun with `bspice verify verification/circuits`) | **160,784** vendor SPICE models in the catalog (1.2.0, 12 December 2026) from more than 70 manufacturers | **1,002** example circuits that open and run, every part type in at least three |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
 **Version 1.2.0**, for Windows, macOS (Apple Silicon), Ubuntu, Arch and the AppImage, each as a full installer again (NixOS too, as a flake and a prebuilt closure). 1.2.0 adds the circuit as a card inside the Claude chat, a THD tab, model import from a maker's file, the failure estimate and derating, waveform math, the mouse wheel on any number, KiCad and EasyEDA export, Faust export, language packs (Chinese) and LTspice symbols on assigned models. 1.1.0 added Suggest a feature (Help > Suggest a feature sends a wish with up to 3 pictures, and you see everything before Send), an amber Unverified tag on models not yet checked against their datasheet and Corrected from datasheet on the 735 models fixed from it, with 12,116 models carrying a datasheet record, the live view's real speed in the toolbar, banner and status bar, safer SPICE runs (only reviewed lines of circuit and model files reach ngspice), an exported netlist that is the deck Simulate runs, the ngspice fix for your own system when it is missing, and fixes to Simulate in the web app, the live start-up kick, vendor counter models and Save As. 1.0.0 added Report a problem (desktop and web app), physical quantities as signals (a motor's speed, a relay's armature, a thermistor's temperature), duty cycle in %, nearly 2,000 more vendor models in the live view, recovery after a crash or an update, a daily signed update check and datasheet-checked marks on 9,294 models, after a bug hunt and code review that fixed more than 80 problems. 0.9.0 opened SPICE netlists, Multisim and Altium designs and made the live view equal Simulate to the last digit. **The full app also runs in a browser** at [app.bspicesim.com](https://app.bspicesim.com): the same window, live view and analyses on the built-in engine, nothing to install (see [In your browser](#in-your-browser)). 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures were run again on 0.9.0 on 20 November 2026: every one of the 438 test circuits and 74 parameter circuits passes, and the live view equals Simulate on all 1,000 examples.
@@ -247,14 +247,14 @@ Vendor models get the same treatment across systems. A TI TLV9062 follower, with
 Three different checks, kept apart (the full statement, with the numbers and the dates, is in [docs/VERIFICATION.md](docs/VERIFICATION.md)):
 
 - **The engine against ngspice**: the table above. 5,818 of 5,818 signals in 462 circuits. This is our own run, rerun with `bspice verify verification/circuits`. A part ngspice cannot simulate is "not comparable", never an ngspice pass and never a failure.
-- **A model against its datasheet**: the datasheet program is running and the number grows. In the 1.1.0 catalog, 14,843 of the 160,784 models (9.2 %) carry a datasheet record: 3,528 pass every figure that could be checked, 10,781 pass the figures that could be checked with others not checkable yet, 534 are flagged, with the figure outside the datasheet limit confirmed on the datasheet page. The other 145,941 carry the amber Unverified tag, and 737 models were corrected from their datasheet (tagged Corrected from datasheet, with the vendor file they replace in the tooltip; the vendor files stay as they were). Everything else in the library carries the "works" label only: it simulates and gives plausible values for its kind, which is not "matches the datasheet".
+- **A model against its datasheet**: the datasheet program is running and the number grows. In the 1.2.0 catalog, 21,538 of the 160,784 models (13.4 %) carry a datasheet record: 5,976 pass every figure that could be checked, 15,205 pass the figures that could be checked with others not checkable yet, 357 are flagged, with the figure outside the datasheet limit confirmed on the datasheet page. The other 139,246 carry the amber Unverified tag, and 1,420 models were corrected from their datasheet (tagged Corrected from datasheet, with the vendor file they replace in the tooltip; the vendor files stay as they were). Everything else in the library carries the "works" label only: it simulates and gives plausible values for its kind, which is not "matches the datasheet".
 - **Passives** are checked against the value in their part number, not against tolerance or temperature curves.
 
 A bug found by comparing with ngspice or a datasheet is welcome: **Help > Report a problem**.
 
 ## 160,784 vendor models, ready to assign
 
-What is counted: vendor SPICE models in the catalog, the total `bspice models stats` reports for the 1.1.0 catalog of 5 December 2026. Library parts (symbols) and examples are counted apart.
+What is counted: vendor SPICE models in the catalog, the total `bspice models stats` reports for the 1.2.0 catalog of 12 December 2026. Library parts (symbols) and examples are counted apart.
 
 <img src="docs/manual/img/model-library.jpg" width="100%" alt="The Assign model dialog listing MOSFET models from the library">
 
@@ -392,7 +392,7 @@ Scripts and agents without MCP use the same tools from the shell: `bspice app ad
 
 **Safe for scripts.** A transient that would not fit in memory is refused at once with `E_MEMORY` and the ways out (`--max-step`, `--stop`, `--probes`, `--max-memory`), and `--timeout` stops a run in time, on the command line and in MCP alike, with every step of a run that fits still kept. Agents that edit one file at the same time keep every edit: `bspice app --file` locks the file for each edit, and an MCP session never saves over a file another session changed. No command writes its output over the circuit it reads. `bspice validate` catches a missing vendor library, a net label that looks misspelt (VCX for VCC) or leaves a part with nothing connected, a wrong format version and absurd model values before a run starts, and a part placed headless is the library part, with its pins, variant and catalog defaults.
 
-## 1,000 circuits to start from
+## 1,002 circuits to start from
 
 <img src="docs/manual/img/examples.jpg" width="100%" alt="The example browser">
 
@@ -410,7 +410,7 @@ The website, [bspicesim.com](https://bspicesim.com), has the [online manual](htt
 
 | Runs in the browser | Desktop app only |
 |---|---|
-| The editor, live view, scope, logic analyzer and inspector | The full vendor library (160,784 models, 1.1.0 catalog) and ngspice: the browser app has about 600 open-licensed models |
+| The editor, live view, scope, logic analyzer and inspector | The full vendor library (160,784 models, 1.2.0 catalog) and ngspice: the browser app has about 600 open-licensed models |
 | Simulate on the built-in engine: transient, AC, DC, noise, pole-zero, loop gain, FFT | Save in place to your own folders |
 | Tolerance and Monte Carlo | The full HTML report |
 | Microcontrollers and the MCU debugger | AI agents and the MCP server |

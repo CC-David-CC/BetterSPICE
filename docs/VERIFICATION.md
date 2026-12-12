@@ -29,21 +29,21 @@ How sure the suite is to notice a wrong engine: 16 planted engine bugs (a stamp 
 a bench and gave values inside a sanity window for its kind: that is what the "works" label means (it simulates and is plausible), not that
 it matches the datasheet. The stored fits of a part come from the vendor model, not from the datasheet. A real datasheet comparison
 (download the vendor's PDF, read the table, run the part in a bench, compare each limit) has been done for part of the library, and the
-number grows while the program runs. **In the 1.1.0 catalog (6 December 2026):** 14,843 of the 160,784 models (9.2 %) carry a
+number grows while the program runs. **In the 1.2.0 catalog (12 December 2026):** 21,538 of the 160,784 models (13.4 %) carry a
 datasheet record, the mark the library, the Inspector and Assign model show (`ui/public/catalog/datasheet-check.json`, made by
 `tools/model-index/datasheet_check.py` from the part-check results). A record is written only when the datasheet's own table and the
 part's identity agree.
 
 | Datasheet record of a model | Models |
 |---|---:|
-| PASS (every figure that could be checked is within the datasheet's limit) | 3,528 |
-| PARTIAL (the figures that could be checked pass, others could not be checked yet) | 10,781 |
-| FLAG (a figure of the model is outside the datasheet's limit; confirmed on the datasheet page) | 534 |
+| PASS (every figure that could be checked is within the datasheet's limit) | 5,976 |
+| PARTIAL (the figures that could be checked pass, others could not be checked yet) | 15,205 |
+| FLAG (a figure of the model is outside the datasheet's limit; confirmed on the datasheet page) | 357 |
 
 The comparison covers what a datasheet states as limits (offset voltage, quiescent current, gain-bandwidth, and the like). Each
 mark says which datasheet and which figures it rests on.
 
-**3. What is not checked.** About 91 % of the library has no datasheet comparison yet. Parts the vendor encrypted (PSpice-encrypted TI
+**3. What is not checked.** About 87 % of the library has no datasheet comparison yet. Parts the vendor encrypted (PSpice-encrypted TI
 models) need PSpice for TI and otherwise use fitted models, and the run's warnings name them. A model can be accurate for the vendor's test conditions
 and wrong outside them. Passive components are checked against the value in their part number (27,879 of them), which is a check of the
 naming, not of tolerance or temperature behaviour. 70 of the 125 part types used in the shipped examples have no direct outside check beyond
