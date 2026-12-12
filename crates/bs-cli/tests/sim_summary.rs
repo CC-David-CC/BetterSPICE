@@ -90,3 +90,44 @@ fn an_op_summary_has_every_two_pin_current() {
     let out = out_name(&s);
     assert!(s["nodeVoltages"][&out].is_number(), "{s}");
 }
+
+/// The keys of a summary, the shared shape: every object by its keys, each leaf by its JSON type. `netNames` and
+/// `note` keep their values.
+fn shape(v: &Value, key: &str) -> Value {
+    if key == "netNames" || key == "note" {
+        return v.clone();
+    }
+    match v {
+        Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), shape(x, k))).collect()),
+        Value::Array(_) => json!("array"),
+        Value::Number(_) => json!("number"),
+        Value::String(_) => json!("string"),
+        Value::Bool(_) => json!("bool"),
+        Value::Null => json!("null"),
+    }
+}
+
+/// One shape for the headless summary and the window's (ui/src/agent/simSummary.ts): this side writes and checks
+/// fixtures/sim-summary-shape.json, ui/tests/sim-summary-shape.test.mjs checks the window's against the same file.
+/// `BS_WRITE_SHAPE=1` writes it anew.
+#[test]
+fn the_summary_shape_is_the_shared_one() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures");
+    let doc: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("sim-summary-rc.bsc")).unwrap()).unwrap();
+    let runs = [
+        ("op", json!({"analysis": "op"})),
+        ("ac", json!({"analysis": "ac", "source": "V1", "fStart": 10, "fStop": 1e6, "ptsPerDec": 20})),
+        ("tran", json!({"analysis": "tran", "stop": 5e-3, "maxStep": 1e-5})),
+    ];
+    let mut got = serde_json::Map::new();
+    for (name, args) in runs {
+        got.insert(name.into(), shape(&run(doc.clone(), args), ""));
+    }
+    let got = Value::Object(got);
+    let file = dir.join("sim-summary-shape.json");
+    if std::env::var("BS_WRITE_SHAPE").is_ok_and(|v| v == "1") {
+        std::fs::write(&file, serde_json::to_string_pretty(&got).unwrap() + "\n").unwrap();
+    }
+    let want: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(got, want, "the headless summary left the shared shape; BS_WRITE_SHAPE=1 writes it anew, then the window's must follow");
+}

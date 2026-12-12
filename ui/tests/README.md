@@ -209,6 +209,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `scale-limits.test.mjs` | Min and max typed for a plot's y axis: reading the fields and the axis they set. |
 | `seg7mux.test.mjs` | Four-digit seven-segment lighting: LED currents from pin currents and the persistence average. |
 | `series-on-crossed-wire.test.mjs` | A part put in series on a wire at computed points (the diode quick fix's 330 Ω, the PCB calculators' series parts) keeps its pins off a wire that crosses there, so no net is joined. |
+| `sim-summary-shape.test.mjs` | The window's `simulate` summary has the headless one's keys, on one circuit and the shape file both check. |
 | `tab-bulk-close.test.mjs` | Right-click tab menu: Close other tabs, to the right and all, with one question (or none) for unsaved tabs. |
 | `session-restore.test.mjs` | Start-up session restore: what is kept per tab and what a restart reopens. |
 | `setup-check.test.mjs` | A setup the run would refuse is named before the run starts. |

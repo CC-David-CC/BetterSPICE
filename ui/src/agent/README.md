@@ -11,3 +11,4 @@ The link between the webview and the outside. `bridge.ts` is the in-webview side
 | `desktop.ts` | Typed wrappers over the desktop app's Tauri commands (`isDesktop`, `tauriInvoke`, `openFile`, `pickFile` and others). |
 | `inflate.worker.ts` | Web worker that inflates a compressed piece of a big result off the main thread. |
 | `packed.ts` | Decoder for the desktop's packed results (`unpackResult`, `fetchTicketed`, `inflatePiece`). |
+| `simSummary.ts` | The `simulate` and `run_analysis` summary an agent reads: the same keys as the headless `bspice mcp` one. |

@@ -2886,7 +2886,7 @@ fn sim_summary_for(last: &Last, doc: Option<&Value>, a: &Value) -> Value {
     };
     if let Some(doc) = doc.filter(|_| named.iter().any(|n| unlabelled(n))) {
         if let Ok(c) = bs_engine::load(&doc.to_string()) {
-            let m: serde_json::Map<String, Value> = c.nets.iter().filter(|n| unlabelled(&n.name) && named.contains(&n.name)).map(|n| (n.name.clone(), json!(pins_name(&c, n)))).collect();
+            let m: serde_json::Map<String, Value> = c.unlabelled_net_pins().into_iter().filter(|(n, _)| named.contains(n)).map(|(n, p)| (n, json!(p))).collect();
             if !m.is_empty() {
                 out["netNames"] = Value::Object(m);
             }
@@ -2898,16 +2898,6 @@ fn sim_summary_for(last: &Last, doc: Option<&Value>, a: &Value) -> Value {
 /// A net no label names: `N@x,y`, also inside a sheet (`sub/N@x,y`) or a second one (`N@x,y#2`).
 fn unlabelled(n: &str) -> bool {
     n.rsplit('/').next().is_some_and(|b| b.starts_with("N@"))
-}
-
-/// A net by its parts' pins, at most four: `R1.b/C1.a`.
-fn pins_name(c: &bs_engine::circuit::Circuit, n: &bs_engine::circuit::Net) -> String {
-    let all: Vec<String> = n.pins.iter().filter_map(|p| c.parts.get(p.part).map(|q| format!("{}.{}", q.id, bs_engine::params::pin_name_of(q, p.pin)))).collect();
-    let mut s = all.iter().take(4).cloned().collect::<Vec<_>>().join("/");
-    if all.len() > 4 {
-        s.push_str(&format!("/+{}", all.len() - 4));
-    }
-    s
 }
 
 fn measurements(last: &Last, names: Option<&Value>) -> Value {
