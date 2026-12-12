@@ -203,6 +203,29 @@ const norm = (s: string) => String(s).toLowerCase().replace(/−/g, '-').replace
 /** bspart pin function names that differ from the catalog's device pin names */
 const FN_ALIAS: Record<string, Record<string, string>> = { ctrl: { ain: 'ain0', out: 'out0' } };
 
+/** The vendor model a part carries (model.spice, an imported model), as to_bsc_part (bs-parts) sets it: p.model is the
+ *  model's name (else the MPN), p.modelText its text, and for a subcircuit p.pinmap, the node each device pin connects
+ *  to (model.live.pins: device pin -> package pin; model.spice.pins: node order -> package pin). The circuit then carries
+ *  the model and Simulate runs it on any computer. */
+function spiceInto(bs: any, p: Record<string, any>, devNames: string[], type: string) {
+  const sp = bs.model?.spice;
+  if (!sp || typeof sp !== 'object') return;
+  if (typeof sp.name === 'string' && sp.name.trim()) p.model = sp.name;
+  if (typeof sp.text === 'string' && sp.text.trim()) p.modelText = sp.text;
+  if (sp.type !== 'subckt') return;
+  const live = bs.model?.live?.pins && typeof bs.model.live.pins === 'object' ? bs.model.live.pins : {};
+  const pkg: any[] = Array.isArray(bs.package?.pins) ? bs.package.pins : [];
+  const nodes: string[] = Array.isArray(sp.pins) ? sp.pins.map(String) : [];
+  const alias = FN_ALIAS[type] || {};
+  const pinOf = (dn: string, k: number): string | undefined => {
+    if (Object.keys(live).length) { const v = live[dn] ?? live[norm(dn)] ?? live[dn.replace(/−/g, '-')]; return v === undefined ? undefined : String(Array.isArray(v) ? v[0] : v); }
+    const f = pkg.find(x => { const fn = norm(x.function || ''); return fn === norm(dn) || alias[fn] === dn; });
+    if (f) return String(f.number);
+    return type === 'subckt' && pkg[k] ? String(pkg[k].number) : undefined;
+  };
+  p.pinmap = devNames.map((dn, k) => { const num = pinOf(dn, k), i = num === undefined ? -1 : nodes.indexOf(num); return i >= 0 ? i : k; });
+}
+
 /** Validate a .bspart object for placing and turn it into a part draft. Throws with the exact problem. */
 export function bspartToDraft(bs: any): PartDraft {
   if (!bs || typeof bs !== 'object' || Array.isArray(bs)) throw new Error('bspart: expected a JSON object (docs/BSPART.md)');
@@ -226,6 +249,7 @@ export function bspartToDraft(bs: any): PartDraft {
   const p: Record<string, any> = { ...info.params, ...(vp || {}), ...mosFitDefaults(type, variant, own), ...own };
   if (type === 'reg' && variant) p.kind = variant;
   p.model = mpn;
+  spiceInto(bs, p, info.pinNames(variant, p), type);
   const draft: PartDraft = { ref: mpn, type, variant, p, name: mpn, description: bs.identity?.description };
   if (bs.symbol === undefined || bs.symbol === null) return draft;
   // custom symbol: validate against the package pins, then map every device pin to symbol pins

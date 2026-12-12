@@ -77,6 +77,45 @@ comparing agents with and without it.
   <bspice.exe>` (a 2026-07-28 client loads the skill as a host does, then follows the skill's own RC low-pass recipe:
   fc must be 1 / (2 pi R C) = 1591.55 Hz within 1 %).
 
+### The schematic and plot in Claude (MCP Apps)
+
+In a host with MCP Apps (`io.modelcontextprotocol/ui`, spec 2026-01-26), such as Claude, a tool that opens, imports,
+edits or simulates a circuit shows a BetterSPICE card in the chat (`the design mockup`,
+`mcp-upload-in-claude.html`): the lettering, the file and its parts, Open in BetterSPICE, and tabs for the schematic
+(wires coloured by the last run), each run of the circuit (Bode with its -3 dB marker, Transient, DC sweep, with chips)
+and the parts. An import shows its summary table. The card is always dark and fits 400 px at 600 px wide.
+
+- **Tools.** `open_circuit`, `open_example`, `import_file`, `import_model`, `get_circuit`, `apply`, `simulate`,
+  `run_analysis` and `get_waveform` carry `_meta.ui.resourceUri: "ui://betterspice/view"` (and the older flat
+  `_meta["ui/resourceUri"]`), and their description ends "The chat shows the result as a BetterSPICE card.".
+  Single-part edits (`add_part`, `add_wire`, `set_param`, ...) do not, so a circuit built part by part opens no card per
+  call.
+- **The page.** `resources/read ui://betterspice/view` answers one self-contained HTML file, MIME
+  `text/html;profile=mcp-app`, with `_meta.ui.csp` empty (no network, no outside scripts, styles or fonts) and
+  `prefersBorder: false` (the card draws its own). It is built from `ui/src/viewer/mcp` by `npm run build:mcp-app` in
+  `ui/` into `crates/bs-cli/assets/mcp-app.html` and compiled into bspice. It runs no engine. Open in BetterSPICE sends
+  `ui/message`; Run again (an AC card) calls the tool again through the host.
+- **The data.** A linked tool's result carries `_meta["betterspice/view"]`:
+  `{v: 1, tool, mode, circuit, plot, plots, values, nets, file, rows, upload}`. `circuit` is the open document, or the
+  uploaded one a `simulate` ran on. After a run, `plot` is `{analysis, xName, xUnit, xLog, x, series: [{name, unit, y}],
+  more, probed}` (tran and dc as values, ac as dB and phase, the probed signals first, at most 8, peaks and edges kept
+  on one shared x axis, x ascending, a current sweep in A); `get_waveform` sends its one signal. `plots` holds the
+  circuit's other runs by analysis (only while the parts and wires are the same). `nets` is
+  `{at: [[x, y, k]], v: [volts]}`, the run's net voltage at each schematic point. An operating point is `values`
+  (`[{name, value, unit}]`, no ground row). `rows` is an import's summary (`[{k, v, tone}]`). `upload` marks an uploaded
+  file's run: its operating point shows no card. The model reads `content` only; `_meta` is for the page.
+- **Who gets it.** Only a client that declares the extension: `capabilities.extensions["io.modelcontextprotocol/ui"]`
+  in `initialize`, or on each request in the `2026-07-28` era, with `text/html;profile=mcp-app` among its `mimeTypes`
+  when it lists them. Every other client gets today's output unchanged. `BSPICE_MCP_APPS=1` turns it on for any
+  client, `0` turns it off. Other clients cannot read the page. A task-augmented call (`params.task`) carries no view.
+- **Tests:** `cargo test -p bs-cli --lib apps` (resource list, read, tool metadata, the data, uploads, runs per
+  circuit) and `cargo test -p bs-cli --test mcp_apps_view` (through a fake window), `node --test
+  ui/tests/mcp-app-view.test.mjs` (axes, chips, titles), and `node tools/qa/mcp-app-check.mjs --bspice <bspice.exe>`:
+  the page in a host that follows the MCP Apps reference host's flow (sandboxed frame, full hostContext, the input
+  and the whole result after `initialized`, `size-changed` sets the height, `tools/call` through the host) builds the
+  two mockup screens from real results and checks each card at 600 x 400 with a light host (screenshots in
+  `target/qa/mcp-app`).
+
 ### Raw WebSocket
 
 1. Read the token from `%USERPROFILE%\.bspice\agent-token` on Windows (outside AppData on purpose: a packaged app such as the Claude desktop app gets a private copy of AppData), `~/.config/BetterSPICE/agent-token` elsewhere. The app or `bspice serve` creates it on first run; `BSPICE_AGENT_TOKEN` names another file. Older bspice (before 0.2.3) read the copy in `%APPDATA%\BetterSPICE\`, which the app keeps up to date. On Linux and macOS the file is created with mode 0600 (folder 0700) and is never readable by other accounts: when the app or `bspice serve` finds a token file that group or others can read, or that another account owns, it makes a new token and writes it to both places, so a running app's older token no longer matches the file (a client then reads the new token; restart the app that kept the old one).
@@ -1992,6 +2031,7 @@ error (`isError: true`) comes inside one data marker:
 | MCP server and headless tools | `crates/bs-cli/src/mcp.rs`, `crates/bs-doc/src/doc.rs` |
 | File uploads (MCP) | `crates/bs-cli/src/mcp.rs` ("file uploads": `read_upload`, the private `bspice-upload-*` temp directory and its RAII cleanup, the 20 MiB cap, the plain-name and extension rules, the upload arms of `simulate`/`run_analysis`/`fmea`/`verify_circuit`/`get_report`/`export_spice` and the `import_file` text alias; and the follow-up: the `import_file` `path` extension check and the stdio input line cap, `MAX_LINE_BYTES`, `read_line_capped`, `check_import_path`); the wire contract and tests in `crates/bs-cli/tests/mcp_upload.rs` |
 | MCP tasks (long calls in the background) | `crates/bs-cli/src/mcp.rs` ("MCP tasks": the task table, one worker per task, the shared stdout writer, `tasks/get` / `tasks/result` / `tasks/cancel`, ttl, the four-task cap and the finished-task bound, the worker's panic guard); the wire contract and tests in `crates/bs-cli/tests/mcp_tasks.rs` |
+| MCP Apps (the schematic and plot in Claude) | `crates/bs-cli/src/mcp_apps.rs` (the extension check, the tool `_meta`, the `ui://betterspice/view` resource, the view data and its decimation), the hooks in `crates/bs-cli/src/mcp.rs` (`Session::view_for`, `tools/list`, `resources/list`, `resources/read`, `tools_call`); the page `ui/src/viewer/mcp/` built into `crates/bs-cli/assets/mcp-app.html`; the check `tools/qa/mcp-app-check.mjs` |
 | MCP elicitation (the server asks the user) | `crates/bs-cli/src/mcp.rs` ("MCP elicitation": the stdin reader thread and pending-request map, the client capability in both eras, `Session::elicit` with the schema guard and `BSPICE_ELICIT_TIMEOUT_MS`, the missing-circuit / missing-path / overwrite / app-edit call sites); the wire contract and tests in `crates/bs-cli/tests/mcp_elicit.rs` |
 | Hierarchical SPICE export | `crates/bs-engine/src/export_hier.rs` (`to_spice_hier`), `crates/bs-cli/src/sim.rs` (`export_spice_path_with`), the `export_spice` tool in `crates/bs-cli/src/mcp.rs` |
 | Derating and smoke report | `crates/bs-engine/src/stress.rs` (`DeratingState`, `DeratingRow`, `DeratingSummary`, `derate`), `crates/bs-cli/src/sim.rs` (`derate_path` / `derate_in`, the JSON, text and HTML), `crates/bs-verify/src/report_sec.rs` (the report section and its summary tile) |

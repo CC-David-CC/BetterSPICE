@@ -152,6 +152,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `logic-view.test.mjs` | The logic analyzer's time window maths, search and export. |
 | `looks.test.mjs` | The New live look: voltage colours and the current dot laws. |
 | `loop-gain.test.mjs` | Loop-gain analysis in the UI: result shape, break point, setup defaults, CSV and what an agent reads. |
+| `mcp-app-view.test.mjs` | The MCP App page reads the view data of a tool result and makes one plot pane per unit. |
 | `mcu-code.test.mjs` | The editor-side MCU language detection and pin scan, with the same cases as the engine. |
 | `mcu-debug.test.mjs` | MCU debugger breakpoints live on the part, are sorted and cleared, and move with their lines. |
 | `mcu-export.test.mjs` | Export of an MCU program as an Arduino sketch or an STM32 HAL file. |
