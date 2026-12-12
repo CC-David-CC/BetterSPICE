@@ -45,3 +45,13 @@
 .thd-warn { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px; margin-bottom: 8px; border: 1px solid var(--warn); border-radius: var(--radius-surface); font-size: 12px; }
 .thd-warn b { color: var(--warn); white-space: nowrap; }
 .thd-warn-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* THD sweeps: the two charts side by side, the frequency runs under them */
+.thd-g.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.thd-sw { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; }
+.thd-runs td, .thd-runs th { text-align: right; }
+.thd-runs td:first-child, .thd-runs th:first-child { text-align: left; }
+.thd-runs .vp { color: var(--ok); font-weight: 700; }
+.thd-runs .vf { color: var(--danger); font-weight: 700; }
+.thd-none { flex: 1 1 auto; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--muted); }
+.thd-none b { color: var(--text); font-size: 15px; }

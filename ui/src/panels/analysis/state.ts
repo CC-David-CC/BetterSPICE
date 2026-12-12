@@ -74,7 +74,7 @@ function setupWords(kind: AnalysisKind, p: Params): string {
   if (kind === 'fft') return p.signal || 'first probe';
   if (kind === 'noise') return `${p.out} · ${p.source} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   if (kind === 'pz') return `${p.out} / ${p.source}`;
-  if (kind === 'thd') return `${p.signal || 'first probe'}${p.f0 ? ` · ${e(p.f0, 'Hz')}` : ''} · ${p.periods || 5} periods`;
+  if (kind === 'thd') return `${p.signal || 'first probe'}${p.f0mode === 'given' && p.f0 ? ` · ${e(p.f0, 'Hz')}` : ''} · ${p.periods || 20} periods`;
   if (kind === 'loop') return `at ${p.at} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   return '';
 }

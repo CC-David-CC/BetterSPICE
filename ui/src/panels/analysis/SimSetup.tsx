@@ -18,6 +18,7 @@ import { loadWasmModule, noWasmMessage, onWasmLoadFailure, wasmAvailable } from 
 import { isDesktop } from '@/agent/desktop';
 import type { BscDoc } from '@/engine/types';
 import './autostep.css';
+import { thdPlan, planText } from './thdSweep';
 import { predictorOn, predictorNote, predictorDetail } from '@/state/predictor';
 
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'thd', 'tol', 'noise', 'pz', 'loop'];
@@ -117,6 +118,7 @@ export function SimSetup() {
             );
           })}
           {kind === 'tran' && <PredictorRow />}
+          {kind === 'thd' && <ThdRunRow p={p} />}
           <TempRow stepped={kind === 'step' && (p.mode === 'temp' || p.mode === 'corners')} />
         </div>
         <div class="dlg-f">
@@ -128,6 +130,14 @@ export function SimSetup() {
       </div>
     </div>
   );
+}
+
+/** THD: the run time follows the fundamental, shown here and never typed. */
+function ThdRunRow({ p }: { p: Record<string, string> }) {
+  let words: string;
+  try { words = planText(thdPlan(root.value as unknown as { parts: { id: string; type: string; p?: Record<string, unknown> }[] }, p)); }
+  catch (e) { words = String((e as Error).message ?? e); }
+  return <div class="setup-row"><span class="setup-lab">Run time</span><div class="setup-in"><b>Auto</b></div><span class="setup-exp">{words}</span></div>;
 }
 
 /** The circuit temperature (sim.temp, °C): every analysis and the live view run at it. Empty: each part's default

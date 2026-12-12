@@ -52,3 +52,34 @@ test('THD before the core has loaded says so', () => {
   assert.equal(r.value, null);
   assert.match(r.note, /loading/);
 });
+
+test('a THD measurement on a DC sweep is refused, as the engine refuses it', { skip: !have && 'no WASM package' }, async () => {
+  const w = await import(new URL('bs_wasm.js', pkg).href);
+  w.initSync({ module: readFileSync(new URL('bs_wasm_bg.wasm', pkg)) });
+  setFourier(w.fourier);
+  const v = lin(12001, 12);
+  const sweep = { kind: 'time', x: v, series: [{ name: 'V(OUT)', unit: 'V', values: v.map(x => Math.tanh(x / 4)) }], sweep: true };
+  const r = evalMeasure({ name: 'THD', kind: 'thd', signal: 'OUT', f0: 1, periods: 5 }, sweep);
+  assert.equal(r.value, null);
+  assert.match(r.note ?? '', /not a DC sweep/);
+});
+
+test('fund: a given frequency, a signal name, auto, and a bad value, as the engine reads them', { skip: !have && 'no WASM package' }, async () => {
+  const w = await import(new URL('bs_wasm.js', pkg).href);
+  w.initSync({ module: readFileSync(new URL('bs_wasm_bg.wasm', pkg)) });
+  setFourier(w.fourier);
+  const t = lin(100001, 0.01);
+  const d = { kind: 'time', x: t, series: [
+    { name: 'V(OUT)', unit: 'V', values: t.map(x => Math.sin(2 * Math.PI * 1e3 * x) + 0.01 * Math.sin(2 * Math.PI * 3e3 * x)) },
+    { name: 'V(CLK)', unit: 'V', values: t.map(x => (Math.sin(2 * Math.PI * 1e3 * x) >= 0 ? 1 : 0)) }] };
+  // 1 kHz tone: fund 2k finds no component there, so no THD of the 1 kHz tone is given
+  const at2k = evalMeasure({ name: 'x', kind: 'thd', signal: 'OUT', fund: '2k', periods: 5 }, d);
+  assert.ok(at2k.value === null || Math.abs(at2k.value - 1) > 0.5, JSON.stringify(at2k));
+  const byName = evalMeasure({ name: 'x', kind: 'thd', signal: 'OUT', fund: 'V(CLK)', periods: 5 }, d);
+  assert.ok(Math.abs(byName.value - 1) < 0.02, JSON.stringify(byName));
+  const auto = evalMeasure({ name: 'x', kind: 'thd', signal: 'OUT', fund: 'auto', periods: 5 }, d);
+  assert.ok(Math.abs(auto.value - 1) < 0.02, JSON.stringify(auto));
+  const bad = evalMeasure({ name: 'x', kind: 'thd', signal: 'OUT', fund: 'V(NONE)', periods: 5 }, d);
+  assert.equal(bad.value, null);
+  assert.match(bad.note ?? '', /not a frequency in hertz/);
+});

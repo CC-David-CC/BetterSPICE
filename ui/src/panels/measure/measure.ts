@@ -1,7 +1,7 @@
 // Named measurements with pass/fail limits: pure, so a plain node test can load it. A twin of crates/bs-engine/src/measure.rs
 // (the headless MCP tools and the tests there): both follow docs/USER_GUIDE.md "Measurements" and are tested on the same
 // synthetic waveforms, so a number means the same in the window and in the CLI.
-import { eng } from '../../shell/format';
+import { eng, parseEng } from '../../shell/format';
 import { highTime } from '../scope/trace-stats';
 
 /** One measurement as saved in the circuit (`measurements` in the .bsc). */
@@ -25,8 +25,10 @@ export interface MeasureDef {
   level?: number;
   /** `delay`: `rise` (default) or `fall` */
   edge?: string;
-  /** `thd` / `thdn`: the fundamental in hertz (absent: the run's own repeating frequency) */
+  /** `thd` / `thdn`: the fundamental in hertz (absent: `fund`, else the run's own repeating frequency) */
   f0?: number;
+  /** `thd` / `thdn` without `f0`: a frequency in hertz, `auto`, or the name of a signal whose frequency is the fundamental */
+  fund?: string | number;
   /** `thd`: the highest harmonic summed, 2..N (default 9, at most 50) */
   harmonics?: number;
   /** `thd` / `thdn`: whole periods at the end of the run (default 1) */
@@ -53,9 +55,16 @@ export interface MeasureResult {
 }
 
 export interface Sig { name: string; unit: string; values: ArrayLike<number> }
+
+/** The PASS / FAIL badge of the Measurements header: null with no data to judge (a result with its own view) or no
+ *  limits, else FAIL when any judged row fails. */
+export function badgeOf(runs: { pass: boolean | null }[][], anyLimit: boolean): 'pass' | 'fail' | null {
+  if (!runs.length || !anyLimit) return null;
+  return runs.every(r => r.every(m => m.pass !== false)) ? 'pass' : 'fail';
+}
 export interface AcSig { name: string; magDb: ArrayLike<number>; phaseDeg: ArrayLike<number> }
 export type MData =
-  | { kind: 'time'; x: ArrayLike<number>; series: Sig[] }
+  | { kind: 'time'; x: ArrayLike<number>; series: Sig[]; sweep?: boolean }
   | { kind: 'ac'; f: ArrayLike<number>; series: AcSig[] }
   | { kind: 'op'; rows: { name: string; value: number; unit: string }[] };
 
@@ -148,7 +157,7 @@ export function evalMeasure(m: MeasureDef, d: MData): MeasureResult {
       if (isAcKind) throw new Fail(`${m.kind} needs an AC sweep result.`);
       const sigs: Sig[] = d.kind === 'time' ? d.series : d.rows.map(r => ({ name: r.name, unit: r.unit, values: [r.value] }));
       if (!unit) unit = find(sigs, m.signal)?.unit ?? '';
-      v = d.kind === 'time' ? timeValue(m, d.x, sigs) : opValue(m, sigs);
+      v = d.kind === 'time' ? timeValue(m, d.x, sigs, d.sweep) : opValue(m, sigs);
     }
     if (isFinite(v)) value = v; else note = 'The value is not a finite number.';
   } catch (e) {
@@ -296,7 +305,7 @@ export function freqDuty(x: number[], y: number[]): [number, number] {
   return [(rises.length - 1) / span, span > 0 ? hi / span : NaN];
 }
 
-function timeValue(m: MeasureDef, t: ArrayLike<number>, sigs: Sig[]): number {
+function timeValue(m: MeasureDef, t: ArrayLike<number>, sigs: Sig[], sweep = false): number {
   const kind = m.kind;
   if (kind === 'efficiency') {
     const p = exprSeries(m.signal, sigs, t.length, false), q = exprSeries(m.signal2, sigs, t.length, false);
@@ -311,7 +320,11 @@ function timeValue(m: MeasureDef, t: ArrayLike<number>, sigs: Sig[]): number {
     within(t, m.at, 'position', '');
     return interp(t, s.values, m.at);
   }
-  if (isFourierKind(kind)) return distortion(m, t, s.values);
+  if (isFourierKind(kind)) {
+    // a DC sweep's x is a source value, not time
+    if (sweep) throw new Fail(`${kind} needs a transient result, not a DC sweep.`);
+    return distortion(m, t, s.values, sigs);
+  }
   const [x, y] = windowOf(t, s.values, m.from, m.to);
   if (!y.length) throw new Fail('The window holds no points.');
   const [mn, mx] = minMax(y);
@@ -520,9 +533,20 @@ export function setFourier(f: FourierFn | null, why?: string) { fourierFn = f; f
 /** One harmonic of the Fourier result and the THD / THD+N fractions: what the THD view shows beside the value. */
 export interface FourierDetail { f0: number; from: number; to: number; band: [number, number] | null; harmonics: { n: number; freq: number; mag: number; normMag: number }[]; thd: number; thdn: number }
 
-/** The fundamental of a THD measurement: the declared f0, else the run's repeating frequency after the settling time. */
-function fundamentalOf(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>): number {
+/** The fundamental of a THD measurement, as the engine finds it: the declared f0, else `fund` (hertz, `auto` or a
+ *  signal's repeating frequency), else the run's repeating frequency after the settling time. */
+function fundamentalOf(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>, sigs: Sig[] = []): number {
   if (m.f0 !== undefined) { if (!(m.f0 > 0)) throw new Fail(`The fundamental must be a positive number of hertz, not ${m.f0}.`); return m.f0; }
+  const fund = String(m.fund ?? '').trim();
+  if (fund && !/^auto$/i.test(fund)) {
+    const hz = parseEng(fund);
+    if (isFinite(hz)) { if (!(hz > 0)) throw new Fail(`The fundamental "${fund}" is not a positive frequency in hertz.`); return hz; }
+    const s = find(sigs, fund);
+    if (!s) throw new Fail(`The fundamental "${fund}" is not a frequency in hertz, "auto", or a signal of this run.`);
+    const f = t.length >= 8 ? freqDuty(Array.from(t), Array.from(s.values))[0] : NaN;
+    if (!(f > 0)) throw new Fail(`The signal "${fund}" named as the fundamental has no repeating edges to measure.`);
+    return f;
+  }
   const from = (t.length ? t[0] : 0) + Math.max(m.settle ?? 0, 0);
   const [x, yy] = windowOf(t, y, from, undefined);
   const f = x.length >= 8 ? freqDuty(x, yy)[0] : NaN;
@@ -532,14 +556,14 @@ function fundamentalOf(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>
 }
 
 /** The Fourier result of one THD measurement, or a Fail with the core's own message. */
-export function fourierDetail(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>): FourierDetail {
+export function fourierDetail(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>, sigs: Sig[] = []): FourierDetail {
   if (!fourierFn) throw new Fail(fourierWhy);
   const h = m.harmonics;
   if (h !== undefined && !(Number.isInteger(h) && h >= 1 && h <= 50)) throw new Fail(`Harmonics must be a whole number from 1 to 50, not ${h}.`);
   const p = m.periods;
   if (p !== undefined && !(Number.isInteger(p) && p >= 1)) throw new Fail(`Periods must be a whole number, at least 1, not ${p}.`);
   const band = bandOf(m);
-  const f0 = fundamentalOf(m, t, y);
+  const f0 = fundamentalOf(m, t, y, sigs);
   let r: any;
   try { r = fourierFn(Float64Array.from(t), Float64Array.from(y), f0, h, undefined, p, m.settle); }
   catch (e) { const x = e as { message?: string }; throw new Fail(String(x?.message ?? e)); }
@@ -558,8 +582,8 @@ export function fourierDetail(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<
   return { f0: r.f0, from: r.from, to: r.to, band, harmonics: hs.map(x => ({ n: x.n, freq: x.freq, mag: x.mag, normMag: x.norm_mag })), thd: r.thd, thdn };
 }
 
-function distortion(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>): number {
-  const d = fourierDetail(m, t, y);
+function distortion(m: MeasureDef, t: ArrayLike<number>, y: ArrayLike<number>, sigs: Sig[] = []): number {
+  const d = fourierDetail(m, t, y, sigs);
   const frac = m.kind === 'thd' ? d.thd : d.thdn;
   // the engine's floor: a fraction too small to read is -200 dB, never minus infinity
   return /^db$/i.test(m.unit ?? '') ? Math.max(20 * Math.log10(frac), -200) : 100 * frac;

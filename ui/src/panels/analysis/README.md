@@ -16,6 +16,7 @@ The Analysis view runs and shows the offline analyses: transient (Simulate), AC,
 | `ScrubTrack.tsx` | Scrub track for the playhead of the scope and the Analysis plots. |
 | `SignalList.tsx` | The searchable "All signals" list beside the plot for runs with many traces. |
 | `SimSetup.tsx` | The Simulation setup dialog with a tab per analysis. |
+| `ThdView.tsx` | Result of a THD analysis: spectrum, harmonics, THD and THD+N, and the sweeps against amplitude and frequency. |
 | `TolView.tsx` | Result of a tolerance analysis: overlaid runs, histogram with yield, sensitivity. |
 | `WaveView.tsx` | The waveform viewer: decimated drawing, box zoom, wheel zoom, pan, cursors, panes, log x for Bode and FFT. |
 | `analysis.worker.ts` | Worker that runs one offline transient or one WASM engine analysis per message. |
@@ -55,6 +56,8 @@ The Analysis view runs and shows the offline analyses: transient (Simulate), AC,
 | `timeLeft.ts` | The percent and time left shown on a run's progress line. |
 | `tipFit.ts` | Where the waveform hover card goes and how much of it fits. |
 | `tolerance.css` | Styles of the tolerance result. |
+| `thdRun.ts` | THD runs: a transient over whole periods, the Fourier core, and the sweeps of the sine source. |
+| `thdSweep.ts` | THD run plan, swept values, the sweeps' verdict and CSV. |
 | `tolerance.ts` | Tolerance analysis, pure part: result shapes, statistics, yield, sensitivity, histogram, CSV. |
 | `toleranceRun.ts` | Tolerance run: toleranced parts, the plan from the engine, the runs in the worker pool. |
 | `tranCore.ts` | Offline transient, pure: runs in the worker pool or on the UI thread. |

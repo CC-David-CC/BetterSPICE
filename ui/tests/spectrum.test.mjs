@@ -254,3 +254,18 @@ test('a pure tone near bin 2 (1.994 and 2.3 periods): its own skirt is not read 
     assert.ok(d.thd < 0.005, per + ' THD ' + d.thd);
   }
 });
+
+test('the THD+N band leaves out what is above its top, THD keeps every harmonic', () => {
+  // a 10 kHz tone with 1 % at 30 kHz (H3) and a 1 % tone at 250 kHz (not a harmonic): THD 1 % either way, THD+N about
+  // 1.41 % over the whole spectrum and 1 % up to 100 kHz
+  const f = fOfBin(41), x = sig([[1, f], [0.01, 3 * f], [0.01, fOfBin(1025)]], 0, 4096 * 4);
+  const sp = S.spectrumOf(x, DT, 'blackmanharris');
+  const all = S.distortion(sp.amp, sp.df, sp.enbw, 4, 9), cut = S.distortion(sp.amp, sp.df, sp.enbw, 4, 9, 100e3);
+  near(all.thd * 100, 1, 0.05, 'THD whole');
+  near(cut.thd * 100, 1, 0.05, 'THD band');
+  near(all.thdn * 100, Math.SQRT2, 0.08, 'THD+N whole');
+  near(cut.thdn * 100, 1, 0.08, 'THD+N to 100 kHz');
+  // a band below H3 leaves the harmonic out of THD+N as well
+  const low = S.distortion(sp.amp, sp.df, sp.enbw, 4, 9, 20e3);
+  assert.ok(low.thdn < 0.002, `THD+N to 20 kHz ${low.thdn}`);
+});

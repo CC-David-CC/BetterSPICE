@@ -30,7 +30,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   noise: 'Noise at an output over frequency: the density, each part\'s share, the input-referred noise and the total over a band.',
   pz: 'Finds the poles and zeros of the transfer function from an input source to an output node at the operating point: their frequency, damping and Q, on the s-plane and in a table.',
   loop: 'Loop gain of a feedback loop and its stability: crossover, phase margin and gain margin. Opened at a point you mark, the circuit stays as it is.',
-  thd: 'Distortion of one signal over whole periods of its fundamental. THD counts harmonics. THD+N counts everything else in the band.',
+  thd: 'Distortion of one signal over whole periods of its fundamental. THD counts harmonics, THD+N everything else in the band.',
 };
 
 export const FIELDS: Record<AnalysisKind, Field[]> = {
@@ -100,11 +100,13 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
   ],
   thd: [
     { key: 'signal', label: 'Signal', def: '', pick: 'probe', ph: 'empty: the first probe', help: 'The probe whose distortion is measured.' },
-    { key: 'f0', label: 'Fundamental', unit: 'Hz', def: '', ph: 'empty: from the run', help: 'The frequency of the test tone. Empty: the repeating frequency of the run.' },
+    { key: 'f0mode', label: 'Fundamental', def: 'source', options: ['source', 'given'], labels: { source: 'From the source', given: 'Given' }, help: 'The sine source frequency, or a given value.' },
+    { key: 'f0', label: 'Frequency', unit: 'Hz', def: '', help: 'The fundamental.', when: p => p.f0mode === 'given' },
     { key: 'harmonics', label: 'Harmonics', def: '9', help: 'THD sums harmonics 2 to this number. At most 50.' },
-    { key: 'periods', label: 'Periods', def: '5', help: 'Whole periods at the end of the run that are analysed.' },
-    { key: 'settle', label: 'Settle', unit: 's', def: '0', help: 'The analysed periods start at or after this time.' },
-    { key: 'bw', label: 'THD+N to', unit: 'Hz', def: '', ph: 'empty: whole spectrum', help: 'The top of the THD+N noise band.' },
+    { key: 'settleP', label: 'Settle periods', def: '5', help: 'Whole periods skipped before the measurement starts.' },
+    { key: 'periods', label: 'Analysed periods', def: '20', help: 'Whole periods measured.' },
+    { key: 'bw', label: 'THD+N bandwidth', unit: 'Hz', def: '20k', ph: 'empty: whole spectrum', help: 'The top of the THD+N noise band.' },
+    { key: 'show', label: 'Show', def: 'both', options: ['both', 'db', 'pct'], labels: { both: 'dB and %', db: 'dB', pct: '%' }, help: 'The units shown.' },
     { key: 'max', label: 'Highest THD', unit: 'dB', def: '-40', ph: 'empty: no limit', help: 'The THD limit: the result passes at or below it.' },
   ],
 };

@@ -88,6 +88,8 @@ export type Params = Record<string, string>;
 /** A THD run: the probe, the Fourier detail (fundamental, harmonics, THD and THD+N fractions) and how it was taken. */
 export interface ThdData {
   signal: string; f0: number; from: number; to: number; periods: number; settle: number; step: number;
+  /** the probe's unit: V, or A for a current */
+  unit?: string;
   harmonics: { n: number; freq: number; mag: number; normMag: number }[];
   thd: number; thdn: number; band: [number, number] | null;
   /** the dB spectrum of the analysed periods (x in hertz) */
@@ -96,4 +98,11 @@ export interface ThdData {
   max?: number;
   /** what makes the result unreliable, each with its fix (a setup key and value) */
   problems: { what: string; fix: string; kind: 'tran' | 'thd'; key: string; value: string }[];
+  /** the units shown: 'both' (dB and %), 'db' or 'pct' */
+  show?: string;
+  /** THD against the sine source's amplitude and frequency, one run per point (Run sweeps) */
+  sweeps?: { source: string; amp: ThdSweepPoint[]; freq: ThdSweepPoint[] };
 }
+
+/** One sweep run: the swept value, its THD (a fraction, NaN when the run gave none) and the stop time it ran to. */
+export interface ThdSweepPoint { x: number; thd: number; stop: number; error?: string }
