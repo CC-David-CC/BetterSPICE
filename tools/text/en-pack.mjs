@@ -3,6 +3,8 @@
 // replaces the values. {x} stands for a part the app fills in.
 //
 //   node tools/text/en-pack.mjs [--out ui/public/lang/en.json] [--version 1.2.0]
+//   node tools/text/en-pack.mjs --check     lists the app texts en.json lacks (exit 1) and the texts it holds that the
+//                                           app no longer has. Run en-pack.mjs again to take them in.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,14 +22,25 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-en-pack-'));
 try {
   execFileSync(process.execPath, [path.join(here, 'inventory.mjs'), '--out', tmp, '--summary', path.join(tmp, 'summary.md')], { stdio: 'ignore' });
   const rows = JSON.parse(fs.readFileSync(path.join(tmp, 'inventory.json'), 'utf8'));
-  // markup the inventory picks up from SVG and HTML templates is not text
-  const keep = t => /[A-Za-z]{2}/.test(t) && !/^\s*</.test(t);
+  // not text: markup from SVG and HTML templates, symbol pin maps ("IN:l OUT:r GND:b"), JSON templates for agents and
+  // guide anchors ("drawing#Labels")
+  const keep = t => /[A-Za-z]{2}/.test(t) && !/^\s*</.test(t) && !/^([^\s:]+:[lrtb])( [^\s:]+:[lrtb])*$/.test(t)
+    && !/^\{ ?"/.test(t) && !/^[a-z]+#\S/.test(t);
   const texts = [...new Set(rows.map(r => r.text).filter(keep))].sort((a, b) => a.localeCompare(b, 'en'));
   const pack = { _language_native: 'English', _language_english: 'English', _code: 'en', _author: 'BetterSPICE', _version: VERSION };
   for (const t of texts) pack[t] = t;
-  fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  fs.writeFileSync(OUT, JSON.stringify(pack, null, 1) + '\n');
-  console.log(`${texts.length} texts -> ${path.relative(repo, OUT)}`);
+  if (args.includes('--check')) {
+    const had = new Set(Object.keys(JSON.parse(fs.readFileSync(OUT, 'utf8'))).filter(k => !k.startsWith('_')));
+    const now = new Set(texts), added = texts.filter(t => !had.has(t)), gone = [...had].filter(t => !now.has(t));
+    for (const t of added) console.log('new  ' + t);
+    for (const t of gone) console.log('gone ' + t);
+    console.log(`${path.relative(repo, OUT)}: ${added.length} new, ${gone.length} gone${added.length || gone.length ? '. Run node tools/text/en-pack.mjs' : ''}`);
+    process.exitCode = added.length ? 1 : 0;
+  } else {
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    fs.writeFileSync(OUT, JSON.stringify(pack, null, 1) + '\n');
+    console.log(`${texts.length} texts -> ${path.relative(repo, OUT)}`);
+  }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

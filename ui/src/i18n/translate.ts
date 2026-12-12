@@ -46,62 +46,96 @@ export function readPack(id: string, text: string): ReadPack {
   return { meta, texts };
 }
 
-interface Tpl { re: RegExp; out: string }
-export interface Compiled { exact: Map<string, string>; byHead: Map<string, Tpl[]>; byTail: Map<string, Tpl[]>; size: number }
+interface Tpl { re: RegExp; out: string; dot: boolean; plural: boolean[] }
+export interface Compiled { exact: Map<string, string>; byHead: Map<string, Tpl[]>; byTail: Map<string, Tpl[]>; mid: { lit: string; t: Tpl }[]; size: number }
 
 const HEAD = 3;
+const WORDS = /[A-Za-z]{2,}\s+[A-Za-z]{2,}/;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Build the lookup: exact texts in a map, texts with {x} as patterns indexed by their first or last letters. */
 export function compile(texts: Map<string, string>): Compiled {
-  const exact = new Map<string, string>(), byHead = new Map<string, Tpl[]>(), byTail = new Map<string, Tpl[]>();
+  const exact = new Map<string, string>(), byHead = new Map<string, Tpl[]>(), byTail = new Map<string, Tpl[]>(), mid: { lit: string; t: Tpl }[] = [];
   for (const [k, v] of texts) {
     if (!k.includes('{x}')) { exact.set(k, v); continue; }
     const lits = k.split('{x}');
     // a pattern made of fills and punctuation only would match any text
     if (!/[A-Za-z]{2}/.test(lits.join(''))) continue;
-    const re = new RegExp('^' + lits.map(esc).join('(.+?)') + '$', 's');
-    const t: Tpl = { re, out: v };
+    // a fill right after a word is its plural ending ("{x} thread{x}"): it may be empty, and a language without
+    // plurals never shows it
+    const plural = lits.slice(0, -1).map((l, i) => /[a-z]$/.test(l) && /^($|[\s.,:;)·])/.test(lits[i + 1]));
+    const re = new RegExp('^' + lits.map((l, i) => esc(l) + (i < plural.length ? (plural[i] ? '(.*?)' : '(.+?)') : '')).join('') + '$', 's');
+    const t: Tpl = { re, out: v, dot: k.includes(' · '), plural };
     const head = lits[0], tail = lits[lits.length - 1];
     if (head.length >= HEAD) push(byHead, head.slice(0, HEAD), t);
     else if (tail.length >= HEAD) push(byTail, tail.slice(-HEAD), t);
     else if (head.length) push(byHead, head, t);
     else if (tail.length) push(byTail, tail, t);
+    // fills at both ends ("{x} runs it from now on · {x}"): found by its longest inner words
+    else mid.push({ lit: lits.reduce((a, b) => (b.length > a.length ? b : a)), t });
   }
-  return { exact, byHead, byTail, size: texts.size };
+  mid.sort((a, b) => b.lit.length - a.lit.length);
+  return { exact, byHead, byTail, mid, size: texts.size };
 }
 function push(m: Map<string, Tpl[]>, k: string, t: Tpl) { const a = m.get(k); if (a) a.push(t); else m.set(k, [t]); }
 
-function fill(out: string, parts: string[], c: Compiled): string {
-  const val = (i: number) => { const p = parts[i] ?? ''; return c.exact.get(norm(p)) ?? p; };
+function fill(t: Tpl, parts: string[], c: Compiled, depth: number): string {
+  const out = t.out;
+  const val = (i: number) => { const p = parts[i] ?? ''; if (t.plural[i] && /^(s|es|ies|y)?$/.test(p)) return ''; return (depth < 1 ? find(c, norm(p), depth + 1) : c.exact.get(norm(p))) ?? p; };
   let n = 0;
   return out.replace(/\{(x|[1-9])\}/g, (_, w: string) => (w === 'x' ? val(n++) : val(+w - 1)));
 }
 
-function tryTpl(list: Tpl[] | undefined, s: string, c: Compiled): string | undefined {
+function tryTpl(list: Tpl[] | undefined, s: string, c: Compiled, depth: number): string | undefined {
   if (!list) return undefined;
-  for (const t of list) { const m = t.re.exec(s); if (m) return fill(t.out, m.slice(1), c); }
+  for (const t of list) {
+    const m = t.re.exec(s);
+    // a fill that holds a whole " · " item belongs to a line of items, not to this text
+    if (m && (t.dot || !m.slice(1).some(f => f.includes(' · ')))) return fill(t, m.slice(1), c, depth);
+  }
   return undefined;
 }
 
 /** The pack's text for `s` (already normalised), or undefined when the pack has none. */
 export function lookup(c: Compiled, s: string): string | undefined {
+  return find(c, s, 0);
+}
+
+function find(c: Compiled, s: string, depth: number): string | undefined {
   if (!s) return undefined;
   const e = c.exact.get(s);
   if (e !== undefined) return e;
   if (!/[A-Za-z]{2}/.test(s)) return undefined;
-  for (let n = Math.min(HEAD, s.length); n >= 1; n--) {
-    const r = tryTpl(c.byHead.get(s.slice(0, n)), s, c);
-    if (r !== undefined) return r;
-  }
-  for (let n = Math.min(HEAD, s.length); n >= 1; n--) {
-    const r = tryTpl(c.byTail.get(s.slice(-n)), s, c);
-    if (r !== undefined) return r;
-  }
-  // a line of "a · b · c" items: the items the pack has
+  const r = pattern(c, s, depth);
+  if (r !== undefined) return r;
+  // a line of "a · b · c" items: each run of items the pack has, longest first
   if (s.includes(' · ')) {
-    const parts = s.split(' · '), out = parts.map(x => c.exact.get(x) ?? x);
-    if (out.some((x, i) => x !== parts[i])) return out.join(' · ');
+    const parts = s.split(' · '), out: string[] = [];
+    let hit = false;
+    for (let i = 0; i < parts.length;) {
+      let j = parts.length, t: string | undefined;
+      for (; j > i; j--) { const run = parts.slice(i, j).join(' · '); t = c.exact.get(run) ?? (j - i < parts.length ? pattern(c, run, depth) : undefined); if (t !== undefined) break; }
+      if (t !== undefined) { out.push(t); hit = true; i = j; } else out.push(parts[i++]);
+    }
+    if (hit) return out.join(' · ');
+  }
+  return undefined;
+}
+
+function pattern(c: Compiled, s: string, depth: number): string | undefined {
+  for (let n = Math.min(HEAD, s.length); n >= 1; n--) {
+    const r = tryTpl(c.byHead.get(s.slice(0, n)), s, c, depth);
+    if (r !== undefined) return r;
+  }
+  for (let n = Math.min(HEAD, s.length); n >= 1; n--) {
+    const r = tryTpl(c.byTail.get(s.slice(-n)), s, c, depth);
+    if (r !== undefined) return r;
+  }
+  // only when each fill is a value or a name ("3 errors", "R1 pin 2"), not English words around a short "and" or "at"
+  for (const m of c.mid) {
+    if (!s.includes(m.lit)) continue;
+    const f = m.t.re.exec(s);
+    if (f && f.slice(1).every(x => (m.t.dot && x.includes(' · ')) || c.exact.has(norm(x)) || !WORDS.test(x))) { const r = tryTpl([m.t], s, c, depth); if (r !== undefined) return r; }
   }
   return undefined;
 }

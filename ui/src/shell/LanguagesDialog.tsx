@@ -35,7 +35,7 @@ export function LanguagesDialog() {
             })}
           </div>
           {packError.value && <p class="lang-note badtxt" role="alert">{packError.value}</p>}
-          <p class="lang-note">Language packs are JSON files you can edit in any text editor. Not the user manual.</p>
+          <p class="lang-note">Language packs are JSON files. Edit them in any text editor. Not the user manual.</p>
         </div>
         <div class="dlg-f">
           <button class="btn2" data-testid="lang-folder" disabled={!opener} title={opener ? 'Open the folder the packs are read from' : 'The packs folder is not set up yet'}

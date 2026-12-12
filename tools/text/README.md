@@ -5,6 +5,7 @@ These scripts list every piece of text a user can see in the app. The list is th
 | File | What it does |
 |---|---|
 | `inventory.mjs` | Reads `ui/src` as a syntax tree (Babel, TypeScript and JSX) and the Rust diagnostics (`Diag::error`, `warning`, `info`, `new`) and writes one row per string: id, file, line, surface (button, tooltip, toast, diag message...), the text and where it shows. Output goes to `inventory.csv` and `inventory.json` in the folder given with `--out`. Tests, dev-only blocks, `console` calls and vendor model text are left out. |
-| `en-pack.mjs` | Writes the English language pack `ui/public/lang/en.json` from the inventory: every text keyed by itself. The app counts each pack against it, and a translator copies it. |
+| `en-pack.mjs` | Writes the English language pack `ui/public/lang/en.json` from the inventory: every text keyed by itself. The app counts each pack against it, and a translator copies it. `--check` lists the app texts it lacks (a test runs it, so a new text fails until en.json is written again). |
+| `pack-check.mjs` | Checks a language pack against `en.json`: `node tools/text/pack-check.mjs <pack.json>` prints its coverage and how many texts are missing, extra or have wrong fills. `--list missing`, `--list extra` or `--list fills` prints those texts, `--json` all of it. Exit 1 on a wrong fill. |
 | `test-plant.mjs` | Plants one string of each surface type in a temporary copy and checks that the inventory finds every one and that the left-out places stay out. |
 | `inventory-summary.md` | The counts per area and surface and the 30 longest strings from the last run. |
