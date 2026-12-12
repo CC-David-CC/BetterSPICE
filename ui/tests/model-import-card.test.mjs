@@ -64,9 +64,9 @@ test('datasheet values typed on the card go into the part; the file values stay'
   const part = { electrical: { vceo: { max: 45, unit: 'V' } } };
   const out = m.withDatasheet(part, 'npn', { pd_max: '625m', hfe: '250', vce_sat: '' });
   assert.equal(out.electrical.vceo.max, 45);
-  assert.equal(out.electrical.pd_max.max, 0.625);
-  assert.equal(out.electrical.pd_max.unit, 'W');
+  assert.equal(out.thermal.pd_max.max, 0.625);
+  assert.equal(out.thermal.pd_max.unit, 'W');
   assert.equal(out.electrical.hfe.min, 250);
   assert.equal(out.electrical.vce_sat, undefined);
-  assert.equal(part.electrical.pd_max, undefined);
+  assert.equal(part.thermal, undefined);
 });

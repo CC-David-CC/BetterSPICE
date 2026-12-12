@@ -3,7 +3,7 @@
 import { Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import { closeDialog, showToast, logActivity } from '@/state/ui';
-import { pending, toCard, saveModelImport, useForPart, DS_FIELDS, eng, type Card, type Diag } from './modelImport';
+import { pending, toCard, saveModelImport, useForPart, DS_FIELDS, dsValue, parseValue, deviceRoles, nodeRoles, eng, type Card, type Diag } from './modelImport';
 
 /** the symbol for the part type, with the pins named (BJT or MOSFET; other types show no picture) */
 function Symbol({ c }: { c: Card }) {
@@ -64,19 +64,25 @@ export function ImportModel() {
   if (p.refused || !p.outcome) return backdrop(<Refused diags={p.refused ?? []} from={from} />);
   const c = toCard(p.outcome, p.pile);
   const names = (p.outcome.summary?.pins ?? []).map((x: any) => String(x.name).toUpperCase()) as string[];
-  const shown = roles ?? names;
-  if (roles) c.rows[0] = ['Pins', roles.join('  '), 'set by you'];
+  // Pins > Edit gives each SPICE node a device pin (C, B, E ...); a part with no device pin map picks among the node names
+  const devRoles = deviceRoles(p.outcome.part);
+  const opts = devRoles.length ? devRoles : names;
+  const shown = roles ?? (devRoles.length ? nodeRoles(p.outcome.part) : names);
+  if (roles) c.rows[0] = ['Pins', roles.map(r => r || '–').join('  '), 'set by you'];
   const makerSym = c.symbolFromFile;
   const modelText: string = p.outcome.part?.model?.spice?.text ?? '';
   if (builtin) { c.rows[2] = ['Symbol', 'Built-in', 'chosen by you']; c.symbolFromFile = false; }
-  const elec = p.outcome.part?.electrical ?? {};
   const ds = (DS_FIELDS[c.device] ?? []).map(([label, key, slot, unit]) => {
-    const v = elec[key]?.[slot];
+    const v = dsValue(p.outcome!.part, key, slot);
     return { label, key, unit, from: typeof v === 'number' ? eng(v, unit === '°C' ? '' : unit) + (unit === '°C' ? ' °C' : '') : '' };
   });
-  const filled = ds.filter(f => f.from || (typed[f.key] ?? '').trim()).length;
-  const twice = shown.find((n, i) => shown.indexOf(n) !== i);
+  // a typed value counts once it reads as a number: one that does not is named, and the part waits for it
+  const unread = ds.filter(f => (typed[f.key] ?? '').trim() && parseValue(typed[f.key]) === null);
+  const filled = ds.filter(f => ((typed[f.key] ?? '').trim() ? parseValue(typed[f.key]) !== null : !!f.from)).length;
+  const twice = shown.find((n, i) => n && shown.indexOf(n) !== i);
   if (twice) c.notes = [{ lvl: 'warn', text: `${twice} is picked twice. Pick each pin once.` }, ...c.notes];
+  if (unread.length) c.notes = [...unread.map(f => ({ lvl: 'bad' as const, text: `${f.label}: not a number` })), ...c.notes];
+  const hold = !!twice || unread.length > 0;
   const add = async (place: boolean, to: string | null = null) => {
     setSaving(true); setErr(null);
     const r = await saveModelImport(roles, typed, builtin);
@@ -104,7 +110,7 @@ export function ImportModel() {
               {k === 'Model' && showText && <pre class="mi-text" aria-label="Model text">{modelText}</pre>}
               {k === 'Symbol' && editSym && <div class="mi-edit"><label>Symbol<select value={builtin ? 'builtin' : 'file'} onChange={e => setBuiltin((e.currentTarget as HTMLSelectElement).value === 'builtin')}>
                 <option value="file">From the maker's file</option><option value="builtin">Built-in</option></select></label></div>}
-              {k === 'Pins' && editPins && <div class="mi-edit">{shown.map((n, i) => <label key={i}>Pin {i + 1}<select value={n} onChange={e => { const r = [...shown]; r[i] = (e.currentTarget as HTMLSelectElement).value; setRoles(r); }}>{names.map(x => <option key={x} value={x}>{x}</option>)}</select></label>)}
+              {k === 'Pins' && editPins && <div class="mi-edit">{shown.map((n, i) => <label key={i}>Pin {i + 1}<select value={n} onChange={e => { const r = [...shown]; r[i] = (e.currentTarget as HTMLSelectElement).value; setRoles(r); }}>{opts.length < shown.length && <option value="">None</option>}{opts.map(x => <option key={x} value={x}>{x}</option>)}</select></label>)}
                 <span class="muted">Set them to the datasheet's pinout</span></div>}</Fragment>)}</dl>
             {c.live.length > 0 && <div class="mi-live"><span class="mi-lt">Live view values, from the model card</span>
               <div class="mi-chips">{c.live.map(([k, v]) => <span key={k} class="mi-c"><span>{k}</span><b>{v}</b></span>)}</div>
@@ -114,7 +120,7 @@ export function ImportModel() {
         {ds.length > 0 && <div class="mi-ds">
           <div class="mi-ds-h"><span>Datasheet values: {filled} of {ds.length} filled{ds.some(f => f.from) ? ' from the file' : ''}</span>
             <button class="mi-ed" onClick={() => setDsOpen(!dsOpen)}>{dsOpen ? 'Hide' : 'Add missing values'}</button></div>
-          {dsOpen && <div class="mi-ds-g">{ds.map(f => <label key={f.key}><span>{f.label}</span><input class={f.from ? 'from' : ''} value={typed[f.key] ?? f.from} placeholder={f.unit ? 'value in ' + f.unit : 'value'}
+          {dsOpen && <div class="mi-ds-g">{ds.map(f => <label key={f.key}><span>{f.label}</span><input class={(f.from ? 'from' : '') + (unread.includes(f) ? ' bad' : '')} value={typed[f.key] ?? f.from} placeholder={f.unit ? 'value in ' + f.unit : 'value'}
             onInput={e => setTyped({ ...typed, [f.key]: (e.currentTarget as HTMLInputElement).value })} /></label>)}</div>}
         </div>}
         {(err ?? c.notes).length > 0 && <ul class="mi-notes">{(err ? err.map(d => ({ lvl: 'bad', text: d.message })) : c.notes).map((n, i) => <li key={i} class={n.lvl}>{n.text}</li>)}</ul>}
@@ -122,10 +128,10 @@ export function ImportModel() {
       <div class="dlg-f">
         <span>Saved in My parts, under {c.shelf}.</span><span class="grow" />
         <button class="btn2" onClick={closeDialog}>Cancel</button>
-        <button class={'btn2' + (p.to ? '' : ' pri')} disabled={saving || !!twice} title="Add to My parts" onClick={() => add(false)}>{saving ? 'Adding…' : 'Add part'}</button>
+        <button class={'btn2' + (p.to ? '' : ' pri')} disabled={saving || hold} title="Add to My parts" onClick={() => add(false)}>{saving ? 'Adding…' : 'Add part'}</button>
         {p.to
-          ? <button class="btn2 pri" disabled={saving || !!twice} title={`Add to My parts and use for ${p.to}`} onClick={() => add(false, p.to)}>Use for {p.to}</button>
-          : <button class="btn2" disabled={saving || !!twice} onClick={() => add(true)}>Add and place</button>}
+          ? <button class="btn2 pri" disabled={saving || hold} title={`Add to My parts and use for ${p.to}`} onClick={() => add(false, p.to)}>Use for {p.to}</button>
+          : <button class="btn2" disabled={saving || hold} onClick={() => add(true)}>Add and place</button>}
       </div>
     </div>
   );

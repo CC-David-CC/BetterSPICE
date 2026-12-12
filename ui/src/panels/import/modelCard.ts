@@ -1,7 +1,8 @@
 // The "Model found" card's figures from the backend's answer (`import_model`, the same JSON as
 // `bspice models import`): pure, so tests feed it the CLI's output. modelImport.ts runs the backend.
 
-export const MODEL_ACCEPT = '.lib,.mod,.sub,.cir,.inc,.txt,.spi,.asy,.zip';
+/** every model file the importer reads (bs_import::pile::MODEL_EXTS), the LTspice symbol and a zip of them */
+export const MODEL_ACCEPT = '.lib,.mod,.sub,.subckt,.cir,.inc,.sp,.spi,.spice,.ckt,.model,.txt,.asy,.zip';
 
 export interface PileEntry { name: string; size: number }
 export interface Diag { severity: string; code: string; message: string; fix?: string }
@@ -81,28 +82,62 @@ export function toCard(o: Outcome, pile: PileEntry[]): Card {
 }
 
 
-/** The part with its pins set by hand: SPICE node i (package pin i) gets roles[i] (Pins > Edit on the card). The
- *  backend's part is not changed. */
+/** The device pins a part's model maps (C, B, E / D, G, S ...): what Pins > Edit offers for each SPICE node */
+export const deviceRoles = (part: any): string[] => Object.keys(part?.model?.live?.pins ?? {}).map(r => r.toUpperCase());
+/** the role of each SPICE node (package pin i is node i) as the part maps it now: '' for a node no device pin uses */
+export function nodeRoles(part: any): string[] {
+  const pins: any[] = part?.package?.pins ?? [], live: Record<string, unknown> = part?.model?.live?.pins ?? {};
+  return pins.map(p => { const r = Object.keys(live).find(k => String(live[k]) === String(p.number)); return r ? r.toUpperCase() : ''; });
+}
+
+/** The part with its pins set by hand: SPICE node i (package pin i) gets roles[i] (Pins > Edit on the card), in the
+ *  package pin's function and in the device pin map (model.live.pins) that the live view and Simulate read. A node
+ *  with no role ('') keeps no device pin. The backend's part is not changed. */
 export function withPinRoles(part: any, roles: string[]): any {
   const out = JSON.parse(JSON.stringify(part));
   const pins: any[] = out?.package?.pins ?? [];
-  pins.forEach((p, i) => { if (roles[i]) { p.function = roles[i].toLowerCase(); p.name = roles[i].toUpperCase(); } });
+  const live = out?.model?.live;
+  const map: Record<string, string> = {};
+  pins.forEach((p, i) => {
+    const r = (roles[i] ?? '').toLowerCase();
+    p.function = r || 'other';
+    if (r) { p.name = r.toUpperCase(); map[r] = String(p.number); }
+  });
+  if (live) live.pins = { ...Object.fromEntries(Object.entries(live.pins ?? {}).filter(([k]) => !(k in map) && !roles.some(x => x.toLowerCase() === k))), ...map };
   return out;
 }
 
-/** Datasheet values the card offers per part type: [label, electrical key, slot, unit] (Add missing values). */
+/** model keys of an earlier model that must go when another model is assigned (its file, line, text and pin map) */
+export const STALE_MODEL_KEYS = ['lib', 'libSource', 'modelId', 'modelLine', 'pinmap', 'equiv', 'modelText'];
+/** the parameters an assigned model sets on a part that had `old`: the new ones, and the earlier model's keys cleared */
+export function assignParams(old: Record<string, unknown> | undefined, next: Record<string, unknown>): Record<string, unknown> {
+  const params: Record<string, unknown> = { ...next };
+  for (const k of STALE_MODEL_KEYS) if (old?.[k] !== undefined && !(k in params)) params[k] = null;
+  return params;
+}
+
+/** Datasheet values the card offers per part type: [label, key, slot, unit shown] (Add missing values). The section
+ *  and the unit written are the template's (parts/templates): see DS_SECTION and DS_UNIT. */
 export const DS_FIELDS: Record<string, [string, string, 'min' | 'typ' | 'max', string][]> = {
   npn: [['Vceo', 'vceo', 'max', 'V'], ['Ic max', 'ic_max', 'max', 'A'], ['Ptot', 'pd_max', 'max', 'W'], ['Vce(sat)', 'vce_sat', 'max', 'V'], ['hFE min', 'hfe', 'min', ''], ['Tj max', 'tj_max', 'max', '°C']],
   nmos: [['Vds max', 'vds_max', 'max', 'V'], ['Id max', 'id_max', 'max', 'A'], ['Rds(on) max', 'rds_on', 'max', 'Ω'], ['Qg', 'qg', 'typ', 'C'], ['Ptot', 'pd_max', 'max', 'W'], ['Tj max', 'tj_max', 'max', '°C']],
 };
+/** the template section of a datasheet key (template group Thermal); the rest are electrical */
+export const DS_SECTION: Record<string, 'thermal'> = { pd_max: 'thermal', tj_max: 'thermal' };
+/** the unit the template writes for a shown unit */
+const DS_UNIT: Record<string, string> = { 'Ω': 'Ohm', '°C': 'C' };
+/** a datasheet value of the part, from its template section */
+export const dsValue = (part: any, key: string, slot: string): unknown => part?.[DS_SECTION[key] ?? 'electrical']?.[key]?.[slot];
 DS_FIELDS.pnp = DS_FIELDS.npn; DS_FIELDS.pmos = DS_FIELDS.nmos;
 
-/** a datasheet value as typed: "800m", "0.8", "45 V", "2.5 nC" -> number (null when it is not one) */
+/** a datasheet value as typed: "800m", "0.8", "0,8", "45 V", "2.5 nC", "150 °C" -> number. Anything after the number
+ *  must be a prefix and a unit: "45 V 3 A" or "1 000" is not one value (null). */
 export function parseValue(text: string): number | null {
-  const m = /^\s*([-+]?\d*\.?\d+(?:e[-+]?\d+)?)\s*([GMkmuµnpf]?)/i.exec(text);
-  if (!m) return null;
-  const mult: Record<string, number> = { G: 1e9, M: 1e6, k: 1e3, K: 1e3, m: 1e-3, u: 1e-6, µ: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15, '': 1 };
-  const v = parseFloat(m[1]) * (mult[m[2]] ?? 1);
+  const m = /^\s*([-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][-+]?\d+)?)\s*(meg|[GMkKmuµnpf])?\s*([A-Za-zΩ°]*)\s*$/.exec(text);
+  // a comma before exactly three digits is a thousands mark (1,000), not a decimal comma (0,8)
+  if (!m || /,\d{3}$/.test(m[1].replace(/[eE].*$/, ''))) return null;
+  const mult: Record<string, number> = { meg: 1e6, G: 1e9, M: 1e6, k: 1e3, K: 1e3, m: 1e-3, u: 1e-6, µ: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
+  const v = parseFloat(m[1].replace(',', '.')) * (m[2] ? mult[m[2]] : 1);
   return isFinite(v) ? v : null;
 }
 
@@ -114,8 +149,9 @@ export function withDatasheet(part: any, device: string, typed: Record<string, s
     if (t === undefined || !t.trim()) continue;
     const v = parseValue(t);
     if (v === null) continue;
-    out.electrical = out.electrical ?? {};
-    out.electrical[key] = { ...(out.electrical[key] ?? {}), [slot]: v, ...(unit && unit !== '°C' ? { unit } : unit ? { unit: 'C' } : {}), source: { table: 'datasheet', row: label } };
+    const sec = DS_SECTION[key] ?? 'electrical', u = DS_UNIT[unit] ?? unit;
+    out[sec] = out[sec] ?? {};
+    out[sec][key] = { ...(out[sec][key] ?? {}), [slot]: v, ...(u ? { unit: u } : {}), source: { table: 'datasheet', row: label } };
   }
   return out;
 }

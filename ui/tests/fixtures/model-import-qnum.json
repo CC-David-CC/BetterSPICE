@@ -1,0 +1,141 @@
+{
+ "diags": [
+  {
+   "at": [],
+   "code": "W_IMPORT_PINS_BY_ORDER",
+   "fix": "Nothing to do.",
+   "message": "model-import-qnum.lib: the pin names do not say which pin is which. Using the .subckt order C, B, E.",
+   "parts": [],
+   "severity": "Warning"
+  }
+ ],
+ "ok": true,
+ "part": {
+  "bspart": "1.2",
+  "electrical": {
+   "hfe": {
+    "note": "BF of the model card",
+    "source": {
+     "row": "BF",
+     "table": "SPICE model card"
+    },
+    "typ": 200.0
+   }
+  },
+  "identity": {
+   "description": "NPN subcircuit with numbered nodes, in the order C B E",
+   "mpn": "QNUM",
+   "polarity": "n"
+  },
+  "kind": "transistor.npn",
+  "model": {
+   "live": {
+    "device": "npn",
+    "p": {
+     "bf": 200.0,
+     "br": 1.0,
+     "is": 2e-15
+    },
+    "pins": {
+     "b": "2",
+     "c": "1",
+     "e": "3"
+    }
+   },
+   "spice": {
+    "dialect": "spice3",
+    "encrypted": false,
+    "file": "",
+    "name": "QNUM",
+    "pins": [
+     "1",
+     "2",
+     "3"
+    ],
+    "sha256": "c63aebf317b4cb03827fc4797baf85d1fbd119d03a05fb813177d4d646320a61",
+    "text": "* QNUM from model-import-qnum.lib: the vendor definition, imported for Simulate.\n.subckt QNUM 1 2 3\nQ1 1 2 3 QM\n.model QM NPN(Bf=200 Is=2f)\n.ends\n",
+    "type": "subckt"
+   }
+  },
+  "package": {
+   "pins": [
+    {
+     "function": "c",
+     "name": "1",
+     "number": "1"
+    },
+    {
+     "function": "b",
+     "name": "2",
+     "number": "2"
+    },
+    {
+     "function": "e",
+     "name": "3",
+     "number": "3"
+    }
+   ]
+  },
+  "provenance": {
+   "created": "2026-12-12T01:31:26Z",
+   "notes": "Imported from model-import-qnum.lib (127 bytes, sha256 e8d75505b5704eff2aefb892ecd60d39b142abe01a4102dde36321fcf459b2f2). No symbol in the pile. The part uses the built-in npn symbol.",
+   "tool": "bspice models import 1.1.0"
+  }
+ },
+ "placed": null,
+ "summary": {
+  "description": "NPN subcircuit with numbered nodes, in the order C B E",
+  "dialect": "spice3",
+  "kind": "transistor.npn",
+  "live": {
+   "class": "exact",
+   "device": "npn",
+   "note": "",
+   "params": {
+    "bf": 200.0,
+    "br": 1.0,
+    "is": 2e-15
+   },
+   "variant": null
+  },
+  "manufacturer": null,
+  "model": "QNUM",
+  "modelType": "subckt",
+  "mpn": "QNUM",
+  "pins": [
+   {
+    "name": "1",
+    "role": "c"
+   },
+   {
+    "name": "2",
+    "role": "b"
+   },
+   {
+    "name": "3",
+    "role": "e"
+   }
+  ],
+  "provenance": {
+   "bytes": 127,
+   "dialect": "spice3",
+   "encoding": "utf-8",
+   "file": "model-import-qnum.lib",
+   "sha256": "e8d75505b5704eff2aefb892ecd60d39b142abe01a4102dde36321fcf459b2f2"
+  },
+  "symbol": null,
+  "text": {
+   "bytes": 146,
+   "definitions": [
+    "QNUM"
+   ],
+   "sha256": "c63aebf317b4cb03827fc4797baf85d1fbd119d03a05fb813177d4d646320a61"
+  },
+  "type": "npn",
+  "variant": null
+ },
+ "written": {
+  "library": null,
+  "part": null
+ }
+}

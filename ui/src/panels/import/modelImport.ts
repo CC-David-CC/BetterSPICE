@@ -7,7 +7,7 @@ import { openDialog, showToast } from '@/state/ui';
 
 import { type Outcome, type Diag, type PileEntry } from './modelCard';
 export * from './modelCard';
-import { MODEL_ACCEPT, withPinRoles, withDatasheet } from './modelCard';
+import { MODEL_ACCEPT, withPinRoles, withDatasheet, assignParams } from './modelCard';
 
 /** what the open card shows: the picked files, the backend's answer (or its refusal) and the part it is for */
 export interface Pending { files: File[] | null; pile: PileEntry[]; outcome: Outcome | null; refused: Diag[] | null; to: string | null; busy: boolean }
@@ -21,17 +21,22 @@ async function invokeModel(files: File[]): Promise<Outcome> {
 
 const asDiags = (e: unknown): Diag[] => Array.isArray(e) ? e as Diag[] : [{ severity: 'Error', code: 'E_IMPORT_MODEL_NONE', message: e instanceof Error ? e.message : String(e) }];
 
-/** Read the files and open the card. `to` is the part id when it comes from Assign model. */
-export async function openModelImport(files: File[], to: string | null = null) {
+let reading = 0;
+/** Read the files and open the card. `to` is the part id when it comes from Assign model. Only the last pick's answer
+ *  is shown: an earlier read that ends later is dropped. `read` is the backend (tests give their own). */
+export async function openModelImport(files: File[], to: string | null = null, read?: (files: File[]) => Promise<Outcome>) {
   if (!files.length) return;
-  if (!isDesktop()) { showToast('In the browser, use File > Import model files.', 6000, { kind: 'warn' }); return; }
+  if (!read && !isDesktop()) { showToast('In the browser, use File > Import model files.', 6000, { kind: 'warn' }); return; }
   const pile = files.map(f => ({ name: f.name, size: f.size }));
+  const mine = ++reading;
   pending.value = { files, pile, outcome: null, refused: null, to, busy: true };
   openDialog('modelimport');
   try {
-    const outcome = await invokeModel(files);
+    const outcome = await (read ?? invokeModel)(files);
+    if (mine !== reading) return;
     pending.value = { ...pending.peek()!, outcome, busy: false };
   } catch (e) {
+    if (mine !== reading) return;
     pending.value = { ...pending.peek()!, refused: asDiags(e), busy: false };
   }
 }
@@ -62,7 +67,8 @@ export async function useForPart(itemId: string, to: string): Promise<string> {
   const np = B.draftPart(d);
   if (np.type !== part.type) return `${d.name} added to My parts, not assigned: ${to} is another part type`;
   const symPins = (d.symPins ?? []).map(x => Array.isArray(x) ? x[0] : x);
-  C.assignModel(to, String(np.p?.model ?? d.ref), { variant: np.variant, params: np.p, ...(d.symbol ? { symbol: { doc: d.symbol, symPins } } : {}) });
+  // the earlier model's file, text and pin map go: the new name is not looked up in the old file
+  C.assignModel(to, String(np.p?.model ?? d.ref), { variant: np.variant, params: assignParams(part.p, np.p ?? {}), ...(d.symbol ? { symbol: { doc: d.symbol, symPins } } : {}) });
   return `${d.name} assigned to ${to}`;
 }
 
