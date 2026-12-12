@@ -119,6 +119,9 @@ pub struct FmeaOptions {
     /// model temperature, else the circuit temperature (`sim.temp`), else the table's 40 C reference. It scales the
     /// estimate's rates only; the fault runs keep the circuit's temperature.
     pub temperature: Option<f64>,
+    /// A part fails in a cascade above this share of a rating: 1 (the default) is over 100 %, 0.8 counts a part as failed
+    /// above 80 % of its rating.
+    pub fails_at: f64,
     /// The declared input bracket factor (E4b): 1 (the default) is off; over 1 recomputes every part's rate at
     /// `lambda / spread` and `lambda * spread` and gives the low/high system figures. An input bracket, never a
     /// confidence interval.
@@ -140,6 +143,7 @@ impl Default for FmeaOptions {
             structure: None,
             temperature: None,
             rate_spread: 1.0,
+            fails_at: 1.0,
         }
     }
 }
@@ -575,13 +579,23 @@ fn new_stress_warnings(c: &Circuit, out: &Out, base_warnings: &BTreeSet<String>)
 
 /// Parts `SMOKE` in this run that are neither already destroyed (`already`) nor `SMOKE` at nominal, in the derating
 /// report's order (worst percent first, then part, then rating key), one entry per part: the worst rating it went over.
-fn destroyed_parts(c: &Circuit, out: &Out, already: &BTreeSet<String>) -> Vec<Destroyed> {
+/// Whether a derating row destroys its part: `SMOKE` (over 100 % of the rating) at the default `fails_at` of 1, else a
+/// rated row over `fails_at` times its rating.
+fn fails(row: &stress::DeratingRow, fails_at: f64) -> bool {
+    use stress::DeratingState as St;
+    if fails_at == 1.0 {
+        return row.state == St::Smoke;
+    }
+    matches!(row.state, St::Pass | St::Derate | St::Smoke) && row.percent > 100.0 * fails_at
+}
+
+fn destroyed_parts(c: &Circuit, out: &Out, already: &BTreeSet<String>, fails_at: f64) -> Vec<Destroyed> {
     let (op, waves) = derate_input(out);
     let (_, rows) = stress::derate(c, op, waves, CASCADE_LIMIT_PCT);
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     let mut parts = Vec::new();
     for row in &rows {
-        if row.state != stress::DeratingState::Smoke || already.contains(&row.part) || !seen.insert(row.part.as_str()) {
+        if !fails(row, fails_at) || already.contains(&row.part) || !seen.insert(row.part.as_str()) {
             continue;
         }
         parts.push(Destroyed { part: row.part.clone(), kind: row.kind.clone(), key: row.key, value: row.value, rating: row.rating, pct: row.percent });
@@ -599,7 +613,7 @@ fn follow_damage(c: &Circuit, mut fc: Circuit, mut out: Out, root: &str, nominal
     let mut failure = None;
     let mut already: BTreeSet<String> = nominal_smoke.clone();
     already.insert(root.to_string());
-    let mut next = destroyed_parts(&fc, &out, &already);
+    let mut next = destroyed_parts(&fc, &out, &already, opts.fails_at);
     let mut step = 0usize;
     while !next.is_empty() {
         if step >= opts.max_depth {
@@ -658,7 +672,7 @@ fn follow_damage(c: &Circuit, mut fc: Circuit, mut out: Out, root: &str, nominal
             failure = Some(format!("cascade step {step}: {}", diag_text(u)));
             break;
         }
-        next = destroyed_parts(&fc, &out, &already);
+        next = destroyed_parts(&fc, &out, &already, opts.fails_at);
     }
     Chain { circuit: fc, out, steps, runs, cut, failure }
 }
@@ -890,7 +904,7 @@ fn run_inner(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef], owner: u64) -
     let nominal_smoke: BTreeSet<String> = if opts.max_depth > 0 && opts.cascade_refusal.is_none() && !matches!(opts.base, Base::Ac { .. }) {
         let (op, waves) = derate_input(&base_out);
         let (_, rows) = stress::derate(c, op, waves, CASCADE_LIMIT_PCT);
-        rows.iter().filter(|r| r.state == stress::DeratingState::Smoke).map(|r| r.part.clone()).collect()
+        rows.iter().filter(|r| fails(r, opts.fails_at)).map(|r| r.part.clone()).collect()
     } else {
         BTreeSet::new()
     };
@@ -1469,6 +1483,21 @@ mod tests {
         assert_eq!(s1.severity, Some(2));
         assert!(s1.cascade.is_empty());
         assert_eq!(stage1.cascade_runs, 0);
+    }
+
+    /// `fails_at` moves the point a part fails in a cascade: R1 short puts 0.1 W on a 0.12 W R2 (83 %), no cascade at the
+    /// default 1, R2 opens at 0.8.
+    #[test]
+    fn fails_at_counts_a_part_as_failed_below_its_rating() {
+        let c = load(&RATED_DIVIDER.replace(r#""p":{"r":1000},"prated":0.05},
+        {"id":"G""#, r#""p":{"r":1000},"prated":0.12},
+        {"id":"G""#));
+        let defs = vec![def("V(OUT)", "V(OUT)", Some(3.0), Some(7.0))];
+        let opts = FmeaOptions { modes: vec!["short".into()], ..Default::default() };
+        let r1 = |o: &FmeaOptions| run(&c, o, &defs).unwrap_or_else(|d| panic!("{d:#?}")).rows.into_iter().find(|r| r.part == "R1" && r.mode == "short").unwrap_or_else(|| panic!("no R1 short row"));
+        assert!(r1(&opts).cascade.is_empty(), "83 % of the rating is no failure at the default");
+        let at = r1(&FmeaOptions { fails_at: 0.8, ..opts });
+        assert_eq!(at.cascade.iter().map(|s| (s.part.as_str(), s.mode.as_str())).collect::<Vec<_>>(), vec![("R2", "open")]);
     }
 
     /// The run cap and the pre-run estimate count the cascade's upper bound `1 + faults * (1 + maxDepth)`; a depth that

@@ -591,9 +591,14 @@ mod imp {
         let r = e::loopgain::loopgain(&c, at, f_start, f_stop, pts_per_dec, &o).map_err(|d| throw(&d))?;
         Ok(to_js(&r))
     }
+    /// Every part's failure modes, shares and rate as the failure estimate uses them (the setup's rates table).
+    pub fn fmea_modes(json: &str) -> Result<String, JsValue> {
+        let c = load(json)?;
+        serde_json::to_string(&e::failure_modes::resolve(&c)).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
     /// The failure estimate (FMEA) of the app's Failure estimate tab: `bs_engine::fmea::run` over the saved
     /// measurements, answered as the same report JSON as `bspice app fmea --json` and the MCP fmea tool.
-    /// `opts`: `{ base: "op" | { tran: { stop, maxStep } }, missionHours, temperature, maxDepth, rateSpread, structure }`.
+    /// `opts`: `{ base: "op" | { tran: { stop, maxStep } }, missionHours, temperature, maxDepth, rateSpread, failsAt, structure }`.
     pub fn fmea(json: &str, opts: &str, defs: &str) -> Result<String, JsValue> {
         let c = load(json)?;
         let o: serde_json::Value = serde_json::from_str(opts).map_err(|e| JsValue::from_str(&format!("bad fmea options: {e}")))?;
@@ -617,6 +622,7 @@ mod imp {
             max_depth: f("maxDepth").map(|d| d as usize).unwrap_or(e::fmea::DEFAULT_MAX_DEPTH),
             rate_spread: f("rateSpread").unwrap_or(1.0).max(1.0),
             structure,
+            fails_at: f("failsAt").filter(|x| x.is_finite() && *x > 0.0).unwrap_or(1.0),
             ..Default::default()
         };
         let r = e::fmea::run(&c, &opts, &defs).map_err(|d| throw(&d))?;
@@ -875,6 +881,9 @@ mod imp {
     pub fn fmea(_j: &str, _o: &str, _d: &str) -> Result<String, JsValue> {
         Err(missing())
     }
+    pub fn fmea_modes(_j: &str) -> Result<String, JsValue> {
+        Err(missing())
+    }
     pub fn fourier(_t: &[f64], _y: &[f64], _f0: f64, _h: Option<u32>, _g: Option<u32>, _p: Option<u32>, _s: Option<f64>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
@@ -907,6 +916,12 @@ pub fn op(bsc_json: &str) -> Result<JsValue, JsValue> {
 #[wasm_bindgen]
 pub fn fmea(bsc_json: &str, opts_json: &str, measures_json: &str) -> Result<String, JsValue> {
     imp::fmea(bsc_json, opts_json, measures_json)
+}
+
+/// Every part's failure modes, shares and rate as the failure estimate uses them: JSON. Throws EngineError.
+#[wasm_bindgen]
+pub fn fmea_modes(bsc_json: &str) -> Result<String, JsValue> {
+    imp::fmea_modes(bsc_json)
 }
 
 /// Transient 0..stop (Waves). `progress(fraction)`, when given, is called at most every 100 ms; a throw from it
