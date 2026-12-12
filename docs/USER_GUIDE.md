@@ -1,6 +1,6 @@
 # BetterSPICE user guide
 
-This guide covers what works in the build of BetterSPICE 1.1.0 (5 December 2026). The sections were checked against the
+This guide covers what works in the build of BetterSPICE 1.2.0 (December 2026). The sections were checked against the
 app. When something is known to be broken, the guide names it.
 
 The BetterSPICE website is **https://bspicesim.com**: a simplified live demo that runs in the browser (**Try it**,
@@ -1497,7 +1497,7 @@ reads "Checked against the series datasheet" with the series code. A model witho
 the agent tool `model_info` give the same record.
 
 **Not parts.** Helper sub-models, process cards, generic behavioural blocks and test benches that came with the vendor
-libraries are no longer listed, searched or counted as parts (the catalog holds 160,784 vendor models, 1.1.0, 5 December 2026). A saved circuit that
+libraries are no longer listed, searched or counted as parts (the catalog holds 160,784 vendor models, 1.2.0). A saved circuit that
 names one still opens and runs as before.
 
 ### How Simulate runs vendor models
@@ -1703,7 +1703,7 @@ Details: [IMPORT.md](IMPORT.md).
 
 ## 9. Examples
 
-Press **E** (or use the Examples menu) to browse 1,000 circuits in 40 categories: basics, filters, op-amp circuits,
+Press **E** (or use the Examples menu) to browse 1,002 circuits in 40 categories: basics, filters, op-amp circuits,
 switching converters, regulators, oscillators, digital, digital control, sensors, batteries, transmission lines,
 logic families, data converters, PLLs, motors and more. Among them are 8 regulators built on vendor chips and 50 commonly
 botched circuits, each with a note on the usual mistake. Each opens running, with probes on the signals worth watching.
