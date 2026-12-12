@@ -31,7 +31,7 @@ P('S_HS', 'vswitch', [[10, 2], [10, 6], [8, 3], [8, 5]], { von: 2.5, voff: 2.0, 
 L('VIN', [10, 2]); L('PWM', [8, 3]); GND([8, 5]);
 W([10, 6], [10, 8]);
 P('S_LS', 'vswitch', [[10, 8], [10, 12], [8, 9], [8, 11]], { von: 1, voff: 0, ron: 0.078, roff: 1e9, value: 'low-side FET 78 mΩ' });
-GND([10, 12]); L('VHALF', [8, 9]); L('PWM', [8, 11]);
+GND([10, 12]); L('VHALF', [8, 9]);
 W([10, 6], [12, 6]);
 L('SW', [12, 6]);
 P('L1', 'ind', [[12, 6], [16, 6]], { l: 10e-6, dcr: 0.025, value: '10µH' });
@@ -59,7 +59,10 @@ P('C_COMP', 'cap', [[45, 20], [41, 20]], { c: 33e-9, value: '33nF' });
 W([41, 20], [38, 20], [38, 23], [39, 23]);
 // PWM comparator: switch on while COMP is above the ramp  ->  duty = COMP / 1 V
 P('U_PWM', 'comparator', [[52, 25], [52, 23], [58, 24], [55, 22], [55, 26]], { hyst: 0, tpd: 2e-8, value: 'PWM comparator' });
-L('COMP', [52, 25]); L('RAMP', [52, 23]); L('+5V', [55, 22]); GND([55, 26]); L('PWM', [58, 24]);
+L('RAMP', [52, 23]); L('+5V', [55, 22]); GND([55, 26]); L('PWM', [58, 24]);
+// drawn, not labelled: COMP to the comparator's + input, and the gate drive to both switches
+W([47, 24], [52, 24], [52, 25]);
+W([8, 3], [7, 3], [7, 11], [8, 11]);
 BOX([35, 17], [61, 29]);
 T([35, 16], 'TPS54202 control loop (inside the chip)', 0.45, '#8b949e', true);
 
@@ -68,8 +71,7 @@ probes.push({ label: 'I L1', kind: 'i', part: 'L1', scope: 1 });
 probes.push({ label: 'V SW', kind: 'v', at: [12, 6], scope: 2 });
 probes.push({ label: 'V COMP', kind: 'v', at: [47, 24], scope: 2 });
 
-T([-18, -7], 'TPS54202 buck: 12 V to 5 V, 2 A, 500 kHz. Turn P_ADJ while it runs and watch Vout, the ripple and the inductor current
-follow.', 0.75, '#a783e3', true);
+T([-18, -7], 'TPS54202 buck: 12 V to 5 V, 2 A, 500 kHz. Turn P_ADJ while it runs and watch Vout, the ripple and the inductor current\nfollow.', 0.75, '#a783e3', true);
 T([-18, -5], 'Select P_ADJ, drag its position slider in the inspector. Vout = 0.596 V × (1 + R_TOP / (R_MIN + R_P_ADJ)). Range about 1.6 V to 7.9 V. Also try R_LOAD, L1, C_OUT and its ESR.', 0.5);
 T([36, 1], [
   'What the scopes show',
