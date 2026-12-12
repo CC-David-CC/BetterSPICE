@@ -70,6 +70,8 @@ export const SPEC_LABEL: Record<string, string> = {
   // switchers (s), comparators (c), linear regulators (r) and timers (t) of the part-check program
   svfb: 'Feedback voltage (VFB)', sfsw: 'Switching frequency', ctpd: 'Propagation delay', ciq: 'Supply current',
   riq: 'Quiescent current', rdrop: 'Dropout voltage', rvout: 'Output voltage', tthr: 'Threshold voltage', tiq: 'Supply current',
+  // TVS diodes and voltage detectors (the 12 Dec catalog)
+  tvbr: 'Breakdown voltage', tvc: 'Clamping voltage', sdet: 'Detection voltage',
 };
 const PREFIX: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
 /** 0.000097 V -> "97 µV". */
