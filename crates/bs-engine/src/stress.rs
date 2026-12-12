@@ -370,6 +370,8 @@ struct FullPeaks {
     i_rms: f64,
     /// Time-weighted RMS of the power over the run.
     p_rms: f64,
+    /// Time-weighted mean of |P| over the run: the heat a junction settles on.
+    p_mean: f64,
 }
 
 /// Peak figures of one part over a recorded run: voltage peaks and current peaks as [abs, positive, negative], and the
@@ -450,10 +452,12 @@ fn peaks_full(s: &Sampler, pi: usize) -> Option<FullPeaks> {
         out.v_rms = (sa_v / span).sqrt();
         out.i_rms = (sa_i / span).sqrt();
         out.p_rms = (sa_p / span).sqrt();
+        out.p_mean = acc / span;
     } else {
         out.v_rms = v0.abs();
         out.i_rms = i0.abs();
         out.p_rms = p0.abs();
+        out.p_mean = p0.abs();
     }
     Some(out)
 }
@@ -625,7 +629,8 @@ pub struct DeratingRow {
     pub time: Option<f64>,
     /// Time-weighted RMS of the figure over the recorded run, information only (`None` with no rating).
     pub rms: Option<f64>,
-    /// Power rows: the 1 %-window average the `W_OVER_POWER` warning judges (information beside the peak).
+    /// Power rows: the 1 %-window average the `W_OVER_POWER` warning judges (information beside the peak). Temperature
+    /// rows: the mean power over the run that sets the junction temperature.
     pub avg: Option<f64>,
     /// Power rows: `100 * avg / rating`.
     pub avg_percent: Option<f64>,
@@ -914,10 +919,10 @@ pub fn derate(c: &Circuit, op: Option<&OpResult>, waves: Option<&Waves>, limit_p
             });
         }
         if let Some((tjmax, rth)) = therm {
-            // Tj = Ta + P x Rth on the average power (the junction does not follow a short peak); the percent is the share
-            // of the rise allowed above the temperature around the part
+            // Tj = Ta + P x Rth on the run's mean power (the junction does not follow the mains cycle); the percent is the
+            // share of the rise allowed above the temperature around the part
             let ta = crate::temperature::circuit_temp(&c.file).unwrap_or(25.0);
-            let (pwr, time) = match (po.map(|x| (x.p_avg, x.tp)), pw.map(|x| (x.p_avg, x.tp))) {
+            let (pwr, time) = match (po.map(|x| (x.p_mean, x.tp)), pw.map(|x| (x.p_mean, x.tp))) {
                 (Some(a), Some(b)) => if b.0 > a.0 { b } else { a },
                 (Some(a), None) | (None, Some(a)) => a,
                 (None, None) => (0.0, None),
