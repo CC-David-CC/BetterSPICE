@@ -26,9 +26,21 @@ test('model with its .asy: name, type, maker, pins by name, symbol from the file
   assert.deepEqual(c.rows[1], ['Model', 'Subcircuit QDEMO', 'LTspice syntax']);
   assert.deepEqual(c.rows[2], ['Symbol', 'qdemo.asy', 'the maker’s drawing']);
   assert.ok(c.symbolFromFile);
-  assert.deepEqual(c.live, [['hFE', '630'], ['Is', '1 nA'], ['Cjc', '7 pF'], ['Cje', '18 pF'], ['Vje', '1.2 V'], ['tf', '1.59 ns']]);
+  // the transit time shows as the transition frequency the datasheet gives (fT = 1 / 2πtf), as on the approved card
+  assert.deepEqual(c.live, [['hFE', '630'], ['Is', '1 nA'], ['fT', '100 MHz'], ['Cjc', '7 pF'], ['Cje', '18 pF'], ['Vje', '1.2 V']]);
   // the symbol-edge note needs no action: the card lists nothing (owner note: no useless info)
   assert.deepEqual(c.notes, []);
+});
+
+test('a numbered subcircuit: the pins show the roles in SPICE order, never matched by name', () => {
+  const c = m.toCard(fx('model-import-qnum.json'), [{ name: 'model-import-qnum.lib', size: 400 }]);
+  assert.deepEqual(c.rows[0], ['Pins', 'C  B  E', 'SPICE order']);
+});
+
+test('a zip picked alone is where the files came from, not a file left out', () => {
+  const c = m.toCard(fx('model-import-qdemo.json'), [{ name: 'qdemo.zip', size: 1100 }]);
+  assert.equal(c.from, 'qdemo.zip');
+  assert.deepEqual(c.files.map(f => [f.role, f.name]), [['model', 'qdemo.lib'], ['symbol', 'qdemo.asy']]);
 });
 
 test('model without names and a picture file: pins from the SPICE order, built-in symbol, the picture left out', () => {

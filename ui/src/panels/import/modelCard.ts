@@ -30,9 +30,9 @@ const TYPE: Record<string, [string, string]> = {
 
 /** live-view parameter names as the datasheet writes them, with their unit */
 const PARAM: Record<string, [string, string]> = {
-  bf: ['hFE', ''], is: ['Is', 'A'], cjc: ['Cjc', 'F'], cje: ['Cje', 'F'], vje: ['Vje', 'V'], vjc: ['Vjc', 'V'], vaf: ['Vaf', 'V'],
+  bf: ['hFE', ''], is: ['Is', 'A'], ft: ['fT', 'Hz'], cjc: ['Cjc', 'F'], cje: ['Cje', 'F'], vje: ['Vje', 'V'], vjc: ['Vjc', 'V'], vaf: ['Vaf', 'V'],
   vto: ['Vth', 'V'], kp: ['Kp', 'A/V²'], rds: ['Rds', 'Ω'], rs: ['Rs', 'Ω'], rd: ['Rd', 'Ω'], n: ['n', ''], bv: ['Bv', 'V'],
-  cjo: ['Cj0', 'F'], tt: ['tt', 's'], tf: ['tf', 's'], vj: ['Vj', 'V'], beta: ['β', 'A/V²'],
+  cjo: ['Cj0', 'F'], tt: ['tt', 's'], vj: ['Vj', 'V'], beta: ['β', 'A/V²'],
 };
 const LIVE_MAX = 6;
 
@@ -57,15 +57,17 @@ export function toCard(o: Outcome, pile: PileEntry[]): Card {
   const symSrc: string | null = s.symbol?.source ?? null;
   const modelFile: string | null = s.provenance?.file ?? null;
   const zip = pile.find(f => ext(f.name) === 'zip');
-  const files = pile.filter(f => f !== zip || pile.length === 1).map(f => {
+  // the zip is where the files came from (the From pill), never a file of its own
+  const files = pile.filter(f => f !== zip).map(f => {
     const role: Role = f.name === modelFile ? 'model' : f.name === symSrc ? 'symbol' : 'ignored';
     const d = role === 'ignored' ? o.diags.find(x => x.message.startsWith(f.name)) : undefined;
     return { name: f.name, size: kB(f.size), role, note: d ? d.message.slice(f.name.length).replace(/^[:\s]+/, '') : role === 'ignored' ? 'not used' : undefined };
   });
   if (zip && modelFile && !files.some(f => f.name === modelFile)) files.unshift({ name: modelFile, size: kB(s.provenance.bytes ?? 0), role: 'model', note: undefined });
   if (zip && symSrc && !files.some(f => f.name === symSrc)) files.splice(1, 0, { name: symSrc, size: '', role: 'symbol', note: undefined });
-  const pins: string[] = (s.pins ?? []).map((p: any) => String(p.name).toUpperCase());
-  const named = (s.pins ?? []).some((p: any) => p.name !== p.role);
+  // pins by name only from a subcircuit whose node names say the role; else the roles in SPICE order
+  const named = s.modelType === 'subckt' && !o.diags.some(d => d.code === 'W_IMPORT_PINS_BY_ORDER');
+  const pins: string[] = (s.pins ?? []).map((p: any) => String(named || !p.role ? p.name : p.role).toUpperCase());
   const dialect = s.dialect ? `${s.dialect === 'ltspice' ? 'LTspice' : s.dialect === 'pspice' ? 'PSpice' : s.dialect === 'spice3' ? 'SPICE' : s.dialect} syntax` : undefined;
   const rows: [string, string, string?][] = [
     ['Pins', pins.join('  '), named ? 'matched by name' : 'SPICE order'],
@@ -73,7 +75,9 @@ export function toCard(o: Outcome, pile: PileEntry[]): Card {
     ['Symbol', symSrc ?? 'Built-in', symSrc ? 'the maker’s drawing' : undefined],
     ['Stored', 'In the part', 'the circuit opens on any computer'],
   ];
-  const params: Record<string, number> = s.live?.params ?? {};
+  const params: Record<string, number> = { ...(s.live?.params ?? {}) };
+  // a BJT's transit time reads as the datasheet's transition frequency
+  if (params.tf > 0) params.ft = 1 / (2 * Math.PI * params.tf);
   const live: [string, string][] = Object.keys(PARAM).filter(k => k in params).slice(0, LIVE_MAX).map(k => [PARAM[k][0], eng(params[k], PARAM[k][1])]);
   // the symbol's edge note is informational; the card lists only what needs a look
   const notes = o.diags.filter(d => d.code !== 'W_IMPORT_SYMBOL_EDGE' && !files.some(f => f.note && d.message.startsWith(f.name)))
