@@ -4,7 +4,9 @@
 .fail .fail-sub { font-size: 12px; }
 .fail .fail-tabs { margin-left: auto; display: flex; gap: 6px; }
 .fail .fail-tabs .on { border-color: var(--accent); color: var(--accent-text); }
-.fail .estchip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent-text); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: help; }
+.fail .estchip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent-text); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: help; position: relative; }
+.fail .fail-tip { display: none; position: absolute; left: calc(100% + 10px); top: -14px; z-index: 6; width: 300px; padding: 7px 10px 8px; background: var(--surface); border: 1px solid var(--rule); border-top: 2px solid var(--accent); font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--text); white-space: normal; }
+.fail .estchip:hover .fail-tip, .fail .estchip:focus .fail-tip { display: block; }
 .fail .star { color: var(--accent-text); font-weight: 700; }
 .fail .hbar { display: grid; grid-template-columns: 170px minmax(0, 1fr) 120px; align-items: center; gap: 10px; padding: 3px 0; font-size: 12px; }
 .fail .hbar .track { background: var(--rule); height: 10px; display: block; }

@@ -18,7 +18,10 @@ export interface FmeaRowJson {
   cascade: FmeaCascadeJson[]; cascadeNote?: string | null;
 }
 export interface FmeaProbabilityJson {
-  missionHours: number; lambdaFit: number; pFail: number;
+  /** the engine writes null for a number that is not finite */
+  missionHours: number; lambdaFit: number | null; pFail: number;
+  /** each part at the mission temperature: its own Arrhenius factor */
+  part?: { part: string; accelerationFactor: number | null }[];
   temperature?: number; rateSpread?: number; lambdaFitLow?: number; lambdaFitHigh?: number;
   importance: { part: string; rank: number; birnbaum: number; rateShare: number }[];
   noRate: string[];
@@ -33,6 +36,41 @@ export interface FmeaReportJson {
   probability?: FmeaProbabilityJson;
 }
 
+/** The Failure tab's fields read from the saved `sim.failure` block, the block the report and `bspice app fmea` read:
+ *  analysis, missionHours, temperature, maxDepth and rateSpread. Keys it does not set are left out. */
+export function failFromSaved(s: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  const num = (k: string) => (typeof s[k] === 'number' && isFinite(s[k] as number) ? (s[k] as number) : undefined);
+  const a = typeof s.analysis === 'string' ? s.analysis.toLowerCase() : '';
+  if (a === 'op' || a === 'tran' || a === 'transient') out.base = a === 'op' ? 'op' : 'tran';
+  const h = num('missionHours');
+  if (h !== undefined) out.years = String(+(h / 8760).toPrecision(6));
+  const t = num('temperature');
+  if (t !== undefined) out.temp = String(t);
+  const d = num('maxDepth');
+  if (d !== undefined) out.cascades = d > 0 ? 'on' : 'off';
+  const sp = num('rateSpread');
+  if (sp !== undefined) out.spread = String(sp);
+  return out;
+}
+
+/** The saved `sim.failure` block from the tab's fields, over the block already there (its structure and other keys
+ *  are kept). Years are saved as missionHours. Cascades off is maxDepth 0, on keeps a saved depth. */
+export function failToSaved(p: Record<string, string | undefined>, prev: Record<string, unknown>, parse: (s: string) => number): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...prev };
+  const val = (k: string) => { const v = (p[k] ?? '').trim(); const x = parse(v); return v && isFinite(x) ? x : undefined; };
+  out.analysis = p.base === 'tran' ? 'tran' : 'op';
+  const y = val('years');
+  if (y !== undefined) out.missionHours = +(y * 8760).toPrecision(12); else delete out.missionHours;
+  const t = val('temp');
+  if (t !== undefined) out.temperature = t; else delete out.temperature;
+  if (p.cascades === 'off') out.maxDepth = 0;
+  else if (!(typeof prev.maxDepth === 'number' && prev.maxDepth > 0)) delete out.maxDepth;
+  const sp = val('spread');
+  if (sp !== undefined) out.rateSpread = sp; else delete out.rateSpread;
+  return out;
+}
+
 /** Severity names, as the approved FMEA table shows them (3 is the destructive cascade, 4 a run that could not be judged). */
 export const SEV_NAME = ['No effect', 'Degraded', 'Fails spec', 'Destructive', 'Not judged'];
 export function sevName(s: number | null): string {
@@ -41,6 +79,22 @@ export function sevName(s: number | null): string {
 
 /** The row's rate in FIT: the part's rate times the mode's share. */
 export const rowFit = (r: FmeaRowJson): number => r.rateFit * r.share;
+
+/** The row's rate as the table shows it: null for a part with failure modes but no rate (the engine orders it by a
+ *  stand-in 1 FIT and leaves it out of the estimate). */
+export const tableFit = (rep: FmeaReportJson, r: FmeaRowJson): number | null => (rep.probability?.noRate?.includes(r.part) ? null : rowFit(r));
+
+/** The row's rate over the mission, as the engine counts it: the reference rate times the part's own Arrhenius factor,
+ *  0 for a part with no rate. Without per-part factors in the report, the factor of the whole circuit. */
+function missionFit(rep: FmeaReportJson): (r: FmeaRowJson) => number {
+  const p = rep.probability;
+  const noRate = new Set(p?.noRate ?? []);
+  const af = new Map((p?.part ?? []).map(x => [x.part, x.accelerationFactor ?? 1] as [string, number]));
+  const counted = rep.rows.filter(r => (r.severity === 2 || r.severity === 3) && !noRate.has(r.part));
+  const raw = counted.reduce((a, r) => a + rowFit(r), 0);
+  const whole = !af.size && p?.lambdaFit != null && raw > 0 ? p.lambdaFit / raw : 1;
+  return r => (noRate.has(r.part) ? 0 : rowFit(r) * (af.get(r.part) ?? whole));
+}
 
 /** The mode as the table reads it: "open", "short", "drift low ×0.5", a pin mode with its pins. */
 export function modeText(r: FmeaRowJson): string {
@@ -81,14 +135,21 @@ export function oneIn(p: number): string {
 }
 const pOf = (lam: number, hours: number) => 1 - Math.exp(-lam * 1e-9 * hours);
 
+/** The Whole circuit line: "0.45 % · 51.2 FIT", a dash for a figure the engine could not give. */
+export function wholeText(est: { p: number | null; lambda: number | null } | null): string {
+  if (!est || est.p == null || !isFinite(est.p)) return '–';
+  return est.lambda != null && isFinite(est.lambda) ? `${pctText(est.p)} % · ${est.lambda.toFixed(1)} FIT` : `${pctText(est.p)} %`;
+}
+
 /** The mission estimate: chance, interval from the rate spread, the drivers (counted rows by rate). Null without a
  *  mission time in the report. */
 export function estimate(rep: FmeaReportJson) {
   const p = rep.probability;
   if (!p) return null;
-  const counted = rep.rows.filter(r => r.severity === 2 || r.severity === 3);
-  const lam = counted.reduce((a, r) => a + rowFit(r), 0) || 1;
-  const top = [...counted].sort((a, b) => rowFit(b) - rowFit(a)).map(r => ({ row: r, fit: rowFit(r), share: rowFit(r) / lam }));
+  const fit = missionFit(rep);
+  const counted = rep.rows.filter(r => (r.severity === 2 || r.severity === 3) && fit(r) > 0);
+  const lam = counted.reduce((a, r) => a + fit(r), 0) || 1;
+  const top = [...counted].sort((a, b) => fit(b) - fit(a)).map(r => ({ row: r, fit: fit(r), share: fit(r) / lam }));
   const lo = p.lambdaFitLow != null ? pOf(p.lambdaFitLow, p.missionHours) : null;
   const hi = p.lambdaFitHigh != null ? pOf(p.lambdaFitHigh, p.missionHours) : null;
   return { p: p.pFail, lo, hi, hours: p.missionHours, years: p.missionHours / 8760, lambda: p.lambdaFit, top, temperature: p.temperature, spread: p.rateSpread };
@@ -99,14 +160,13 @@ export function estimate(rep: FmeaReportJson) {
 export function estimatesByMeasure(rep: FmeaReportJson) {
   const p = rep.probability;
   if (!p) return [];
-  const counted = rep.rows.filter(r => r.severity === 2 || r.severity === 3);
-  const raw = counted.reduce((a, r) => a + rowFit(r), 0);
-  const af = raw > 0 ? p.lambdaFit / raw : 1;
+  const fit = missionFit(rep);
+  const counted = rep.rows.filter(r => (r.severity === 2 || r.severity === 3) && fit(r) > 0);
   const sp = p.rateSpread ?? 1;
   return rep.nominal.map(m => {
     const rows = counted.filter(r => r.severity === 3 || r.measurements.some(x => x.name === m.name && x.pass === false));
-    const lam = rows.reduce((a, r) => a + rowFit(r), 0) * af;
-    const top = [...rows].sort((a, b) => rowFit(b) - rowFit(a)).map(r => ({ row: r, fit: rowFit(r) * af, share: lam ? rowFit(r) * af / lam : 0 }));
+    const lam = rows.reduce((a, r) => a + fit(r), 0);
+    const top = [...rows].sort((a, b) => fit(b) - fit(a)).map(r => ({ row: r, fit: fit(r), share: lam ? fit(r) / lam : 0 }));
     const lim = rep.rows.flatMap(r => r.measurements).find(x => x.name === m.name);
     return { name: m.name, unit: m.unit, nominal: m.value, min: lim?.min ?? null, max: lim?.max ?? null, lambda: lam, p: pOf(lam, p.missionHours), lo: sp > 1 ? pOf(lam / sp, p.missionHours) : null, hi: sp > 1 ? pOf(lam * sp, p.missionHours) : null, top };
   });
@@ -121,7 +181,7 @@ export function fmeaCsv(rep: FmeaReportJson): string {
   const ms = rep.nominal;
   const head = ['part', 'mode', 'pins', 'share', 'FIT', ...ms.flatMap(m => [`${m.name} (${m.unit})`, `${m.name} pass`]), 'severity', 'cascade', 'note'];
   const lines = rep.rows.map(r => [
-    r.part, r.mode, r.pins.join(' '), csvNum(r.share), csvNum(rowFit(r)),
+    r.part, r.mode, r.pins.join(' '), csvNum(r.share), csvNum(tableFit(rep, r)),
     ...ms.flatMap(m => { const x = r.measurements.find(q => q.name === m.name); return [csvNum(x?.value), x?.pass == null ? '' : x.pass ? 'pass' : 'fail']; }),
     sevName(r.severity), r.cascade.map(s => `${s.part} ${s.mode}`).join('; '), r.diagnostic ?? r.cascadeNote ?? '',
   ].map(v => csvCell(String(v))).join(','));

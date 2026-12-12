@@ -796,8 +796,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         );
       })()}
       {!analysisBusy.value && analysisError.value && <EngineErrorBox message={analysisError.value} />}
-      {/* the THD view fills the whole area under the tab row: no plot tools */}
-      <div class="an-tools" hidden={r?.kind === 'thd'}>
+      {/* the THD and failure views fill the whole area under the tab row: no plot tools */}
+      <div class="an-tools" hidden={r?.kind === 'thd' || analysisKind.value === 'fail'}>
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
@@ -890,7 +890,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{runWords()}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r?.kind === 'tol' && <TolView r={r} />}
-        {r?.kind === 'fail' && <FailView rep={r.fmea} circuit={docTitle.value.replace(/\.bsc$/i, '')} />}
+        {r?.kind === 'fail' && <FailView rep={r.fmea} circuit={docTitle.value.replace(/\.bsc$/i, '')} signals={Object.fromEntries((((root.value as { measurements?: { name: string; signal: string }[] }).measurements) ?? []).map(m => [m.name, m.signal]))} editRates={() => openDialog('simsetup')} />}
         {r?.kind === 'noise' && <NoiseView r={r} />}
         {r?.kind === 'pz' && <PzView r={r} />}
         {r?.kind === 'loop' && <LoopView r={r} />}

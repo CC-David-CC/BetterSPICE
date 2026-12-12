@@ -63,6 +63,8 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `examples-text.test.mjs` | Notes on the example sheets have a sensible size in grid units and stay short. |
 | `export-name.test.mjs` | Export dialogs suggest the open file's own name, not the circuit's inner name. |
 | `export-bom.test.mjs` | The bill of materials dialog turns the desktop BOM answer into shown columns, left-out counts and one warning line. |
+| `failure-setup.test.mjs` | The Failure estimate tab reads and writes sim.failure, and Reset tab gives the defaults. |
+| `failure.test.mjs` | The Failure estimate views read the engine's FMEA report: table, filters, estimate per measurement, cascade chain. |
 | `file-watch-event.test.mjs` | A late change event of a file watched before is ignored, and file name matching ignores case and slash direction. |
 | `fit.test.mjs` | Vertical fit to the visible time window shared by the Analysis plot and the paused scope. |
 | `flatnames.test.mjs` | Names that look like hierarchy paths stay apart in the flat document and agree with the CLI's flattening. |

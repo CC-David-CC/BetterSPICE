@@ -761,7 +761,38 @@ pub fn run_owned(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef], owner: u6
     crate::analysis::run_state::owned(owner, || run_inner(c, opts, defs, owner))
 }
 
+/// A measurement may name a probe by its label, as the app's measurements do ("V LDO"): the probe's own series then,
+/// `V(net)` for a voltage probe and `I(part)` for a current probe. A name that is already a series is left as it is.
+fn probe_signals(c: &Circuit, defs: &[MeasureDef]) -> Vec<MeasureDef> {
+    let names = crate::analysis::series_names(c);
+    let series = |s: &str| -> Option<String> {
+        let w = s.trim();
+        if w.is_empty() || names.iter().any(|n| n.eq_ignore_ascii_case(w)) {
+            return None;
+        }
+        let p = c.file.probes.iter().find(|p| p.label.trim().eq_ignore_ascii_case(w))?;
+        match p.kind.as_str() {
+            "v" | "" => p.at.and_then(|at| c.net_at(at)).filter(|n| *n != 0).map(|n| format!("V({})", c.nets[n].name)),
+            "i" => p.part.as_ref().map(|id| format!("I({id})")),
+            _ => None,
+        }
+    };
+    defs.iter()
+        .map(|d| {
+            let mut d = d.clone();
+            if let Some(n) = series(&d.signal) {
+                d.signal = n;
+            }
+            if let Some(n) = series(&d.signal2) {
+                d.signal2 = n;
+            }
+            d
+        })
+        .collect()
+}
+
 fn run_inner(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef], owner: u64) -> Result<FmeaReport, Vec<Diag>> {
+    let defs = &probe_signals(c, defs);
     let (full_plan, resolved) = build_plan(c, opts)?;
     // a part's own overstress note is a request setting: a broken one is refused here, never silently replaced
     failure_modes::check_overstress_overrides(c)?;
@@ -1257,6 +1288,16 @@ mod tests {
         assert_eq!(one.seed, 1, "the default seed is 1 and is echoed");
         assert_eq!(report_json(&one), report_json(&six), "the report JSON must not depend on the thread count");
         assert_eq!(report_json(&one), report_json(&run_divider(FmeaOptions::default(), &defs)), "a repeat of the same seed differs");
+    }
+
+    /// The app's measurements name a probe by its label: "V MID" is the probe's net, not an unknown signal.
+    #[test]
+    fn a_probe_label_reads_the_probe_net() {
+        let doc = DIVIDER.replace(r#""probes":[]"#, r#""probes":[{"label":"V MID","kind":"v","at":[10,0]}]"#);
+        let rep = run(&load(&doc), &FmeaOptions::default(), &[def("V MID", "V MID", Some(4.9), Some(5.1))]).unwrap_or_else(|d| panic!("{d:#?}"));
+        let m = &rep.nominal.measures[0];
+        assert_eq!(m.pass, Some(true), "{m:?}");
+        assert!((m.value.unwrap() - 5.0).abs() < 1e-9, "{m:?}");
     }
 
     /// Plan 3.6 F: the runner never writes into the circuit; its nominal run is a normal run.

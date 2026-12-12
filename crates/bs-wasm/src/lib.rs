@@ -593,7 +593,7 @@ mod imp {
     }
     /// The failure estimate (FMEA) of the app's Failure estimate tab: `bs_engine::fmea::run` over the saved
     /// measurements, answered as the same report JSON as `bspice app fmea --json` and the MCP fmea tool.
-    /// `opts`: `{ base: "op" | { tran: { stop, maxStep } }, missionHours, temperature, maxDepth, rateSpread }`.
+    /// `opts`: `{ base: "op" | { tran: { stop, maxStep } }, missionHours, temperature, maxDepth, rateSpread, structure }`.
     pub fn fmea(json: &str, opts: &str, defs: &str) -> Result<String, JsValue> {
         let c = load(json)?;
         let o: serde_json::Value = serde_json::from_str(opts).map_err(|e| JsValue::from_str(&format!("bad fmea options: {e}")))?;
@@ -606,12 +606,17 @@ mod imp {
             None => e::tolerance::Base::Op,
         };
         let f = |k: &str| o.get(k).and_then(|v| v.as_f64());
+        let structure = match o.get("structure") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(v) => Some(serde_json::from_value(v.clone()).map_err(|e| JsValue::from_str(&format!("bad fmea structure: {e}")))?),
+        };
         let opts = e::fmea::FmeaOptions {
             base,
             mission_hours: f("missionHours").unwrap_or(0.0),
             temperature: f("temperature"),
             max_depth: f("maxDepth").map(|d| d as usize).unwrap_or(e::fmea::DEFAULT_MAX_DEPTH),
             rate_spread: f("rateSpread").unwrap_or(1.0).max(1.0),
+            structure,
             ..Default::default()
         };
         let r = e::fmea::run(&c, &opts, &defs).map_err(|d| throw(&d))?;

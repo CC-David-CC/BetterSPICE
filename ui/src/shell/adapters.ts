@@ -386,6 +386,8 @@ async function engineFailure(d: Doc, p: Params, tran: Params): Promise<AnalysisR
     base: p.base === 'tran' ? { tran: { stop: n(tran.stop, 0.2), maxStep: n(tran.maxStep, 1e-6) } } : 'op',
     missionHours: n(p.years, 10) * 8760, temperature: temp ? n(temp, NaN) : null,
     maxDepth: p.cascades === 'off' ? 0 : null, rateSpread: Math.max(1, n(p.spread, 1.2)),
+    // the declared reliability structure of the saved setup, as the report uses it
+    structure: ((d as any).sim?.failure?.structure ?? null),
   };
   const fmea = JSON.parse(w.fmea(JSON.stringify(d), JSON.stringify(opts), JSON.stringify(saved))) as FmeaReportJson;
   return { kind: 'fail', waves: { t: new Float64Array(0), series: [] }, fmea, elapsedMs: performance.now() - t0 };

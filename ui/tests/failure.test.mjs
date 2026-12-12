@@ -73,3 +73,44 @@ test('Export CSV: one line per row, a value and pass column per measurement, quo
   const q = F.fmeaCsv({ ...rep, rows: [{ ...rep.rows[0], diagnostic: 'no "pin", here' }] }).trim().split('\n')[1];
   assert.ok(q.endsWith(',"no ""pin"", here"'));
 });
+
+/** A report with R1 (reference 10 FIT) failing only M_R and U1 (10 FIT) failing only M_U, each part at its own
+ *  Arrhenius factor (R1 2, U1 8: 20 and 80 FIT at the mission temperature), and X1 with modes but no rate. */
+const two = () => {
+  const m = (name, pass) => ({ name, kind: 'final', unit: 'V', nominal: 1, value: 1, min: 0.9, max: 1.1, pass });
+  const row = (part, a, b) => ({ part, kind: 'res', mode: 'open', pins: [], share: 1, rateFit: part === 'X1' ? 1 : 10, source: '', severity: 2, measurements: [m('M_R', a), m('M_U', b), m('M_X', part !== 'X1')], warnings: [], diagnostic: null, cascade: [] });
+  return {
+    faultsPlanned: 3, faultsRun: 3, cascadeRuns: 0, maxDepth: 3, partsTotal: 3, partsWithData: 3, noFailureData: [], noRating: [],
+    summary: { severity: {}, unsupported: 0, failedRuns: 0 },
+    nominal: [{ name: 'M_R', value: 1, unit: 'V' }, { name: 'M_U', value: 1, unit: 'V' }, { name: 'M_X', value: 1, unit: 'V' }],
+    rows: [row('R1', false, true), row('U1', true, false), row('X1', true, true)],
+    probability: { missionHours: 87600, lambdaFit: 100, pFail: 1 - Math.exp(-100e-9 * 87600), importance: [], noRate: ['X1'],
+      part: [{ part: 'R1', accelerationFactor: 2 }, { part: 'U1', accelerationFactor: 8 }, { part: 'X1', accelerationFactor: 8 }] },
+  };
+};
+
+test('each part is scaled by its own Arrhenius factor, not one average factor', () => {
+  const e = F.estimatesByMeasure(two());
+  assert.deepEqual(e.slice(0, 2).map(x => +x.lambda.toFixed(6)), [20, 80]);
+  assert.deepEqual(e[0].top.map(t => [t.row.part, +t.fit.toFixed(6)]), [['R1', 20]]);
+  assert.ok(Math.abs(e[1].p - (1 - Math.exp(-80e-9 * 87600))) < 1e-12);
+});
+
+test('a part with modes but no rate is no driver and shows no FIT', () => {
+  const r = two();
+  const e = F.estimatesByMeasure(r);
+  assert.equal(e[2].lambda, 0);
+  assert.deepEqual(e[2].top, []);
+  assert.ok(!F.estimate(r).top.some(t => t.row.part === 'X1'));
+  assert.equal(F.tableFit(r, r.rows[2]), null);
+  assert.equal(F.tableFit(r, r.rows[0]), 10);
+  assert.match(F.fmeaCsv(r).split('\n')[3], /^X1,open,,1,,/);
+});
+
+test('a whole-circuit rate the engine wrote as null shows a dash, never a crash', () => {
+  const r = two();
+  r.probability.lambdaFit = null;
+  assert.equal(F.wholeText(F.estimate(r)), `${F.pctText(r.probability.pFail)} %`);
+  assert.equal(F.wholeText(null), '–');
+  assert.equal(F.wholeText({ p: 0.0045, lambda: 51.23 }), '0.45 % · 51.2 FIT');
+});

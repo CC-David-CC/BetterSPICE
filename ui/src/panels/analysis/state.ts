@@ -8,6 +8,7 @@ import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs
 import type { BscProbe, Pt } from '@/engine/types';
 import { defaults, FIELDS, KIND_LABEL, kindInText, engText } from './fields';
 import { parseEng, eng } from '@/shell/format';
+import { failFromSaved, failToSaved } from './failure';
 import { prettyNetText } from '@/editor/netname';
 import { pickOnSchematic } from '@/editor/signals';
 import * as D from '@/agent/desktop';
@@ -115,7 +116,7 @@ export function setParam(kind: AnalysisKind, key: string, value: string) {
 }
 
 /** Where each analysis setup is saved in the circuit file (doc.sim.<key>), so it opens with the circuit. */
-const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol', fail: 'fmea', noise: 'noise', pz: 'pz', loop: 'loopgain', thd: 'thd' };
+const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol', fail: 'failure', noise: 'noise', pz: 'pz', loop: 'loopgain', thd: 'thd' };
 /** Setup fields saved as numbers (the engines read sim.simulate.stop / sim.ac.fStart ... as numbers). */
 const NUMERIC = new Set(['stop', 'start', 'maxStep', 'fStart', 'fStop', 'ppd', 'step', 'points', 'from', 'runs', 'seed']);
 let ownWrite = false;
@@ -124,8 +125,8 @@ let ownWrite = false;
 function saveSetup(kind: AnalysisKind) {
   if (sheetPath.peek().length) return; // the setup belongs to the root circuit, edited from a sheet it stays in memory
   const p = analysisParams.peek()[kind], prev = ((root.peek().sim as any)?.[SIM_KEY[kind]] ?? {}) as Record<string, unknown>;
-  const out: Record<string, unknown> = { ...prev };
-  for (const f of FIELDS[kind]) {
+  const out: Record<string, unknown> = kind === 'fail' ? failToSaved(p, prev, parseEng) : { ...prev };
+  if (kind !== 'fail') for (const f of FIELDS[kind]) {
     const v = (p[f.key] ?? '').trim();
     // ppd is a whole number >= 1 for the engines (u32 in the file: "-5" made the whole circuit fail to load), as the run uses it
     if (f.key === 'maxStep' && kind === 'tran' && isAutoText(v)) delete out.maxStep;
@@ -152,6 +153,8 @@ function readSetups(sim: Record<string, any> | undefined, base: Record<AnalysisK
     const s = sim?.[SIM_KEY[kind]];
     if (!s || typeof s !== 'object') continue;
     const q = { ...p[kind] };
+    // the failure block has its own key names (missionHours in hours, maxDepth ...)
+    if (kind === 'fail') { p[kind] = { ...q, ...failFromSaved(s) }; continue; }
     for (const f of FIELDS[kind]) {
       const v = s[f.key];
       const t = typeof v === 'number' && isFinite(v) ? (f.unit ? engText(v) : String(v)) : typeof v === 'boolean' ? (v ? 'yes' : 'no') : typeof v === 'string' ? v : undefined;
@@ -817,6 +820,7 @@ function docDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; 
   // loop gain: a 0 V source named like an injection point (VINJ, VLOOP), else the user marks the break
   p.loop = loopDefaults(d as any);
   p.fft = { ...defaults('fft') };
+  p.fail = { ...defaults('fail') };
   if (!probes.some(x => x.label === p.fft.signal)) p.fft.signal = probes[0]?.label ?? '';
   // "Use data from" inside the run: half the transient when the default is past it
   const stop = parseEng(p.tran.stop);
