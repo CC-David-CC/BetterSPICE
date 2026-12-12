@@ -104,7 +104,7 @@ export function MeasurePanel({ r }: { r: AnalysisResult }) {
   const rows = useMemo(() => datas.map(d => ({ label: d.label, res: evalAll(defs, d.data).map((m, i) => (fits(defs[i], r) ? m : { ...m, pass: null, note: `Applies to ${KINDS.find(k => k.kind === defs[i].kind)?.data === 'ac' ? 'an AC sweep' : 'a transient, DC sweep or operating point'}.` })) })), [datas, defs, r, fourierIn.value]);
   const [edit, setEdit] = useState<{ at: number; def: MeasureDef } | null>(null);
   // a result with no data the measurements read (its own view: FFT, THD, failure estimate ...) has no panel
-  if (!datas.length || r.kind === 'fft' || r.kind === 'tol' || r.kind === 'noise' || r.kind === 'pz' || r.kind === 'loop') return null;
+  if (!datas.length || r.kind === 'fft' || r.kind === 'tol' || r.kind === 'derate' || r.kind === 'noise' || r.kind === 'pz' || r.kind === 'loop') return null;
   const sigNames = names(r);
   const anyLimit = defs.some(d => fits(d, r) && (d.min !== undefined || d.max !== undefined)), badge = badgeOf(rows.map(x => x.res), anyLimit);
   const add = () => { const def = r.kind === 'ac' ? { name: '', kind: 'gain', signal: sigNames[0] ?? '' } : { name: '', kind: 'max', signal: sigNames[0] ?? '' }; setEdit({ at: -1, def }); open.value = true; };
