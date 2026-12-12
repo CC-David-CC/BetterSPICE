@@ -2316,6 +2316,7 @@ fn fmea_doc_named(json: &str, path: Option<&std::path::Path>, label: Option<&str
         structure,
         temperature,
         rate_spread,
+        fails_at: fmea_num(a, &["failsAt", "fails_at"])?.filter(|x| x.is_finite() && *x > 0.0).unwrap_or(1.0),
     };
     let rep = {
         // the budget watch of the app tools (D03): a transient that keeps more points than the memory limit is
@@ -5490,6 +5491,11 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
 fn tools_call(srv: &mut Session, params: &Value) -> Result<Value, hub::RpcError> {
     let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    // MCP Apps: the card's Open in BetterSPICE (an app-only tool, listed only for a client that shows the card)
+    if name == crate::mcp_apps::OPEN_TOOL && srv.apps_on() {
+        let r = crate::mcp_apps::open_in_app(&args, srv.headless.path.as_deref(), crate::mcp_apps::app_exe(), crate::mcp_apps::launch);
+        return Ok(crate::mcp_apps::open_result(r));
+    }
     if !tools().iter().any(|t| t["name"] == name.as_str()) {
         return Err(hub::RpcError::new(hub::E_PARAMS, format!("Unknown tool `{name}`. Call tools/list for the available tools.")));
     }
@@ -6675,6 +6681,9 @@ mod platform_tests {
         let s = handle(&mut plain, &req(5, "tools/call", tran.clone())).unwrap()["result"].clone();
         assert!(o.get("_meta").is_none() && s.get("_meta").is_none() && s.get("structuredContent").is_none(), "{o}");
         assert_eq!(i["capabilities"], server_capabilities(false, false));
+        assert!(tl.as_array().unwrap().iter().all(|t| t["name"] != ma::OPEN_TOOL), "the card's open tool is not listed");
+        let e = handle(&mut plain, &req(6, "tools/call", json!({"name": ma::OPEN_TOOL, "arguments": {}}))).unwrap();
+        assert!(e["error"]["message"].as_str().is_some_and(|m| m.contains("Unknown tool")), "nor callable: {e}");
 
         // with it
         let mut ui = Server::new("t".into(), 1);
@@ -6688,6 +6697,7 @@ mod platform_tests {
         for n in ["add_part", "add_wire", "set_param", "measure", "screenshot"] {
             assert_eq!(meta(n), None, "{n}");
         }
+        assert_eq!(meta(ma::OPEN_TOOL), Some(json!({"ui": {"visibility": ["app"]}})), "the card's open tool, app-only");
         let rl = handle(&mut ui, &req(3, "resources/list", json!({}))).unwrap()["result"]["resources"].clone();
         assert_eq!(rl[0]["uri"], ma::URI);
         assert_eq!(rl[0]["mimeType"], ma::MIME);

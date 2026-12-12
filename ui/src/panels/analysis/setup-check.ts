@@ -8,6 +8,7 @@ import { isAutoText } from './autoStep';
 
 /** A field left empty on purpose: the transient's maximum step is then Auto (chosen from the circuit). */
 const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => (kind === 'tran' && key === 'maxStep' && isAutoText(text))
+  || (kind === 'fail' && key === 'temp' && !(text ?? '').trim())
   || (kind === 'derate' && (key === 'temp' || key === 'start' || key === 'stop') && !(text ?? '').trim())
   || (kind === 'thd' && (key === 'f0' || key === 'bw' || key === 'max') && !(text ?? '').trim());
 
@@ -21,6 +22,8 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
   if (kind === 'tran') {
     if (v('stop') <= 0) out.stop = 'Must be greater than zero.';
     if (v('maxStep') <= 0) out.maxStep = 'Must be greater than zero, for example 1u, or empty for Auto.';
+  } else if (kind === 'fail') {
+    if (!(v('failsAt') > 0)) out.failsAt = 'Must be above zero.';
   } else if (kind === 'ac') {
     if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
     if (v('fStop') < v('fStart')) out.fStop = 'Must not be below the start frequency.';

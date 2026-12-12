@@ -1505,6 +1505,7 @@ fn failure(cx: &Ctx) -> String {
         temperature,
         rate_spread,
         structure,
+        fails_at: failure_num(&cfg, "failsAt").filter(|x| *x > 0.0).unwrap_or(1.0),
         ..Default::default()
     };
     let rep = match bs_engine::fmea::run(cx.c, &opts, &defs) {
