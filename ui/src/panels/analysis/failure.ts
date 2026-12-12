@@ -26,6 +26,17 @@ export interface FmeaProbabilityJson {
   importance: { part: string; rank: number; birnbaum: number; rateShare: number }[];
   noRate: string[];
 }
+import { RATING_KEYS } from '../../editor/rating';
+import type { BscDoc, BscPart } from '../../engine/types';
+
+/** The engine document with the rating notes of `from`'s parts put back by id: what the failure estimate's cascades and
+ *  its "no rating" list read (the live engine and the SPICE export never see them). */
+export function withRatings(d: BscDoc, from: BscDoc): BscDoc {
+  const by = new Map(from.parts.filter(p => RATING_KEYS.some(k => k in p)).map(p => [p.id, p]));
+  if (!by.size) return d;
+  return { ...d, parts: d.parts.map(p => { const q = by.get(p.id); return q ? { ...p, ...Object.fromEntries(RATING_KEYS.filter(k => k in q).map(k => [k, (q as unknown as Record<string, unknown>)[k]])) } as BscPart : p; }) };
+}
+
 export interface FmeaReportJson {
   faultsPlanned: number; faultsRun: number; cascadeRuns: number; maxDepth: number;
   partsTotal: number; partsWithData: number;

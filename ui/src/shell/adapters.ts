@@ -18,7 +18,7 @@ import { nativeThreads, poolThreads, lastRunThreads, lastRunKind } from '@/state
 import { predictorOn } from '@/state/predictor';
 import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, needWasm, toDiags } from '@/engine/wasm';
-import type { FmeaReportJson } from '@/panels/analysis/failure';
+import { withRatings, type FmeaReportJson } from '@/panels/analysis/failure';
 import { leadDiag } from '@/panels/analysis/engineError';
 import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
 import type { BscProbe } from '@/engine/types';
@@ -389,7 +389,9 @@ async function engineFailure(d: Doc, p: Params, tran: Params): Promise<AnalysisR
     // the declared reliability structure of the saved setup, as the report uses it
     structure: ((d as any).sim?.failure?.structure ?? null),
   };
-  const fmea = JSON.parse(w.fmea(JSON.stringify(d), JSON.stringify(opts), JSON.stringify(saved))) as FmeaReportJson;
+  // the cascades and the no-rating list read the parts' ratings, which the engine document leaves out
+  const rated = hasSheets(C.root.peek()) ? d : withRatings(d, C.root.peek());
+  const fmea = JSON.parse(w.fmea(JSON.stringify(rated), JSON.stringify(opts), JSON.stringify(saved))) as FmeaReportJson;
   return { kind: 'fail', waves: { t: new Float64Array(0), series: [] }, fmea, elapsedMs: performance.now() - t0 };
 }
 

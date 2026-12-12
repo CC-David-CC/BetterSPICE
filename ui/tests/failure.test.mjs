@@ -114,3 +114,12 @@ test('a whole-circuit rate the engine wrote as null shows a dash, never a crash'
   assert.equal(F.wholeText(null), '–');
   assert.equal(F.wholeText({ p: 0.0045, lambda: 51.23 }), '0.45 % · 51.2 FIT');
 });
+
+test('the failure estimate gets the parts\' ratings the engine document leaves out', async () => {
+  const root = { parts: [{ id: 'D1', type: 'diode', pins: [[0, 0], [0, 4]], p: {}, ifmax: 1, vrmax: 50 }, { id: 'R1', type: 'res', pins: [[2, 0], [2, 4]], p: { r: 10 } }], wires: [], labels: [], probes: [], sim: {} };
+  const eng = { ...root, parts: [{ id: 'D1', type: 'diode', pins: [[0, 0], [0, 4]], p: {} }, root.parts[1]] };
+  const d = F.withRatings(eng, root);
+  assert.equal(d.parts[0].ifmax, 1);
+  assert.equal(d.parts[0].vrmax, 50);
+  assert.equal(d.parts[1], eng.parts[1]);
+});
