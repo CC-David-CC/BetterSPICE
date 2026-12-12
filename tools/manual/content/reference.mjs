@@ -162,6 +162,13 @@ ${tbl(['What you see', 'Meaning'], [
   ['Pinned notes', 'Violet notes the agent pinned to the schematic. Click to dismiss.'],
 ])}
 <p>Edits by an agent are normal undo steps: ${k('Ctrl+Z')} takes them back. Parts and symbols an agent creates go to My parts.</p>
+<h3>In the Claude chat</h3>
+${tbl(['What you see', 'Meaning'], [
+  ['<b>BetterSPICE card</b>', 'A tool that opens, imports, edits or simulates a circuit shows it as a card in the chat: the schematic, each run’s plot and the parts. <b>Open in BetterSPICE</b> opens it in the app.'],
+  ['<b>Long runs</b>', 'Simulate, tolerance, failure estimate, derating, report and verify can run in the background. The chat shows their progress and the result when they end.'],
+  ['<b>A question</b>', '<code>bspice mcp</code> asks you before it overwrites a file or changes the circuit open in your window, and asks for the circuit when none is named.'],
+  ['<b>Your file</b>', 'An agent can hand over the circuit or import file itself, not a path on your computer.'],
+])}
 <h3>Every tool</h3>
 ${tbl(['Tool', 'Arguments', 'What it does'], TOOLS.map(([t, a, w]) => [`<code>${t}</code>`, a ? `<span class="small">${esc(a)}</span>` : '', w]), 'cli')}
 <h3>Edits (ops)</h3>
