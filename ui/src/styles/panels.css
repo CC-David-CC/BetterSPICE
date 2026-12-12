@@ -1338,3 +1338,14 @@ span.bom-tog { cursor: default; }
 .md-mine li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--rule); font-size: 13px; }
 .md-mine li .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-text { grid-column: 1 / -1; margin: 2px 0 6px; padding: 8px 10px; max-height: 220px; overflow: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--ground); font-size: 12px; line-height: 1.45; font-family: 'JetBrains Mono', monospace; white-space: pre; color: var(--text); }
+
+/* File > Export EasyEDA Pro project / KiCad schematic */
+.dlg.expsch { width: 700px; }
+.sch-b { padding: 0 22px 14px; display: grid; gap: 12px; }
+.sch-rows { margin: 0; align-items: center; display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px 14px; }
+.sch-rows dt { color: var(--muted); }
+.sch-rows dd { margin: 0; }
+.sch-file { display: flex; align-items: center; gap: 4px; }
+.sch-name { flex: 1; min-width: 0; height: 28px; padding: 0 8px; font: inherit; }
+.sch-ext { color: var(--muted); }
+.sch-out { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }

@@ -62,9 +62,17 @@ pub struct Exported {
     pub probes: usize,
     /// Named facts about what was left out or drawn differently, one sentence each.
     pub notes: Vec<String>,
+    /// The notes that name something of the drawing not written (labels, parts, graphics): the export's left-out list.
+    pub left_out: Vec<String>,
 }
 
 impl Exported {
+    /// A note that names something not written: in the notes and in the left-out list.
+    fn leave_out(&mut self, note: String) {
+        self.left_out.push(note.clone());
+        self.notes.push(note);
+    }
+
     /// The CLI result: counts and names, no bytes.
     pub fn to_json(&self, file: &str, out: &str) -> Value {
         json!({
@@ -187,7 +195,7 @@ pub fn build(text: &str, base: &Path, shown: &str) -> Result<Exported, Vec<DiagJ
         ex.labels += 1;
     }
     if labels_dropped > 0 {
-        ex.notes.push(format!("{labels_dropped} net labels share a point with another label or name a net with no connection point. One label per point is drawn."));
+        ex.leave_out(format!("{labels_dropped} net labels share a point with another label or name a net with no connection point. One label per point is drawn."));
     }
 
     // ---------------------------------------------------------------- one symbol + device per part
@@ -263,7 +271,7 @@ pub fn build(text: &str, base: &Path, shown: &str) -> Result<Exported, Vec<DiagJ
         ex.components += 1;
     }
     if no_pins > 0 {
-        ex.notes.push(format!("{no_pins} parts have no pins and are not written (a symbol without pins cannot be imported)."));
+        ex.leave_out(format!("{no_pins} parts have no pins and are not written (a symbol without pins cannot be imported)."));
     }
     if !no_layout.is_empty() {
         ex.notes.push(format!(
@@ -343,11 +351,12 @@ pub fn build(text: &str, base: &Path, shown: &str) -> Result<Exported, Vec<DiagJ
     }
     ex.probes = src.probes.len();
     if ex.probes > 0 {
+        // a probe is a measurement marker, not a part of the board: a note, not in the left-out list (as in KiCad)
         ex.notes.push(format!("{} probes are measurement markers with no EasyEDA counterpart. They are not written, but the nets they measure are.", ex.probes));
     }
     let rects = src.graphics.iter().filter(|g| g.get("kind").and_then(Value::as_str) != Some("text")).count();
     if rects > 0 {
-        ex.notes.push(format!("{rects} non-text graphics (rectangles) are not written: the reader takes no drawing rows from a page."));
+        ex.leave_out(format!("{rects} non-text graphics (rectangles) are not written: the reader takes no drawing rows from a page."));
     }
     let named = circuit.nets.iter().filter(|n| !n.name.is_empty() && !n.name.starts_with('N')).count();
     ex.notes.push(format!("{} nets are named in the circuit, {} labels drawn. The other nets keep an automatic name.", named, ex.labels));
