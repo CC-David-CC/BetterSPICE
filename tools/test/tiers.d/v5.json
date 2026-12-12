@@ -51,9 +51,9 @@
     "--old",
     "{harness_exe}",
     "--from-version",
-    "1.0.0",
+    "{version}",
     "--to-version",
-    "1.0.1",
+    "{next_version}",
     "--work",
     "{tmp}/update-local"
    ],
@@ -65,7 +65,7 @@
    "parse": "exit",
    "p0": false,
    "est_s": 83,
-   "doc": "V5: a real update cycle against a local test update server with a patch signed by a key made for the run (never the release key or token): download, install while running, Restart into the new version, a failed install leaves every file as before, an install cut off half way is put back at the next start, an untrusted signature offers nothing. Needs BS_HARNESS_NEXT (a harness exe built with HARNESS_VERSION=<next>) and BS_PATCH_BIN (bs-patch); skips without them. Set --from-version / --to-version to the workspace version and the next one."
+   "doc": "V5: a real update cycle against a local test update server with a patch signed by a key made for the run (never the release key or token): download, install while running, Restart into the new version, a failed install leaves every file as before, an install cut off half way is put back at the next start, an untrusted signature offers nothing. Needs BS_HARNESS_NEXT (a harness exe built with HARNESS_VERSION=<next>) and BS_PATCH_BIN (bs-patch); skips without them. --from-version / --to-version are the workspace version and the next one."
   },
   {
    "id": "linux-smoke",
