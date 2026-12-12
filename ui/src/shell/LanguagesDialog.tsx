@@ -1,8 +1,9 @@
 // Languages > Manage language packs… (G2, approved screen lang-dialog): the installed packs, one row each, how complete each
-// is, the one in use marked, and the button that opens the packs folder. A click on a row switches language. The pack
-// loader (G1) fills the list and the folder button; Make a new pack, Check packs and Edit texts come with it.
+// is, the one in use marked, and the button that opens the packs folder. A click on a row switches language. The list
+// is read again each time the dialog opens, so a pack just put in the folder shows up (G1 loader, i18n/packs.ts).
+import { useEffect } from 'preact/hooks';
 import { closeDialog } from '@/state/ui';
-import { installedPacks, activePack, packsFolder, usePack } from '@/i18n/packs';
+import { installedPacks, activePack, packsFolder, packError, usePack, refreshPacks } from '@/i18n/packs';
 import './languages.css';
 
 const num = (n: number) => n.toLocaleString('en-US').replace(/,/g, ' ');
@@ -10,6 +11,7 @@ const num = (n: number) => n.toLocaleString('en-US').replace(/,/g, ' ');
 export function LanguagesDialog() {
   const cur = activePack.value;
   const opener = packsFolder.value;
+  useEffect(() => { void refreshPacks(); }, []);
   return (
     <div class="backdrop clear lang-bd" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg lang" role="dialog" aria-label="Language packs">
@@ -21,7 +23,7 @@ export function LanguagesDialog() {
               return (
                 <div key={p.id} class={'lang-row' + (on ? ' on' : '')} data-testid={'lang-' + p.id} role="button" tabIndex={0}
                   onClick={() => usePack(p.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') usePack(p.id); }}>
-                  <span class="lang-name"><b>{p.native}</b><span>{p.english}</span><em>{p.ver ? `by ${p.by} · v${p.ver}` : `by ${p.by}`}</em></span>
+                  <span class="lang-name"><b translate={false}>{p.native}</b><span>{p.english}</span><em>{p.ver ? `by ${p.by} · v${p.ver}` : `by ${p.by}`}</em></span>
                   <span class="lang-done">
                     <span class="lang-bar" aria-hidden="true"><i class={full ? '' : 'part'} style={{ width: (p.total ? 100 * p.done / p.total : 100) + '%' }} /></span>
                     <span>{!p.total ? 'All texts' : full ? `${num(p.done)} of ${num(p.total)} texts` : `${num(p.done)} of ${num(p.total)} texts, the rest in English`}</span>
@@ -32,6 +34,7 @@ export function LanguagesDialog() {
               );
             })}
           </div>
+          {packError.value && <p class="lang-note badtxt" role="alert">{packError.value}</p>}
           <p class="lang-note">Language packs are JSON files you can edit in any text editor. Not the user manual.</p>
         </div>
         <div class="dlg-f">

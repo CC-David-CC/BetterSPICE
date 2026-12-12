@@ -449,6 +449,67 @@ pub fn open_log_folder() -> Result<String, String> {
     Ok(log_path().display().to_string())
 }
 
+/// The language packs folder (`lang` in the settings folder). Users drop `<code>.json` packs here.
+fn lang_dir() -> PathBuf {
+    config_dir().join("lang")
+}
+
+/// One language pack file: its name without `.json` and its text.
+#[derive(Serialize, Debug)]
+pub struct LangFile {
+    pub id: String,
+    pub text: String,
+}
+
+/// Languages: the packs in the packs folder (made on first use), sorted by name.
+#[tauri::command]
+pub fn lang_packs() -> Result<Vec<LangFile>, String> {
+    read_lang_dir(&lang_dir())
+}
+
+/// Every `<id>.json` of `dir` up to 32 MB, at most 64, sorted by id. A name other than letters, digits, `-` and `_`,
+/// a folder or an unreadable file is left out.
+pub fn read_lang_dir(dir: &Path) -> Result<Vec<LangFile>, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("Cannot make the folder {}: {e}", dir.display()))?;
+    let rd = std::fs::read_dir(dir).map_err(|e| format!("Cannot read {}: {e}", dir.display()))?;
+    let mut out = Vec::new();
+    for e in rd.flatten() {
+        let p = e.path();
+        if !p.extension().and_then(|x| x.to_str()).is_some_and(|x| x.eq_ignore_ascii_case("json")) {
+            continue;
+        }
+        let Some(id) = p.file_stem().and_then(|s| s.to_str()) else { continue };
+        if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+            continue;
+        }
+        let Ok(meta) = e.metadata() else { continue };
+        if !meta.is_file() || meta.len() > 32 << 20 {
+            continue;
+        }
+        if let Ok(text) = std::fs::read_to_string(&p) {
+            out.push(LangFile { id: id.to_string(), text });
+        }
+    }
+    out.sort_by(|a, b| a.id.cmp(&b.id));
+    out.truncate(64);
+    Ok(out)
+}
+
+/// Languages > Open packs folder: opens the packs folder in the system's file manager. Only that folder.
+#[tauri::command]
+pub fn open_lang_folder() -> Result<String, String> {
+    let dir = lang_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot make the folder {}: {e}", dir.display()))?;
+    #[cfg(windows)]
+    let mut cmd = std::process::Command::new("explorer");
+    #[cfg(target_os = "macos")]
+    let mut cmd = std::process::Command::new("open");
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = std::process::Command::new("xdg-open");
+    cmd.arg(&dir).spawn().map_err(|e| format!("Cannot open {}: {e}", dir.display()))?;
+    Ok(dir.display().to_string())
+}
+
 /// Help > Report a problem: the last `lines` lines (at most 500) of `betterspice.log`, for the diagnostics the user reads
 /// and copies. Nothing is sent anywhere; an unreadable or missing log is an empty answer.
 #[tauri::command]
@@ -578,6 +639,27 @@ pub async fn app_info<R: Runtime>(app: tauri::AppHandle<R>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The packs folder: every <id>.json is read and sorted, other files, odd names and folders are left out.
+    #[test]
+    fn the_packs_folder_lists_json_packs_only() {
+        let dir = std::env::temp_dir().join(format!("bs-lang-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub.json")).unwrap();
+        std::fs::write(dir.join("zh-CN.json"), r#"{"File":"文件"}"#).unwrap();
+        std::fs::write(dir.join("de.JSON"), r#"{"File":"Datei"}"#).unwrap();
+        std::fs::write(dir.join("notes.txt"), "x").unwrap();
+        std::fs::write(dir.join("bad name.json"), "{}").unwrap();
+        let got = read_lang_dir(&dir).unwrap();
+        let ids: Vec<&str> = got.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(ids, ["de", "zh-CN"]);
+        assert_eq!(got[1].text, r#"{"File":"文件"}"#);
+        std::fs::remove_dir_all(&dir).unwrap();
+        // a folder that is not there yet is made, and empty
+        assert!(read_lang_dir(&dir).unwrap().is_empty());
+        assert!(dir.is_dir());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn the_log_tail_keeps_the_last_lines() {
