@@ -296,6 +296,24 @@ ${bullets(['Click a menu title to open it. While one is open, moving the pointer
   'Each row shows a tick when the setting is on, the label and the first shortcut. Greyed rows can\'t run now. Running one anyway, from the palette or a key, shows a message saying why, for example <i>"Select a part first, then assign its model (or double-click the part)."</i>',
   'Long menus use two or three columns. A menu that would run off the right edge of the window moves left to fit. Submenus such as ' + m('Place', 'Transmission line') + ' and ' + m('View', 'Scope tools') + ' open to the side. From the keyboard, ' + k('F10') + ' and the arrow keys walk the menus, ' + k('Right') + ' or ' + k('Enter') + ' on a row with a ▸ opens its submenu and ' + k('Left') + ' comes back.'])}
 ${Object.entries(MENUS).map(([mn, rows]) => `<h3>${mn}</h3>${has0('menu-' + mn.toLowerCase()) ? `<div class="menurow"><div class="mshot">${fig('menu-' + mn.toLowerCase(), `The ${mn} menu.`, 'menu')}</div><div class="mtable">${menuTbl(rows)}</div></div>` : menuTbl(rows)}`).join('')}
+<h3>Languages</h3>
+${fig('menu-languages', 'The Languages menu.', '', { crop: [590, 0, 280, 150] })}
+<p>${m('Languages')} lists the installed language packs. Pick one and the app switches at once, no restart. The choice is kept for the next start.</p>
+<p>Texts a pack lacks show in English. The user manual stays in English. BetterSPICE ships with 简体中文 (Chinese, Simplified).</p>
+${fig('lang-switched', 'The app in Chinese.', '', { crop: [0, 0, 1280, 760] })}
+<h4>Language packs</h4>
+<p>${m('Languages', 'Manage language packs…')} lists each pack, how many texts it has and the one in use.</p>
+${fig('lang-dialog', 'The Language packs dialog.', '', { crop: [480, 95, 640, 265] })}
+${bullets([
+  '<b>Edit texts</b> shows English beside the pack. <b>Missing only</b> keeps the texts still to do. <b>Save</b> writes the pack.',
+  '<b>New pack</b> asks for the language name, its English name, a code and the author. <b>Save pack…</b> writes a copy of every text, all empty, and <b>How to translate.txt</b> next to it.',
+  '<b>Check packs</b> lists the texts each pack lacks and the keys the app no longer has.',
+  '<b>Open packs folder</b> opens the folder the desktop app reads packs from. A pack put there shows up the next time the menu or dialog opens.',
+])}
+${fig('lang-edit', 'Edit texts: the file and place of each text, the English and this language.', '', { crop: [320, 95, 960, 600] })}
+${fig('lang-new', 'New pack: the fields and a preview of the file.', '', { crop: [480, 95, 640, 860] })}
+${fig('lang-check', 'Check packs: what each pack lacks.', '', { crop: [480, 95, 640, 740] })}
+<p>A pack is a JSON file keyed by the English text: <code>"Pause": "暂停"</code>. <code>{x}</code> marks a value the app fills in. <code>{1}</code>, <code>{2}</code> put those values in another order. An empty text shows the English.</p>
 <h3>Command palette</h3>
 <p>${k('Ctrl+K')} opens a search box over every command and every part and model in the library. Type part of a name, for example <code>exp png</code> or <code>tlv9062</code>. The search matches letters in order, so a few letters are enough, and whole-word matches rank first. ${k('Up')} and ${k('Down')} choose, ${k('Enter')} runs, ${k('Esc')} closes. With nothing typed, it lists the last five commands you ran from it under <b>Recent</b>. Rows come in menu order (File, Edit, View …). Commands that can't run now are listed dimmed, after the ones that can, so the first row is never one you can't use. ${k('Enter')} on one says why, for example <i>"Select a part first."</i> or <i>"Nothing to undo."</i> Every row shows the command's menu and shortcut, so the palette is also the quickest way to learn the keys.</p>
 ${pair('palette', 'The command palette (Ctrl+K).', 'shortcuts', 'Help › Keyboard shortcuts (?), with its filter box.')}

@@ -1297,9 +1297,9 @@ Agents reach all of this with the `tolerance` and `measure` tools and the `named
 
 **Math** in the Transient plot toolbar (beside **Keep as reference**) works out new traces from the run's signals. The
 number on the button is how many math traces are drawn. Click it for the **Templates** menu: A − B, A × B (power), d/dt,
-Integral, FFT, Low-pass, Absolute value, RMS window, XY, Average, dB, **Type an expression…** and **Show Math panel**.
-A template adds a row with V(OUT) filled in: change it to the signal you want. Right-click a trace and pick **Add math
-from this trace** to start a row with that trace.
+Integral, FFT, Low-pass, Absolute value, RMS window, **Type an expression…** and **Show Math panel**.
+A template adds a row with V(OUT) filled in: change it to the signal you want. Right-click a trace and pick **Add math…**
+to start a row with that trace.
 
 The Math panel opens under the toolbar. Each row is M1, M2 … = an expression, with its unit (V × A = W, d/dt of a
 voltage = V/s), a switch to hide or show it and a bin to delete it. Signals are written V(OUT) or I(RF), other rows by
