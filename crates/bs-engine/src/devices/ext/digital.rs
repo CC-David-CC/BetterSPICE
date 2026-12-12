@@ -854,6 +854,42 @@ fn gate_pins(v: &str) -> Option<&'static [&'static str]> {
     })
 }
 
+/// The input and output pin indices of a `gate` or `logic` part, as `Chip::build` reads them (a pin in both, the 245's
+/// A and B ports, is an output here). `None` for another type or an unknown variant.
+pub fn io_pins(p: &Part) -> Option<(Vec<usize>, Vec<usize>)> {
+    let (pins, ins, outs): (&[&str], &[&str], &[&str]) = match p.kind.as_str() {
+        "logic" => {
+            let k = pkg(p.variant.as_deref().unwrap_or("00"))?;
+            (k.pins, k.ins, k.outs)
+        }
+        "gate" => {
+            let v = p.variant.as_deref().unwrap_or("nand2");
+            let pins = gate_pins(v)?;
+            if let Some((s, _)) = seq_parse(v) {
+                let nin = pins.iter().take_while(|n| **n != "q").count();
+                (pins, &pins[..nin], &pins[nin..(nin + if s.nq { 1 } else { 2 }).min(pins.len())])
+            } else if let Some((s, _)) = lut_parse(v) {
+                let (ni, no) = (s.ni as usize, s.no as usize);
+                (pins, &pins[..ni.min(pins.len())], &pins[ni.min(pins.len())..(ni + no).min(pins.len())])
+            } else if let Some((s, _)) = cnt_parse(v) {
+                let nin = s.ix().nin.min(pins.len());
+                (pins, &pins[..nin], &pins[nin..(nin + s.nout()).min(pins.len())])
+            } else if let Some((s, _)) = sr_parse(v) {
+                let nin = s.nin().min(pins.len());
+                (pins, &pins[..nin], &pins[nin..(nin + s.nout()).min(pins.len())])
+            } else {
+                gate_split(v)?;
+                let nin = pins.iter().take_while(|n| **n != "out").count();
+                (pins, &pins[..nin], &["out"])
+            }
+        }
+        _ => return None,
+    };
+    let at = |list: &[&str]| -> Vec<usize> { (0..p.pins.len().min(pins.len())).filter(|&k| list.contains(&pins[k])).collect() };
+    let o = at(outs);
+    Some((at(ins).into_iter().filter(|k| !o.contains(k)).collect(), o))
+}
+
 pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
     match kind {
         "logic" => Some(pkg(variant.unwrap_or("00")).map_or(Q2, |p| p.pins)),

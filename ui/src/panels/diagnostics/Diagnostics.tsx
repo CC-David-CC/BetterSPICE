@@ -76,6 +76,38 @@ export function quickFixes(d: Diag): { label: string; title: string; run: () => 
       ], 'user', { summary: 'Added a 1 GΩ bleeder to ground' });
     } }];
   }
+  if (d.code === 'W_FLOATING_INPUT' && d.at.length) {
+    // a 10 kΩ resistor from each floating pin to a ground 4 grid away, one undo step. Each goes the first way that is
+    // free of nets, wires and part bodies: down, up, then away from the part. A point not on the open sheet (a
+    // diagnostic of a module) gets no button.
+    const pts = (d.at as Pt[]).filter(([x, y]) => topology.value.netOf.has(pkey(x, y)));
+    if (pts.length !== d.at.length) return [];
+    return [{ label: 'Add pull-down', title: '10 kΩ to ground', run: () => {
+      const t = topology.peek(), d0 = doc.peek();
+      const part = d0.parts.find(p => p.id === d.parts[0]);
+      const segs = [...d0.wires, ...d0.parts.filter(p => p.pins.length === 2).map(p => [p.pins[0][0], p.pins[0][1], p.pins[1][0], p.pins[1][1]])];
+      const onWire = ([qx, qy]: Pt) => segs.some(w => qx >= Math.min(w[0], w[2]) && qx <= Math.max(w[0], w[2]) && qy >= Math.min(w[1], w[3]) && qy <= Math.max(w[1], w[3])
+        && (w[2] - w[0]) * (qy - w[1]) === (w[3] - w[1]) * (qx - w[0]));
+      // part bodies: the box of the pins of every part with three or more (a gate's leads end at its pins)
+      const boxes = d0.parts.filter(p => p.pins.length > 2).map(p => [Math.min(...p.pins.map(q => q[0])), Math.min(...p.pins.map(q => q[1])), Math.max(...p.pins.map(q => q[0])), Math.max(...p.pins.map(q => q[1]))]);
+      const inBody = ([qx, qy]: Pt) => boxes.some(b => qx > b[0] && qx < b[2] && qy > b[1] && qy < b[3]);
+      const used = new Set<string>();
+      const ops: any[] = [];
+      for (const [x, y] of pts) {
+        const cx = part ? part.pins.reduce((a, q) => a + q[0], 0) / part.pins.length : x, cy = part ? part.pins.reduce((a, q) => a + q[1], 0) / part.pins.length : y;
+        const away: Pt = Math.abs(cx - x) >= Math.abs(cy - y) ? [Math.sign(x - cx) || -1, 0] : [0, Math.sign(y - cy) || 1];
+        const dir = ([[0, 1], [0, -1], away] as Pt[]).find(([dx, dy]) => [1, 2, 3, 4].every(k => {
+          const q: Pt = [x + dx * k, y + dy * k];
+          return !t.netOf.has(pkey(q[0], q[1])) && !onWire(q) && !inBody(q) && !used.has(pkey(q[0], q[1]));
+        }));
+        if (!dir) { showToast('No room for the pull-down: place it by hand.', 5000, { kind: 'warn' }); return; }
+        const g: Pt = [x + dir[0] * 4, y + dir[1] * 4];
+        for (let k = 1; k <= 4; k++) used.add(pkey(x + dir[0] * k, y + dir[1] * k));
+        ops.push({ op: 'add', splice: false, part: { type: 'res', pins: [[x, y], g], p: { r: 1e4 } } }, { op: 'add', splice: false, part: { type: 'gnd', pins: [g] } });
+      }
+      applyOps(ops, 'user', { summary: `Added a pull-down to ${d.parts[0]}` });
+    } }];
+  }
   if (d.code === 'W_ISO_TIED') {
     // the isolated ground symbols of the joined net (the diagnostic names them)
     const gs = parts.filter(p => p.type === 'gnd' && d.parts.includes(p.id) && gndDomain(p.p));
@@ -175,6 +207,7 @@ const WHY: Record<string, string> = {
   W_ISO_TIED: 'Two grounds meant to be isolated are joined by a net.',
   W_TRAP_RINGING: 'The trapezoidal rule rings on stiff switching nodes. Gear integration removes it.',
   W_TRAP_GEAR: 'Trapezoidal rang at a stiff node, so a few Gear steps were used. Nothing to do.',
+  W_FLOATING_INPUT: 'Nothing sets this input. A real part may read high, low or flicker.',
   W_LEAKAGE_NODE: 'Only leakage sets this net\'s operating-point voltage, so it is not a real result. Add a leakage path if it matters.',
   W_OVER_POWER: 'Power above the part\'s rating. Real parts overheat.',
   W_OVER_VOLTAGE: 'Voltage above the part\'s rating. Real parts break down or age fast.',

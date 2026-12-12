@@ -48,7 +48,7 @@ export interface PartGeom {
   sym?: SymbolDoc;
 }
 
-export interface LabelBox { owner: string; x: number; y: number; w: number; h: number; id: string; value: string; align: 'left' | 'center' | 'right' }
+export interface LabelBox { owner: string; x: number; y: number; w: number; h: number; id: string; value: string; align: 'left' | 'center' | 'right'; warn?: string }
 /** Net label flag: box (world px, for hit tests and collisions), the direction the flag points from its anchor and its length. */
 export interface NetLabelBox { id: string; name: string; at: Pt; x: number; y: number; w: number; h: number; dir: 'r' | 'l' | 'u' | 'd'; len: number; valueW: number }
 
@@ -95,7 +95,12 @@ export interface Geometry {
   /** power flags, globals, ports, sheets, graphics */
   extras: ExtraItem[];
   bounds: Rect | null;
+  /** The warning lines the labels have room for (part id -> text, editor/floatLabel.ts) */
+  warn?: Map<string, string>;
 }
+
+/** Height of a part label: the id, the value, a warning line. */
+const labelH = (value: string, warn?: string) => (value ? LABEL_LINE * 2 : LABEL_LINE) + (warn ? LABEL_LINE : 0);
 
 export type Measure = (text: string, weight: number, size: number) => number;
 
@@ -337,8 +342,9 @@ export const LABEL_LINE = 13;
 
 /** Build geometry and place labels. */
 /** Build geometry and place labels. `prev` (the previous geometry of the same sheet) lets unchanged parts keep
- *  their label where it is still free, so an edit on a big sheet re-places only the labels it affects. */
-export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | null): Geometry {
+ *  their label where it is still free, so an edit on a big sheet re-places only the labels it affects. `warn` gives
+ *  parts a warning line under the label (a floating input), placed clear of wires and pins like the rest. */
+export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | null, warn?: Map<string, string>): Geometry {
   useDocSymbols(doc);
   const parts = doc.parts.map((p, i) => partGeomCached(p, i));
   const byId = new Map(parts.map(g => [g.part.id, g]));
@@ -414,15 +420,15 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
   if (prev) for (const pg of prev.parts) { const lb = prev.labels.get(pg.part.id); if (lb) prevByGeom.set(pg, lb); }
   for (const g of order) {
     const id = g.part.id, value = g.value;
-    const old = prevByGeom.get(g);
-    if (old && old.owner === id) {
+    const old = prevByGeom.get(g), fl = warn?.get(id);
+    if (old && old.owner === id && old.warn === fl) {
       const r: Rect = [old.x, old.y, old.x + old.w, old.y + old.h];
       if (!hard.count(r, 1)) { hard.add(r); labels.set(id, old); continue; }
     }
     // power blocks show their live output after the value: reserve room for it
     const live = g.part.type === 'reg' ? ' · out 00.00 V' : '';
-    const w = Math.ceil(Math.max(measure(id, 500, 11), value ? measure(value + live, 600, 11) : 0)) + 2;
-    const h = value ? LABEL_LINE * 2 : LABEL_LINE;
+    const w = Math.ceil(Math.max(measure(id, 500, 11), value ? measure(value + live, 600, 11) : 0, fl ? measure(fl, 600, 11) : 0)) + 2;
+    const h = labelH(value, fl);
     const [x0, y0, x1, y1] = g.box;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const vertical = g.twoPin ? Math.abs(g.part.pins[1][1] - g.part.pins[0][1]) > Math.abs(g.part.pins[1][0] - g.part.pins[0][0]) : (y1 - y0) > (x1 - x0) * 1.15;
@@ -462,7 +468,7 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
     }
     const b = best as { r: Rect; align: LabelBox['align']; cost: number };
     hard.add(b.r);
-    labels.set(id, { owner: id, x: b.r[0], y: b.r[1], w: b.r[2] - b.r[0], h: b.r[3] - b.r[1], id, value, align: b.align });
+    labels.set(id, { owner: id, x: b.r[0], y: b.r[1], w: b.r[2] - b.r[0], h: b.r[3] - b.r[1], id, value, align: b.align, ...(fl ? { warn: fl } : {}) });
   }
   // bounds
   let bounds: Rect | null = null;
@@ -472,7 +478,7 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
   for (const w of doc.wires) grow([Math.min(w[0], w[2]) * G, Math.min(w[1], w[3]) * G, Math.max(w[0], w[2]) * G, Math.max(w[1], w[3]) * G]);
   for (const n of netLabels) grow([n.x, n.y, n.x + n.w, n.y + n.h]);
   for (const e of extras) grow(e.box);
-  return { parts, byId, labels, netLabels, extras, bounds };
+  return { parts, byId, labels, netLabels, extras, bounds, warn };
 }
 
 const sameRef = (a: unknown, b: unknown) => a === b || (a == null && b == null);
@@ -482,8 +488,8 @@ const sameRef = (a: unknown, b: unknown) => a === b || (a == null && b == null);
  * caller re-places all labels once the edits stop). Returns null when anything else changed (wires, labels, flags,
  * graphics, pins, type, variant, symbol, a body): the caller then rebuilds the whole sheet. A full rebuild of a 341-part board took ~9 ms per edit.
  */
-export function patchGeometry(prev: Geometry, prevDoc: BscDoc, doc: BscDoc, measure: Measure): Geometry | null {
-  if (prevDoc.parts.length !== doc.parts.length) return null;
+export function patchGeometry(prev: Geometry, prevDoc: BscDoc, doc: BscDoc, measure: Measure, warn?: Map<string, string>): Geometry | null {
+  if (prevDoc.parts.length !== doc.parts.length || prev.warn !== warn) return null;
   for (const k of ['wires', 'labels', 'power', 'globals', 'ports', 'graphics', 'sheets', 'buses', 'busEntries', 'symbols'] as const)
     if (!sameRef((prevDoc as any)[k], (doc as any)[k])) return null;
   let parts: PartGeom[] | null = null, labels: Map<string, LabelBox> | null = null, byId: Map<string, PartGeom> | null = null;
@@ -500,7 +506,7 @@ export function patchGeometry(prev: Geometry, prevDoc: BscDoc, doc: BscDoc, meas
     if (lb && g.value !== lb.value) {
       const live = b.type === 'reg' ? ' · out 00.00 V' : '';
       const w = Math.ceil(Math.max(measure(b.id, 500, 11), g.value ? measure(g.value + live, 600, 11) : 0)) + 2;
-      if ((g.value ? LABEL_LINE * 2 : LABEL_LINE) !== lb.h) return null;
+      if (labelH(g.value, lb.warn) !== lb.h) return null;
       // a wider text grows the box about its anchor; the caller re-places labels properly once the edits stop
       const nw = Math.max(w, lb.w), dx = lb.align === 'center' ? (lb.w - nw) / 2 : lb.align === 'right' ? lb.w - nw : 0;
       (labels ??= new Map(prev.labels)).set(b.id, { ...lb, x: lb.x + dx, w: nw, value: g.value });

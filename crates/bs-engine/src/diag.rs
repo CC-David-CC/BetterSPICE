@@ -14,6 +14,9 @@ pub mod codes {
     pub const E_NO_GROUND: &str = "E_NO_GROUND";
     pub const E_FLOATING_NET: &str = "E_FLOATING_NET";
     pub const E_UNCONNECTED_PIN: &str = "E_UNCONNECTED_PIN";
+    /// An input nothing sets: a logic input, a transistor gate or an amplifier input whose net has no DC path to a
+    /// defined level (checks.rs `check_floating_inputs`).
+    pub const W_FLOATING_INPUT: &str = "W_FLOATING_INPUT";
     pub const E_VSRC_LOOP: &str = "E_VSRC_LOOP";
     pub const E_VSRC_SHORT: &str = "E_VSRC_SHORT";
     pub const E_ISRC_OPEN: &str = "E_ISRC_OPEN";

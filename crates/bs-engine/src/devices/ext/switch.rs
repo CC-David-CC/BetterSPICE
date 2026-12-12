@@ -194,6 +194,51 @@ fn read_state(p: &Part, momentary: bool) -> u32 {
     s.max(0.0).round() as u32
 }
 
+/// The contacts of a switch (pin, pin, when it is closed) and whether the lever transfers between them.
+fn contacts(p: &Part) -> (Vec<(usize, usize, Rule)>, bool) {
+    let var = p.variant.as_deref();
+    let n = p.nets.len();
+    let mut list: Vec<(usize, usize, Rule)> = Vec::new();
+    let mut transfer = false;
+    if dip_n(var).is_some() {
+        for k in 0..n / 2 {
+            list.push((2 * k, 2 * k + 1, Rule::Bit(k as u32)));
+        }
+    } else {
+        match var {
+            Some("spdt") | Some("toggle") | Some("slide") | Some("micro") => {
+                list.extend([(0, 1, Rule::Eq(0)), (0, 2, Rule::Eq(1))]);
+                transfer = true;
+            }
+            Some("dpst") => list.extend([(0, 1, Rule::Bit(0)), (2, 3, Rule::Bit(0))]),
+            Some("dpdt") => {
+                list.extend([(0, 1, Rule::Eq(0)), (0, 2, Rule::Eq(1)), (3, 4, Rule::Eq(0)), (3, 5, Rule::Eq(1))]);
+                transfer = true;
+            }
+            Some("push_nc") => list.push((0, 1, Rule::Eq(0))),
+            Some("tact4") => list.extend([(0, 1, Rule::On), (2, 3, Rule::On), (0, 2, Rule::Bit(0))]),
+            Some("rotary") => {
+                let np = positions(p) as usize;
+                for k in 1..n.min(np + 1) {
+                    list.push((0, k, Rule::Eq(k as u32 - 1)));
+                }
+                transfer = true;
+            }
+            _ => list.push((0, 1, Rule::Bit(0))),
+        }
+    }
+    (list, transfer)
+}
+
+/// The contacts closed at the lever position (or magnet) the file gives: (pin, pin) pairs.
+pub fn closed_pairs(p: &Part) -> Vec<(usize, usize)> {
+    let var = p.variant.as_deref();
+    let momentary = matches!(var, Some("push_no") | Some("push_nc") | Some("tact4") | Some("micro"));
+    let magnet = var == Some("reed") && p.num("b_field", 0.0) >= p.num("b_close", 1e-3);
+    let state = if magnet { 1 } else { read_state(p, momentary) };
+    contacts(p).0.into_iter().filter(|c| c.2.closed(state)).map(|c| (c.0, c.1)).collect()
+}
+
 impl Sw {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let var = p.variant.as_deref();
@@ -202,40 +247,11 @@ impl Sw {
                 return Err(variant_err(p, VARIANTS));
             }
         }
-        let n = p.nets.len();
         let momentary = matches!(var, Some("push_no") | Some("push_nc") | Some("tact4") | Some("micro"));
         let reed = var == Some("reed");
         let lever = read_state(p, momentary);
         let (ron, roff) = (p.num("ron", 0.02), p.num("roff", 1e9));
-        let mut list: Vec<(usize, usize, Rule)> = Vec::new();
-        let mut transfer = false;
-        if dip_n(var).is_some() {
-            for k in 0..n / 2 {
-                list.push((2 * k, 2 * k + 1, Rule::Bit(k as u32)));
-            }
-        } else {
-            match var {
-                Some("spdt") | Some("toggle") | Some("slide") | Some("micro") => {
-                    list.extend([(0, 1, Rule::Eq(0)), (0, 2, Rule::Eq(1))]);
-                    transfer = true;
-                }
-                Some("dpst") => list.extend([(0, 1, Rule::Bit(0)), (2, 3, Rule::Bit(0))]),
-                Some("dpdt") => {
-                    list.extend([(0, 1, Rule::Eq(0)), (0, 2, Rule::Eq(1)), (3, 4, Rule::Eq(0)), (3, 5, Rule::Eq(1))]);
-                    transfer = true;
-                }
-                Some("push_nc") => list.push((0, 1, Rule::Eq(0))),
-                Some("tact4") => list.extend([(0, 1, Rule::On), (2, 3, Rule::On), (0, 2, Rule::Bit(0))]),
-                Some("rotary") => {
-                    let np = positions(p) as usize;
-                    for k in 1..n.min(np + 1) {
-                        list.push((0, k, Rule::Eq(k as u32 - 1)));
-                    }
-                    transfer = true;
-                }
-                _ => list.push((0, 1, Rule::Bit(0))),
-            }
-        }
+        let (list, transfer) = contacts(p);
         let b_close = p.num("b_close", 1e-3);
         let magnet = reed && p.num("b_field", 0.0) >= b_close;
         let state = if magnet { 1 } else { lever };
