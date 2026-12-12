@@ -495,7 +495,7 @@ const analyses = () => `
 <p>The Analysis menu runs the classic SPICE analyses. ${k('F6')} opens <b>Simulation setup</b>, with one tab per analysis, an explanation beside every field, and a Run button. The setup is saved in the circuit file.</p>
 <h3>The setup dialog</h3>
 ${bullets([
-  'Tabs: Transient, AC sweep, DC sweep, Operating point, Parameter step, FFT, Tolerance, Noise, Pole-zero and Loop gain. The last three are in the Analysis menu and have no function key.',
+  'Tabs: Transient, AC sweep, DC sweep, Operating point, Parameter step, FFT, THD, Tolerance, Noise, Pole-zero and Loop gain. The last three are in the Analysis menu and have no function key.',
   'Values read from the circuit show in engineering notation (<code>1G</code>, <code>1µ</code>, <code>1.59155k</code>, up to six digits so nothing is lost on save), and the fields read them back.',
   'Number fields check what you type as you type. Text that\'s not a number turns red with <i>"Not a number. Use values like 200m, 1u, 10k, 1Meg."</i> and disables Run.',
   'The dialog puts the focus in its first field and keeps ' + k('Tab') + ' inside. ' + k('Enter') + ' anywhere runs, also from a number field. <b>Reset tab</b> restores that tab\'s defaults. <b>Close</b> (or ' + k('Esc') + ') keeps your changes without running.',
@@ -513,6 +513,7 @@ ${tbl(['Analysis', 'Key', 'Result'], [
   ['Operating point', k('F9') + ' runs it at once', 'A table of node voltages and branch currents'],
   ['Parameter step', k('Shift+F7'), 'One curve per parameter value, circuit temperature or corner of supply and temperature, overlaid'],
   ['FFT', k('Shift+F8'), 'A spectrum in dB against frequency'],
+  ['THD', k('F6') + ', THD tab', 'THD and THD+N of one signal, with harmonics and a limit'],
   ['Tolerance', k('Shift+F9'), 'Monte Carlo or worst case on the part tolerances'],
   ['Noise', 'Analysis menu', 'Noise density at an output, each part’s share, and the totals'],
   ['Pole-zero', 'Analysis menu', 'Poles and zeros of a transfer function, on the s-plane and in a table'],
@@ -617,6 +618,22 @@ ${fields([
 ])}
 ${fig('analysis-fft', 'FFT of a Wien-bridge oscillator.')}
 ${example('Distortion of an amplifier', ['Open a transistor amplifier example and probe its output.', 'Set the Transient stop time to <code>50m</code>, then press ' + k('Shift+F8') + '. Window <b>Blackman</b>, Use data from <code>10m</code>.'], 'The fundamental stands out with its harmonics below it. Their height in dB below the fundamental is the distortion.')}
+<h3>THD</h3>
+${fig('setup-thd', 'Setup, THD tab.')}
+<p><i>Measures the distortion of one signal in whole periods.</i> The THD tab runs a transient of the settle and analysed periods and measures the signal with the engine's Fourier core. It has no window, so there is no leakage.</p>
+${fields([
+  ['Signal', 'a probe label', 'the first probe', 'The net to measure.'],
+  ['Fundamental', 'From the source, Given', 'From the source', 'From the source takes the frequency of the circuit\'s sine source. Given takes the Frequency below. It is never guessed.'],
+  ['Harmonics', '1 to 50', '9', 'THD counts the harmonics 2 up to this number.'],
+  ['Settle periods', 'whole number', '5', 'Whole periods skipped before the measurement starts.'],
+  ['Analysed periods', 'whole number', '20', 'Whole periods measured.'],
+  ['THD+N bandwidth', 'Hz', '20k', 'THD+N counts everything from 22 Hz up to here, minus the fundamental. Empty counts the whole spectrum.'],
+  ['Show', 'dB and %, dB, %', 'dB and %', 'The unit of the result.'],
+  ['Highest THD', 'dB', '-40', 'The limit. Set in the result, and empty for none.'],
+])}
+${fig('analysis-thd', 'The THD tab: Spectrum and Harmonics views, the THD and THD+N figures and the limit.')}
+<p>The result has three views. <b>Spectrum</b> shows the spectrum and the figures. <b>Harmonics</b> draws a line per harmonic at its frequency with its amplitude. <b>Sweeps</b> repeats the run over an amplitude or a frequency and plots THD against it. The result has one warning bar when its figures are not reliable, for example when the largest step is too coarse for the harmonics asked. THD and THD+N are also measurements of the circuit, so a limit can be saved with the circuit, judged in the report, and run from <code>bspice</code> and the agent tools.</p>
+${example('Distortion of a clipping amplifier', ['Open an amplifier example with a sine source and probe its output.', 'Choose the <b>THD</b> tab in Simulation setup, leave Fundamental on From the source, and press <b>Run</b>.', 'Set Highest THD to <code>-40</code> and sweep the amplitude.'], 'THD rises as the output nears the supply rails. The limit shows where it passes -40 dB.')}
 <h3>Noise</h3>
 ${fig('setup-noise', 'Setup, Noise tab.')}
 ${fig('analysis-noise', 'The Noise tab on a common-emitter amplifier: the density at the output, the share of each part, the totals and the table of parts.', '', { crop: [280, 84, 1000, 896] })}
@@ -666,6 +683,15 @@ ${bullets([
   'The gain at the start of the sweep, and a table of every crossing. A conditionally stable loop crosses 0 dB several times, and the margins in the header are at the highest crossing.',
 ])}
 <p>The circuit is not changed: the break exists only during the analysis. Any point that the whole loop signal passes through gives the same loop gain, and the direction of the break does not matter, because the analysis finds it. At the break it injects a 1 V signal in series and, in a second solve, a 1 A signal into the node, and combines the two (the double injection of Middlebrook, in the form of Tian, Kolar and Middlebrook). Unlike a single voltage injection, which needs a low impedance on one side of the break and a high one on the other, this is exact for any loop, also where the parts at the break load each other. A circuit with vendor models runs both injections in ngspice in the desktop app. An op-amp with a capacitive load agrees with its loop gain worked out by hand to 3e-9 at every frequency, and on four vendor regulator examples it agrees with the AC sweep to 0.001 %. Try the example <b>Loop gain of an op-amp driving a capacitive load</b> in Op-amp circuits.</p>
+<h3>Failure estimate</h3>
+<p><i>Finds which single part failures break the circuit, and how likely that is.</i> The failure estimate runs the circuit as built, then once per failure mode of every part (open, short, drift), one fault at a time, and judges each run with the circuit's measurements and their limits. A fault that pushes another part over its rating destroys that part, and the circuit runs again with the damage (a cascade). It runs from the command line as <code>bspice app fmea</code>, from an agent as the <code>fmea</code> tool, and its results are the failure section of the report.</p>
+${bullets([
+  'Every row names the part, the mode, the severity (0 to 4), the change of each measurement and the parts the fault destroyed.',
+  'The failure modes, shares and rates are a built-in table per part kind, an own estimate except three lists that quote a published source. A part can carry its own with <code>fm</code> and <code>fit</code>.',
+  'A part with no rating is never destroyed by a cascade, so a green result on an unrated circuit is not no risk.',
+  '<b>Probability over a mission time</b>: set <code>sim.failure</code> with the mission hours, the temperature, a rate factor and a reliability structure (groups of parts in parallel or k of n). The result gives the failure probability of the system and ranks the parts by Birnbaum importance.',
+])}
+${example('A shunt monitor that loses its load', ['Open <b>Power management</b> and the example <code>high-side-shunt-failure-estimate</code>.', 'Run <code>bspice app fmea</code> on it, or ask an agent to run the <code>fmea</code> tool.'], 'The report lists the fuse, the shunts, the connector and the load as faults. For 87,600 hours at 55 °C the probability of failure is 0.109 %, as the hand calculation in the guide gives.')}
 `;
 
 // ------------------------------------------------------------------ the Analysis view
