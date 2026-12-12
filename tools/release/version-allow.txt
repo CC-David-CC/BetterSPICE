@@ -62,3 +62,16 @@ site-tools/** ||| ^\s*# ||| script comment in the website build tools
 packaging/stores/** ||| . ||| the listings and submission record of {V} (winget, Homebrew, Flathub, Snap, MCP Registry): what was submitted; each release adds its own
 docs/REPORTS.md ||| Deploy order for {V} ||| the deploy order of that release's worker migration, a record
 docs/USER_GUIDE.md ||| vendor models, {V}, \d{1,2} [A-Z][a-z]+ 20\d\d\) ||| a dated catalog figure
+docs/USER_GUIDE.md ||| Checked on all 1,000 examples ||| a check result from the 1.1.0 examples, stays dated until the weekly run is repeated
+docs/release/*changes.md ||| . ||| the change list of an earlier release
+ui/src/shell/whatsnew.ts ||| 1,000 (examples|in all) ||| the What's new entry of 0.9.0 (history)
+ui/public/lang/*.json ||| "1,000 examples" ||| a What's new title of 0.9.0 kept as a language-pack key
+tools/voice/text-baseline.json ||| 1,000 in all ||| the baseline row of the 0.9.0 What's new text
+tools/release/version_sweep.py ||| to='{V}'|get\('{V}'\) ||| the sweep's selftest data
+tools/tracker.py ||| . ||| the tracker's list of valid release names holds every release
+tools/tracker_test.py ||| . ||| tracker tests use a release name
+tools/model-index/audit_h_decisions.py ||| rev {V} ||| a datasheet revision number, not this program
+scripts/release/release.py ||| REL-H6 ||| the story of the 1.1.0 verify-figure rule, history
+tools/manual/content/catalogue.mjs ||| catalog of {V} ||| the catalog figure of that release, dated
+tools/manual/content/part5.mjs ||| catalog \({V}, \d ||| the catalog figure of that release, dated
+docs/manual/manual.html ||| catalog of {V} ||| the catalog figure of that release, dated (built from catalogue.mjs)

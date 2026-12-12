@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Release version sweep: finds every place that still names the old version, or a figure that changes with a release.
 
-    python tools/release/version_sweep.py --from 1.0.0 --to 1.1.0 [--site DIR ...] [--json]
+    python tools/release/version_sweep.py --from 1.1.0 --to 1.2.0 [--site DIR ...] [--json]
     python tools/release/version_sweep.py --selftest
-    python tools/release/version_sweep.py --facts-update --to 1.1.0     # store the current figures under facts.json
+    python tools/release/version_sweep.py --facts-update --to 1.2.0     # store the current figures under facts.json
     python tools/release/version_sweep.py --checklist 1.2.0              # write projects/audit-tracker/RELEASE-1.2.0.md
 
 Exit 0: every hit is explained by tools/release/version-allow.txt. Exit 1: unexplained hits (file:line and the line).
@@ -51,9 +51,9 @@ def version_regex(v):
 def number_regex(n):
     s = f'{n:,}'
     if n < 10000:
-        # a bare 4-digit number is everywhere in code and data (1000 as a resistance or a range), so it counts only
-        # next to the noun it counts ("1000 examples"); the comma form ("1,000") always counts
-        return re.compile(r'(?<![\w,.])(?:' + re.escape(s) + '|' + str(n) + r'(?= (?:example|model|circuit|signal|part|file)s?))(?!\w|,\d)')
+        # a 4-digit number is everywhere in code, data and prose (1000 as a resistance, "1,000 characters"), so it counts
+        # only next to the noun it counts ("1,000 examples", "1000 models")
+        return re.compile(r'(?<![\w,.])(?:' + re.escape(s) + '|' + str(n) + r')(?= (?:example|model|circuit|signal|part|file)s?)(?!\w|,\d)')
     return re.compile(r'(?<![\w,.])(?:' + re.escape(s) + '|' + str(n) + r')(?!\w|,\d)')
 
 
