@@ -1,0 +1,152 @@
+{
+ "diags": [],
+ "ok": true,
+ "part": {
+  "bspart": "1.2",
+  "electrical": {
+   "rds_on": {
+    "note": "1 / (KP * (10 V - |VTO|)). The card gives KP, not a measured Rds(on)",
+    "source": {
+     "row": "KP",
+     "table": "SPICE model card"
+    },
+    "typ": 125.0,
+    "unit": "Ohm",
+    "unverified": true
+   },
+   "vgs_th": {
+    "source": {
+     "row": "VTO",
+     "table": "SPICE model card"
+    },
+    "typ": 2.0,
+    "unit": "V"
+   }
+  },
+  "identity": {
+   "description": "A level-1 N-channel MOSFET card",
+   "mpn": "NMOS1",
+   "polarity": "n"
+  },
+  "kind": "transistor.nmos",
+  "model": {
+   "live": {
+    "device": "nmos",
+    "p": {
+     "kp": 0.001,
+     "lambda": 0.0,
+     "vto": 2.0
+    },
+    "pins": {
+     "d": "1",
+     "g": "2",
+     "s": "3"
+    }
+   },
+   "spice": {
+    "dialect": "spice3",
+    "encrypted": false,
+    "file": "",
+    "name": "NMOS1",
+    "sha256": "1e65d5dbcaf464619516735071598a74ca3e4d6b20d2a2842c9cd6761ff3298f",
+    "text": "* NMOS1 from plain_nmos.lib: the vendor definition, imported for Simulate.\n.model NMOS1 NMOS(Level=1 Vto=2 Kp=1m)\n",
+    "type": "model"
+   }
+  },
+  "package": {
+   "pins": [
+    {
+     "function": "d",
+     "name": "d",
+     "number": "1"
+    },
+    {
+     "function": "g",
+     "name": "g",
+     "number": "2"
+    },
+    {
+     "function": "s",
+     "name": "s",
+     "number": "3"
+    }
+   ]
+  },
+  "provenance": {
+   "created": "2026-12-12T02:50:55Z",
+   "notes": "Imported from plain_nmos.lib (73 bytes, sha256 62fc95db557857e267ffabeeb6fa56c63dfb04843cc79f8ea6b56acbc6041e34). No symbol in the pile. The part uses the built-in nmos symbol.",
+   "tool": "bspice models import 1.1.0"
+  }
+ },
+ "placed": null,
+ "summary": {
+  "description": "A level-1 N-channel MOSFET card",
+  "dialect": "spice3",
+  "files": [
+   {
+    "bytes": 73,
+    "encrypted": false,
+    "name": "plain_nmos.lib",
+    "role": "model"
+   },
+   {
+    "bytes": 293,
+    "encrypted": false,
+    "name": "picture.svg",
+    "role": "picture"
+   }
+  ],
+  "kind": "transistor.nmos",
+  "live": {
+   "class": "exact",
+   "device": "nmos",
+   "note": "",
+   "params": {
+    "kp": 0.001,
+    "lambda": 0.0,
+    "vto": 2.0
+   },
+   "variant": "4pin"
+  },
+  "manufacturer": null,
+  "model": "NMOS1",
+  "modelType": "model",
+  "mos": null,
+  "mpn": "NMOS1",
+  "pins": [
+   {
+    "name": "d",
+    "role": "d"
+   },
+   {
+    "name": "g",
+    "role": "g"
+   },
+   {
+    "name": "s",
+    "role": "s"
+   }
+  ],
+  "provenance": {
+   "bytes": 73,
+   "dialect": "spice3",
+   "encoding": "utf-8",
+   "file": "plain_nmos.lib",
+   "sha256": "62fc95db557857e267ffabeeb6fa56c63dfb04843cc79f8ea6b56acbc6041e34"
+  },
+  "symbol": null,
+  "text": {
+   "bytes": 114,
+   "definitions": [
+    "NMOS1"
+   ],
+   "sha256": "1e65d5dbcaf464619516735071598a74ca3e4d6b20d2a2842c9cd6761ff3298f"
+  },
+  "type": "nmos",
+  "variant": "4pin"
+ },
+ "written": {
+  "library": null,
+  "part": null
+ }
+}

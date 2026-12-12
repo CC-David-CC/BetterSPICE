@@ -73,3 +73,27 @@ fn run(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, extra
         Err(d) => Err(serde_json::to_value(d).unwrap_or(Value::Null)),
     }
 }
+
+/// `invoke('import_model', { files: [{ name, bytes }], model?, mpn?, save?, replace? })`: a maker's SPICE model pile
+/// (model file, its LTspice `.asy`, or the zip they came in) read by `bs_cli::model_import`, the same code as
+/// `bspice models import` and the MCP `import_model` tool. Resolves `{ ok, summary, part, written, placed, diags }`;
+/// rejects with a Diag[] when the pile holds no usable model. `save: true` writes the part to the user library.
+#[tauri::command]
+pub async fn import_model(files: Vec<ExtraFile>, model: Option<String>, mpn: Option<String>, save: Option<bool>, replace: Option<bool>) -> Result<Value, Value> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let req = bs_cli::model_import::Request {
+            entries: files.into_iter().map(|f| (f.name, f.bytes)).collect(),
+            model: model.filter(|m| !m.trim().is_empty()),
+            mpn: mpn.filter(|m| !m.trim().is_empty()),
+            save: save.unwrap_or(false),
+            replace: replace.unwrap_or(false),
+            ..Default::default()
+        };
+        match bs_cli::model_import::import(&req) {
+            Ok(o) => Ok(o.to_json()),
+            Err(d) => Err(serde_json::to_value(d).unwrap_or(Value::Null)),
+        }
+    })
+    .await
+    .map_err(|e| json!([{ "severity": "Error", "code": "E_IMPORT_MODEL_NONE", "message": format!("The model import stopped unexpectedly ({e}){}.", crate::desktop::last_panic_note()), "fix": "Try again. If it repeats, import from the command line with bspice models import.", "parts": [], "at": [], "time": null }]))?
+}

@@ -986,3 +986,20 @@ fn the_webview_security_settings_are_pinned() {
     }
     assert!(!csp.contains("'unsafe-eval'") && !csp.contains("connect-src *"), "the page policy allows inline script or any address: {csp}");
 }
+
+/// P28: the `import_model` command reads a maker's model and its .asy (the bs-cli fixtures) into the card's JSON,
+/// writes nothing without `save`, and refuses an encrypted model with a Diag[].
+#[test]
+fn import_model_reads_a_pile_and_refuses_encrypted() {
+    setup();
+    let fx = |n: &str| std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/bs-cli/tests/fixtures/model-import").join(n)).unwrap();
+    let file = |n: &str| import::ExtraFile { name: n.into(), bytes: fx(n) };
+    let ok = block(import::import_model(vec![file("qdemo.lib"), file("qdemo.asy")], None, None, None, None)).unwrap();
+    assert_eq!(ok["summary"]["mpn"], "QDEMO", "{ok}");
+    assert_eq!(ok["summary"]["type"], "npn");
+    assert_eq!(ok["summary"]["symbol"]["source"], "qdemo.asy");
+    assert!(ok["written"]["library"].is_null(), "nothing is written without save: {ok}");
+    assert!(ok["part"]["model"]["spice"]["text"].as_str().unwrap().contains(".subckt QDEMO"));
+    let err = block(import::import_model(vec![file("encrypted.lib")], None, None, None, None)).unwrap_err();
+    assert!(err.as_array().is_some_and(|a| a.iter().any(|d| d["severity"] == "Error")), "{err}");
+}

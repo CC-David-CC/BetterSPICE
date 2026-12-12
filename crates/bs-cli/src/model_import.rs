@@ -34,6 +34,7 @@ pub const E_MODEL_PART: &str = "E_PART";
 pub const W_SYMBOL_EDGE: &str = "W_IMPORT_SYMBOL_EDGE";
 pub const W_SYMBOL_UNFIT: &str = "W_IMPORT_SYMBOL_UNFIT";
 pub const W_MODEL_MULTI: &str = "W_IMPORT_MODEL_MULTI";
+pub const W_MODEL_LEFT_OUT: &str = "W_IMPORT_MODEL_LEFT_OUT";
 
 /// What `import` takes: the pile's bytes and where (if anywhere) to write.
 #[derive(Default, Clone, Debug)]
@@ -179,8 +180,9 @@ fn pick_model(sorted: &pile::Pile, model: Option<&str>) -> Option<PileFile> {
             return Some(f.clone());
         }
     }
+    // a readable file first: an encrypted one is never the pick while another can be read
     let mut files = sorted.models.clone();
-    files.sort_by(|a, b| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()));
+    files.sort_by(|a, b| (a.encrypted, a.name.to_ascii_lowercase()).cmp(&(b.encrypted, b.name.to_ascii_lowercase())));
     files.into_iter().next()
 }
 
@@ -298,6 +300,119 @@ fn dialect_word(d: &str) -> &'static str {
 struct Read {
     rec: UserModel,
     symbol: Option<ImportedSymbol>,
+    /// A MOSFET subcircuit's on-resistance estimate and body diode (`{rdsOn, bodyDiode}`), for the card.
+    mos: Option<Value>,
+}
+
+/// Every file of the pile with what the import did with it: `model` (the one read), `symbol` (the `.asy` used),
+/// `picture` (an image, no pins) or `ignored`; `encrypted` marks a file no tool can read.
+fn pile_files(sorted: &pile::Pile, model: &PileFile, symbol: &Option<ImportedSymbol>) -> Vec<Value> {
+    let sym = symbol.as_ref().map(|s| s.source.as_str());
+    sorted
+        .schematic
+        .iter()
+        .chain(sorted.models.iter())
+        .chain(sorted.symbols.iter())
+        .chain(sorted.other.iter())
+        .map(|f| {
+            let name = base_name(&f.name);
+            let role = if f.name == model.name {
+                "model"
+            } else if sym == Some(name) {
+                "symbol"
+            } else if f.class == Class::Picture {
+                "picture"
+            } else {
+                "ignored"
+            };
+            json!({"name": name, "bytes": f.bytes.len(), "role": role, "encrypted": f.encrypted})
+        })
+        .collect()
+}
+
+/// A SPICE number or `{expression}` in the subcircuit's environment (`30m`, `0.006`, `{Rd*2}`).
+fn spice_num(tok: &str, env: &std::collections::HashMap<String, f64>) -> Option<f64> {
+    let t = tok.trim().trim_start_matches(|c: char| c == '{').trim_end_matches(|c: char| c == '}');
+    let t = t.split_once('=').map_or(t, |(k, v)| if k.eq_ignore_ascii_case("r") { v } else { t });
+    bs_models::expr::eval_const(t, env).ok().filter(|v| v.is_finite())
+}
+
+/// A MOSFET subcircuit's figures for the card: the on-resistance at |Vgs| = 10 V (the resistors between the pins and
+/// the inner device plus the channel of a level-1 card) and whether a diode joins the drain and source sides.
+fn mos_extras(lib: &Library, rec: &UserModel) -> Option<Value> {
+    if rec.device != "nmos" && rec.device != "pmos" {
+        return None;
+    }
+    let s = lib.subckts.iter().find(|s| s.name.eq_ignore_ascii_case(&rec.model))?;
+    let env: std::collections::HashMap<String, f64> = rec.environment.iter().map(|(k, v)| (k.clone(), *v)).collect();
+    let pin = |role: &str| rec.pins.iter().find(|p| p.role.as_deref() == Some(role)).map(|p| p.name.to_ascii_lowercase());
+    let (dpin, spin) = (pin("d")?, pin("s")?);
+    let mut m: Option<Vec<String>> = None;
+    let mut res: Vec<(String, String, f64)> = Vec::new();
+    let mut dio: Vec<(String, String)> = Vec::new();
+    for c in &s.body {
+        let t: Vec<String> = c.text.split_whitespace().map(|x| x.to_ascii_lowercase()).collect();
+        let Some(first) = t.first() else { continue };
+        match first.chars().next() {
+            Some('m') if m.is_none() && t.len() >= 5 => m = Some(t.clone()),
+            Some('r') if t.len() >= 4 => {
+                if let Some(v) = spice_num(&t[3], &env) {
+                    res.push((t[1].clone(), t[2].clone(), v));
+                }
+            }
+            Some('d') if t.len() >= 4 => dio.push((t[1].clone(), t[2].clone())),
+            _ => {}
+        }
+    }
+    let m = m?;
+    // the resistance of the resistor path from `from` to `to` (0 when they are one node), None when there is none
+    let path = |from: &str, to: &str| -> Option<f64> {
+        let mut seen = vec![from.to_string()];
+        let mut todo = vec![(from.to_string(), 0.0)];
+        while let Some((n, r)) = todo.pop() {
+            if n == to {
+                return Some(r);
+            }
+            for (a, b, v) in &res {
+                let next = if *a == n { b } else if *b == n { a } else { continue };
+                if !seen.contains(next) {
+                    seen.push(next.clone());
+                    todo.push((next.clone(), r + v));
+                }
+            }
+        }
+        None
+    };
+    let side = |pinnode: &str| -> Vec<String> {
+        let mut out = vec![pinnode.to_string()];
+        let mut i = 0;
+        while i < out.len() {
+            let n = out[i].clone();
+            for (a, b, _) in &res {
+                let next = if *a == n { b } else if *b == n { a } else { continue };
+                if !out.contains(next) {
+                    out.push(next.clone());
+                }
+            }
+            i += 1;
+        }
+        out
+    };
+    let (dside, sside) = (side(&dpin), side(&spin));
+    let body = dio.iter().any(|(a, b)| (dside.contains(a) && sside.contains(b)) || (dside.contains(b) && sside.contains(a)));
+    let p = rec.live.as_ref().map(|l| &l.params);
+    let kp = p.and_then(|p| p.get("kp")).copied().unwrap_or(0.0);
+    let vto = p.and_then(|p| p.get("vto")).copied().unwrap_or(f64::NAN).abs();
+    let geo = |k: &str| m.iter().find_map(|t| t.strip_prefix(&format!("{k}=")).and_then(|v| spice_num(v, &env)));
+    let wl = match (geo("w"), geo("l")) {
+        (Some(w), Some(l)) if l > 0.0 => w / l,
+        _ => 1.0,
+    };
+    let rds = match (path(&m[1], &dpin), path(&m[3], &spin)) {
+        (Some(rd), Some(rs)) if kp > 0.0 && vto < 10.0 => Some(rd + rs + 1.0 / (kp * wl * (10.0 - vto))),
+        _ => None,
+    };
+    Some(json!({"rdsOn": rds, "bodyDiode": body}))
 }
 
 fn read_model(sorted: &pile::Pile, file: &PileFile, req: &Request, diags: &mut Vec<DiagJson>) -> Result<Read, Vec<DiagJson>> {
@@ -326,6 +441,7 @@ fn read_model(sorted: &pile::Pile, file: &PileFile, req: &Request, diags: &mut V
     let choose = choose_hint(sorted, file, req.model.as_deref());
     let mut rec = usermodel::read(&mut lib, fid, choose.as_deref()).map_err(|d| d.iter().map(dj).collect::<Vec<_>>())?;
     rec.source.bytes = file.bytes.len();
+    let mos = mos_extras(&lib, &rec);
     let _ = tmp; // the files stay until the import returns; the record's text is already extracted
 
     // the symbol: the first `.asy` of the pile that fits the model's pins
@@ -354,7 +470,7 @@ fn read_model(sorted: &pile::Pile, file: &PileFile, req: &Request, diags: &mut V
             ));
         }
     }
-    Ok(Read { rec, symbol })
+    Ok(Read { rec, symbol, mos })
 }
 
 // ---------------------------------------------------------------- electrical values
@@ -845,7 +961,7 @@ pub fn import(req: &Request) -> Result<Outcome, Vec<DiagJson>> {
         return Err(sorted.diags.iter().filter(|d| d.is_error()).map(dj_import).collect());
     }
     let mut diags: Vec<DiagJson> = sorted.diags.iter().filter(|d| !d.is_error()).map(dj_import).collect();
-    let multi = sorted.models.len();
+    let multi = sorted.models.iter().filter(|f| !f.encrypted).count();
     let Some(file) = pick_model(&sorted, req.model.as_deref()) else {
         return Err(no_model_refusal(&sorted));
     };
@@ -868,6 +984,9 @@ pub fn import(req: &Request) -> Result<Outcome, Vec<DiagJson>> {
             "Pass the single model file, or its zip, to import another.",
         ));
     }
+    for f in sorted.models.iter().filter(|f| f.encrypted && f.name != file.name) {
+        diags.push(warning(W_MODEL_LEFT_OUT, format!("{} is encrypted and was left out.", base_name(&f.name)), "Ask the maker for a plain-text model."));
+    }
     // A pile where the chosen file is fine but another file is a schematic? The sorter already put schematics aside.
     let read = read_model(&sorted, &file, req, &mut diags)?;
     // the record's own warnings (a generic box, a card with no live view, pin roles from the order)
@@ -878,7 +997,9 @@ pub fn import(req: &Request) -> Result<Outcome, Vec<DiagJson>> {
     let part = build_part(&read.rec, &read.symbol, req.mpn.as_deref(), &file, &source_text)?;
     validate_part(&part)?;
 
-    let summary = summary(&read.rec, &read.symbol, &part, &file, &source_text);
+    let mut summary = summary(&read.rec, &read.symbol, &part, &file, &source_text);
+    summary["files"] = Value::Array(pile_files(&sorted, &file, &read.symbol));
+    summary["mos"] = read.mos.clone().unwrap_or(Value::Null);
     let mpn = part["identity"]["mpn"].as_str().unwrap_or("part").to_string();
     let mut written_part = None;
     let mut written_library = None;
@@ -1031,6 +1152,50 @@ mod tests {
         let d = utc_now();
         assert_eq!(d.len(), 20, "{d}");
         assert!(d.ends_with('Z') && d.as_bytes()[4] == b'-' && d.as_bytes()[10] == b'T', "{d}");
+    }
+
+    fn fx(name: &str) -> (String, Vec<u8>) {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/model-import").join(name);
+        (name.to_string(), std::fs::read(p).unwrap())
+    }
+
+    #[test]
+    fn the_pile_lists_every_file_with_its_role() {
+        let req = Request { entries: vec![fx("subckt_nmos_rd.lib"), fx("encrypted.lib"), fx("picture.svg")], ..Default::default() };
+        let o = import(&req).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+        let files: Vec<(String, String, bool)> = o.summary["files"].as_array().unwrap().iter()
+            .map(|f| (f["name"].as_str().unwrap().to_string(), f["role"].as_str().unwrap().to_string(), f["encrypted"].as_bool().unwrap()))
+            .collect();
+        assert!(files.contains(&("subckt_nmos_rd.lib".into(), "model".into(), false)), "{files:?}");
+        assert!(files.contains(&("encrypted.lib".into(), "ignored".into(), true)), "{files:?}");
+        assert!(files.contains(&("picture.svg".into(), "picture".into(), false)), "{files:?}");
+        assert!(o.summary["files"].as_array().unwrap().iter().all(|f| f["bytes"].as_u64().unwrap() > 0));
+        // an encrypted file is named as left out, never counted as a second model to choose from
+        let codes: Vec<&str> = o.diags.iter().map(|d| d.code.as_str()).collect();
+        assert!(codes.contains(&W_MODEL_LEFT_OUT) && !codes.contains(&W_MODEL_MULTI), "{codes:?}");
+        assert!(o.diags.iter().any(|d| d.message == "encrypted.lib is encrypted and was left out."));
+    }
+
+    #[test]
+    fn an_encrypted_file_is_never_the_pick() {
+        let (_, enc) = fx("encrypted.lib");
+        let req = Request { entries: vec![("a_enc.lib".into(), enc), fx("subckt_nmos_rd.lib")], ..Default::default() };
+        let o = import(&req).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+        assert_eq!(o.summary["provenance"]["file"], "subckt_nmos_rd.lib");
+    }
+
+    #[test]
+    fn a_mosfet_subcircuit_has_its_on_resistance_and_body_diode() {
+        let req = Request { entries: vec![fx("subckt_nmos_rd.lib")], ..Default::default() };
+        let o = import(&req).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+        assert_eq!(o.summary["type"], "nmos");
+        // 30 mΩ + 6 mΩ + 1 / (24 A/V² · (10 V - 3.1 V)) = 42.04 mΩ
+        let r = o.summary["mos"]["rdsOn"].as_f64().unwrap();
+        assert!((r - 0.04204).abs() < 1e-4, "{r}");
+        assert_eq!(o.summary["mos"]["bodyDiode"], true);
+        // a plain card has no subcircuit around it: nothing to say
+        let plain = import(&Request { entries: vec![fx("plain_nmos.lib")], ..Default::default() }).unwrap();
+        assert!(plain.summary["mos"].is_null());
     }
 
     #[test]
