@@ -1,0 +1,5 @@
+* NPN subcircuit with numbered nodes, in the order C B E
+.subckt QNUM 1 2 3
+Q1 1 2 3 QM
+.model QM NPN(Bf=200 Is=2f)
+.ends QNUM

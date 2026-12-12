@@ -7,7 +7,10 @@ import type { AnalysisKind } from './types';
 import { isAutoText } from './autoStep';
 
 /** A field left empty on purpose: the transient's maximum step is then Auto (chosen from the circuit). */
-const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => kind === 'tran' && key === 'maxStep' && isAutoText(text);
+const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => (kind === 'tran' && key === 'maxStep' && isAutoText(text))
+  || (kind === 'fail' && key === 'temp' && !(text ?? '').trim())
+  || (kind === 'derate' && (key === 'temp' || key === 'start' || key === 'stop') && !(text ?? '').trim())
+  || (kind === 'thd' && (key === 'f0' || key === 'bw' || key === 'max') && !(text ?? '').trim());
 
 const SOURCE_MISSING = 'Pick the input source. If there is none, add one first.';
 
@@ -19,6 +22,8 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
   if (kind === 'tran') {
     if (v('stop') <= 0) out.stop = 'Must be greater than zero.';
     if (v('maxStep') <= 0) out.maxStep = 'Must be greater than zero, for example 1u, or empty for Auto.';
+  } else if (kind === 'fail') {
+    if (!(v('failsAt') > 0)) out.failsAt = 'Must be above zero.';
   } else if (kind === 'ac') {
     if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
     if (v('fStop') < v('fStart')) out.fStop = 'Must not be below the start frequency.';
@@ -32,6 +37,10 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
   } else if (kind === 'tol') {
     if (p.mode !== 'worst' && !(v('runs') >= 1 && v('runs') <= 20000)) out.runs = 'A whole number from 1 to 20000.';
     if (!(v('seed') >= 0)) out.seed = 'A whole number of 0 or more.';
+  } else if (kind === 'derate') {
+    if (!(v('limit') >= 1 && v('limit') <= 1000)) out.limit = 'From 1 to 1000 %.';
+    if ((p.stop ?? '').trim() && v('stop') <= 0) out.stop = 'Must be greater than zero.';
+    else if ((p.start ?? '').trim() && (p.stop ?? '').trim() && v('start') >= v('stop')) out.stop = 'Must be after the window start.';
   } else if (kind === 'step') {
     if (stepAll) Object.assign(out, stepAll(p));
     else {
@@ -43,7 +52,15 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
     if (!(v('fStop') > v('fStart'))) out.fStop = 'Must be above the start frequency.';
     if (!(v('ppd') >= 1)) out.ppd = 'A whole number of 1 or more, such as 20.';
-  } else if (kind === 'noise' || kind === 'pz') {
+  } else if (kind === 'thd') {
+    if (p.f0mode === 'given' && !(v('f0') > 0)) out.f0 = 'Must be above zero.';
+    if (!(v('harmonics') >= 2 && v('harmonics') <= 50)) out.harmonics = 'A whole number from 2 to 50.';
+    if (!(v('settleP') >= 0)) out.settleP = 'A whole number of 0 or more.';
+    if (!(v('periods') >= 1)) out.periods = 'A whole number of 1 or more.';
+  } else if (kind === 'sens') {
+    if (!(p.output ?? '').trim()) out.output = 'Name the output net.';
+    if (p.scope === 'pick' && !(p.param ?? '').trim()) out.param = 'Name the parts.';
+  } else if (kind === 'noise' || kind === 'pz' || kind === 'tf') {
     if (!(p.out ?? '').trim()) out.out = 'Name the output net, for example OUT.';
     if (!(p.source ?? '').trim()) out.source = SOURCE_MISSING;
     if (kind === 'noise') {
@@ -59,6 +76,7 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
 const SOURCE_ORDER: Partial<Record<AnalysisKind, string[]>> = {
   ac: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
   noise: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
+  tf: ['vdc', 'battery', 'vsin', 'vfunc', 'vsquare', 'vpulse', 'idc', 'isin', 'ifunc'],
   pz: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
   dc: ['vdc', 'idc', 'vsin', 'vfunc', 'vsquare', 'vpulse'],
 };
@@ -78,7 +96,7 @@ export function sourceToFill(kind: AnalysisKind, p: Record<string, string>, part
 
 /** Numeric fields whose text is no number (the field keys). */
 export function unreadable(kind: AnalysisKind, p: Record<string, string>): string[] {
-  return FIELDS[kind].filter(f => f.unit !== undefined && !f.options && !autoOk(kind, f.key, p[f.key]) && !isFinite(parseEng(p[f.key] ?? ''))).map(f => f.key);
+  return FIELDS[kind].filter(f => f.unit !== undefined && !f.options && !f.fixed && !autoOk(kind, f.key, p[f.key]) && !isFinite(parseEng(p[f.key] ?? ''))).map(f => f.key);
 }
 
 /** The first thing wrong with a setup, as a sentence, or null. */

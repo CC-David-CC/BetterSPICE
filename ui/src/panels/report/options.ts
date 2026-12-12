@@ -18,11 +18,12 @@ export const REPORT_SECTIONS: ReportSection[] = [
   { id: 'step', label: 'Parameter step', help: 'Overlaid curves and the measurements of each step.', needs: 'step' },
   { id: 'tol', label: 'Tolerance', help: 'Cloud of runs, histograms with limits, yield, sensitivity, seed and run count.', needs: 'tol' },
   { id: 'spectrum', label: 'Spectrum', help: 'FFT with its window, harmonics, THD, SNR, SINAD and SFDR.', needs: 'fft' },
+  { id: 'derate', label: 'Derating and smoke', help: 'Every rated part against its rating, with PASS, DERATE or SMOKE.', needs: null },
   { id: 'diagnostics', label: 'Diagnostics and run notes', help: 'Every warning with its fix, the convergence doctor notes, and the settings used.', needs: null },
   { id: 'appendix', label: 'Appendix', help: 'The SPICE netlist, the simulation settings and the verification status of the models.', needs: null },
 ];
 
-export interface ReportChoice { sections: string[]; runMissing: boolean }
+export interface ReportChoice { sections: string[]; runMissing: boolean; /** the report's look, else the app's theme */ look?: 'light' | 'dark' }
 
 /** A plain browser has no native report builder: it writes the short report (schematic, parts and operating point, the
  *  transient, the diagnostics). These are the sections of the dialog it can honour. */
@@ -30,7 +31,7 @@ export const BROWSER_SECTIONS = ['parts', 'tran', 'diagnostics'];
 
 /** The choice as this window can carry it out: in a browser only the sections the short report has. */
 export function choiceFor(choice: ReportChoice, desktop: boolean): ReportChoice {
-  return desktop ? choice : { sections: choice.sections.filter(id => BROWSER_SECTIONS.includes(id)), runMissing: false };
+  return desktop ? choice : { ...choice, sections: choice.sections.filter(id => BROWSER_SECTIONS.includes(id)), runMissing: false };
 }
 
 export const defaultChoice = (): ReportChoice => ({ sections: REPORT_SECTIONS.map(s => s.id), runMissing: false });
@@ -65,7 +66,7 @@ export function referenceJson(r: RefInput | null, max = 1500) {
 /** The options object the native `report` command takes (docs/USER_GUIDE.md, Write a report). */
 export function reportOptions(choice: ReportChoice, ran: string[], theme: 'dark' | 'light', extra: { fftWindow?: string; reference?: RefInput | null } = {}) {
   const all = choice.sections.length === REPORT_SECTIONS.length;
-  const o: Record<string, unknown> = { runMissing: choice.runMissing, ran, theme };
+  const o: Record<string, unknown> = { runMissing: choice.runMissing, ran, theme: choice.look ?? theme };
   if (!all) o.sections = REPORT_SECTIONS.filter(s => choice.sections.includes(s.id)).map(s => s.id);
   if (extra.fftWindow) o.fftWindow = extra.fftWindow;
   const ref = referenceJson(extra.reference ?? null);

@@ -1813,10 +1813,12 @@ mod imp {
                     }
                 };
                 // a present key that is not a name is a diagnostic (the 3.6 rule), not a silent default
-                for k in ["source", "output"] {
+                // (`out` is the app's own key for the output net: empty there means not set)
+                for k in ["source", "output", "out"] {
                     match saved.get(k) {
                         None => {}
                         Some(Value::String(s)) if !s.trim().is_empty() => {}
+                        Some(Value::String(_)) if k == "out" => {}
                         Some(v) => {
                             return Err(vec![DiagJson::error(
                                 "E_PARAM",
@@ -1835,7 +1837,7 @@ mod imp {
                 let output = text_strict(params, &["output", "out", "node"], "transfer function")?
                     .map(|s| s.to_string())
                     .filter(|s| !s.trim().is_empty())
-                    .or_else(|| saved.get("output").and_then(|v| v.as_str()).map(|s| s.to_string()))
+                    .or_else(|| ["output", "out"].iter().find_map(|k| saved.get(*k).and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()).map(|s| s.to_string())))
                     .or_else(|| c.nets.iter().find(|n| n.id != 0 && n.name.eq_ignore_ascii_case("out")).map(|n| n.name.clone()))
                     .or_else(|| c.file.probes.iter().find_map(|p| p.at.and_then(|at| c.net_at(at)).filter(|n| *n != 0).map(|n| c.nets[n].name.clone())))
                     .or_else(|| if c.nets.len() == 2 { Some(c.nets[1].name.clone()) } else { None })
@@ -1996,14 +1998,32 @@ mod imp {
                 }
             }
         }
-        let (summary, rows) = e::stress::derate(&c, Some(&op), waves.as_ref(), limit);
+        // `start` (the app's Derating window): only the run from this time on is judged, so the operating point and
+        // the start-up before it are left out
+        let start = num_strict(params, &["start"], "derating")?.filter(|s| *s > 0.0 && s.is_finite());
+        if let (Some(t0), Some(w)) = (start, waves.as_mut()) {
+            let keep: Vec<bool> = w.t.iter().map(|&t| t >= t0).collect();
+            let cut = |v: &mut Vec<f64>| {
+                let mut i = 0;
+                v.retain(|_| {
+                    i += 1;
+                    keep.get(i - 1).copied().unwrap_or(false)
+                });
+            };
+            cut(&mut w.t);
+            for s in &mut w.series {
+                cut(&mut s.values);
+            }
+        }
+        let judged_op = if start.is_some() && waves.as_ref().is_some_and(|w| !w.t.is_empty()) { None } else { Some(&op) };
+        let (summary, rows) = e::stress::derate(&c, judged_op, waves.as_ref(), limit);
         let file = path.map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_else(|| "untitled.bsc".into());
         let mut out = json!({
             "file": file,
             "limit": limit,
             "analysis": {
                 "op": true,
-                "tran": tran.map(|(stop, max_step)| json!({"stop": stop, "maxStep": max_step})),
+                "tran": tran.map(|(stop, max_step)| json!({"stop": stop, "maxStep": max_step, "start": start.unwrap_or(0.0)})),
             },
             "summary": {
                 "parts": summary.parts,
@@ -2442,6 +2462,13 @@ mod tf {
             assert_eq!(e[0].code, "E_PARAM", "{sim}: {e:?}");
             assert!(e[0].message.contains(why), "{sim}: {}", e[0].message);
         }
+        // the app saves the output net as `out`: it is read, never replaced by the net OUT
+        let in_net = with(r#"{"tf": {"source": "V1", "out": "IN"}}"#).replacen(r#""labels": [{"name": "OUT", "at": [10,0]}]"#, r#""labels": [{"name": "OUT", "at": [10,0]}, {"name": "IN", "at": [0,0]}]"#, 1);
+        let v = super::simulate(&in_net, "tf", &json!({})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["output"], "V(IN)", "{v}");
+        assert!(close(v["gain"].as_f64().unwrap(), 1.0), "{v}");
+        let e = super::simulate(&with(r#"{"tf": {"out": 5}}"#), "tf", &json!({})).expect_err("out 5");
+        assert!(e[0].code == "E_PARAM" && e[0].message.contains("sim.tf.out is 5"), "{e:?}");
         // a name the engine cannot find is its E_PARAM too, naming the net or the part
         let e = super::simulate(DIVIDER, "tf", &json!({"output": "NOPE"})).unwrap_err();
         assert!(e[0].code == "E_PARAM" && e[0].message.contains("NOPE"), "{e:?}");
@@ -3212,6 +3239,26 @@ mod derate_json {
         }
         // the tile is a fail, and its count is a part count
         assert!(html.contains("<b>Smoke</b><span>1 over a rating</span>"), "{}", html.lines().next().unwrap_or(""));
+    }
+
+    /// The app's Derating window: `start` judges only the run from that time on. A 10 V step at 1 ms into R1 1 kΩ and
+    /// C1 1 µF loads R1 as C1 starts to charge; from 6 ms on C1 is charged and R1 is nearly idle.
+    #[cfg(feature = "engine")]
+    #[test]
+    fn the_derating_window_leaves_out_the_run_before_its_start() {
+        let doc = r#"{"bsc":1,"name":"rc","parts":[
+            {"id":"V1","type":"vpulse","pins":[[0,0],[0,8]],"p":{"vlo":0,"vhi":10,"delay":1e-3,"rise":1e-6,"fall":1e-6,"width":1,"period":2}},
+            {"id":"G","type":"gnd","pins":[[0,8]]},
+            {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000},"prated":0.25},
+            {"id":"C1","type":"cap","pins":[[10,0],[10,8]],"p":{"c":1e-6}}],
+            "wires":[[0,8,10,8]],"labels":[]}"#;
+        let pct = |v: &serde_json::Value| v["rows"].as_array().into_iter().flatten().find(|r| r["part"] == "R1" && r["key"] == "prated").and_then(|r| r["percent"].as_f64()).unwrap_or_else(|| panic!("{v:#?}"));
+        let whole = super::derate_in(doc, None, &json!({"stop": 10e-3, "maxStep": 10e-6})).unwrap_or_else(|d| panic!("{d:?}"));
+        let late = super::derate_in(doc, None, &json!({"stop": 10e-3, "maxStep": 10e-6, "start": 6e-3})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert!(pct(&whole) > 5.0, "the charging peak is in the whole run: {}", pct(&whole));
+        assert!(pct(&late) < 0.1, "the window from 6 ms leaves the peak out: {} (whole run {})", pct(&late), pct(&whole));
+        assert_eq!(late["analysis"]["tran"]["start"], json!(6e-3));
+        assert_eq!(whole["analysis"]["tran"]["start"], json!(0.0));
     }
 
     /// W85 finding 2, reproducer 3: one part with two PASS rows is one part under the limit (used to render the Pass

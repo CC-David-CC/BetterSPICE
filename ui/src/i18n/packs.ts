@@ -48,11 +48,13 @@ function toRow(id: string, p: ReadPack): LangPack {
   return { id, file: id + '.json', native: p.meta.native, english: p.meta.english, done: c.done, total: c.total, by: p.meta.author || 'unknown', ver: p.meta.version };
 }
 
+let baseVer = '';
+
 /** Read the shipped packs and the packs folder again, and refresh the list. */
 export async function refreshPacks(): Promise<void> {
   if (!baseline) {
     const en = await getText(base() + 'en.json');
-    if (en) { try { baseline = [...readPack('en', en).texts.keys()]; } catch { baseline = null; } }
+    if (en) { try { const p = readPack('en', en); baseline = [...p.texts.keys()]; baseVer = p.meta.version; } catch { baseline = null; } }
   }
   const found = new Map<string, string>();
   const idx = await getText(base() + 'index.json');
@@ -73,9 +75,10 @@ export async function refreshPacks(): Promise<void> {
     packsFolder.value = () => invoke('open_lang_folder');
   }
   texts.clear();
-  const rows: LangPack[] = [{ ...ENGLISH, done: baseline?.length ?? 0, total: baseline?.length ?? 0 }];
+  const rows: LangPack[] = [{ ...ENGLISH, done: baseline?.length ?? 0, total: baseline?.length ?? 0, ver: baseVer }];
   const bad: string[] = [];
-  for (const [id, t] of [...found].sort((a, b) => a[0].localeCompare(b[0]))) {
+  // shipped packs in index.json order, then the packs folder's by name
+  for (const [id, t] of found) {
     try { rows.push(toRow(id, readPack(id, t))); texts.set(id, t); } catch (e) { bad.push((e as Error).message); }
   }
   packError.value = bad.join(' ');
@@ -108,4 +111,69 @@ export async function startPacks(): Promise<void> {
   let id = 'en';
   try { id = localStorage.getItem(KEY) || 'en'; } catch { /* storage blocked: English */ }
   if (id !== 'en' && installedPacks.peek().some(p => p.id === id)) { activePack.value = id; apply(id); }
+}
+
+/** The English texts in en.json order (the baseline), [] until the loader has read en.json. */
+export const baselineTexts = (): string[] => baseline ?? [];
+
+/** A pack file's text as read last, or null. */
+export const packText = (id: string): string | null => texts.get(id) ?? null;
+
+let where: string[] | null = null;
+/** Where each baseline text shows ("Toolbar.tsx · shell / SimulateGroup"), from lang/where.json, by text. */
+export async function wherePlaces(): Promise<Map<string, string>> {
+  if (!where) {
+    const t = await getText(base() + 'where.json');
+    try {
+      const w = t ? JSON.parse(t) as { places: string[]; at: number[]; line?: number[] } : null;
+      where = w ? w.at.map(i => w.places[i] ?? '') : [];
+      lines = w?.line ?? [];
+    } catch { where = []; }
+  }
+  const m = new Map<string, string>();
+  (baseline ?? []).forEach((s, i) => { m.set(s, where![i] ?? ''); whereLine.set(s, lines[i] ?? 0); });
+  return m;
+}
+let lines: number[] = [];
+/** The line of its file each text is on (filled by wherePlaces), to list a file's texts in the order they show. */
+export const whereLine = new Map<string, number>();
+
+/** Edit texts > Save: the pack goes into the packs folder (desktop) or is downloaded (browser). The saved path or name. */
+export async function savePack(id: string, text: string): Promise<string | null> {
+  const invoke = await desktop();
+  if (invoke) {
+    const p = await invoke<string>('save_lang_pack', { id, text });
+    await refreshPacks();
+    return p;
+  }
+  const { downloadText } = await import('@/shell/files');
+  downloadText(id + '.json', text);
+  return id + '.json';
+}
+
+/** Make a new pack > Save pack…: the Save dialog in the packs folder (desktop), with "How to translate.txt" next to the
+ *  pack; two downloads in the browser. The saved path or name, null on cancel. */
+export async function saveNewPack(name: string, text: string, howTo: string): Promise<string | null> {
+  const invoke = await desktop();
+  if (invoke) {
+    const p = await invoke<string | null>('save_new_lang_pack', { name, text, howTo });
+    if (p) await refreshPacks();
+    return p;
+  }
+  const { downloadText } = await import('@/shell/files');
+  downloadText(name, text);
+  downloadText('How to translate.txt', howTo, 'text/plain');
+  return name;
+}
+
+export interface PackCheck { id: string; file: string; total: number; missing: string[]; extra: string[] }
+/** Check packs: for each pack, the baseline texts it lacks (they show in English) and the texts it has that en.json does not. */
+export function checkPacks(): PackCheck[] {
+  const base = baseline ?? [], set = new Set(base);
+  return installedPacks.peek().map(p => {
+    if (p.id === 'en') return { id: 'en', file: 'en.json', total: base.length, missing: [], extra: [] };
+    let t = new Map<string, string>();
+    try { t = readPack(p.id, texts.get(p.id) ?? '{}').texts; } catch { /* unreadable: listed by packError */ }
+    return { id: p.id, file: p.file, total: base.length, missing: base.filter(s => !t.has(s)), extra: [...t.keys()].filter(k => !set.has(k)) };
+  });
 }

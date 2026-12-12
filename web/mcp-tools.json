@@ -639,7 +639,7 @@
  },
  {
   "name": "measure",
-  "description": "Evaluate named measurements with optional pass/fail limits on the last simulate result: rise, fall, overshoot, settling, ripple, delay, freq, duty, min, max, mean, rms, pp, final, at, efficiency, and for an AC result gain, phase, bw3db, ugf, phase_margin, gain_margin. Uses `measurements` or the ones saved in the circuit (`save: true` stores the given ones as the circuit's `measurements`). Returns results [{name, kind, value, unit, pass, min, max, note}] and allPass.",
+  "description": "Evaluate named measurements with optional pass/fail limits on the last simulate result: rise, fall, overshoot, settling, ripple, delay, freq, duty, min, max, mean, rms, pp, final, at, efficiency, and on an AC sweep gain, phase, bw3db, ugf, phase_margin, gain_margin, and at (gain in dB at `at` Hz, with phase). Uses `measurements` or the ones saved in the circuit (`save: true` stores the given ones as the circuit's `measurements`). Returns results [{name, kind, value, unit, pass, min, max, note, phase}] and allPass (false when a value is missing).",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -648,6 +648,7 @@
      "items": {
       "properties": {
        "at": {
+        "description": "at, gain, phase: the time, swept value or frequency in Hz",
         "type": "number"
        },
        "band": {

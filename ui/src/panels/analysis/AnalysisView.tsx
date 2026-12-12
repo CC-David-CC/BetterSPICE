@@ -3,7 +3,7 @@ import { circuitEmpty, EMPTY_RUN } from '@/state/sim';
 import { hotkeyOf } from '@/shell/commands';
 import { analysisOut, popOut, dockBack } from '@/panels/scope/popout';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { openDialog, viewMode, showToast, theme } from '@/state/ui';
+import { openDialog, viewMode, showToast, theme, docTitle } from '@/state/ui';
 import * as D from '@/agent/desktop';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
@@ -17,9 +17,18 @@ import { AN_DRAG, parseDrop, selTraces, plotHot, anDragging, listHover } from '.
 import { SignalList, allPick, pickedNames, pickList, signalColour, MAX_PLOT, type SigItem } from './SignalList';
 import { probeSignalMap, probeSignalNames, type ProbedTrace } from './probeSignals';
 import { TolView } from './TolView';
+import { FailView } from './FailView';
+import { DerateResultView } from '../derate/DerateResult';
+import { derateCsv } from '../derate/derate';
+import { addToReport } from '../report/ReportDialog';
 import { NoiseView } from './NoiseView';
 import { PzView } from './PzView';
+import { TfView } from './TfView';
+import { SensView } from './SensView';
+import { tfCsv } from './tfResult';
+import { sensCsv } from './sensResult';
 import { LoopView } from './LoopView';
+import { ThdView } from './ThdView';
 import { refTraces, refBode } from './reference';
 import { MeasurePanel } from '@/panels/measure/MeasurePanel';
 import { fmtDuration } from './estimate';
@@ -32,7 +41,7 @@ import { csvText, writeCsvPieces, CSV_ROWS } from './csvWrite';
 /** 2.7 GB, 240 MB */
 const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
 import { runStep } from './runStep';
-import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun, thinPreRun, MEM_FACTOR, csvTestPath, csvLast, runMemory, keepLessRun, keepGoingRun } from './state';
+import { setParam, analysisParams, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun, thinPreRun, MEM_FACTOR, csvTestPath, csvLast, runMemory, keepLessRun, keepGoingRun } from './state';
 import { memoryWarningText, fmtCount } from './runMemory';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { runPhase } from '@/state/runPhase';
@@ -43,6 +52,9 @@ import { tranReadoutInfo, sameCircuit } from './tranReadout';
 import { placeTraces, planCustom, seedFromPlans, moveToPane, removePaneAt, type Placement, type PaneChoice } from './panes';
 import { NO_PROBES_HINT, acLive } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
+import { thdSub } from './thdRun';
+/** The run button: "Run sweeps" on the THD sweeps view. */
+const runWords = () => (analysisKind.value === 'thd' && thdSub.value === 'Sweeps' ? 'Run sweeps' : `Run ${kindInText(analysisKind.value)}`);
 import { ScrollTabs } from '@/shell/ScrollTabs';
 import { analysisProgress, analysisCount } from './engineRun';
 import type { AnalysisKind, BodeResult, Series, Waves } from './types';
@@ -57,7 +69,8 @@ import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anFitY, an
 import { windowIdx, type TraceStats } from '@/panels/scope/trace-stats';
 import { rangeMinMax, interpAt } from './decimate';
 import { prettyNetText } from '@/editor/netname';
-import { root, doc, applyOps, probeId, setTool, onChange } from '@/state/circuit';
+import { root, doc, applyOps, probeId, setTool, onChange, topology } from '@/state/circuit';
+import { partRoles, tfWhy, netByName, type RolePart } from './roles';
 import { clearViews } from './viewMemory';
 import { traceProbes, probeColoured } from '@/shell/adapters';
 import { probeBypass } from '@/engine/probe';
@@ -295,7 +308,12 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   );
 }
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz', 'loop'];
+/** The open sheet's parts with their nets, for the roles of the tf and sens tables. */
+function roleParts(): { parts: RolePart[]; names: Map<number, string> } {
+  const d = doc.value, t = topology.value;
+  return { parts: d.parts.map((p, i) => ({ id: p.id, type: p.type, nets: t.pinNets[i] ?? [], p: p.p as Record<string, unknown> | undefined })), names: t.netNames };
+}
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'fail', 'derate', 'noise', 'pz', 'loop'];
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
   if (!popout && analysisOut.value) {
@@ -687,7 +705,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup{hotkeyOf('sim.setup') && <> <kbd>{hotkeyOf('sim.setup')}</kbd></>}</button>
         {analysisBusy.value
           ? <button class="btn2 sm" onClick={cancelAnalysis} title="Stop the running simulation">Cancel</button>
-          : <button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button>}
+          : <button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{runWords()}</button>}
       </div>
       {analysisBusy.value && (() => {
         const s = runStatus.value;
@@ -791,7 +809,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         );
       })()}
       {!analysisBusy.value && analysisError.value && <EngineErrorBox message={analysisError.value} />}
-      <div class="an-tools">
+      {/* the THD and failure views fill the whole area under the tab row, derating, sensitivity and the transfer function are tables: no plot tools */}
+      <div class="an-tools" hidden={r?.kind === 'thd' || analysisKind.value === 'fail'} style={analysisKind.value === 'derate' || analysisKind.value === 'sens' || analysisKind.value === 'tf' ? { display: 'none' } : undefined}>
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
@@ -881,14 +900,22 @@ function AnalysisBody({ popout }: { popout?: number }) {
                 <div class={'an-run-bar big' + (st.frac == null ? ' indet' : '')}><i style={{ width: st.frac == null ? '30%' : `${(st.frac * 100).toFixed(1)}%` }} /></div>
                 <span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>;
             })()
-          : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button></span></div>)}
+          : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : undefined} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{runWords()}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r?.kind === 'tol' && <TolView r={r} />}
+        {r?.kind === 'fail' && <FailView rep={r.fmea} circuit={docTitle.value.replace(/\.bsc$/i, '')} signals={Object.fromEntries((((root.value as { measurements?: { name: string; signal: string }[] }).measurements) ?? []).map(m => [m.name, m.signal]))} editRates={() => openDialog('simsetup')} first={analysisParams.value.fail?.prop} />}
+        {r?.kind === 'derate' && (() => {
+          const p = analysisParams.value.derate, show = { power: p.power !== 'off', voltage: p.voltage !== 'off', current: p.current !== 'off' };
+          return <DerateResultView result={r.derate} title={docTitle.value.replace(/[.]bsc$/i, '')} show={show} parts={root.value.parts} onAddToReport={() => addToReport('derate')} onExportCsv={() => saveCsv('derating.csv', derateCsv(r.derate, show))} />;
+        })()}
         {r?.kind === 'noise' && <NoiseView r={r} />}
         {r?.kind === 'pz' && <PzView r={r} />}
+        {r?.kind === 'tf' && <TfView r={r.tf} circuit={docTitle.value.replace(/[.]bsc$/i, '')} why={(() => { const c = roleParts(); return tfWhy(c.parts, netByName(r.tf.output, c.names), r.tf.source, r.tf.v_out); })()} onExportCsv={() => saveCsv('transfer-function.csv', tfCsv(r.tf))} />}
+        {r?.kind === 'sens' && <SensView r={r.sens} circuit={docTitle.value.replace(/[.]bsc$/i, '')} wtol={analysisParams.value.sens.wtol} parts={root.value.parts} roles={(() => { const c = roleParts(); return partRoles(c.parts, netByName(r.sens.output, c.names)); })()} onExportCsv={() => saveCsv('sensitivity.csv', sensCsv(r.sens))} />}
         {r?.kind === 'loop' && <LoopView r={r} />}
+        {r?.kind === 'thd' && <ThdView r={r} />}
         {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}
-        {r && r.kind !== 'tol' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'loop' && !listMode && shown && !shown.series.length && (
+        {r && r.kind !== 'tol' && r.kind !== 'derate' && r.kind !== 'fail' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'tf' && r.kind !== 'sens' && r.kind !== 'loop' && r.kind !== 'thd' && !listMode && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.map(missingText).join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
@@ -921,7 +948,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           </table>
         )}
       </div>
-      {r && <MeasurePanel r={r} />}
+      {r && r.kind !== 'sens' && r.kind !== 'tf' && <MeasurePanel r={r} />}
       {picker && canPick && <TracePicker heading="Plot: click to add, click a ticked one to take it off" label="Add or remove traces on the plot" at={picker} doc={picker.doc} row={rowOf} onToggle={it => { void togglePick(it); }} onClose={() => setPicker(null)}
         note="Nets and parts the run did not save are added by a new run: a quick one starts at once, a long one waits for Run again." />}
       {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} fitY={fitY} limits={limits} stacked={stackedEff} panes={isTran ? { n: paneCount, custom } : undefined} split={split} overlay={overlay} canOverlay={overlayable}

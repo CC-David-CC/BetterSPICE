@@ -26,6 +26,8 @@ function layer(): HTMLDivElement {
   wrap.classList.remove('out');
   return wrap;
 }
+/** The tile above a part is showing: the schematic leaves out the part's hover mark and card meanwhile. */
+export const wheelBadgeOn = () => !!wrap && wrap.dataset.for === 'part' && wrap.childElementCount > 0 && !wrap.classList.contains('out');
 function hideSoon(ms: number) {
   clearTimeout(timer);
   timer = window.setTimeout(hideWheelMarks, ms);

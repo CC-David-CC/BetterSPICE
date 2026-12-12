@@ -11,5 +11,6 @@ The read-only viewer: the live circuit with a scope, play and pause, speed and t
 | `keys.ts` | The viewer's key bindings: draw wires, move, delete, undo. |
 | `load.ts` | Gets the circuit from the page, a share link, a URL or a picked file. |
 | `main.tsx` | Entry of the viewer build. |
+| `mcp/` | The MCP App page: the canvas and the Analysis plot inside Claude (see `mcp/README.md`). |
 | `touch.ts` | Maps touches to the mouse and wheel events of the editor canvas (`installTouch`). |
 | `viewer.css` | The viewer frame and layout. |

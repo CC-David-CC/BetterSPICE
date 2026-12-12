@@ -576,6 +576,7 @@ mod imp {
         let o = Object::new();
         set(&o, "netOfPoint", &to_js(&c.net_of_point));
         set(&o, "netNames", &to_js(&c.nets.iter().map(|n| n.name.clone()).collect::<Vec<_>>()));
+        set(&o, "netPins", &to_js(&c.unlabelled_net_pins()));
         Ok(o.into())
     }
     pub fn noise(json: &str, output: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
@@ -590,10 +591,60 @@ mod imp {
         let r = e::loopgain::loopgain(&c, at, f_start, f_stop, pts_per_dec, &o).map_err(|d| throw(&d))?;
         Ok(to_js(&r))
     }
+    /// Every part's failure modes, shares and rate as the failure estimate uses them (the setup's rates table).
+    pub fn fmea_modes(json: &str) -> Result<String, JsValue> {
+        let c = load(json)?;
+        serde_json::to_string(&e::failure_modes::resolve(&c)).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+    /// The failure estimate (FMEA) of the app's Failure estimate tab: `bs_engine::fmea::run` over the saved
+    /// measurements, answered as the same report JSON as `bspice app fmea --json` and the MCP fmea tool.
+    /// `opts`: `{ base: "op" | { tran: { stop, maxStep } }, missionHours, temperature, maxDepth, rateSpread, failsAt, structure }`.
+    pub fn fmea(json: &str, opts: &str, defs: &str) -> Result<String, JsValue> {
+        let c = load(json)?;
+        let o: serde_json::Value = serde_json::from_str(opts).map_err(|e| JsValue::from_str(&format!("bad fmea options: {e}")))?;
+        let defs: Vec<e::measure::MeasureDef> = serde_json::from_str(defs).map_err(|e| JsValue::from_str(&format!("bad measurements: {e}")))?;
+        let base = match o.get("base").and_then(|b| b.get("tran")) {
+            Some(t) => e::tolerance::Base::Tran {
+                stop: t.get("stop").and_then(|v| v.as_f64()).unwrap_or(0.2),
+                max_step: t.get("maxStep").and_then(|v| v.as_f64()).unwrap_or(1e-6),
+            },
+            None => e::tolerance::Base::Op,
+        };
+        let f = |k: &str| o.get(k).and_then(|v| v.as_f64());
+        let structure = match o.get("structure") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(v) => Some(serde_json::from_value(v.clone()).map_err(|e| JsValue::from_str(&format!("bad fmea structure: {e}")))?),
+        };
+        let opts = e::fmea::FmeaOptions {
+            base,
+            mission_hours: f("missionHours").unwrap_or(0.0),
+            temperature: f("temperature"),
+            max_depth: f("maxDepth").map(|d| d as usize).unwrap_or(e::fmea::DEFAULT_MAX_DEPTH),
+            rate_spread: f("rateSpread").unwrap_or(1.0).max(1.0),
+            structure,
+            fails_at: f("failsAt").filter(|x| x.is_finite() && *x > 0.0).unwrap_or(1.0),
+            ..Default::default()
+        };
+        let r = e::fmea::run(&c, &opts, &defs).map_err(|d| throw(&d))?;
+        Ok(e::fmea::report_json(&r).to_string())
+    }
     pub fn pz(json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
         let c = load(json)?;
         let o = e::analysis::SimOptions::for_circuit(&c);
         let r = e::pz::pz(&c, output, source, &o).map_err(|d| throw(&d))?;
+        Ok(to_js(&r))
+    }
+    pub fn tf(json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
+        let c = load(json)?;
+        let o = e::analysis::SimOptions::for_circuit(&c);
+        let r = e::tf::tf(&c, output, source, &o).map_err(|d| throw(&d))?;
+        Ok(to_js(&r))
+    }
+    pub fn sens(json: &str, output: &str, params: &str) -> Result<JsValue, JsValue> {
+        let c = load(json)?;
+        let filter: Vec<String> = serde_json::from_str(params).map_err(|e| JsValue::from_str(&format!("bad sensitivity filter: {e}")))?;
+        let o = e::analysis::SimOptions::for_circuit(&c);
+        let r = e::sens::sens(&c, output, &filter, &o).map_err(|d| throw(&d))?;
         Ok(to_js(&r))
     }
     /// The period-locked Fourier harmonics of a sampled waveform: `bs_engine::fourier::four`, the engine's one Fourier
@@ -840,6 +891,18 @@ mod imp {
     pub fn pz(_j: &str, _o: &str, _s: &str) -> Result<JsValue, JsValue> {
         Err(missing())
     }
+    pub fn fmea(_j: &str, _o: &str, _d: &str) -> Result<String, JsValue> {
+        Err(missing())
+    }
+    pub fn fmea_modes(_j: &str) -> Result<String, JsValue> {
+        Err(missing())
+    }
+    pub fn tf(_j: &str, _o: &str, _s: &str) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
+    pub fn sens(_j: &str, _o: &str, _p: &str) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
     pub fn fourier(_t: &[f64], _y: &[f64], _f0: f64, _h: Option<u32>, _g: Option<u32>, _p: Option<u32>, _s: Option<f64>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
@@ -866,6 +929,18 @@ pub use imp::Engine;
 #[wasm_bindgen]
 pub fn op(bsc_json: &str) -> Result<JsValue, JsValue> {
     imp::op(bsc_json)
+}
+
+/// The failure estimate (FMEA): the report JSON of `bspice app fmea --json`. Throws EngineError.
+#[wasm_bindgen]
+pub fn fmea(bsc_json: &str, opts_json: &str, measures_json: &str) -> Result<String, JsValue> {
+    imp::fmea(bsc_json, opts_json, measures_json)
+}
+
+/// Every part's failure modes, shares and rate as the failure estimate uses them: JSON. Throws EngineError.
+#[wasm_bindgen]
+pub fn fmea_modes(bsc_json: &str) -> Result<String, JsValue> {
+    imp::fmea_modes(bsc_json)
 }
 
 /// Transient 0..stop (Waves). `progress(fraction)`, when given, is called at most every 100 ms; a throw from it
@@ -939,6 +1014,20 @@ pub fn loopgain(bsc_json: &str, at: &str, f_start: f64, f_stop: f64, pts_per_dec
 #[wasm_bindgen]
 pub fn pz(bsc_json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
     imp::pz(bsc_json, output, source)
+}
+
+/// DC transfer function (bs_engine::tf::TfResult) from `source` to `output` at the operating point: gain, input and
+/// output resistance (input null when the source drives an insulated input). Throws EngineError.
+#[wasm_bindgen]
+pub fn tf(bsc_json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
+    imp::tf(bsc_json, output, source)
+}
+
+/// DC sensitivity (bs_engine::sens::SensResult) of `output` to every part parameter at the operating point.
+/// `params_json`: a JSON list of names that filters the rows (R1, R1.r or r), empty for every row. Throws EngineError.
+#[wasm_bindgen]
+pub fn sens(bsc_json: &str, output: &str, params_json: &str) -> Result<JsValue, JsValue> {
+    imp::sens(bsc_json, output, params_json)
 }
 
 /// Period-locked Fourier harmonics of samples `t`/`y` at `f0` (bs_engine::fourier::four, the engine's one Fourier core,

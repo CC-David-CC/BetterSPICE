@@ -18,7 +18,7 @@
 //! - `report({ json, path?, out?, fftProbe?, schematicSvg? }) -> html`, `report_progress()`, `report_cancel()`
 //! - `verification_status() -> [{device, class, analyses, analyses_pass, worst, approx_pct?}]` (self-contained circuit report, see report.rs)
 //! - `watch_file({ path })` / `unwatch_file()`: emits `file://changed` `{ path, text }` on external writes
-//! - desktop.rs: `recent_files`, `add_recent`, `clear_recent`, `take_open_requests`, `set_dirty`, `close_now`, `quit_app`, `open_log_folder`, `lang_packs`, `open_lang_folder`, `app_info`,
+//! - desktop.rs: `recent_files`, `add_recent`, `clear_recent`, `take_open_requests`, `set_dirty`, `close_now`, `quit_app`, `open_log_folder`, `lang_packs`, `open_lang_folder`, `save_lang_pack`, `save_new_lang_pack`, `app_info`,
 //!   `held_hotkeys({ keys })` (the keys another program holds as a global hotkey, hotkeys.rs)
 //!   (events `app://recent`, `app://open-files`, `app://save-and-close`); window state and single instance
 //! - `agent_reply`, `agent_emit`, `agent_info`: the in-webview side of the control API (see agent_api.rs)
@@ -219,7 +219,7 @@ pub fn run() {
             packed::csv_append,
             bom::bom_build, models::simulate_accurate, models::needs_accurate, models::export_accurate_deck, models::model_text, models::model_symbol, models::model_measure,
             commands::validate,
-            import::import_file, import::pick_import_file,
+            import::import_file, import::pick_import_file, import::import_model,
             report::report,
             report::report_progress,
             report::report_cancel,
@@ -231,6 +231,7 @@ pub fn run() {
             commands::list_dir,
             commands::remove_file,
             commands::verify_circuit,
+            commands::derate_circuit,
             desktop::recent_files,
             desktop::add_recent,
             desktop::clear_recent,
@@ -244,6 +245,8 @@ pub fn run() {
             desktop::open_log_folder,
             desktop::lang_packs,
             desktop::open_lang_folder,
+            desktop::save_lang_pack,
+            desktop::save_new_lang_pack,
             desktop::log_tail,
             desktop::app_info,
             desktop::held_hotkeys,

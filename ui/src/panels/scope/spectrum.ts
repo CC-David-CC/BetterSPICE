@@ -345,7 +345,7 @@ export interface Distortion {
 
 /** THD, THD+N, SNR, SINAD and SFDR of the strongest tone (the fundamental, found automatically). Returns null when no
  *  tone stands clear of the noise floor. `maxHarmonic` harmonics (below Nyquist) are summed. */
-export function distortion(amp: ArrayLike<number>, df: number, enbw: number, lobe: number, maxHarmonic = 9): Distortion | null {
+export function distortion(amp: ArrayLike<number>, df: number, enbw: number, lobe: number, maxHarmonic = 9, bandHz?: number): Distortion | null {
   const n = amp.length, nyq = n - 1;
   if (n < 16) return null;
   const peaks = findPeaks(amp, df, enbw, lobe, 1, 6);
@@ -397,10 +397,12 @@ export function distortion(amp: ArrayLike<number>, df: number, enbw: number, lob
   const maskBand = (a: number, b: number) => { for (let k = Math.max(0, a - LEAK); k <= Math.min(nyq, b + LEAK); k++) mask[k] = 1; };
   maskBand(a1, b1);
   for (const hm of harmonics) { const [a, b] = band(hm.f / df); maskBand(a, b); }
+  // THD+N counts the noise and the harmonics up to the band's top (bandHz), THD every harmonic found
+  const top = bandHz !== undefined && bandHz > 0 ? Math.min(nyq, Math.floor(bandHz / df) + 1) : nyq;
   let noise = 0, nBins = 0, nUsed = 0;
-  for (let k = lobe + 1; k < nyq; k++) { nBins++; if (mask[k]) { nUsed++; continue; } noise += amp[k] * amp[k]; }
+  for (let k = lobe + 1; k < top; k++) { nBins++; if (mask[k]) { nUsed++; continue; } noise += amp[k] * amp[k]; }
   // (a spectrum so narrow that the masks leave almost nothing: read the noise outside the bands themselves)
-  if (nBins - nUsed < 16) { noise = 0; nUsed = 0; for (let k = lobe + 1; k < nyq; k++) { if (used[k]) { nUsed++; continue; } noise += amp[k] * amp[k]; } }
+  if (nBins - nUsed < 16) { noise = 0; nUsed = 0; for (let k = lobe + 1; k < top; k++) { if (used[k]) { nUsed++; continue; } noise += amp[k] * amp[k]; } }
   noise /= 2 * enbw;
   // the bins under the tone bands carry noise too: scale up by the bins left out
   if (nBins > nUsed && nUsed > 0) noise *= nBins / (nBins - nUsed);
@@ -409,10 +411,11 @@ export function distortion(amp: ArrayLike<number>, df: number, enbw: number, lob
   for (let k = lobe + 1; k < nyq; k++) if ((k < a1 || k > b1) && amp[k] > sv && amp[k] >= amp[k - 1] && amp[k] >= amp[k + 1]) { sv = amp[k]; sk = k; }
   const spur = sk > 0 ? { f: centroid(amp, sk - lobe, sk + lobe) * df, rms: Math.sqrt(bandMeanSquare(amp, sk - lobe, sk + lobe, enbw)) } : null;
   const db = (r: number) => 10 * Math.log10(Math.max(1e-300, r));
-  const sinad = db(pf / Math.max(1e-300, ph + noise));
+  let phIn = 0; for (const hm of harmonics) if (hm.f < top * df) phIn += hm.rms * hm.rms;
+  const sinad = db(pf / Math.max(1e-300, phIn + noise));
   return {
     f0: p0.f, rms: Math.sqrt(pf), harmonics,
-    thd: Math.sqrt(ph / pf), thdn: Math.sqrt((ph + noise) / pf),
+    thd: Math.sqrt(ph / pf), thdn: Math.sqrt((phIn + noise) / pf),
     snr: db(pf / Math.max(1e-300, noise)), sinad,
     sfdr: spur ? 20 * Math.log10(Math.sqrt(pf) / Math.max(1e-300, spur.rms)) : Infinity,
     enob: (sinad - 1.76) / 6.02,

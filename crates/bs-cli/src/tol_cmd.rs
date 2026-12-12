@@ -105,7 +105,8 @@ pub fn evaluate(defs: &[MeasureDef], last: &Value, cols: &mut [Vec<f64>]) -> Res
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| measure::eval_all_with_diags(defs, &o.data())));
     give_back(o, last, cols);
     let (results, diags) = r.unwrap_or_else(|p| std::panic::resume_unwind(p));
-    let all_pass = results.iter().all(|m| m.pass != Some(false));
+    // a value that could not be measured is no pass, with limits or without
+    let all_pass = results.iter().all(|m| m.pass != Some(false) && m.value.is_some());
     Ok(json!({"results": results, "allPass": all_pass, "diags": diags}))
 }
 
@@ -425,7 +426,7 @@ mod tests {
         assert!(r.get("diags").is_none(), "1.25 µs is inside the guard's bound: {r}");
         // a present-but-too-short stop: one error naming the 1 ms the window needs, not ten null measurements
         let e = h.call("tolerance", &json!({"analysis": "tran", "stop": "0.5m", "runs": 10, "measurements": thd_def(Some(100.0))})).unwrap_err();
-        assert!(e.message.contains("at least 0.001 s") && e.message.contains("the stop time is"), "{}", e.message);
+        assert!(e.message.contains("at least 0.001 s") && e.message.contains("The stop time is"), "{}", e.message);
         // an absent f0: refused with the field it needs
         let e = h.call("tolerance", &json!({"analysis": "tran", "runs": 10, "measurements": [{"name": "THD", "kind": "thd", "signal": "V(OUT)"}]})).unwrap_err();
         assert!(e.message.contains("fundamental frequency f0"), "{}", e.message);

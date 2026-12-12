@@ -1,0 +1,19 @@
+/* Derating tab: the bar track ends at 120 % of the rating, the line marks the derating limit. */
+.der-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr); }
+.der-side { display: grid; gap: 14px; align-content: start; }
+.der-cnt { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.der-tab tr { cursor: default; }
+.der-tab td.dim { color: var(--muted); }
+.der-tab th.bar, .der-tab td.bar { width: 26%; min-width: 160px; }
+.der-tab th.bar { text-align: right; }
+.der-tab td.bar span { position: relative; display: block; height: 8px; background: var(--rule); }
+.der-tab td.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
+.der-tab td.bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); }
+.der-tab tr.der-smoke td.bar i { background: var(--danger); }
+.der-tab td.der-st { font-weight: 600; color: var(--ok); }
+b.der-smoke, .der-tab tr.der-smoke td.der-st { color: var(--danger); }
+b.der-near, .der-tab tr.der-near td.der-st { color: var(--warn); }
+.der-chip { padding: 3px 10px; border-radius: 3px; background: var(--danger); color: #fff; font-weight: 600; white-space: nowrap; }
+.der-tab th.l, .der-tab td.l { text-align: left; }
+.der-cnt b { font-size: 22px; }
+.der-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }

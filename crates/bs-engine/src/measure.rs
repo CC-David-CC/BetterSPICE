@@ -127,6 +127,9 @@ pub struct MeasureResult {
     pub max: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// `at` on an AC sweep: the phase in degrees there (the value is the gain in dB).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<f64>,
 }
 
 /// Every kind with the data it reads: ("time" = transient, DC sweep or op; "ac" = AC result). `thd` and `thdn` need
@@ -288,8 +291,18 @@ pub fn eval_with_detail(m: &MeasureDef, d: &Data) -> (MeasureResult, Vec<Diag>, 
     let mut unit = unit_of(m, "");
     let mut guard_diags: Vec<Diag> = Vec::new();
     let mut detail: Option<FourierDetail> = None;
+    let mut phase = None;
     let r: Result<f64, String> = match (d, is_ac_kind) {
         (Data::Ac(a), true) => ac_value(m, a),
+        // `at` on an AC sweep: the gain in dB at the frequency, with the phase
+        (Data::Ac(a), false) if kind == "at" => {
+            unit = "dB".into();
+            let g = ac_value(&MeasureDef { kind: "gain".into(), ..m.clone() }, a);
+            if g.is_ok() {
+                phase = ac_value(&MeasureDef { kind: "phase".into(), ..m.clone() }, a).ok().filter(|p| p.is_finite());
+            }
+            g
+        }
         (Data::Ac(_), false) => Err(format!("{kind} needs a transient, DC or operating-point result, not an AC sweep.")),
         (_, true) => Err(format!("{kind} needs an AC sweep result.")),
         (Data::Waves(w), false) => {
@@ -361,7 +374,8 @@ pub fn eval_with_detail(m: &MeasureDef, d: &Data) -> (MeasureResult, Vec<Diag>, 
         }
     }
     let pass = verdict(value, m.min, m.max);
-    (MeasureResult { name: m.name.clone(), kind: kind.to_string(), value, unit, pass, min: m.min, max: m.max, note }, guard_diags, detail)
+    let phase = phase.filter(|_| value.is_some());
+    (MeasureResult { name: m.name.clone(), kind: kind.to_string(), value, unit, pass, min: m.min, max: m.max, note, phase }, guard_diags, detail)
 }
 
 /// Whether a `Waves` x axis is time: a transient says `"time"`, an old stored result may say nothing, and a DC sweep
@@ -621,9 +635,10 @@ fn band_of(m: &MeasureDef) -> Result<Option<(f64, f64)>, FourierNote> {
 /// The window's mean square in the band `[lo, hi]` hertz: a brickwall bin sum, computed as the direct
 /// trapezoid Fourier integral of the raw samples over the core's own window `[from, to]` (bins `1/span` hertz apart,
 /// no window function, the whole periods the harmonic core reads). It is a band power, not a second THD: the THD and
-/// its harmonics stay the one core's. `None` when the window holds fewer than two samples or its ends fall outside the
-/// data.
-fn band_mean_square(t: &[f64], y: &[f64], from: f64, to: f64, lo: f64, hi: f64) -> Option<f64> {
+/// its harmonics stay the one core's. `skip` leaves out one bin, the fundamental's: subtracting the core's fundamental
+/// from this integral's instead would leave the difference of two interpolations, about 1 % of the fundamental at
+/// T/256. `None` when the window holds fewer than two samples or its ends fall outside the data.
+fn band_mean_square(t: &[f64], y: &[f64], from: f64, to: f64, lo: f64, hi: f64, skip: Option<usize>) -> Option<f64> {
     let span = to - from;
     if !(span > 0.0) || t.len() < 2 || t.len() != y.len() {
         return None;
@@ -648,6 +663,9 @@ fn band_mean_square(t: &[f64], y: &[f64], from: f64, to: f64, lo: f64, hi: f64) 
     let k1 = k1.min(intervals / 2);
     let mut ms = 0.0;
     for k in k0..=k1 {
+        if skip == Some(k) {
+            continue;
+        }
         let theta = 2.0 * std::f64::consts::PI * k as f64 / span;
         let (mut re, mut im) = (0.0, 0.0);
         for j in 1..x.len() {
@@ -806,11 +824,13 @@ fn fourier_value(m: &MeasureDef, t: &[f64], sigs: &[Sig]) -> (Result<f64, Fourie
         let nonfundamental_ms = match band {
             None => ((f.rms * f.rms - f.dc * f.dc).max(0.0) - h1_ms).max(0.0),
             Some((lo, hi)) => {
-                let Some(p) = band_mean_square(t, &s.y, f.from, f.to, lo, hi) else {
+                // the fundamental's own bin of the same integral is left out (whole periods: bin `periods`)
+                let k_f = (f0 * (f.to - f.from)).round();
+                let skip = (k_f >= 1.0).then_some(k_f as usize);
+                let Some(p) = band_mean_square(t, &s.y, f.from, f.to, lo, hi, skip) else {
                     return (Err("The THD+N band could not be integrated: the window holds no samples.".into()), Vec::new(), None);
                 };
-                let fundamental_in_band = f0 >= lo && (hi.is_infinite() || f0 <= hi);
-                (p - if fundamental_in_band { h1_ms } else { 0.0 }).max(0.0)
+                p.max(0.0)
             }
         };
         (nonfundamental_ms.sqrt() / h1_ms.sqrt(), Some(100.0 * nonfundamental_ms.sqrt() / h1_ms.sqrt()))
@@ -1324,8 +1344,7 @@ fn ac_value(m: &MeasureDef, a: &AcResult) -> Result<f64, String> {
             at_f(if m.kind == "gain" { &s.mag_db } else { &phase }, hz).ok_or_else(|| "Empty result.".into())
         }
         "bw3db" => {
-            let r = m.level.unwrap_or(s.mag_db[0]);
-            let c = cross_db(&lf, &s.mag_db, r - 3.0103, false).ok_or("The gain never falls 3 dB below its reference in the sweep.")?;
+            let c = f3db_log(&lf, &s.mag_db, m.level.unwrap_or(s.mag_db[0])).ok_or("The gain never falls 3 dB below its reference in the sweep.")?;
             Ok(10f64.cr_powf(c))
         }
         "ugf" => Ok(10f64.cr_powf(cross_db(&lf, &s.mag_db, 0.0, false).ok_or("The gain never crosses 0 dB downward in the sweep.")?)),
@@ -1372,6 +1391,15 @@ pub fn gain_margin_of(lf: &[f64], mag: &[f64], adj: &[f64]) -> Option<f64> {
         }
     }
     best
+}
+
+/// The half-power drop in dB (10 log10 2): the -3 dB point.
+pub const HALF_POWER_DB: f64 = 3.0103;
+
+/// log10 of the first frequency where `mag_db` falls [`HALF_POWER_DB`] below `reference`, between two points in log f
+/// and dB. `lf` is log10 f. One rule for `bw3db` and the agent summaries (bs-cli mcp.rs, ui/src/agent/simSummary.ts).
+pub fn f3db_log(lf: &[f64], mag_db: &[f64], reference: f64) -> Option<f64> {
+    cross_db(lf, mag_db, reference - HALF_POWER_DB, false)
 }
 
 /// x (here log10 f) where y first crosses `level` in the given direction, interpolated.
@@ -2219,6 +2247,21 @@ mod tests {
         m.high_pass = Some(10_000.0);
         let hp = val(&m, &w);
         assert!((hp - 20.0).abs() < 0.05, "10 kHz..30 kHz: {hp} % (only the 25 kHz tone)");
+    }
+
+    /// A clean sine on a transient grid of T/256 has no THD+N in a 20 kHz band: the band leaves out the fundamental's
+    /// own bin, so the difference of two interpolations of the fundamental (about 1 %) is not read as noise.
+    #[test]
+    fn a_clean_sine_has_no_band_thdn() {
+        let w = fourier_wave(25.0, 256, sine);
+        let mut m = thd("thdn", Some(F0));
+        m.periods = Some(20);
+        m.settle = Some(5.0 / F0);
+        let full = val(&m, &w);
+        m.bw = Some(20_000.0);
+        let band = val(&m, &w);
+        assert!(band < 0.01, "20 kHz band: {band} % on a clean sine (no band: {full} %)");
+        assert!(band <= full + 1e-6, "a band never holds more than the whole window: {band} % against {full} %");
     }
 
     /// `bw` without `high_pass` starts at the DC bin's neighbour; a THD+N with no declared band keeps the earlier

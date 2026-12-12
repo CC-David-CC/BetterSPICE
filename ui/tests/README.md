@@ -47,6 +47,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `decimate.test.mjs` | Pixel-column envelopes of zoomed-out plots cover only what the line through the samples covers. |
 | `decoders-more.test.mjs` | CAN, 1-Wire, PWM and Manchester decoders of the logic analyzer on good and broken synthetic frames. |
 | `decoders.test.mjs` | UART and the other protocol decoders, timing measurements and trigger patterns of the logic analyzer. |
+| `derate-view.test.mjs` | The Derating tab's rows: sorting, counts and states. |
 | `diagtag.test.mjs` | The note tag fill is darkened until white text reads at a contrast of 4.5 to 1. |
 | `disk-change.test.mjs` | A file touched on disk never reloads, a real change reloads a clean tab, and unsaved edits stay with a notice. |
 | `docs-cli-commands.test.mjs` | The docs name `bspice <command>` only for commands the command line really has. |
@@ -63,6 +64,10 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `examples-text.test.mjs` | Notes on the example sheets have a sensible size in grid units and stay short. |
 | `export-name.test.mjs` | Export dialogs suggest the open file's own name, not the circuit's inner name. |
 | `export-bom.test.mjs` | The bill of materials dialog turns the desktop BOM answer into shown columns, left-out counts and one warning line. |
+| `failure-setup.test.mjs` | The Failure estimate tab reads and writes sim.failure, and Reset tab gives the defaults. |
+| `live-fault.test.mjs` | Fail this part in the live view: the modes a part offers and the circuit the live engine runs. |
+| `fail-rates.test.mjs` | The failure estimate's rates table: groups, share and rate edits, CSV import, Property, Fails at and hours. |
+| `failure.test.mjs` | The Failure estimate views read the engine's FMEA report: table, filters, estimate per measurement, cascade chain. |
 | `file-watch-event.test.mjs` | A late change event of a file watched before is ignored, and file name matching ignores case and slash direction. |
 | `fit.test.mjs` | Vertical fit to the visible time window shared by the Analysis plot and the paused scope. |
 | `flatnames.test.mjs` | Names that look like hierarchy paths stay apart in the flat document and agree with the CLI's flattening. |
@@ -71,6 +76,9 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `fuse-pop.test.mjs` | A blown fuse, tripped breaker or tripped PPTC draws open with its word and a flash, in the editor and the JS engine. |
 | `geometry-big-graphic.test.mjs` | A huge circle, long line or diagonal wire does not slow label placement, and labels still clear big graphics. |
 | `golden-values.test.mjs` | The UI reader of value text (`engineValue`, `partNum`) reads every text in `tests/fixtures/values.json` to the same number as the Rust reader. |
+| `measure-summary-agree.test.mjs` | The window's agent tools on the Sallen-Key example: the summary's -3 dB point is `bw3db`'s, `allPass` is never true on missing values, `at` reads an AC sweep. |
+| `model-import-card.test.mjs` | The Model found card's figures from real `bspice models import` output. |
+| `model-import-save.test.mjs` | What the Model found card saves and assigns, and how the part reaches a circuit. |
 | `parity-sources.test.mjs` | Audit item 1.6: the JS engine's sources and `engine/sourcewave.ts` give every sample of `tests/fixtures/parity-sources.json`, the file `devices/sources.rs` is checked against too. |
 | `parity-measure.test.mjs` | Audit item 1.6: `panels/measure/measure.ts` (and the scope's `traceStats` for frequency and duty) give every value, unit and verdict of `tests/fixtures/parity-measure.json`, the file `measure.rs` is checked against too. |
 | `parity-hier.test.mjs` | Audit item 1.6: `editor/flatten.ts` and `engine/topology.ts` give the nets of every document in `tests/fixtures/parity-hier.json`, the file `hier.rs` is checked against too. |
@@ -148,10 +156,13 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `logic-view.test.mjs` | The logic analyzer's time window maths, search and export. |
 | `looks.test.mjs` | The New live look: voltage colours and the current dot laws. |
 | `loop-gain.test.mjs` | Loop-gain analysis in the UI: result shape, break point, setup defaults, CSV and what an agent reads. |
+| `mcp-app-view.test.mjs` | The MCP App page reads the view data of a tool result and makes one plot pane per unit. |
 | `mcu-code.test.mjs` | The editor-side MCU language detection and pin scan, with the same cases as the engine. |
 | `mcu-debug.test.mjs` | MCU debugger breakpoints live on the part, are sorted and cleared, and move with their lines. |
 | `mcu-export.test.mjs` | Export of an MCU program as an Arduino sketch or an STM32 HAL file. |
 | `md1-network.test.mjs` | The JS fallback runs a multi-node vendor equivalent exactly as the same parts drawn flat. |
+| `measure-thd.test.mjs` | THD and THD+N measurements: the engine's Fourier core, units, limits, the noise band and refusals. |
+| `measure-badge.test.mjs` | The Measurements badge: no PASS over a result with no data to judge. |
 | `measure.test.mjs` | Named measurements on synthetic waveforms with the same expected numbers as the Rust tests. |
 | `modules.test.mjs` | Modules (subcircuit sheets with named, directed pins): creating with chosen pins, pin ops and label ties. |
 | `mos-presets.test.mjs` | The Set from rating presets of a generic N-channel MOSFET and the hint that names them. |
@@ -160,6 +171,9 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `netlist-export-notes.test.mjs` | File > Export SPICE netlist through the WASM engine: the note of parts left out stays one comment line, whatever their ids and types hold. |
 | `no-wasm-analyses.test.mjs` | With the WASM engine not loaded, AC, DC sweep, noise, pole-zero and loop gain say what is missing and why. |
 | `noise-pz.test.mjs` | Noise and pole-zero analyses in the UI: band integration, result shapes, setup defaults and refusals. |
+| `roles.test.mjs` | Part roles for the sensitivity table and what sets each transfer function figure. |
+| `sens-result.test.mjs` | Sensitivity result: ranking, units, worst case, summary, CSV and the setup refusal. |
+| `tf-result.test.mjs` | Transfer function result: gain, dB, resistances and CSV. |
 | `noteops.test.mjs` | An in-place note edit writes one op list, so it is one undo step. |
 | `open-bad-files.test.mjs` | A file that is not a circuit is refused in plain words, and a part of an unknown type opens with a note. |
 | `open-into-blank-start.test.mjs` | File > Open replaces the untouched blank sheet of the start-up and keeps a sheet that has content. |
@@ -209,6 +223,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `scale-limits.test.mjs` | Min and max typed for a plot's y axis: reading the fields and the axis they set. |
 | `seg7mux.test.mjs` | Four-digit seven-segment lighting: LED currents from pin currents and the persistence average. |
 | `series-on-crossed-wire.test.mjs` | A part put in series on a wire at computed points (the diode quick fix's 330 Ω, the PCB calculators' series parts) keeps its pins off a wire that crosses there, so no net is joined. |
+| `sim-summary-shape.test.mjs` | The window's `simulate` summary has the headless one's keys, on one circuit and the shape file both check. |
 | `tab-bulk-close.test.mjs` | Right-click tab menu: Close other tabs, to the right and all, with one question (or none) for unsaved tabs. |
 | `session-restore.test.mjs` | Start-up session restore: what is kept per tab and what a restart reopens. |
 | `setup-check.test.mjs` | A setup the run would refuse is named before the run starts. |
@@ -224,6 +239,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `spice-names.test.mjs` | A source written with ngspice parameter names opens with BetterSPICE's names, as the engine reads them. |
 | `suggest-feature.test.mjs` | Help > Suggest a feature: the body holds only the ticked parts and at most 3 pictures, a picture over 2 MB or of a wrong type is refused, only Send sends, and the report Worker takes the suggestion. |
 | `temp-sweep.test.mjs` | Temperature step and corners of the parameter step: lists, ranges, limits and one circuit copy per temperature. |
+| `thd-sweeps.test.mjs` | THD run plan, swept amplitudes, the sweeps' verdict and CSV, and the THD setup refusals. |
 | `themes.test.mjs` | The Graphite, Slate and Gray themes meet WCAG AA, and the New look's colours follow the light canvas. |
 | `time-left.test.mjs` | The progress line's numbers: percent held under 100 while working, and time left with the wrap-up. |
 | `timebase-roll.test.mjs` | The timebase slider rolls past its ends into the next or previous unit. |

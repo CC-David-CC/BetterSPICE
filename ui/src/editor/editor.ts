@@ -12,7 +12,7 @@ import { eng as engUnit } from '../shell/format';
 import { readoutLabel } from '../panels/inspector/ext-readouts';
 import { buildTopology, type Topology } from '../engine/topology';
 import { wheelDir, partWheelStep } from '../shell/wheelStep';
-import { showWheelBadge } from '../shell/wheelNumbers';
+import { showWheelBadge, wheelBadgeOn } from '../shell/wheelNumbers';
 import { MAIN_PARAM } from './menu';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
@@ -42,6 +42,7 @@ import { SchematicGL } from './gl';
 import { DotLayer, fillDyn, type DotSegs } from './dotsgl';
 import { FrameDamage } from './damage';
 import { PinCards, PIN_CARD_STYLE, drawCardsCanvas, togglePins } from './pinCards';
+import { FaultNotes, FAULT_NOTE_STYLE } from './faultNotes';
 import { showProbeMenu, showPartMenu, pinCurrentProbe, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, renameProbeInline, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
 import { showModulePins } from '../panels/modules/state';
 import { fusePop } from './fuseState';
@@ -304,7 +305,7 @@ export class Editor {
   /** offscreen: a hidden editor that only renders an export; it never writes the shared view, viewport or inline host */
   constructor(public host: HTMLElement, public offscreen = false) {
     if (!document.getElementById('bs-editor-style')) {
-      const st = document.createElement('style'); st.id = 'bs-editor-style'; st.textContent = STYLE + MENU_STYLE + PIN_CARD_STYLE; document.head.appendChild(st);
+      const st = document.createElement('style'); st.id = 'bs-editor-style'; st.textContent = STYLE + MENU_STYLE + PIN_CARD_STYLE + FAULT_NOTE_STYLE; document.head.appendChild(st);
     }
     host.classList.add('bs-editor');
     if (!offscreen) setInlineHost(host);
@@ -318,6 +319,8 @@ export class Editor {
     host.appendChild(this.tip);
     // pinned live values cards over the canvas (not in an offscreen export editor)
     if (!offscreen) this.pinCards = new PinCards(this);
+    // failed parts of the live view (state/liveFault.ts): hatched, with a note to put them back
+    if (!offscreen) this.faultNotes = new FaultNotes(this);
     this.ctx = this.canvas.getContext('2d')!;
     this.gl = SchematicGL.create(host, this.canvas, () => { this.baseDirty = true; this.needDraw = true; });
     // the dot layer only on a real GPU: a software rasteriser (SwiftShader, llvmpipe, WARP) draws the Canvas2D dots faster
@@ -414,7 +417,7 @@ export class Editor {
     this.legend?.destroy();
     this.gl?.destroy();
     this.dotsGL?.destroy();
-    this.canvas.remove(); this.tip.remove(); this.pinCards?.destroy();
+    this.canvas.remove(); this.tip.remove(); this.pinCards?.destroy(); this.faultNotes?.destroy();
   }
 
   /** Something in the static layer changed: redraw it on the next frame. */
@@ -788,6 +791,7 @@ export class Editor {
     }
     this.legend?.mark(this.updateTip(doc, geo));
     this.pinCards?.place(doc, geo);
+    this.faultNotes?.place(doc, geo);
     this.minimap?.draw(mainGeo);
     this.legend?.sync();
     // the frame on screen is this one: the next visible change is measured from it
@@ -882,6 +886,8 @@ export class Editor {
   exportOpts: { live: boolean; background?: string; diagnostics?: boolean; pinCards?: boolean } | null = null;
   /** pinned live values cards (editor/pinCards.ts); none in an offscreen editor */
   pinCards: PinCards | null = null;
+  /** notes on failed parts of the live view; none in an offscreen editor */
+  faultNotes: FaultNotes | null = null;
   /** Pinned live values cards drawn on the export (world px), or with `draw` false only their box. */
   exportCards(ctx: CanvasRenderingContext2D, geo: Geometry, f: S.LiveFrame | null, draw: boolean) {
     const T = this.theme;
@@ -1083,7 +1089,7 @@ export class Editor {
       if (ex && !(pv === null && id === graphicId(editingNote()))) markRect(ex.box, solid);
     };
     for (const id of sel) { mark(id, true); marked.add(id); }
-    if (!ex && this.hover && !marked.has(this.hover) && !this.drag) mark(this.hover, false);
+    if (!ex && this.hover && !marked.has(this.hover) && !this.drag && !wheelBadgeOn()) mark(this.hover, false);
 
     // net / part emphasised from the waveform viewer (trace hover)
     const nh = ex ? null : C.netHighlight.peek();
@@ -1948,7 +1954,7 @@ export class Editor {
       this.placeTip(m);
       return null;
     }
-    if (!h || !m || this.drag || !f || this.preview) { if (tip.classList.contains('on')) tip.classList.remove('on'); return null; }
+    if (!h || !m || this.drag || !f || this.preview || wheelBadgeOn()) { if (tip.classList.contains('on')) tip.classList.remove('on'); return null; }
     let html = '', mv: number | null = null;
     if (/^(pw|g|po):/.test(h)) {
       const m = /^(pw|g|po):(.*)@(-?\d+),(-?\d+)$/.exec(h);

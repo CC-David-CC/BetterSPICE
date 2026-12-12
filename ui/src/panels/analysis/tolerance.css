@@ -30,3 +30,28 @@
 .tol-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--muted); margin-top: 4px; }
 .tol-leg i { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: middle; }
 .tol-typed { color: var(--muted); font-size: 11px; }
+
+/* THD result (ThdView): spectrum left, figures and the harmonic table right, filling the analysis half */
+.tol.thd { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.thd-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.thd-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 30%); gap: 12px; flex: 1 1 auto; min-height: 0; }
+.thd-c { display: flex; flex-direction: column; min-height: 0; }
+.thd-c .fft-plot { flex: 1 1 auto; min-height: 220px; position: relative; }
+.thd-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
+.thd .res2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.thd .big { font-size: 22px; font-variant-numeric: tabular-nums; }
+
+/* THD warning bar: one bar, one line; several problems show their count and names, the fixes on hover */
+.thd-warn { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px; margin-bottom: 8px; border: 1px solid var(--warn); border-radius: var(--radius-surface); font-size: 12px; }
+.thd-warn b { color: var(--warn); white-space: nowrap; }
+.thd-warn-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* THD sweeps: the two charts side by side, the frequency runs under them */
+.thd-g.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.thd-sw { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; }
+.thd-runs td, .thd-runs th { text-align: right; }
+.thd-runs td:first-child, .thd-runs th:first-child { text-align: left; }
+.thd-runs .vp { color: var(--ok); font-weight: 700; }
+.thd-runs .vf { color: var(--danger); font-weight: 700; }
+.thd-none { flex: 1 1 auto; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--muted); }
+.thd-none b { color: var(--text); font-size: 15px; }

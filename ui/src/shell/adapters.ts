@@ -1,5 +1,6 @@
 // Adapter between the shell and the editor / engine modules (AG4: '@/state/circuit', '@/state/sim', '@/editor').
 // Panels import from here only, so engine or API changes stay a one-file change.
+import { sensFilter } from '@/panels/analysis/sensResult';
 import type { ViewPiece } from '@/state/trace-record';
 import { signal, computed, effect, type Signal } from '@preact/signals';
 import * as C from '@/state/circuit';
@@ -17,15 +18,18 @@ import { parseEng } from './format';
 import { nativeThreads, poolThreads, lastRunThreads, lastRunKind } from '@/state/threads';
 import { predictorOn } from '@/state/predictor';
 import * as D from '@/agent/desktop';
-import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
+import { wasmAvailable, loadWasmModule, needWasm, toDiags } from '@/engine/wasm';
+import { withRatings, type FmeaReportJson } from '@/panels/analysis/failure';
 import { leadDiag } from '@/panels/analysis/engineError';
 import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
 import type { BscProbe } from '@/engine/types';
+import type { DerateResult } from '@/panels/derate/derate';
 import { probeColour, probeName } from '@/engine/probeName';
 import { probeColoured } from '@/panels/analysis/probeColours';
 import { runTolerance, TolError } from '@/panels/analysis/toleranceRun';
 import { runNoisePz } from '@/panels/analysis/noisePz';
 import { runLoop } from '@/panels/analysis/loopGain';
+import { engineThd, engineThdSweeps, thdSub } from '@/panels/analysis/thdRun';
 import type { MeasureDef } from '@/panels/measure/measure';
 import { resolveTran } from '@/panels/analysis/autoStepDoc';
 import { liveResult, liveView, LIVE_SLICES, LIVE_EVERY, type LiveResult } from '@/panels/analysis/live';
@@ -296,8 +300,12 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   if (kind === 'tran' && n(params.stop, 0.2) > 0 && n(params.start, 0) >= n(params.stop, 0.2)) throw new Error('"Start saving at" must be earlier than the stop time, or nothing is kept. Fix it in the setup (F6).');
   const probes = plotted(d, extra);
   if (kind === 'tol') return engineTolerance(d, params, tran, extra, probes, opts.tol);
-  if (kind === 'noise' || kind === 'pz') return noisePz(kind, params, d);
+  if (kind === 'fail') return engineFailure(d, params, tran);
+  if (kind === 'derate') return derating(d, params, tran);
+  if (kind === 'noise' || kind === 'pz' || kind === 'tf') return noisePz(kind, params, d);
+  if (kind === 'sens') return sensitivity(params, d);
   if (kind === 'loop') return loopGain(params, d);
+  if (kind === 'thd') return (thdSub.value === 'Sweeps' ? engineThdSweeps : engineThd)(d, params, tran, extra);
   // the native engine keeps every net and current at every step (packed.rs sends the columns as they are, gigabytes
   // too). Only when the user chose Keep less before a big run does the WASM pool run it, with the probes at every step
   // and the other signals as the lowest and highest value of each time slice
@@ -347,7 +355,7 @@ async function loopGain(params: Params, d: Doc): Promise<AnalysisResult> {
 
 /** Noise / pole-zero: the desktop app's native engine (ngspice for a circuit with vendor models, whose noise sources
  *  live in the vendor subcircuits), else bs-engine in the WASM pool. Errors carry the engine's message and fix. */
-async function noisePz(kind: 'noise' | 'pz', params: Params, d: Doc): Promise<AnalysisResult> {
+async function noisePz(kind: 'noise' | 'pz' | 'tf', params: Params, d: Doc): Promise<AnalysisResult> {
   const desk = D.isDesktop();
   if (!desk && !wasmAvailable()) throw new Error('The noise and pole-zero analyses need the WASM engine (ui/src/engine/wasm/pkg). Rebuild it with scripts/build-wasm.ps1.');
   const json = JSON.stringify(d);
@@ -362,12 +370,74 @@ async function noisePz(kind: 'noise' | 'pz', params: Params, d: Doc): Promise<An
   }
 }
 
+/** Sensitivity (.sens): the desktop app's native engine, else bs-engine in the WASM pool. `param` is the parts filter. */
+async function sensitivity(p: Params, d: Doc): Promise<AnalysisResult> {
+  const t0 = performance.now();
+  const output = (p.output ?? '').trim();
+  if (!output) throw new Error('The sensitivity analysis needs an output net. Name it in Setup (F6).');
+  const filter = sensFilter(p, d.parts);
+  const json = JSON.stringify(d);
+  const words = (ds: { message: string; fix?: string; severity?: string }[]) => { const x = leadDiag(ds); return x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : 'The engine failed.'; };
+  try {
+    const r = D.isDesktop() ? await D.simulate(json, 'sens', withRunId({ output, ...(filter.length ? { param: filter } : {}) })) : await runCall('sens', [json, output, JSON.stringify(filter)]);
+    const sens = typeof r === 'string' ? JSON.parse(r) : r;
+    return { kind: 'sens', waves: { t: new Float64Array(0), series: [] }, sens, elapsedMs: performance.now() - t0 };
+  } catch (e) {
+    if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
+    const ds: { message: string; fix?: string }[] | null = Array.isArray(e) ? e : Array.isArray((e as { diags?: unknown })?.diags) ? (e as { diags: { message: string; fix?: string }[] }).diags : null;
+    throw ds ? Object.assign(new Error(words(ds)), { diags: ds }) : e;
+  }
+}
+
 /** Measurements an agent's `tolerance` call passed in, used instead of the circuit's saved ones for that one run. */
 let measureOverride: MeasureDef[] | null = null;
 export const setMeasureOverride = (m: MeasureDef[] | null) => { measureOverride = m; };
 
 /** Tolerance analysis on the built-in engine (the WASM pool, like a parameter step: a circuit with vendor models runs with their
  *  fitted models). The runs of the chosen analysis come from toleranceRun.ts; the AC, DC and operating-point runs are made here. */
+/** The failure estimate: the engine's FMEA over the circuit's saved measurements, with the mission time, temperature,
+ *  cascade depth and rate spread of the setup. */
+async function engineFailure(d: Doc, p: Params, tran: Params): Promise<AnalysisResult> {
+  const t0 = performance.now();
+  const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
+  const saved = (measureOverride ?? (C.root.peek().measurements as MeasureDef[] | undefined) ?? []).filter(m => m && typeof m.name === 'string' && typeof m.kind === 'string');
+  if (!saved.length) throw new Error('The failure estimate needs a measurement with limits. Add one in Measurements, then run it again.');
+  const w = await needWasm('The failure estimate');
+  if (typeof w.fmea !== 'function') throw new Error('This build has no failure estimate engine yet. Use bspice app fmea for now.');
+  const temp = (p.temp ?? '').trim();
+  const opts = {
+    base: p.base === 'tran' ? { tran: { stop: n(tran.stop, 0.2), maxStep: n(tran.maxStep, 1e-6) } } : 'op',
+    missionHours: n(p.years, 10) * (p.yunit === 'hours' ? 1 : 8760), temperature: temp ? n(temp, NaN) : null,
+    maxDepth: p.cascades === 'off' ? 0 : null, rateSpread: Math.max(1, n(p.spread, 1.2)), failsAt: n(p.failsAt, 1),
+    // the declared reliability structure of the saved setup, as the report uses it
+    structure: ((d as any).sim?.failure?.structure ?? null),
+  };
+  // the cascades and the no-rating list read the parts' ratings, which the engine document leaves out
+  const rated = hasSheets(C.root.peek()) ? d : withRatings(d, C.root.peek());
+  const fmea = JSON.parse(w.fmea(JSON.stringify(rated), JSON.stringify(opts), JSON.stringify(saved))) as FmeaReportJson;
+  return { kind: 'fail', waves: { t: new Float64Array(0), series: [] }, fmea, elapsedMs: performance.now() - t0 };
+}
+
+/** Derating: the desktop command derate_circuit (the same rows as bspice derate) over the setup's window, at the
+ *  temperature around the parts when one is set. */
+async function derating(d: Doc, p: Params, tran: Params): Promise<AnalysisResult> {
+  if (!D.isDesktop()) throw new Error('Derating runs in the desktop app.');
+  const t0 = performance.now();
+  const num = (s: string | undefined) => { const t = (s ?? '').trim(); const v = t ? parseEng(t) : NaN; return isFinite(v) ? v : undefined; };
+  const temp = num(p.temp);
+  const doc = temp === undefined ? d : { ...d, sim: { ...(d.sim ?? {}), temp } };
+  const params: Record<string, number> = { limit: num(p.limit) ?? 80 };
+  const stop = num(p.stop) ?? num(tran.stop), step = num(tran.maxStep), start = num(p.start);
+  if (stop !== undefined) params.stop = stop;
+  if (step !== undefined) params.maxStep = step;
+  if (start !== undefined && start > 0) params.start = start;
+  const { invoke } = await import('@tauri-apps/api/core');
+  let derate: DerateResult;
+  try { derate = await invoke<DerateResult>('derate_circuit', { json: JSON.stringify(doc), path: C.filePath.peek() ?? undefined, params }); }
+  catch (e) { throw new Error(Array.isArray(e) ? e.map((x: any) => x?.message ?? String(x)).join(' ') : String(e)); }
+  return { kind: 'derate', waves: { t: new Float64Array(0), series: [] }, derate: { ...derate, temp: temp ?? null }, elapsedMs: performance.now() - t0 };
+}
+
 async function engineTolerance(d: Doc, p: Params, tran: Params, extra: BscProbe[], probes: BscProbe[], setups?: { ac: Params; dc: Params; op: Params }): Promise<AnalysisResult> {
   const t0 = performance.now();
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };

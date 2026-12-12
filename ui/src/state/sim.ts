@@ -5,6 +5,7 @@
 // analyzer after every chunk and posts one frame per animation frame. This thread only renders: it copies each frame
 // into persistent arrays (no per-frame allocation), derives wire currents and publishes the signals below.
 import { bypassOf } from '../editor/bypass';
+import { liveFaults, withFaults } from './liveFault';
 import { dragRampSpans } from './dragRamp';
 import { isNoteCode } from '../editor/diagtag';
 import { TraceRecord } from './trace-record';
@@ -206,8 +207,8 @@ function engineInput(r: BscDoc): BscDoc {
     flat = flatten(r);
     refusedSheets(flat.refused, flat.deep);
     flatIndex = new Map(flat.doc.parts.map((p, i) => [p.id, i]));
-    engineDoc = flat.doc;
-  } else { flat = null; engineDoc = withAuxLabels(r); refusedSheets([], []); }
+    engineDoc = withFaults(flat.doc);
+  } else { flat = null; engineDoc = withFaults(withAuxLabels(r)); refusedSheets([], []); }
   return engineDoc;
 }
 
@@ -1052,12 +1053,23 @@ function resumeEngine(r: BscDoc, key: number, st: TabLive) {
   sendRun();
 }
 
+/* ------------------------------------------------------------ failed parts (state/liveFault.ts) */
+let faultsSent = liveFaults.peek();
+effect(() => {
+  const f = liveFaults.value;
+  if (f === faultsSent) return;
+  faultsSent = f;
+  untracked(() => editEngine(root.peek()));
+});
+
 /* ------------------------------------------------------------ document follow */
 onChange(e => {
   const d = e.root, prevRoot = liveRoot;
   liveRoot = d;
   if (e.kind === 'load') {
     queuedEdit = null;
+    // failed parts belong to the circuit they were failed in
+    if (Object.keys(liveFaults.peek()).length) { faultsSent = {}; liveFaults.value = faultsSent; }
     // a tool picked in the previous document (placing a part, wiring) does not follow to this one
     if (tool.peek().kind !== 'select') setTool('select');
     const tab = activeDoc.peek();
@@ -1081,7 +1093,7 @@ onChange(e => {
     if (flat) engineInput(d); // keep the flat copy (ids, probes) in step with the root
     // non-numeric values (ctrl code, model names, kinds, colours) need the engine to rebuild the part: edit with the
     // whole document (state kept where nets and parts survive), so new code runs at once and its E_SCRIPT errors surface
-    if (!e.ops.length || e.ops.some(op => op.op === 'set' && typeof op.value !== 'number' && typeof op.value !== 'boolean')) { editEngine(d); return; }
+    if (!e.ops.length || e.ops.some(op => op.op === 'set' && ((typeof op.value !== 'number' && typeof op.value !== 'boolean') || op.id in liveFaults.peek()))) { editEngine(d); return; }
     flushEdit();
     const ops = e.ops.flatMap(op => (op.op === 'set' ? [{ id: prefix + op.id, key: op.key, value: op.value }] : []));
     // a fuse replaced / a breaker reset (editor/fuseState.ts): its blow warning (and the tag on the part) ends; a new blow warns again
@@ -1098,7 +1110,7 @@ onChange(e => {
     return;
   }
   // meta: probes, sim settings, sheet navigation (view changed: remap the frame)
-  if (flat || hasSheets(d)) engineInput(d); else engineDoc = d;
+  if (flat || hasSheets(d)) engineInput(d); else engineDoc = withFaults(d);
   syncProbes(engineDoc);
   if (layout.probes !== engineDoc.probes || e.ops.some(o => o.op === 'probe' || o.op === 'del')) {
     send({ t: 'sampler', sampler: buildSampler(engineDoc) });
