@@ -166,7 +166,8 @@ pub fn roles(p: &Part) -> Roles {
         }
         "darr" => r.od = starts("out"),
         "opto" if v == "logic" => r.od = by(&["out"]),
-        "hall" if on("od", if v == "omni" { 0.0 } else { 1.0 }) => r.od = by(&["OUT"]),
+        // the linear output is push-pull whatever `od` says (sensors.rs Hall::load)
+        "hall" if v != "linear" && on("od", if v == "omni" { 0.0 } else { 1.0 }) => r.od = by(&["OUT"]),
         "bldc" => r.od = by(&["ha", "hb", "hc"]),
         _ => {}
     }
@@ -283,5 +284,6 @@ mod tests {
         assert_eq!(od("ldo", Some("en_pg"), "{}"), vec!["PG"]);
         assert_eq!(od("hall", None, "{}"), vec!["OUT"]);
         assert!(od("hall", Some("omni"), "{}").is_empty());
+        assert!(od("hall", Some("linear"), "{}").is_empty());
     }
 }

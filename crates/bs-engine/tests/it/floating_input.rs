@@ -229,6 +229,44 @@ fn comparator_input() {
     none(&d);
 }
 
+#[test]
+fn a_linear_hall_output_drives_the_comparator() {
+    // the linear output is push-pull: `od` (default 1 for the switch variants) does not apply to it
+    let d = diags(&[
+        SUPPLY,
+        ("U1", "hall:linear", &["vcc", "0", "h"], r#"{"b":35,"sens":14}"#),
+        ("U2", "comparator", &["h", "ref", "out", "vcc", "0"], "{}"),
+        ("R1", "res", &["vcc", "ref"], "{}"),
+        ("R2", "res", &["ref", "0"], "{}"),
+        ("R3", "res", &["out", "0"], "{}"),
+    ]);
+    none(&d);
+    // the switch variant is open drain: alone it leaves the input floating
+    let d = diags(&[
+        SUPPLY,
+        ("U1", "hall", &["vcc", "0", "h"], "{}"),
+        ("U2", "comparator", &["h", "ref", "out", "vcc", "0"], "{}"),
+        ("R1", "res", &["vcc", "ref"], "{}"),
+        ("R2", "res", &["ref", "0"], "{}"),
+        ("R3", "res", &["out", "0"], "{}"),
+    ]);
+    assert_eq!(one(&d).message, "U2 in+ floating.");
+}
+
+#[test]
+fn a_current_source_into_a_capacitor_sets_the_input() {
+    // an integrator: a transconductance into a capacitor, read by an amplifier (a charge pump and its loop filter
+    // feeding a VCO is the same)
+    let d = diags(&[
+        ("V1", "vdc", &["in", "0"], r#"{"v":1}"#),
+        ("G1", "vccs", &["0", "x", "in", "0"], r#"{"gm":1e-4}"#),
+        ("C1", "cap", &["x", "0"], r#"{"c":1e-6,"ic":1}"#),
+        ("U1", "opamp", &["x", "out", "out"], "{}"),
+        ("R1", "res", &["out", "0"], r#"{"r":1e4}"#),
+    ]);
+    none(&d);
+}
+
 // ------------------------------------------------------------------ enable pins
 
 #[test]

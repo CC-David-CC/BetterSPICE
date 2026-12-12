@@ -378,7 +378,10 @@ fn check_floating_inputs(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
             "switch" if p.num("closed", 1.0) == 0.0 => Vec::new(),
             _ => infos[pi].groups.clone(),
         };
-        for gr in &groups {
+        // a current source drives its nets, as in check_floating: a current into a capacitor (an integrator, a
+        // charge pump's loop filter) sets the node
+        let groups = groups.into_iter().chain(infos[pi].ibranches.iter().map(|&(a, b)| vec![a, b]));
+        for gr in groups {
             let nets: Vec<usize> = gr
                 .iter()
                 .filter(|&&k| k == GND || !(r.inputs.contains(&k) || r.od.contains(&k)))
