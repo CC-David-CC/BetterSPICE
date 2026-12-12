@@ -7,7 +7,7 @@ import { loadWasmModule, toDiags } from '@/engine/wasm';
 
 /** `progressAt`: the call takes a progress function (0..1) at this argument (a function cannot be posted: the worker
  *  passes one that posts the progress back, as for a transient). */
-export interface CallJob { call: 'ac' | 'dcSweep' | 'op' | 'tran' | 'netMap' | 'noise' | 'pz' | 'loopgain' | 'tf'; args: unknown[]; progressAt?: number }
+export interface CallJob { call: 'ac' | 'dcSweep' | 'op' | 'tran' | 'netMap' | 'noise' | 'pz' | 'loopgain' | 'tf' | 'sens'; args: unknown[]; progressAt?: number }
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.onmessage = async (e: MessageEvent<{ id: number; job: TranJob | CallJob }>) => {

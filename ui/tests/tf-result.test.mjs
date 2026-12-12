@@ -30,3 +30,11 @@ test('a current source gives a transresistance in Ω and no dB row', () => {
   assert.deepEqual([d.cards[0].title, d.cards[0].value, d.cards[0].unit], ['Transresistance', '4.7', 'kΩ']);
   assert.equal(d.rows.some(r => r.unit === 'dB'), false);
 });
+
+test('CSV of the transfer function table', async () => {
+  const T = await import('../src/panels/analysis/tfResult.ts');
+  const lines = T.tfCsv({ output: 'V(OUT)', source: 'V1', transfer: 'V(OUT)/V1', gain: -9.9994, input_impedance: 1000.05, output_impedance: 0.00275, v_out: 0 }).trim().split(/\r?\n/);
+  assert.equal(lines[0], 'quantity,value,unit');
+  assert.equal(lines[1], '"Gain, V(OUT)/V1",-9.9994,V/V');
+  assert.equal(lines.length, 6);
+});

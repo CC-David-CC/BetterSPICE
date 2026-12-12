@@ -21,11 +21,13 @@ test('largest effect first, ties by name, ranks from 1', () => {
 test('per unit, per 1 %, % per % and the size bar', () => {
   const [v1, r1] = S.sensRows(div);
   assert.equal(r1.value, '1 kΩ');
-  assert.equal(r1.perUnit, '−250 µV/Ω');
+  assert.equal(r1.perUnit, '−250 µV per Ω');
   assert.equal(r1.perPct, '−2.5 mV');
-  assert.equal(r1.pctPerPct, '−0.5');
+  assert.equal(r1.pctPerPct, '−0.50');
   assert.equal(r1.size, 0.5);
-  assert.equal(v1.pctPerPct, '1');
+  assert.equal(v1.pctPerPct, '1.00');
+  assert.equal(v1.rises, true);
+  assert.equal(r1.rises, false);
   assert.equal(v1.size, 1);
 });
 
@@ -34,4 +36,42 @@ test('an output of 0 V gives no % per %; a pure number has no unit', () => {
   assert.equal(r[0].pctPerPct, '–');
   assert.equal(r[0].value, '10');
   assert.equal(r[0].perUnit, '0 V');
+});
+
+// the two T-pads of the approved screen: V(OUT) 49.25 mV, shunts 0.52 % per %, RS and RL 0.50, series arms 0.26
+const pad = (part, kind, value, nr) => ({ name: part + (kind === 'vsin' ? '.amp' : '.r'), part, kind, param: kind === 'vsin' ? 'amp' : 'r', value, unit: kind === 'vsin' ? 'V' : 'ohm', sensitivity: nr / value, normalized_relative: nr });
+const tpad = { output: 'V(OUT)', output_unit: 'V', output_value: 0.04925, rows: [
+  pad('V1', 'vsin', 1, 0.04925), pad('RC1', 'res', 34.8, 0.0257), pad('RC2', 'res', 34.8, 0.0257), pad('RS', 'res', 50, -0.0246), pad('RL', 'res', 50, 0.0246),
+  pad('RB1', 'res', 26.1, -0.0129), pad('RA2', 'res', 26.1, -0.0129), pad('RA1', 'res', 26.1, -0.0129), pad('RB2', 'res', 26.1, -0.0129),
+] };
+
+test('worst case: every part off by 1 % adds up to ±2.02 mV, 4.1 % of V(OUT)', () => {
+  const w = S.worstCase(tpad, '1', []);
+  assert.ok(Math.abs(w.value - 2.0145e-3) < 1e-7, String(w.value));
+  assert.equal(w.pct.toFixed(1), '4.1');
+});
+
+test("worst case at each part's tolerance: a resistor 1 % unless it sets one, a sine source none", () => {
+  const parts = [{ id: 'RS', type: 'res', p: { r: 50, tol: 5 } }];
+  const w = S.worstCase(tpad, 'parts', parts);
+  const want = 0.0246 * 0.05 + (0.0257 * 2 + 0.0246 + 0.0129 * 4) * 0.01;
+  assert.ok(Math.abs(w.value - want) < 1e-9, String(w.value));
+});
+
+test('what it says: the parts that matter most, then the next clearly smaller group', () => {
+  assert.deepEqual(S.sensSay(tpad), ['RC1 and RC2 matter most: 1 % moves V(OUT) by 0.52 %.', 'RA1, RA2, RB1 and RB2 matter half as much.']);
+  assert.deepEqual(S.sensSay({ ...tpad, output_value: 0 }), []);
+});
+
+test('CSV: one row per parameter, largest first', () => {
+  const lines = S.sensCsv(div).trim().split('\n');
+  assert.equal(lines[0], 'part,parameter,value,unit,V(OUT) per unit,V(OUT) for 1 %,% per %');
+  assert.equal(lines[1], 'V1,v,1,V,0.5,0.005,1');
+  assert.equal(lines.length, 4);
+});
+
+test('the sensitivity setup needs an output', async () => {
+  const C = await import('../src/panels/analysis/setup-check.ts');
+  assert.ok(C.refusals('sens', { output: '', param: '', wtol: 'parts' }).output);
+  assert.deepEqual(C.refusals('sens', { output: 'OUT', param: '', wtol: 'parts' }), {});
 });

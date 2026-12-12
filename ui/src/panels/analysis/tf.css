@@ -8,3 +8,10 @@
 .tfv .tol-tab td.bar, .tfv .tol-tab th.bar { width: 26%; padding-right: 14px; }
 .tfv .tol-tab td.bar span { display: block; height: 10px; background: var(--rule); }
 .tfv .tol-tab td.bar i { display: block; height: 10px; background: var(--accent); }
+/* The Sensitivity tab (SensView.tsx): the ranked table with the worst case and the reading beside it. */
+.tfv .sens-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sensv .sens-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 34%); gap: 14px; align-items: start; }
+.sensv .sens-side { display: flex; flex-direction: column; gap: 12px; }
+.sensv .tol-tab td.bar i.falls { background: var(--muted); opacity: .6; }
+.sensv .sens-say { margin: 4px 0; }
+.sensv .dimn { margin-top: 8px; }

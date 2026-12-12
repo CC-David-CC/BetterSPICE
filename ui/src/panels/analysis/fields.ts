@@ -11,7 +11,7 @@ export interface Field {
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
-  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain', tf: 'Transfer function',
+  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain', tf: 'Transfer function', sens: 'Sensitivity',
 };
 /** Label inside a sentence ("Run AC sweep", "Ran transient"): acronyms keep their case. */
 export function kindInText(k: AnalysisKind): string {
@@ -29,6 +29,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   tol: 'Monte Carlo or worst case over the part tolerances. Shows how a measurement spreads and how many runs meet its limits.',
   noise: 'Noise at an output over frequency: the density, each part\'s share, the input-referred noise and the total over a band.',
   tf: 'DC gain from an input source to an output net, with the input and output resistance.',
+  sens: 'Ranks the parts by how much they move the output.',
   pz: 'Finds the poles and zeros of the transfer function from an input source to an output node at the operating point: their frequency, damping and Q, on the s-plane and in a table.',
   loop: 'Loop gain of a feedback loop and its stability: crossover, phase margin and gain margin. Opened at a point you mark, the circuit stays as it is.',
 };
@@ -46,7 +47,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '1', help: 'Lowest frequency in the sweep.' },
     { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '1Meg', help: 'Highest frequency in the sweep.' },
     { key: 'ppd', label: 'Points per decade', def: '50', help: 'How many frequencies are computed per factor of ten. More points give smoother curves.' },
-    { key: 'out', label: 'Output net', def: '', pick: 'node', help: 'Also plot this net, VOUT or V(VOUT). Probes are always plotted.' },
+    { key: 'out', label: 'Output node', def: '', pick: 'node', help: 'Also plot this net, VOUT or V(VOUT). Probes are always plotted.' },
   ],
   dc: [
     { key: 'source', label: 'Swept source', def: 'V1', pick: 'source', help: 'The voltage or current source whose value is stepped.' },
@@ -76,7 +77,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'metric', label: 'Order corners by', def: '', pick: 'measure', ph: 'empty: the first measurement', help: 'Over 8 toleranced parts, worst case ranks the parts by how much they move this measurement.' },
   ],
   noise: [
-    { key: 'out', label: 'Output net', def: '', pick: 'node', ph: 'for example OUT', help: 'The net whose noise is measured: OUT, or V(OUT,REF) between two nets.' },
+    { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The net whose noise is measured: OUT, or V(OUT,REF) between two nets.' },
     { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'The source the input noise is referred to.' },
     { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '1', help: 'Lowest frequency in the sweep. The totals are integrated from here.' },
     { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '1Meg', help: 'Highest frequency in the sweep. The totals are integrated up to here.' },
@@ -92,8 +93,13 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'out', label: 'Output net', def: '', pick: 'node', ph: 'for example OUT', help: 'The output: OUT, or V(OUT,REF) for a difference.' },
     { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'A voltage source gives a voltage gain, a current source a transresistance.' },
   ],
+  sens: [
+    { key: 'output', label: 'Output', def: '', pick: 'node', ph: 'OUT', help: 'The signal to follow.' },
+    { key: 'param', label: 'Parts', def: '', ph: 'All parts', help: 'Moved one at a time.' },
+    { key: 'wtol', label: 'Tolerance for worst case', def: 'parts', options: ['parts', '1'], labels: { parts: 'From the parts', '1': '1 %' }, help: 'For the worst case.' },
+  ],
   pz: [
-    { key: 'out', label: 'Output net', def: '', pick: 'node', ph: 'for example OUT', help: 'The output of the transfer function: OUT, or V(OUT,REF) for a difference.' },
+    { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The output of the transfer function: OUT, or V(OUT,REF) for a difference.' },
     { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'The input of the transfer function: a voltage source gives a voltage gain, a current source a transimpedance.' },
   ],
   fft: [

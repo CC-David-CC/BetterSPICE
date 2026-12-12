@@ -16,7 +16,7 @@ export function siParts(v: number): [string, string] {
   const n = Number((v / p[0]).toPrecision(4));
   return [String(n).replace('-', '−'), p[1]];
 }
-const fix = (v: number, d: number) => v.toFixed(d).replace('-', '−');
+const fix = (v: number, d: number) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d).replace('-', '−');
 
 export function tfFromJson(j: TfJson): TfData {
   const current = /\/I\(/i.test(j.transfer);
@@ -38,4 +38,10 @@ export function tfFromJson(j: TfJson): TfData {
     { what: `${j.output} at rest`, value: fix(j.v_out, 3), unit: 'V' },
   ];
   return { output: j.output, source: j.source, current, cards, rows };
+}
+
+/** The table as CSV: quantity, value, unit. */
+export function tfCsv(j: TfJson): string {
+  const d = tfFromJson(j);
+  return ['quantity,value,unit', ...d.rows.map(r => [`"${r.what}"`, r.value.replace('−', '-'), r.unit].join(','))].join('\n') + '\n';
 }

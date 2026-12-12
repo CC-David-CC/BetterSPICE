@@ -602,6 +602,13 @@ mod imp {
         let r = e::tf::tf(&c, output, source, &o).map_err(|d| throw(&d))?;
         Ok(to_js(&r))
     }
+    pub fn sens(json: &str, output: &str, params: &str) -> Result<JsValue, JsValue> {
+        let c = load(json)?;
+        let filter: Vec<String> = serde_json::from_str(params).map_err(|e| JsValue::from_str(&format!("bad sensitivity filter: {e}")))?;
+        let o = e::analysis::SimOptions::for_circuit(&c);
+        let r = e::sens::sens(&c, output, &filter, &o).map_err(|d| throw(&d))?;
+        Ok(to_js(&r))
+    }
     /// The period-locked Fourier harmonics of a sampled waveform: `bs_engine::fourier::four`, the engine's one Fourier
     /// core, so the app's THD tab and the report compute the same numbers. Each option that is `None` keeps its
     /// ngspice-47 default (harmonics 9, grid 200, periods 1, no settling guard).
@@ -849,6 +856,9 @@ mod imp {
     pub fn tf(_j: &str, _o: &str, _s: &str) -> Result<JsValue, JsValue> {
         Err(missing())
     }
+    pub fn sens(_j: &str, _o: &str, _p: &str) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
     pub fn fourier(_t: &[f64], _y: &[f64], _f0: f64, _h: Option<u32>, _g: Option<u32>, _p: Option<u32>, _s: Option<f64>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
@@ -955,6 +965,13 @@ pub fn pz(bsc_json: &str, output: &str, source: &str) -> Result<JsValue, JsValue
 #[wasm_bindgen]
 pub fn tf(bsc_json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
     imp::tf(bsc_json, output, source)
+}
+
+/// DC sensitivity (bs_engine::sens::SensResult) of `output` to every part parameter at the operating point.
+/// `params_json`: a JSON list of names that filters the rows (R1, R1.r or r), empty for every row. Throws EngineError.
+#[wasm_bindgen]
+pub fn sens(bsc_json: &str, output: &str, params_json: &str) -> Result<JsValue, JsValue> {
+    imp::sens(bsc_json, output, params_json)
 }
 
 /// Period-locked Fourier harmonics of samples `t`/`y` at `f0` (bs_engine::fourier::four, the engine's one Fourier core,

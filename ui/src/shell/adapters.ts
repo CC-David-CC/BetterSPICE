@@ -297,6 +297,7 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   const probes = plotted(d, extra);
   if (kind === 'tol') return engineTolerance(d, params, tran, extra, probes, opts.tol);
   if (kind === 'noise' || kind === 'pz' || kind === 'tf') return noisePz(kind, params, d);
+  if (kind === 'sens') return sensitivity(params, d);
   if (kind === 'loop') return loopGain(params, d);
   // the native engine keeps every net and current at every step (packed.rs sends the columns as they are, gigabytes
   // too). Only when the user chose Keep less before a big run does the WASM pool run it, with the probes at every step
@@ -355,6 +356,25 @@ async function noisePz(kind: 'noise' | 'pz' | 'tf', params: Params, d: Doc): Pro
   try {
     return await runNoisePz(kind, params, d, json, (call, args) => runCall(call, args),
       desk ? (k, args) => D.simulate(json, k, withRunId(args)) : null);
+  } catch (e) {
+    if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
+    const ds: { message: string; fix?: string }[] | null = Array.isArray(e) ? e : Array.isArray((e as { diags?: unknown })?.diags) ? (e as { diags: { message: string; fix?: string }[] }).diags : null;
+    throw ds ? Object.assign(new Error(words(ds)), { diags: ds }) : e;
+  }
+}
+
+/** Sensitivity (.sens): the desktop app's native engine, else bs-engine in the WASM pool. `param` is the parts filter. */
+async function sensitivity(p: Params, d: Doc): Promise<AnalysisResult> {
+  const t0 = performance.now();
+  const output = (p.output ?? '').trim();
+  if (!output) throw new Error('The sensitivity analysis needs an output net. Name it in Setup (F6).');
+  const filter = (p.param ?? '').split(',').map(x => x.trim()).filter(Boolean);
+  const json = JSON.stringify(d);
+  const words = (ds: { message: string; fix?: string; severity?: string }[]) => { const x = leadDiag(ds); return x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : 'The engine failed.'; };
+  try {
+    const r = D.isDesktop() ? await D.simulate(json, 'sens', withRunId({ output, ...(filter.length ? { param: filter } : {}) })) : await runCall('sens', [json, output, JSON.stringify(filter)]);
+    const sens = typeof r === 'string' ? JSON.parse(r) : r;
+    return { kind: 'sens', waves: { t: new Float64Array(0), series: [] }, sens, elapsedMs: performance.now() - t0 };
   } catch (e) {
     if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
     const ds: { message: string; fix?: string }[] | null = Array.isArray(e) ? e : Array.isArray((e as { diags?: unknown })?.diags) ? (e as { diags: { message: string; fix?: string }[] }).diags : null;

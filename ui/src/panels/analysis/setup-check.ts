@@ -43,6 +43,8 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
     if (!(v('fStop') > v('fStart'))) out.fStop = 'Must be above the start frequency.';
     if (!(v('ppd') >= 1)) out.ppd = 'A whole number of 1 or more, such as 20.';
+  } else if (kind === 'sens') {
+    if (!(p.output ?? '').trim()) out.output = 'Name the output net.';
   } else if (kind === 'noise' || kind === 'pz' || kind === 'tf') {
     if (!(p.out ?? '').trim()) out.out = 'Name the output net.';
     if (!(p.source ?? '').trim()) out.source = SOURCE_MISSING;
