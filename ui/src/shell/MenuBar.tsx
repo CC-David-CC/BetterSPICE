@@ -157,7 +157,7 @@ export function MenuBar() {
         <UpdatePill />
         {agentSeen.value && <button class={'follow-ai' + (followAI.value ? ' on' : '')} aria-pressed={followAI.value} title="Follow AI: your view follows an AI agent while it works (Ctrl+Shift+F)"
           onClick={() => { followAI.value = !followAI.value; }}><i />Follow AI</button>}
-        <span class="docname" title={docTitle.value}>{docTitle.value} · {tabs.value.find(t => t.id === activeDoc.value)?.example ? 'an example: Save as keeps a copy' : !filePath.value ? 'not saved' : docSaved.value ? 'saved' : 'edited'}</span>
+        {(() => { const d = `${docTitle.value} · ${tabs.value.find(t => t.id === activeDoc.value)?.example ? 'an example: Save as keeps a copy' : !filePath.value ? 'not saved' : docSaved.value ? 'saved' : 'edited'}`; return <span class="docname" title={d}>{d}</span>; })()}
         <div class="viewsw" role="tablist" aria-label="View mode">
           {MODES.map(([m, l]) => (
             <button key={m} role="tab" aria-selected={viewMode.value === m} class={viewMode.value === m ? 'on' : ''} onClick={() => { viewMode.value = m; }}>{l}</button>
