@@ -51,7 +51,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `M` | N-channel MOSFET | editor | Place |
 | `Middle` | Pan | editor |  |
 | `N` | Net label | editor | Place |
-| `O` | Pin live values (a card on the schematic with the part's live values) or unpin them | editor | Edit |
+| `O` | Pin or unpin live values | editor | Edit |
 | `P` | Probe | editor | Place |
 | `pinch` | Zoom at cursor | editor |  |
 | `Q` | NPN transistor | editor | Place |
@@ -80,7 +80,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Wheel` | Zoom at cursor | editor |  |
 | `X` | Subcircuit / IC | editor | Place |
 | `Ctrl+E` | Rotate / mirror the part being placed (Shift+Space: counter-clockwise) | editor · placing |  |
-| `Same part key` | Rotate the part being placed (another part key switches to that part) | editor · placing |  |
+| `Same part key` | Rotate the part being placed | editor · placing |  |
 | `Space` | Rotate / mirror the part being placed (Shift+Space: counter-clockwise) | editor · placing |  |
 | `Tab` | Next ground domain: main, ISO1, …, a new one | editor · placing a ground |  |
 | `Shift+click` | Probe against GND (on an isolated side the probe reads against its own ground) | editor · probe tool |  |
@@ -183,3 +183,6 @@ The viewer (share links on bspicesim.com/view/, Interactive HTML files, the webs
 
 Touch: two fingers move and zoom the circuit, and a tap is a click. In a web page (`?embed`) one finger scrolls the page; in its own tab one finger on a part, pin or wire is the mouse, and with the Wire tool on every finger draws.
 
+## Conflicts
+
+- Shift+O: shell command place.tax.optocoupler, but the editor treats Shift+O like O (Pin or unpin live values)
