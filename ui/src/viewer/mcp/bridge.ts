@@ -44,7 +44,7 @@ export class HostBridge {
     });
   }
 
-  notify(method: string, params: object = {}) { this.post({ method, params }); }
+  signal(method: string, params: object = {}) { this.post({ method, params }); }
 
   private onMessage(e: MessageEvent) {
     if (e.source && e.source !== this.target) return;
@@ -72,7 +72,7 @@ export class HostBridge {
       appInfo: { name: 'BetterSPICE view', version: '1' },
       appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
     }, HANDSHAKE_MS) as { hostContext?: HostContext } | undefined;
-    this.notify('ui/notifications/initialized');
+    this.signal('ui/notifications/initialized');
     return r?.hostContext ?? {};
   }
 
@@ -81,7 +81,7 @@ export class HostBridge {
     return this.request('tools/call', { name, arguments: args }) as Promise<ToolResult>;
   }
 
-  sizeChanged(width: number, height: number) { this.notify('ui/notifications/size-changed', { width, height }); }
+  sizeChanged(width: number, height: number) { this.signal('ui/notifications/size-changed', { width, height }); }
 
   requestDisplayMode(mode: 'inline' | 'fullscreen') { return this.request('ui/request-display-mode', { mode }); }
 }
