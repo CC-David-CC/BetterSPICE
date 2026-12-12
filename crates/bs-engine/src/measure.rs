@@ -1437,7 +1437,7 @@ fn expr_series(src: &str, x: &[f64], x_name: &str, sigs: &[Sig], n: usize, scala
     if src.trim().is_empty() {
         return Err("Give the power expression, for example V(OUT)*I(RL).".into());
     }
-    let e = crate::wavemath::parse(src).map_err(|d| diag_text(&d))?;
+    let e = crate::wavemath::parse_value(src).map_err(|d| diag_text(&d))?;
     let cols: Vec<(&str, &[f64])> = sigs.iter().map(|s| (s.name.as_str(), s.y.as_ref())).collect();
     crate::wavemath::eval_columns(&e, &cols, x, x_name, n, scalar).map_err(|d| diag_text(&d))
 }
@@ -1629,6 +1629,16 @@ mod tests {
         assert!((val(&m, &w) - 100.0 * 5.0 / 6.0).abs() < 1e-9);
         m.signal2 = "V(IN".into();
         assert!(eval(&m, &Data::Waves(&w)).value.is_none());
+        // a constant reference (the calculators' Insert in wire rows: the part's drop against the calculator's): 5 of 8
+        m.signal2 = "8".into();
+        assert!((val(&m, &w) - 62.5).abs() < 1e-9);
+        m.signal2 = "2*4".into();
+        assert!((val(&m, &w) - 62.5).abs() < 1e-9);
+        // the same on an operating point
+        let op = OpResult { node_v: vec![0.0, 5.0], net_names: vec!["0".into(), "OUT".into()], part_ids: vec!["RL".into()], pin_i: vec![vec![1.0, -1.0]], ..Default::default() };
+        m.signal2 = "8".into();
+        let r = eval(&m, &Data::Op(&op));
+        assert!(r.value.is_some_and(|v| (v - 62.5).abs() < 1e-9), "op: {r:?}");
     }
 
     /// W139 F5: an `efficiency` expression cannot slip a time operator past the "needs a transient" rule. On a DC

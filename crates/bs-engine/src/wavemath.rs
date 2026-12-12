@@ -223,6 +223,17 @@ fn contains_xy(n: &Node) -> bool {
 /// number  := decimal, optional '.' and exponent; NO SI suffix (1m is ambiguity: write 0.001)
 /// ```
 pub fn parse(src: &str) -> Result<Expr, Vec<Diag>> {
+    parse_as(src, true)
+}
+
+/// [`parse`] for a `measure` `efficiency` power expression, where a constant is valid: the calculators' Insert in wire
+/// rows compare a part's drop with the calculator's figure, `signal2` = "0.123" (as before P1). [`eval_columns`] repeats
+/// a constant to the run's length.
+pub fn parse_value(src: &str) -> Result<Expr, Vec<Diag>> {
+    parse_as(src, false)
+}
+
+fn parse_as(src: &str, need_signal: bool) -> Result<Expr, Vec<Diag>> {
     let trimmed = src.trim();
     if trimmed.is_empty() {
         return Err(param("The expression is empty.", "Write a signal or an expression, for example V(OUT), ddt(V(OUT)) or avg(I(R1))."));
@@ -238,7 +249,7 @@ pub fn parse(src: &str) -> Result<Expr, Vec<Diag>> {
     if !matches!(root, Node::Xy { .. }) && contains_xy(&root) {
         return Err(param("xy is a curve of pairs, not a number or a signal: it cannot be inside another function or arithmetic.", "Use xy(V(A),V(B)) as the whole expression."));
     }
-    if !has_signal(&root) {
+    if need_signal && !has_signal(&root) {
         if matches!(root, Node::Xy { .. }) {
             return Err(param(
                 "xy needs a signal: a curve of two numbers is not a waveform.",
