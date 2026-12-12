@@ -264,7 +264,7 @@ try {
   const bw = await frameIn(e, html, { id: 'bgw', width: 780, args: bgArgs, result: W, stub: { task_state: W },
     before: '<div class="u">Run a 200-run Monte Carlo on the filter\'s −3 dB corner, limits 1050 to 1280 Hz. While it runs, export the SPICE netlist for me.</div><span class="tool">BetterSPICE · <b>tolerance</b> (ac, Monte Carlo, 200 runs) · started in the background</span>' });
   const bd = await frameIn(e, html, { id: 'bgd', width: 780, args: bgArgs, result: fin,
-    before: '<p style="margin:0">The Monte Carlo is running in the background, so I\'m doing the netlist meanwhile.</p><span class="tool">BetterSPICE \u00b7 <b>export_spice</b> \u00b7 done</span><p style="margin:0">The netlist is written to D:\circuits\chebyshev-3rd-order-active-low-pass.cir. I\'ll pick up the Monte Carlo result when it finishes.</p><span class="tool">BetterSPICE \u00b7 <b>tolerance</b> \u00b7 result collected</span>' });
+    before: '<p style="margin:0">The Monte Carlo is running in the background, so I\'m doing the netlist meanwhile.</p><span class="tool">BetterSPICE \u00b7 <b>export_spice</b> \u00b7 done</span><p style="margin:0">The netlist is written to D:\\circuits\\chebyshev-3rd-order-active-low-pass.cir. I\'ll pick up the Monte Carlo result when it finishes.</p><span class="tool">BetterSPICE \u00b7 <b>tolerance</b> \u00b7 result collected</span>' });
   for (const f of [bw, bd]) await ready(f.frame);
   await sleep(800);
   const texts = (fr, sel) => fr.evaluate(sel => [...document.querySelectorAll(sel)].map(n => n.textContent.trim()), sel);
