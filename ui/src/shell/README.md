@@ -20,12 +20,14 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `HeldKeysNotice.tsx` | Notice that another program holds keys the app uses. |
 | `HelpDialogs.tsx` | The Keyboard shortcuts, About and Contact dialogs (Help > Contact: the four bspicesim.com addresses with Copy). |
 | `KeyBindings.tsx` | Help > Keyboard shortcuts: every command with its key, search, edit and reset. |
+| `LanguageMenu.tsx` | The Languages menu of the menu bar: the installed packs, the one in use ticked, and Manage language packs. |
+| `LanguagesDialog.tsx` | The Language packs dialog: each pack with how complete it is, the one in use, and Open packs folder. |
 | `LiveKickNotice.tsx` | The start-up kick offer over the schematic for circuits that could oscillate. |
 | `LiveQualityBanner.tsx` | Banner shown when the live view does not run exactly at the set timebase. |
-| `interfaceSize.ts` | View > Interface size: the saved size 90 to 150 %, applied at start (desktop: the webview zoom; web app and browser tab: CSS zoom, `uiZoom.ts`) and stepped down while the window is too small. |
+| `interfaceSize.ts` | View > Interface size: the saved size 90 to 150 %, applied at start (desktop: the webview zoom, web app and browser tab: CSS zoom, `uiZoom.ts`) and stepped down while the window is too small. |
 | `InterfaceSizeDialog.tsx` | View > Interface size…: the slider (90 to 150 %, steps of 10, applied when let go), the % readout, Reset to 100 % and the one line when the window is too small. |
 | `interfaceSizeRules.ts` | The seven steps, the clamp to 100 %, the window-size rule, and the CSS rewrite for the web app's zoom (media queries scaled, vw / vh divided), with no imports. |
-| `uiZoom.ts` | The web app's interface size: CSS `zoom` on `<html>`, the page sized to the window, its window-measuring CSS rewritten; `uiZoom()`, `toCss()` and `viewCss()` for code that writes a screen position (clientX, a rect, innerWidth) into a style (1 on the desktop app and in scope pop-outs). |
+| `uiZoom.ts` | The web app's interface size: CSS `zoom` on `<html>`, the page sized to the window, its window-measuring CSS rewritten. `uiZoom()`, `toCss()` and `viewCss()` for code that writes a screen position (clientX, a rect, innerWidth) into a style (1 on the desktop app and in scope pop-outs). |
 | `liveSpeed.ts` | The one source of the live view's speed and step texts: circuit time per second, the multiple of the timebase, the edge-bound wording and the status-bar step. Used by the toolbar note, its tooltip, the banner and the status bar. |
 | `MenuBar.tsx` | The menu bar and its fly-out submenus (`MENUS`, `MenuItems`). |
 | `Modal.tsx` | Modal behaviour for dialogs: focus, Tab trap, Enter and Esc. |
@@ -59,6 +61,7 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `heldKeys.ts` | Finds keys that another program holds as a global hotkey. |
 | `icons.tsx` | Toolbar and UI icons, plus the wordmark and logo. |
 | `index.ts` | Public shell API for the editor and the agent bridge. |
+| `languages.css` | Styles of the Languages menu and the Language packs dialog. |
 | `lazy.tsx` | `lazyComponent`: loads a dialog's code the first time it is shown. |
 | `manual.ts` | Help > User manual: opens the PDF manual. |
 | `parked.ts` | Parked features: code kept in the tree and off unless switched on on purpose. |
@@ -73,6 +76,8 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `whatsnew.css` | Styles of the What's new dialog. |
 | `whatsnew.ts` | The new features of each version, newest first. |
 | `wordmark.ts` | The BetterSPICE wordmark as generated data that follows the theme colours. |
+| `wheelNumbers.ts` | The mouse wheel listener for sliders and number fields. |
+| `wheelStep.ts` | The wheel step scheme: 1-2-5, fine, coarse and E-series. |
 
 ## Folders
 

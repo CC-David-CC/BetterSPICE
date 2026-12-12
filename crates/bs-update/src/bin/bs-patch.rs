@@ -222,13 +222,14 @@ fn run_patch(file: &Path, args: &[String]) -> Result<(), String> {
         }
     }
     let mut last = 0;
-    let a = patch::apply(file, &root, &from, sign::PUBLIC_KEY, |d, t| {
+    let show = |d: u64, t: u64| {
         let pct = if t > 0 { d * 100 / t } else { 100 };
         if pct >= last + 10 {
             last = pct;
             println!("  checking {pct} %");
         }
-    })?;
+    };
+    let a = if force { patch::apply_forced(file, &root, &from, sign::PUBLIC_KEY, show)? } else { patch::apply_on(file, &root, &platform, &from, sign::PUBLIC_KEY, show)? };
     update_registry(&root, &m.version);
     // the proof: what the installed files themselves now say
     let now = installed_version(&root).unwrap_or_else(|| "unknown".into());
@@ -238,7 +239,7 @@ fn run_patch(file: &Path, args: &[String]) -> Result<(), String> {
 }
 
 fn make(args: &[String]) -> Result<(), String> {
-    let key = std::fs::read_to_string(need(args, "--key")?).map_err(|e| format!("the signing key: {e}"))?;
+    let key = read_key(&need(args, "--key")?).map_err(|e| format!("the signing key: {e}"))?;
     let notes = match opt(args, "--notes-file") {
         Some(f) => std::fs::read_to_string(f).map_err(|e| e.to_string())?,
         None => opt(args, "--notes").unwrap_or_default(),
@@ -255,6 +256,37 @@ fn make(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Write a new file only its owner can read (Linux, macOS: mode 0600, and a folder it creates is 0700). Never over a
+/// file or through a link that is already there.
+fn write_new_private(path: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(d) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        let mut b = std::fs::DirBuilder::new();
+        b.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+        b.create(d)?;
+    }
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let mut f = o.open(path)?;
+    f.write_all(text.as_bytes())?;
+    f.sync_all()
+}
+
+/// A signing key file, with a warning when other accounts can read it (Linux, macOS).
+fn read_key(path: &str) -> Result<String, String> {
+    #[cfg(unix)]
+    if let Ok(m) = std::fs::metadata(path) {
+        use std::os::unix::fs::PermissionsExt;
+        if m.permissions().mode() & 0o077 != 0 {
+            eprintln!("Warning: other accounts can read the signing key {path}. Run: chmod 600 {path}");
+        }
+    }
+    std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))
+}
+
 fn main_inner(args: &[String]) -> Result<bool, String> {
     let own = std::env::current_exe().map_err(|e| e.to_string())?;
     match args.first().map(String::as_str) {
@@ -264,22 +296,25 @@ fn main_inner(args: &[String]) -> Result<bool, String> {
                 return Err(format!("{path} exists: a new key would make every older copy refuse new patches"));
             }
             let (private, public) = sign::generate()?;
-            if let Some(d) = Path::new(path).parent() {
-                let _ = std::fs::create_dir_all(d);
-            }
-            std::fs::write(path, private).map_err(|e| e.to_string())?;
+            write_new_private(Path::new(path), &private).map_err(|e| {
+                if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    format!("{path} exists: a new key would make every older copy refuse new patches")
+                } else {
+                    format!("{path}: {e}")
+                }
+            })?;
             println!("{public}");
         }
         Some("pubkey") => {
             // the public half of a key file, and whether this build trusts it: the check of a key backup
-            let key = std::fs::read_to_string(args.get(1).ok_or("pubkey <key file>")?).map_err(|e| e.to_string())?;
+            let key = read_key(args.get(1).ok_or("pubkey <key file>")?)?;
             let public = sign::public_of(key.trim())?;
             let trusted = sign::PUBLIC_KEY.split(',').any(|k| k.trim() == public);
             println!("{public}");
             println!("{}", if trusted { "trusted by this build" } else { "NOT trusted by this build: copies of it refuse what this key signs" });
         }
         Some("sign") => {
-            let key = std::fs::read_to_string(need(args, "--key")?).map_err(|e| e.to_string())?;
+            let key = read_key(&need(args, "--key")?)?;
             let file = args.last().ok_or("sign --key <key> <file>")?;
             println!("{}", sign::sign(&std::fs::read(file).map_err(|e| e.to_string())?, key.trim())?);
         }

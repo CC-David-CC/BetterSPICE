@@ -211,13 +211,10 @@ fn apply_here(file: &Path, from: &str) -> Result<patch::Applied, String> {
     apply_elevated(file, &root(), &patch::platform_of(&exe()), from, &trusted_keys())
 }
 
-/// Check and apply one patch, with the version of the copy it goes on already decided.
+/// Check and apply one patch, with the version of the copy it goes on already decided. One read of the patch serves
+/// both.
 fn apply_at(file: &Path, root: &Path, platform: &str, installed: &str, public_key: &str, progress: &mut impl FnMut(u64, u64)) -> Result<patch::Applied, String> {
-    let m = patch::read(file, public_key)?;
-    if let Some(why) = patch::refusal(&m, platform, installed) {
-        return Err(why);
-    }
-    patch::apply(file, root, installed, public_key, progress)
+    patch::apply_on(file, root, platform, installed, public_key, progress)
 }
 
 /// The patch step as root (pkexec): the version of the copy is read from the copy itself, never from the `--from` the

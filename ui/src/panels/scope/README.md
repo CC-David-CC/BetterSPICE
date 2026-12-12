@@ -24,3 +24,4 @@ The bottom dock (`Dock.tsx`): Scope, Bode, FFT, Console, Diagnostics, Activity, 
 | `spectrum.ts` | Spectrum maths: windows, FFT, averaging, units, peaks, THD, SNR, SINAD, SFDR. |
 | `trace-chip.css` | Styles of trace chips in the Analysis legend. |
 | `trace-stats.ts` | Window indexes and per-trace statistics. |
+| `mathLive.ts` | Waveform math in the live scope. |

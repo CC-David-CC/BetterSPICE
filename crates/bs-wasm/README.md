@@ -21,7 +21,7 @@ option, a run that does not reach the window or a signal with no component at `f
 carry the core's `message` and `fix`.
 
 The measurement twin, `ui/src/panels/measure/measure.ts`, must call this export for the `thd` and `thdn` kinds with the
-signal's samples, `f0`, the definition's `harmonics` and `periods` and its `settle` — not a TypeScript copy of the
+signal's samples, `f0`, the definition's `harmonics` and `periods` and its `settle`, not a TypeScript copy of the
 spectrum or the grid. It computes the same values as `bs-engine`'s `measure` module:
 
 ```ts
@@ -35,17 +35,17 @@ The THD+N formula uses the same grid samples as the harmonics (`r.dc`/`r.rms`, n
 transient, which reads a pure sine as several percent THD+N when it is sampled coarsely). The twin validates whole
 numbers for `harmonics` and `periods` itself before the call: the export's `Option<u32>` truncates a non-integer (9.5
 becomes 9) before the core can refuse it. A thrown `EngineError` becomes the measurement's note as
-`diags[0].message + ' ' + diags[0].fix`. The two guards are computed in the twin with the same rules as Rust —
+`diags[0].message + ' ' + diags[0].fix`. The two guards are computed in the twin with the same rules as Rust.
 `W_FOUR_WINDOW` when `t_end + 1e-12 * span < t[0] + settle + periods / f0` (`apply: {"stop": need}`) and
 `W_FOUR_STEP` when the largest gap between consecutive samples in `[from, to]` is over `1/(20*N*f0)` for `thd` or
 `1/(max(20*N, 800)*f0)` for `thdn` (`apply: {"maxStep": bound}`), with the same message and fix text as the Rust kinds.
 The `measure` tool's `diags` array is the shape to emit. The app's THD tab (`ui/src/panels/scope/spectrum.ts`) must call
-the same export with the samples it plots instead of its own TypeScript spectrum maths; the UI note is in
+the same export with the samples it plots instead of its own TypeScript spectrum maths. The UI note is in
 [AGENT_API.md](../../docs/AGENT_API.md#the-ui-part).
 
 ## `exportSpice(bsc_json, hier?)`
 
-`exportSpice` writes the ngspice netlist of a `.bsc` document (File > Export SPICE netlist). Called without the second argument it writes the flat deck exactly as before, `.end` included. `hier: true` returns the engine's hierarchical deck (`bs_engine::export_hier::to_spice_hier`, one `.subckt` per distinct sheet content, one `X` line per placement, a global label or power flag used inside a sheet as an extra port) plus the `.end` this entry point has always written. Sheets must be embedded: a browser build has no folder to read a sheet `file` from, and the engine reports the file it could not read. A vendor (`subckt`) part is refused with the engine's diag naming the part and the sheet, because there is no hierarchical vendor deck. The Tauri export `export_accurate_deck(json, path?, hier?)` refuses `hier: true` with the accurate-deck message (the accurate deck is flat and has no hierarchical form); the export dialog must pass the raw document to `exportSpice(json, true)` for a circuit without vendor models.
+`exportSpice` writes the ngspice netlist of a `.bsc` document (File > Export SPICE netlist). Called without the second argument it writes the flat deck exactly as before, `.end` included. `hier: true` returns the engine's hierarchical deck (`bs_engine::export_hier::to_spice_hier`, one `.subckt` per distinct sheet content, one `X` line per placement, a global label or power flag used inside a sheet as an extra port) plus the `.end` this entry point has always written. Sheets must be embedded: a browser build has no folder to read a sheet `file` from, and the engine reports the file it could not read. A vendor (`subckt`) part is refused with the engine's diag naming the part and the sheet, because there is no hierarchical vendor deck. The Tauri export `export_accurate_deck(json, path?, hier?)` refuses `hier: true` with the accurate-deck message (the accurate deck is flat and has no hierarchical form). The export dialog must pass the raw document to `exportSpice(json, true)` for a circuit without vendor models.
 
 ## Files
 

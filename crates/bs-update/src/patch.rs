@@ -1,7 +1,8 @@
 //! A patch: the files that changed between two installs, a signed list of them, and a safe way to put them in place.
 //!
 //! The file is a zip (possibly appended to the bs-patch program, a zip reader doesn't mind):
-//!   patch.json   Manifest: version, platform, the lowest version it applies to, every file with size and SHA-256
+//!   patch.json   Manifest: version, platform, the lowest version it applies to, every file with size and SHA-256, and
+//!                the program in front (size and SHA-256); the file must end where the zip ends
 //!   patch.sig    Ed25519 signature of patch.json's exact bytes
 //!   files/...    the new files
 //!
@@ -71,6 +72,16 @@ pub struct Manifest {
     pub min_from: String,
     pub files: Vec<FileEntry>,
     pub remove: Vec<String>,
+    /// The program in front of the zip (`make` with a runner), so the signature covers every byte of the file. None:
+    /// nothing may be in front.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runner: Option<Runner>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Runner {
+    pub size: u64,
+    pub sha256: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -209,7 +220,11 @@ pub fn make(base: &Path, new: &Path, meta: &Meta, private_key: &str, runner: Opt
         }
     }
     let remove: Vec<String> = old.keys().filter(|k| !cur.contains_key(*k)).cloned().collect();
-    let manifest = Manifest { format: FORMAT, app: APP.into(), version: meta.version.clone(), commit: meta.commit.clone(), date: meta.date.clone(), notes: meta.notes.clone(), platform: meta.platform.clone(), min_from: meta.min_from.clone(), files, remove };
+    let runner_entry = match runner {
+        Some(r) => Some(Runner { size: fs::metadata(r).map_err(|e| format!("{}: {e}", r.display()))?.len(), sha256: sha256_file(r).map_err(|e| format!("{}: {e}", r.display()))? }),
+        None => None,
+    };
+    let manifest = Manifest { format: FORMAT, app: APP.into(), version: meta.version.clone(), commit: meta.commit.clone(), date: meta.date.clone(), notes: meta.notes.clone(), platform: meta.platform.clone(), min_from: meta.min_from.clone(), files, remove, runner: runner_entry };
     let text = serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?;
     let signature = sign::sign(&text, private_key)?;
 
@@ -282,7 +297,62 @@ pub fn read(path: &Path, public_key: &str) -> Result<Manifest, String> {
     if m.app != APP {
         return Err(format!("this patch is for another program ({})", m.app));
     }
+    whole_file_signed(path, &mut z, m.runner.as_ref())?;
     Ok(m)
+}
+
+/// Are the bytes in front of the zip exactly the program the signed list names (none when it names none)? The zip's
+/// first entry starts where the front ends.
+fn whole_file_signed(path: &Path, z: &mut zip::ZipArchive<fs::File>, runner: Option<&Runner>) -> Result<(), String> {
+    const CHANGED: &str = "the patch file was changed after it was signed. Nothing was installed";
+    let mut front = u64::MAX;
+    for i in 0..z.len() {
+        match z.by_index_raw(i) {
+            Ok(e) => front = front.min(e.header_start()),
+            Err(_) => return Err(CHANGED.into()),
+        }
+    }
+    let ok = match runner {
+        None if front > 0 => return Err("this patch is from before 1.2.0 and can't be checked. Nothing was installed. Use the full setup".into()),
+        None => true,
+        Some(r) => {
+            front == r.size
+                && fs::File::open(long_path(path).unwrap_or_else(|_| path.to_path_buf())).and_then(|f| sha256_reader(&mut f.take(r.size))).is_ok_and(|h| h == r.sha256)
+        }
+    };
+    if ok && ends_where_the_zip_ends(path) { Ok(()) } else { Err(CHANGED.into()) }
+}
+
+/// Does the file end with the zip's end record (no comment), right after the central directory it names?
+fn ends_where_the_zip_ends(path: &Path) -> bool {
+    use std::io::SeekFrom;
+    let Ok(mut f) = fs::File::open(long_path(path).unwrap_or_else(|_| path.to_path_buf())) else { return false };
+    let mut at = |pos: u64, n: usize| -> Option<Vec<u8>> {
+        let mut b = vec![0u8; n];
+        f.seek(SeekFrom::Start(pos)).ok()?;
+        f.read_exact(&mut b).ok()?;
+        Some(b)
+    };
+    let le = |b: &[u8]| b.iter().rev().fold(0u64, |a, &x| a << 8 | x as u64);
+    let Ok(len) = fs::metadata(long_path(path).unwrap_or_else(|_| path.to_path_buf())).map(|m| m.len()) else { return false };
+    let Some(end) = len.checked_sub(22).and_then(|p| at(p, 22)) else { return false };
+    if end[..4] != *b"PK" || le(&end[20..22]) != 0 {
+        return false;
+    }
+    let (size, off) = (le(&end[12..16]), le(&end[16..20]));
+    if size != 0xFFFF_FFFF && off != 0xFFFF_FFFF {
+        return off.checked_add(size) == Some(len - 22);
+    }
+    // zip64: the locator sits right before the end record and names a zip64 end record that ends at the locator
+    let Some(loc) = len.checked_sub(42).and_then(|p| at(p, 20)) else { return false };
+    if loc[..4] != *b"PK" {
+        return false;
+    }
+    let z64 = le(&loc[8..16]);
+    let Some(r) = at(z64, 56) else { return false };
+    r[..4] == *b"PK"
+        && z64.checked_add(12).and_then(|x| x.checked_add(le(&r[4..12]))) == Some(len - 42)
+        && le(&r[48..56]).checked_add(le(&r[40..48])) == Some(z64)
 }
 
 /// The folder an install keeps its working files in: on Linux the install is `/usr`, and the app's own folder is the
@@ -552,7 +622,26 @@ fn free_bytes(dir: &Path) -> Option<u64> {
 }
 
 /// Apply `path` to the install at `root`, which is at version `installed`. `progress(done, total)` counts bytes unpacked.
+/// A patch older than the copy, or for a copy older than its lowest version, is refused.
 pub fn apply(path: &Path, root: &Path, installed: &str, public_key: &str, mut progress: impl FnMut(u64, u64)) -> Result<Applied, String> {
+    let m = read(path, public_key)?;
+    if let Some(why) = version_refusal(&m, installed) {
+        return Err(format!("{why}. Nothing was changed"));
+    }
+    apply_checked(path, &m, root, installed, &mut progress)
+}
+
+/// [`apply`] that also checks the platform: one read of the patch for the check and the install.
+pub fn apply_on(path: &Path, root: &Path, platform: &str, installed: &str, public_key: &str, mut progress: impl FnMut(u64, u64)) -> Result<Applied, String> {
+    let m = read(path, public_key)?;
+    if let Some(why) = refusal(&m, platform, installed) {
+        return Err(format!("{why}. Nothing was changed"));
+    }
+    apply_checked(path, &m, root, installed, &mut progress)
+}
+
+/// [`apply`] with no version or platform check, the signature still checked: `bs-patch --force` only.
+pub fn apply_forced(path: &Path, root: &Path, installed: &str, public_key: &str, mut progress: impl FnMut(u64, u64)) -> Result<Applied, String> {
     let m = read(path, public_key)?;
     apply_checked(path, &m, root, installed, &mut progress)
 }
@@ -562,6 +651,10 @@ pub fn refusal(m: &Manifest, platform: &str, installed: &str) -> Option<String> 
     if m.platform != platform {
         return Some(format!("this patch is for {}, and this copy is {platform}", m.platform));
     }
+    version_refusal(m, installed)
+}
+
+fn version_refusal(m: &Manifest, installed: &str) -> Option<String> {
     if version::newer(installed, &m.version) {
         return Some(format!("this copy is version {installed}, newer than the patch ({})", m.version));
     }

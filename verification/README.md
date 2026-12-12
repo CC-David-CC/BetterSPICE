@@ -11,7 +11,7 @@ prints for them (docs/VERIFICATION.md has the rows and tolerances):
 |---|---|---|
 | `tf` | `gain` (V/V, V/A for a current source), `input_impedance`, `output_impedance` against ngspice `.tf` | `circuits/tf_opamp.bsc` (VCVS inverting stage) and `circuits/tf_opamp_device.bsc` (built-in 3-pin op-amp) |
 | `four` | `H1`..`HN` magnitudes, phases above the 1e-6 V floor and `THD` against ngspice's `fourier` table of the same transient | `circuits/four_clipped.bsc` (diode-clipped 1 kHz sine) |
-| `sens` | every sensitivity row both simulators compute, against ngspice `.sens`; a row ngspice cannot compute is a `knownDifferences` entry | `circuits/sens_diode.bsc` (diode stage; ngspice's `d1:rs` is 0) |
+| `sens` | every sensitivity row both simulators compute, against ngspice `.sens`. A row ngspice cannot compute is a `knownDifferences` entry | `circuits/sens_diode.bsc` (diode stage, ngspice's `d1:rs` is 0) |
 
 ## Files
 
@@ -20,6 +20,7 @@ prints for them (docs/VERIFICATION.md has the rows and tolerances):
 | `report.html` | The verification report for the suite: one section per device class with the worst error per analysis. Written by `bspice verify --html`. |
 | `status.json` | Per device class: how many circuits and analyses, how many pass, the worst error, and the date. Merged by each run, and read by the app and the docs. |
 | `vendor-report.html` | The report of the vendor model check against ngspice. Written by `bspice verify-vendor --html`. |
+| `runs/` | Recorded run results, one text file per release. |
 
 ## Folders
 

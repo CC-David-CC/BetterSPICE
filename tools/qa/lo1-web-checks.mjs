@@ -57,7 +57,7 @@ await sleep(1500);
 check(/The short link is deleted/.test(await toasts(p)), 'it says the link is deleted', JSON.stringify((await toasts(p)).slice(0, 200)));
 check(await opens() === 404, 'the link no longer opens (404)');
 const after = await p.evaluate(() => ({ link: document.querySelector('#share-link')?.value ?? '', text: document.querySelector('.share-b')?.innerText ?? '', mine: localStorage.getItem('bspice.mylinks.v1') }));
-check(/#c=/.test(after.link) && /The short link is deleted\. This is the long link instead/.test(after.text), 'the dialog shows the long link instead', after.link.slice(0, 60));
+check(/#c=/.test(after.link) && /The short link is deleted. Here is the long link./.test(after.text), 'the dialog shows the long link instead', after.link.slice(0, 60));
 check(after.mine === '[]', 'and the browser forgot the link', String(after.mine));
 await p.screenshot({ path: OUT + '/share-deleted.png' });
 await p.close();

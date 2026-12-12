@@ -396,7 +396,7 @@ pub fn sort(entries: Vec<(String, Vec<u8>)>) -> Pile {
     if files.len() > MAX_FILES {
         p.diags.push(Diag::error(
             codes::E_IMPORT_FORMAT,
-            format!("The pile holds {} files; a pile may hold {MAX_FILES}.", files.len()),
+            format!("The pile holds {} files. A pile may hold {MAX_FILES}.", files.len()),
             "Pass the model, its symbol and the zip they came in, not a whole library folder.",
         ));
         return p;
@@ -425,7 +425,7 @@ pub fn sort(entries: Vec<(String, Vec<u8>)>) -> Pile {
                 encrypted: false,
                 note: Some("a nested archive".into()),
             });
-            p.diags.push(Diag::warning(codes::W_MODEL, format!("{name} is an archive inside the archive; a pile is unpacked one level only."), "Unzip it yourself and pass its files."));
+            p.diags.push(Diag::warning(codes::W_MODEL, format!("{name} is an archive inside the archive. Only one level is unpacked."), "Unzip it yourself and pass its files."));
             continue;
         }
         let f = classify(&name, &bytes);

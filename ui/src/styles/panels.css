@@ -391,10 +391,11 @@ table.meas.op tr.op-row.on td { color: var(--accent-text); }
 .op-more { display: block; margin-top: 10px; color: var(--muted); font-size: 12px; }
 
 /* ---------- simulation setup ---------- */
-.dlg.setup { width: 1400px; max-width: calc(100vw - 48px); }
+.dlg.setup { width: 820px; }
+.dlg.setup .tabs { gap: 16px; }
 .setup-b { padding: 14px 22px 18px; overflow: auto; display: grid; gap: 0; }
 .setup-help { margin: 0 0 10px; color: var(--muted); line-height: 1.45; }
-.setup-row { display: grid; grid-template-columns: 190px 200px minmax(0, 1fr); gap: 4px 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.setup-row { display: grid; grid-template-columns: 190px 230px minmax(0, 1fr); gap: 4px 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--rule); }
 .setup-lab { font-weight: 600; }
 .setup-in { display: flex; align-items: center; gap: 8px; }
 .setup-in .input { flex: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -634,7 +635,7 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .expfaust .seg[aria-label="Method"] { display: grid; grid-template-columns: 1fr 1fr; height: auto; justify-self: stretch; }
 .expfaust .seg[aria-label="Method"] button { min-height: 28px; }
 .fx-prev { display: flex; flex-direction: column; align-items: stretch; gap: 8px; overflow: hidden; }
-.fx-prev pre { flex: 1; min-height: 0; min-width: 0; margin: 0; font: 11.5px/1.45 'JetBrains Mono', monospace; color: var(--text); white-space: pre; overflow: auto; }
+.fx-prev pre { flex: 1; min-height: 0; min-width: 0; margin: 0; font: 11.5px/1.45 'JetBrains Mono', monospace; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
 .fx-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 400; }
 .fx-checks label { display: inline-flex; align-items: center; gap: 4px; }
 .fx-notes { flex: none; margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; }

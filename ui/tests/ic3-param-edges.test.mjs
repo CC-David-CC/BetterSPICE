@@ -45,7 +45,7 @@ const gasDoc = (variant, p) => circuit([['V1', 'vdc', null, ['h', '0'], { v: 5 }
 test('gas: a curve with no finite Rs above 0 is refused, and a live ppm edit keeps the MQ-135 curve', () => {
   for (const [variant, k] of [[null, 1e6], [null, -1e6], ['mq135', 1e6], ['mq7', -1e6]]) {
     const d = new JsEngine().load(gasDoc(variant, { k }));
-    assert.ok(d.some(x => x.code === 'E_PARAM' && x.message.includes('no finite resistance')), `${variant} k ${k}: ${JSON.stringify(d)}`);
+    assert.ok(d.some(x => x.code === 'E_PARAM' && x.message.includes('Rs must be finite and above 0')), `${variant} k ${k}: ${JSON.stringify(d)}`);
   }
   const doc = gasDoc('mq135', { ppm: 400 }), e = new JsEngine();
   assert.deepEqual(e.load(doc).filter(x => x.severity === 'error' || x.code === 'E_PARAM'), []);

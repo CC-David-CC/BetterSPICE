@@ -681,14 +681,14 @@ pub fn gas_rs_check(p: &Part) -> Result<f64, Diag> {
         p,
         "k",
         format!(
-            "{} (gas) sensor curve r0 (ppm / ppm0)^-k gives Rs = {} with k = {}, ppm = {} and ppm0 = {}: no finite resistance above 0.",
+            "{} (gas): the sensor curve gives Rs = {} at k = {}, ppm = {}, ppm0 = {}. Rs must be finite and above 0.",
             p.id,
             fmt(rs),
             fmt(p.num("k", k)),
             fmt(p.num("ppm", 100.0)),
             fmt(p.num("ppm0", ppm0))
         ),
-        format!("Set {} k to the slope of its data sheet curve (about 0.3 to 0.7 for the MQ sensors), or bring ppm closer to ppm0.", p.id),
+        format!("Set {} k to the datasheet curve slope, 0.3 to 0.7 for MQ sensors, or bring ppm closer to ppm0.", p.id),
     ))
 }
 

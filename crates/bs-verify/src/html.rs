@@ -180,7 +180,7 @@ pub fn verify_report(rs: &[CircuitResult], title: &str) -> String {
 
 /// Approximate-class section: every fixture's metrics against its reference.
 pub fn approx_section(ap: &[crate::approx::ApproxResult]) -> String {
-    let mut h = String::from("<h2 id=\"approximate\">Approximate class</h2><p>Behavioural blocks are not expected to match ngspice point by point. Each block runs in a small circuit and the figures a designer reads off it are compared with a reference: a vendor model run in ngspice, a transistor-level circuit run in ngspice, or a closed form. The error is shown as \"approximate ±x %\" in the inspector and in reports.</p>");
+    let mut h = String::from("<h2 id=\"approximate\">Approximate class</h2><p>Behavioural blocks are not expected to match ngspice point by point. Each block's figures are compared with a reference: a vendor model, a transistor-level circuit or a closed form. The error shows as \"approximate ±x %\" in the inspector and reports.</p>");
     h.push_str("<table><tr><th>device</th><th>worst error</th><th>fixtures measured</th></tr>");
     for (d, w, ok, n) in crate::approx::by_device(ap) {
         h.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{ok} / {n}</td></tr>", esc(&d), if ok > 0 { format!("approximate ±{} %", crate::approx::pct(w)) } else { "–".into() }));
@@ -241,8 +241,8 @@ pub fn verify_report_with(rs: &[CircuitResult], approx: &[crate::approx::ApproxR
     h.push_str("<tr><td>tran</td><td>max |ours − ngspice| ≤ 0.1 % of the ngspice signal range, after linear interpolation of both onto the union of their time points (floor: the op tolerance, for flat signals)</td></tr>");
     h.push_str("<tr><td>ac</td><td>|Δ magnitude| ≤ 0.01 dB and |Δ phase| ≤ 0.1° at every frequency where the ngspice magnitude is within 160 dB of its maximum</td></tr>");
     h.push_str("<tr><td>dc sweep</td><td>every sweep point within the op tolerance</td></tr>");
-    h.push_str("<tr><td>PASS*</td><td>op / dc only: ours is within tolerance of ngspice run at reltol 1e-10, while ngspice at the suite reltol 1e-6 is itself further than the tolerance from that converged answer (its Newton loop stopped early). Shown separately so it is never mistaken for a plain pass.</td></tr>");
-    h.push_str("<tr><td>PASS~</td><td>tran only: the pointwise check failed, but between consecutive source corners (pulse / PWL breakpoints) the window integral (charge for a current, volt-seconds for a voltage) agrees to 0.1 % of the largest window integral and every settled value just before a corner is within the pointwise tolerance, each simulator evaluated on its own accepted points. The pointwise error is then linear interpolation between differently placed time points across fast edges, not a solution difference.</td></tr></table>");
+    h.push_str("<tr><td>PASS*</td><td>op / dc only: ours is within tolerance of ngspice at reltol 1e-10, while ngspice at the suite reltol 1e-6 is further off. Shown separately from a plain pass.</td></tr>");
+    h.push_str("<tr><td>PASS~</td><td>tran only: the pointwise check failed, but between source corners the window integral agrees to 0.1 % of the largest and every settled value before a corner is within the pointwise tolerance. The pointwise error is interpolation between differently placed time points across fast edges, not a solution difference.</td></tr></table>");
 
     h.push_str("<h3>By device type</h3><table><tr><th>device</th><th>class</th><th class=\"n\">circuits</th><th class=\"n\">analyses pass</th><th class=\"n\">worst op</th><th class=\"n\">worst tran (% range)</th><th class=\"n\">worst ac</th><th class=\"n\">worst dc</th><th>status</th></tr>");
     for d in &sm.by_device {
@@ -330,7 +330,7 @@ pub fn verify_report_with(rs: &[CircuitResult], approx: &[crate::approx::ApproxR
         };
         h.push_str(&format!("<h2 id=\"{}\">{} <span class=\"sub\">{}</span> {}</h2>", anchor(&r.file), esc(&r.name), esc(&stem(&r.file)), badge));
         if r.approximate.is_some() {
-            h.push_str("<p class=\"sub\">Vendor subcircuit: ngspice runs the vendor model, bs-engine runs its behavioural equivalent (equiv). The tables below show how far the equivalent is from the vendor model. This is not a pass / fail comparison.</p>");
+            h.push_str("<p class=\"sub\">Vendor subcircuit: ngspice runs the vendor model, bs-engine its behavioural equivalent. The tables show how far apart they are. Not a pass / fail comparison.</p>");
             h.push_str(&format!("<p class=\"sub\">APPROX figure: {}</p>", esc(&crate::approx_text(r))));
         }
         if !r.note.is_empty() {

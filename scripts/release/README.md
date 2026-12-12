@@ -31,7 +31,7 @@ The release chain, run from the build PC. The full flow, in order, is in [RELEAS
 | `test_release_add.py` | Unit test that `release.py add` deletes the old signed files only after the new ones are uploaded and verified, and signs only sha256 values that equal the bytes on the release. |
 | `test_release_dry_run.py` | Unit test that `publish --dry-run` runs the version sweep and the verification check, reports both results and stops on the same failures, and calls no GitHub endpoint, signs nothing and writes no site file. |
 | `test_release_hold.py` | Unit test that `publish --hold` uploads every file and leaves a draft, and that `go` publishes only a complete draft. |
-| `test_release_verification.py` | Unit test of the verification check `publish` runs: a figure in `docs/VERIFICATION.md` (the canonical line or the sentence form) and in the README's result table must equal the counts of `verification/runs/<version>.txt`; no run, another version, other counts, or a copy that differs stops the release. |
+| `test_release_verification.py` | Unit test of the verification check `publish` runs: a figure in `docs/VERIFICATION.md` (the canonical line or the sentence form) and in the README's result table must equal the counts of `verification/runs/<version>.txt`. No run, another version, other counts, or a copy that differs stops the release. |
 | `test_windows_patch.py` | Applies the Windows patch to copies of real older installs and checks that the copy's own files stay and the rest equals the new version. |
 | `wsl-arch.sh` | Inside a clean Arch distro: the `PKGBUILD` steps, the package tree and the Arch update patch. |
 | `wsl-ubuntu.sh` | Inside a clean Ubuntu distro: the `.deb` update patch and the app-only AppImage. |

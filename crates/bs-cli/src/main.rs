@@ -524,7 +524,7 @@ fn cmd_validate(args: &Args) -> ExitCode {
     for t in &args.pos {
         let p = Path::new(t);
         if !p.exists() {
-            print_diags(Some(t), &[DiagJson::error("E_FILE", format!("{t} does not exist."), "Pass an existing .bsc file or folder (paths are relative to the current directory).")]);
+            print_diags(Some(t), &[DiagJson::error("E_FILE", format!("{t} does not exist."), "Pass an existing .bsc file or folder.")]);
             return ExitCode::from(1);
         }
         if p.is_file() {
@@ -650,8 +650,8 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
                         Some(shown.as_str()),
                         &[DiagJson::error(
                             "E_TIMEOUT",
-                            format!("The ngspice run (vendor models) was stopped after {} (--timeout).", bs_engine::diag::eng(secs, "s")),
-                            "Give it longer with a larger --timeout, raise the maximum step (--max-step) or shorten the stop time (--stop).",
+                            format!("The ngspice run stopped after {}.", bs_engine::diag::eng(secs, "s")),
+                            "Use a larger --timeout or --max-step, or a shorter --stop.",
                         )],
                     );
                     std::process::exit(1);

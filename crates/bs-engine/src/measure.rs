@@ -783,7 +783,7 @@ fn fourier_value(m: &MeasureDef, t: &[f64], sigs: &[Sig]) -> (Result<f64, Fourie
                     Diag::warning(
                         codes::W_FOUR_WINDOW,
                         format!(
-                            "The {label} measurement \"{}\" cannot be read: a Fourier window of {} whole period(s) at {} Hz after {} s of settling must reach {} s; this run ends at {} s.",
+                            "The {label} measurement \"{}\" cannot be read. {} period(s) at {} Hz after {} s of settling must reach {} s. The run ends at {} s.",
                             m.name,
                             o.periods,
                             o.f0,
@@ -897,13 +897,13 @@ fn sizing_f0(m: &MeasureDef) -> Result<f64, Vec<Diag>> {
         if fund.eq_ignore_ascii_case("auto") {
             return Err(vec![Diag::error(
                 codes::E_PARAM,
-                format!("The {label} measurement \"{}\" has fund = auto, and a run has to exist before the fundamental can be found; give f0 in hertz to size one.", m.name),
-                "Add f0 to the measurement, for example 1000 (1 kHz), or set fund to a frequency.",
+                format!("The {label} measurement \"{}\" has fund = auto. Give f0 in hertz to size the run.", m.name),
+                "Add f0 in hertz to the measurement, or set fund to a frequency.",
             )]);
         }
         return Err(vec![Diag::error(
             codes::E_PARAM,
-            format!("The {label} measurement \"{}\" takes its fundamental from the signal \"{fund}\", and a run has to exist before that frequency can be measured; give f0 in hertz to size one.", m.name),
+            format!("The {label} measurement \"{}\" takes its fundamental from the signal \"{fund}\". Give f0 in hertz to size the run.", m.name),
             "Add f0 to the measurement, for example 1000 (1 kHz).",
         )]);
     }
@@ -936,7 +936,7 @@ pub fn fourier_need(defs: &[MeasureDef]) -> Result<Option<FourierNeed>, Vec<Diag
             return Err(vec![Diag::error(
                 codes::E_PARAM,
                 format!(
-                    "The measurement \"{}\" needs a stop of {} s at a maximum step of {} s: more transient points than the 5,000,000 a run allows.",
+                    "The measurement \"{}\" needs a stop of {} s at max step {} s, over the 5,000,000 points a run allows.",
                     m.name, one.stop, one.max_step
                 ),
                 format!("Raise the maximum step to {fits} s or more, shorten the settle time, or use fewer periods."),
@@ -2363,7 +2363,7 @@ mod tests {
         m.settle = Some(1e5);
         let e = fourier_need(&[m]).unwrap_err();
         assert_eq!(e[0].code, codes::E_PARAM);
-        assert!(e[0].message.contains("more transient points than the 5,000,000"), "{}", e[0].message);
+        assert!(e[0].message.contains("over the 5,000,000 points a run allows"), "{}", e[0].message);
         assert_eq!(crate::four::MAX_POINTS, 5_000_000, "the message states the cap as a literal");
         assert!(e[0].fix.contains("maximum step"), "{}", e[0].fix);
         let mut auto = thd("thd", None);
