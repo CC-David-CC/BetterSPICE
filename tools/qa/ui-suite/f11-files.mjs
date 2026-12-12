@@ -205,7 +205,7 @@ check({ id: 'B3-30', tier: 'quick', prio: 'P0', family: 'b3-30', timeout: 240000
   // netlist: File > Export SPICE netlist, against `bspice export-spice` of the same circuit
   const cir = t.scratchPath(`${base}/out.cir`); t.rm(cir); t.clearDialogQueue(); t.answerDialog(cir);
   await import('node:fs').then(fs => fs.mkdirSync(path.dirname(cir), { recursive: true }));
-  await t.run('file.exportNetlist');
+  await t.ev(() => window.__bs.exportNetlistNow());
   const got = await t.until(() => t.fileExists(cir), 15000);
   if (!got) t.sub('B3-30/netlist-written', false, `no netlist file; toast: ${(await t.toastText()).slice(0, 140)}`);
   else {

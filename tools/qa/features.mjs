@@ -223,7 +223,7 @@ await step('export', async () => {
   check('export', 'Generate report produces an HTML report (download or new tab)', downloads.length > 0 || popups.length > 0, `downloads=${downloads.join(',')} popups=${popups.length}`);
   for (const p of popups) { if (p) { await sleep(500); await p.screenshot({ path: path.join(OUT, 'feat-report-tab.png'), fullPage: false }).catch(() => {}); await p.close().catch(() => {}); } }
   downloads = [];
-  await ev(() => window.__bs.run('file.exportNetlist'));
+  await ev(() => window.__bs.exportNetlistNow());
   await sleep(1500);
   await shot('feat-netlist');
   check('export', 'Export SPICE netlist produces a .cir file', downloads.some(d => /\.(cir|sp|net|spice)$/i.test(d)), `downloads=${downloads.join(',')}`);

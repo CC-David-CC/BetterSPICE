@@ -383,7 +383,7 @@ try {
     const r = await ev(async () => {
       let text = null; const o = URL.createObjectURL;
       URL.createObjectURL = b => { b.text().then(t => { text = t; }); return o.call(URL, b); };
-      window.__bs.run('file.exportNetlist');
+      window.__bs.exportNetlistNow();
       for (let k = 0; k < 50 && text === null; k++) await new Promise(r => setTimeout(r, 100));
       URL.createObjectURL = o;
       return text;

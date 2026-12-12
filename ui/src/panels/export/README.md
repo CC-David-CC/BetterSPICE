@@ -12,5 +12,6 @@ File > Export bill of materials (desktop app). `ExportBom.tsx` shows the parts t
 |---|---|
 | `ExportImage.tsx` | The image export dialog. |
 | `ExportFaust.tsx` | The Faust export dialog. |
+| `ExportNetlist.tsx` | The SPICE netlist dialog: Flat or Hierarchical, the Subcircuits table, what was written, the preview, Copy and Export .cir. |
 | `ExportBom.tsx` | The bill of materials dialog. |
 | `bom.ts` | The `bom_build` call and the dialog's columns, counts and warning. |

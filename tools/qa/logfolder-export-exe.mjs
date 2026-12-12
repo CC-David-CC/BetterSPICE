@@ -44,7 +44,7 @@ await sleep(1200);
 const doc = await ev(() => { const r = window.__bsState.C.root.peek(); return { parts: r.parts.map(p => p.type), gnd: r.parts.some(p => p.type === 'gnd') }; });
 check(opened && doc.parts.length === 2 && !doc.gnd, 'a circuit with no ground is open', JSON.stringify(doc));
 await ev(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); });
-await ev(() => window.__bs.run('file.exportNetlist'));
+await ev(() => window.__bs.exportNetlistNow());
 let t2 = [];
 for (let i = 0; i < 30; i++) { await sleep(300); t2 = await toasts(); if (t2.some(t => /Netlist export|Exported/.test(t))) break; }
 const msg = t2.find(t => /Netlist export|Exported/.test(t)) ?? '';

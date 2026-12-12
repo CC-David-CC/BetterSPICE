@@ -24,10 +24,11 @@ pub fn lookup_entry(cat: &Catalog, entry: &Entry, sym_dirs: &[PathBuf]) -> Optio
     // a `*` word on the `.subckt` line is a comment, not a pin (ui/src/panels/library/pinclean.ts)
     let pins: Vec<String> = entry.pins.iter().take_while(|p| !p.starts_with('*')).cloned().collect();
     let file = cat.path_of(&entry);
-    if let Some(s) = bs_import::modelsym::model_symbol_in(&entry.mpn, file.as_deref(), sym_dirs, &pins) {
-        return Some(json!({ "symbol": s.symbol, "symPins": s.sym_pins, "source": s.source.to_string_lossy() }));
-    }
     let res = passive_res(entry, file.as_deref(), &pins);
+    if let Some(s) = bs_import::modelsym::model_symbol_in(&entry.mpn, file.as_deref(), sym_dirs, &pins) {
+        // `matched`: how many resistors the symbol draws for a passive network (the Assign model and library previews say it)
+        return Some(json!({ "symbol": s.symbol, "symPins": s.sym_pins, "source": s.source.to_string_lossy(), "matched": res.len() }));
+    }
     (!res.is_empty()).then(|| json!({ "res": res.iter().map(|(a, b)| format!("{}-{}", a + 1, b + 1)).collect::<Vec<_>>().join(" ") }))
 }
 
@@ -190,6 +191,9 @@ mod tests {
         assert_eq!(part["pins"][4], json!([13, 13]));
         assert_eq!(part["pins"][8], json!([10, 15]));
         assert!(part["p"].get("res").is_none(), "a part with a real symbol needs no generated resistors");
+        // the previews say how many resistors the symbol draws
+        let found = lookup(&cat, "t1", &[symdir.clone()]).expect("the lookup");
+        assert!(found["matched"].is_number(), "the resistor count is there (0 when the model is no passive network)");
 
         let mut net = json!({"type": "subckt", "at": [0, 0], "p": {"modelId": "t2"}});
         assert!(crate::placement::complete_part_in(&mut net, &cat, &[symdir]).is_none());

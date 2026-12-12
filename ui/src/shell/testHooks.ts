@@ -45,6 +45,8 @@ function addTline(type = 'tline', variant = 'microstrip') {
 export function installTestHooks() {
   (window as unknown as { __bs: unknown }).__bs = {
     run: runCommand,
+    /** export the netlist straight to a file or download, no dialog (tools/qa) */
+    exportNetlistNow: (hier = false) => import('./netlistExport').then(m => m.exportNetlistNow(hier)),
     /** the Energy view's meter, ledger and switches (tools/qa/energy.mjs) */
     energy: { ...Energy, view: energyView, average: energyAverage },
     commands: () => allCommands().map(c => ({ id: c.id, label: c.label, hotkey: c.hotkey ?? '', scope: c.scope ?? 'shell', menu: c.menuPath?.split('/')[0] ?? '' })),
