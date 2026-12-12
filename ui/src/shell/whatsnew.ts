@@ -9,8 +9,18 @@ export const WHATS_NEW: Release[] = [
   {
     version: '1.2.0',
     items: [
+      { title: "BetterSPICE in Claude", text: "bspice mcp shows the schematic and the plot as a card in the Claude chat, with Open in BetterSPICE. It also runs long calls as tasks, asks you a question mid-call and takes uploaded files." },
+      { title: "THD tab", text: "Simulation setup has a THD tab next to FFT. It measures one probe, shows Spectrum and Harmonics, sweeps amplitude or frequency and checks a limit. THD and THD+N are also measurements." },
+      { title: "Model import", text: "Assign model > Add model file opens a Model found card for a maker's SPICE model and its symbol. Edit the text, set pins and symbol, and add it to My parts." },
+      { title: "Failure estimate", text: "bspice app fmea ranks single faults and cascades, and gives the probability of failure over a mission time. The report has a failure section." },
+      { title: "Derating", text: "bspice derate judges every part against its ratings. The report has a Derating and smoke section." },
+      { title: "Transfer function and sensitivity", text: ".tf, .sens and .four analyses, in bspice and bspice verify." },
+      { title: "Waveform math", text: "The Math button in the Transient plot and the live scope takes templates and typed functions such as ddt, integ and xy. Every math trace has its own pane." },
+      { title: "Wheel step", text: "The mouse wheel changes any number under the pointer. Shift is fine, Alt is x10. Alt+Wheel on a part steps through standard values." },
+      { title: "KiCad and EasyEDA export", text: "bspice export-kicad and bspice export-easyeda write the circuit as a KiCad schematic or an EasyEDA Pro project. File > Export bill of materials writes the BOM." },
       { title: "Export Faust", text: "File > Export Faust program writes an audio circuit as a Faust plugin. Linear, nonlinear or wave digital, with pots as sliders." },
       { title: "Language packs", text: "The app speaks Chinese (Simplified). Languages > Manage language packs edits a pack, makes a new one and checks what is missing." },
+      { title: "Symbol assign", text: "Assign model gives a placed part the LTspice symbol of its model. One undo step, and the wires follow the pins." },
     ],
   },
   {
