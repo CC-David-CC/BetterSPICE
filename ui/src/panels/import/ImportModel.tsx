@@ -75,7 +75,7 @@ export function ImportModel() {
   const modelText: string = p.outcome.part?.model?.spice?.text ?? '';
   const symChoice = sym ?? (makerSym ? 'file' : 'builtin');
   const builtin = symChoice === 'builtin';
-  if (sym === 'builtin' && makerSym) { c.rows[2] = ['Symbol', 'Built-in', 'chosen by you']; c.symbolFromFile = false; }
+  if (sym === 'builtin' && makerSym) { c.rows[2] = ['Symbol', `Built-in ${c.type.split(' ').pop()}`, 'chosen by you']; c.symbolFromFile = false; }
   if (sym === 'draw') { c.rows[2] = ['Symbol', 'Draw my own', 'opens after adding']; c.symbolFromFile = false; }
   const textBad = text !== null ? modelTextProblem(text, String(p.outcome.part?.model?.spice?.name ?? p.outcome.summary?.model ?? '')) : null;
   if (text !== null && text !== modelText) c.rows[1] = [c.rows[1][0], c.rows[1][1], 'edited, kept in this part'];

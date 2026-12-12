@@ -79,7 +79,7 @@ export function toCard(o: Outcome, pile: PileEntry[]): Card {
   const rows: [string, string, string?][] = [
     ['Pins', pins.join('  '), named ? 'matched by name' : 'SPICE order'],
     ['Model', `${s.modelType === 'subckt' ? 'Subcircuit' : 'Model'} ${s.model ?? ''}`.trim(), dialect],
-    ['Symbol', symSrc ?? 'Built-in', symSrc ? 'the maker’s drawing' : picture ? `the .${ext(picture.name)} is only a picture` : undefined],
+    ['Symbol', symSrc ?? (TYPE[s.type] ? `Built-in ${type.split(' ').pop()}` : 'Built-in'), symSrc ? 'the maker’s drawing' : picture ? `the .${ext(picture.name)} is only a picture` : undefined],
     ['Stored', 'In the part', 'the circuit opens on any computer'],
   ];
   const params: Record<string, number> = { ...(s.live?.params ?? {}) };
@@ -91,8 +91,12 @@ export function toCard(o: Outcome, pile: PileEntry[]): Card {
   if (s.mos?.bodyDiode) live.push(['Body diode', 'yes']);
   // the symbol's edge note is informational; the card lists only what needs a look
   const notes = o.diags.filter(d => d.code !== 'W_IMPORT_SYMBOL_EDGE' && (d.code === LEFT_OUT || !files.some(f => f.note && d.message.startsWith(f.name))))
-    .map(d => ({ lvl: (d.severity === 'Error' || d.code === LEFT_OUT ? 'bad' : 'warn') as 'bad' | 'warn', text: d.message }));
-  return { from: zip?.name ?? modelFile ?? pile[0]?.name ?? '', files, name: s.mpn ?? 'Part', type, maker: s.manufacturer || 'maker not named in the file', rows, live, notes, device: s.type ?? '', symbolFromFile: !!symSrc, shelf };
+    .map(d => ({ lvl: (d.severity === 'Error' || d.code === LEFT_OUT ? 'bad' : 'warn') as 'bad' | 'warn', text: d.message, code: d.code }));
+  // a MOSFET subcircuit: the live view runs its transistor alone, Simulate the whole subcircuit
+  if (s.mos) notes.push({ lvl: 'warn', text: 'The live view uses a simpler MOSFET. Simulate runs the full model.', code: '' });
+  // the file's warnings first, the files left out last
+  notes.sort((a, b) => Number(a.code === LEFT_OUT) - Number(b.code === LEFT_OUT));
+  return { from: zip?.name ?? modelFile ?? pile[0]?.name ?? '', files, name: s.mpn ?? 'Part', type, maker: s.manufacturer || 'maker not named in the file', rows, live, notes: notes.map(({ lvl, text }) => ({ lvl, text })), device: s.type ?? '', symbolFromFile: !!symSrc, shelf };
 }
 
 

@@ -52,9 +52,11 @@ test('a pile with an encrypted model and a picture: every file listed with its r
     ['picture', 'picture.svg', 'a picture, no pins'],
   ]);
   assert.ok(c.files.every(f => /B$/.test(f.size)), 'every file has its size');
-  assert.deepEqual(c.rows[2], ['Symbol', 'Built-in', 'the .svg is only a picture']);
+  assert.deepEqual(c.rows[2], ['Symbol', 'Built-in MOSFET', 'the .svg is only a picture']);
   assert.ok(c.notes.some(n => n.lvl === 'bad' && n.text === 'encrypted.lib is encrypted and was left out.'), JSON.stringify(c.notes));
   assert.ok(!c.notes.some(n => /model files/.test(n.text)), 'an encrypted file is not a second model to choose');
+  assert.deepEqual(c.notes.map(n => n.lvl), [...c.notes.filter(n => n.lvl === 'warn').map(() => 'warn'), 'bad'], 'the file left out comes last');
+  assert.ok(c.notes.some(n => n.lvl === 'warn' && n.text === 'The live view uses a simpler MOSFET. Simulate runs the full model.'));
 });
 
 test('a MOSFET subcircuit shows its on-resistance and body diode', () => {
@@ -81,7 +83,7 @@ test('model without names and a picture file: pins from the SPICE order, built-i
   assert.equal(c.type, 'N-channel MOSFET');
   assert.equal(c.shelf, 'MOSFETs');
   assert.deepEqual(c.rows[0], ['Pins', 'D  G  S', 'SPICE order']);
-  assert.deepEqual(c.rows[2], ['Symbol', 'Built-in', 'the .svg is only a picture']);
+  assert.deepEqual(c.rows[2], ['Symbol', 'Built-in MOSFET', 'the .svg is only a picture']);
   assert.equal(c.symbolFromFile, false);
   assert.deepEqual(c.files.map(f => [f.role, f.name]), [['model', 'plain_nmos.lib'], ['picture', 'picture.svg']]);
   assert.deepEqual(c.live, [['Vth', '2 V'], ['Kp', '1 mA/V²']]);
