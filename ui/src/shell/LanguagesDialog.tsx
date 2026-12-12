@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { closeDialog, showToast } from '@/state/ui';
 import { installedPacks, activePack, packsFolder, packError, refreshPacks, baselineTexts, packText, wherePlaces, whereLine, savePack, saveNewPack, checkPacks, type LangPack, type PackCheck } from '@/i18n/packs';
 import { readPack } from '@/i18n/translate';
+import { byFrame, areas, placeOf, editRows } from '@/i18n/edit';
 import './languages.css';
 
 const num = (n: number) => n.toLocaleString('en-US').replace(/,/g, ' ');
@@ -79,28 +80,6 @@ function Field({ label, value, set, ph }: { label: string; value: string; set: (
   return <label class="lang-fld"><span>{label}</span><input class="input" value={value} placeholder={ph} aria-label={label} onInput={e => set((e.currentTarget as HTMLInputElement).value)} /></label>;
 }
 
-// the app's frame first (toolbar, timebase, analysis tabs, status bar), then the shell, the panels and the rest; words
-// before fragments ("or", ".ac"), labels before sentences; each file's texts in the order they are in it
-const FRAME = [/^(Toolbar|Timebase)\./, /^Analysis(Tabs|View)\./, /^StatusBar\./, /^(LanguagesDialog|LanguageMenu)\./];
-const FILES = [/^Toolbar\./, /^Timebase\./, /^AnalysisTabs\./, /^AnalysisView\./, /^StatusBar\./, /^Language/];
-function byFrame(list: string[], where: Map<string, string>): string[] {
-  const rank = (s: string) => {
-    const w = where.get(s) ?? '', f = FRAME.findIndex(r => r.test(w));
-    const r = f >= 0 ? 0 : w.includes('· shell /') ? 1 : w.includes('· panels/') ? 2 : 3;
-    const frag = s.length < 3 || /^[.a-z][a-z]{0,2}$/.test(s), label = s.split(' ').length <= 3;
-    return frag ? 2 * r + 9 : 2 * r + (label ? 0 : 1);
-  };
-  const file = (s: string) => { const w = where.get(s) ?? '', f = FILES.findIndex(r => r.test(w)); return f >= 0 ? f : 9; };
-  return [...list].sort((a, b) => rank(a) - rank(b) || file(a) - file(b) || (where.get(a) ?? '').localeCompare(where.get(b) ?? '')
-    || (whereLine.get(a) ?? 0) - (whereLine.get(b) ?? 0) || a.length - b.length);
-}
-const AREAS = ['toolbar labels', 'analysis tabs', 'status bar', 'these dialogs'];
-/** The parts of the app a pack's missing texts are in: "toolbar labels, status bar and these dialogs". */
-function areas(missing: string[], where: Map<string, string>): string {
-  const on = AREAS.filter((_, i) => missing.some(s => FRAME[i].test(where.get(s) ?? '')));
-  return on.length < 2 ? on.join('') : on.slice(0, -1).join(', ') + ' and ' + on[on.length - 1];
-}
-
 const LIMIT = 300;
 
 /** Edit texts: one row per text of en.json, English beside this language. Missing only shows the texts the pack lacks
@@ -117,9 +96,8 @@ function PackEditor({ pack, onBack, onSaved }: { pack: LangPack; onBack: () => v
   const val = (s: string) => vals.get(s) ?? orig.get(s) ?? '';
   const missing = base.filter(s => !val(s).trim()).length;
   const changed = [...vals].filter(([s, v]) => v !== (orig.get(s) ?? '')).length;
-  const ql = query.trim().toLowerCase();
-  const order = useMemo(() => byFrame(base, where), [base, where]);
-  const rows = order.filter(s => (!only || !orig.get(s) || vals.has(s)) && (!ql || (s + ' ' + val(s) + ' ' + (where.get(s) ?? '')).toLowerCase().includes(ql)));
+  const order = useMemo(() => byFrame(base, where, whereLine), [base, where]);
+  const rows = editRows(order, orig, vals, only, query, where);
   const save = async () => {
     setBusy(true);
     try {
@@ -146,12 +124,11 @@ function PackEditor({ pack, onBack, onSaved }: { pack: LangPack; onBack: () => v
         </div>
         <div class="lang-tbl" role="table" aria-label={`Texts of ${pack.file}`}>
           <div class="lang-th" role="row"><span>Key and where</span><span>English</span><span>This language</span></div>
-          {rows.slice(0, LIMIT).map(s => {
-            const w = (where.get(s) ?? '').split(' · ');
-            const v = val(s), dirty = vals.has(s) && v !== (orig.get(s) ?? '');
+          {rows.slice(0, LIMIT).map(({ en: s, value: v }) => {
+            const p = placeOf(s, where, whereLine), dirty = vals.has(s) && v !== (orig.get(s) ?? '');
             return (
-              <div key={s} class={'lang-tr' + (dirty ? ' new' : '')} role="row">
-                <span class="k" translate={false}><code>{w[0] || '-'}</code><em>{w[1] ?? ''}</em></span>
+              <div key={s} class={'lang-tr' + (dirty ? ' new' : '')} role="row" data-en={s}>
+                <span class="k" translate={false}><code>{p.key}</code><em>{p.place}</em></span>
                 <span class="en" translate={false}>{s}</span>
                 <input class="input" value={v} placeholder="Type the text for this language" aria-label={s} translate={false}
                   onInput={e => { const m = new Map(vals); m.set(s, (e.currentTarget as HTMLInputElement).value); setVals(m); }} />
@@ -183,7 +160,7 @@ function CheckResult({ res, cur }: { res: PackCheck[]; cur: string }) {
       {show && (
         <div class="lang-keys" translate={false}>
           <h4>{`Missing in ${show.file}`}</h4>
-          {byFrame(show.missing, where).slice(0, 6).map(s => <div key={s}><code>{(where.get(s) ?? '').split(' · ')[0] || '-'}</code><span>{s}</span></div>)}
+          {byFrame(show.missing, where, whereLine).slice(0, 6).map(s => <div key={s}><code>{placeOf(s, where, whereLine).key}</code><span>{s}</span></div>)}
           {show.missing.length > 6 && <div class="more"><span>{`and ${num(show.missing.length - 6)} more`}</span></div>}
           {show.extra.length > 0 && <>
             <h4>Not in en.json (ignored)</h4>

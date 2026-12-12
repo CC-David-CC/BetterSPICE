@@ -122,3 +122,30 @@ test('every text the app shows is in the English baseline (a new text: run node 
   assert.deepEqual(added, [], 'texts en.json lacks');
   assert.match(out, /0 new/);
 });
+
+const { editRows, placeOf, byFrame } = await import('../src/i18n/edit.ts');
+
+test('Edit texts: each row shows the pack text of its own English text, typed text wins, Missing only keeps the rest', () => {
+  const order = ['Simulate for', 'max step', 'Timebase', 'Halted'];
+  const pack = new Map([['Timebase', 'Zeitbasis'], ['Halted', 'Angehalten']]);
+  const typed = new Map([['max step', 'max. Schritt']]);
+  const all = editRows(order, pack, typed, false);
+  assert.deepEqual(all, [{ en: 'Simulate for', value: '' }, { en: 'max step', value: 'max. Schritt' }, { en: 'Timebase', value: 'Zeitbasis' }, { en: 'Halted', value: 'Angehalten' }]);
+  assert.deepEqual(editRows(order, pack, typed, true).map(r => r.en), ['Simulate for', 'max step']);
+  assert.deepEqual(editRows(order, pack, typed, false, 'zeit').map(r => r.en), ['Timebase']);
+});
+
+test('Edit texts: a text\'s place reads as screen and part, its key as file and line; the toolbar comes first', () => {
+  const where = new Map([['Simulate for', 'Toolbar.tsx · shell / SimulateGroup'], ['Halted', 'Toolbar.tsx · shell / GROUPS'], ['Cost', 'StatusBar.tsx · shell / StatusBar'], ['Gain', 'opamp.ts · calc / out']]);
+  const line = new Map([['Simulate for', 212], ['Halted', 40], ['Cost', 9]]);
+  assert.deepEqual(placeOf('Simulate for', where, line), { key: 'Toolbar.tsx:212', place: 'Toolbar · Simulate group' });
+  assert.deepEqual(placeOf('Halted', where, line), { key: 'Toolbar.tsx:40', place: 'Toolbar' });
+  assert.deepEqual(placeOf('Cost', where, line), { key: 'StatusBar.tsx:9', place: 'Status bar' });
+  assert.deepEqual(byFrame(['Gain', 'Cost', 'Simulate for', 'Halted'], where, line), ['Halted', 'Simulate for', 'Cost', 'Gain']);
+});
+
+test('Edit texts: a module\'s text goes by its folder, the analysis tab labels by their tabs', () => {
+  const where = new Map([['Noise', 'fields.ts · panels/analysis / KIND_LABEL'], ['Gain', 'opamp.ts · calc / outGain']]);
+  assert.equal(placeOf('Noise', where, new Map()).place, 'Analysis tabs');
+  assert.equal(placeOf('Gain', where, new Map()).place, 'Calc · Out gain');
+});

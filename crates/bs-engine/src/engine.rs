@@ -1247,7 +1247,7 @@ impl Engine {
                     self.diags.push(Diag::warning(
                         "W_GMIN_SHUNT",
                         format!("The operating point converged only with {} from every net to ground. Nets held only by open or no-model pins sit near 0 V.", eng(g0, "S")),
-                        "Give the open nets a DC path: a resistor, or a model for the ICs on them.",
+                        "Give the open nets a DC path: a resistor, or a model for their ICs.",
                     ));
                 }
             }
