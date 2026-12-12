@@ -334,6 +334,23 @@ pub async fn update_install<R: Runtime>(app: tauri::AppHandle<R>) -> Result<Valu
     tauri::async_runtime::spawn_blocking(move || install_found(&h, &update)).await.map_err(|e| e.to_string())?
 }
 
+/// A test may change the downloaded file right here, between the download and its re-check. That is the only way to
+/// reach the re-check: `net::download` checks the file it returns, so only a change after it can be caught by it.
+#[cfg(test)]
+static AFTER_DOWNLOAD: Mutex<Option<Box<dyn FnOnce(&Path) + Send>>> = Mutex::new(None);
+
+#[cfg(test)]
+fn after_download(file: &Path) {
+    if let Some(change) = AFTER_DOWNLOAD.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        change(file);
+    }
+}
+
+/// The app does nothing between the download and its check.
+#[cfg(not(test))]
+#[inline]
+fn after_download(_file: &Path) {}
+
 fn install_found<R: Runtime>(h: &tauri::AppHandle<R>, update: &Update) -> Result<Value, String> {
     let pkg = update.package.clone().ok_or("this version has no package for this kind of install")?;
     let current = h.package_info().version.to_string();
@@ -341,6 +358,7 @@ fn install_found<R: Runtime>(h: &tauri::AppHandle<R>, update: &Update) -> Result
     let cancel_state = h.clone();
     let progress_h = h.clone();
     let file = net::download(&acc, &pkg, &downloads(), move |d, t| emit_progress(&progress_h, "download", d, t), move || cancel_state.state::<UpdateState>().cancel.load(Ordering::Relaxed))?;
+    after_download(&file);
     let bad = net::verified(&file, &pkg);
     if !bad.is_empty() {
         let _ = std::fs::remove_file(&file);
@@ -771,6 +789,40 @@ mod tests {
         let e = install_found(a.handle(), &pkg(port, "app", &b, &b)).unwrap_err();
         assert!(e.contains("not an installed Mac app"), "{e}");
         std::env::remove_var("BS_UPDATE_TOKEN");
+        let _ = std::fs::remove_dir_all(downloads());
+    }
+
+    /// A download that changes before it is installed is refused and deleted. The download's own check ran before
+    /// the change, so only the check after the download can catch it; without that check the changed file would be
+    /// installed (here: copied over the AppImage).
+    #[test]
+    fn a_file_that_changes_between_the_download_and_the_install_is_refused() {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = std::fs::remove_dir_all(downloads());
+        *AFTER_DOWNLOAD.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        let a = app();
+        let b = body();
+        let (port, _) = serve(200, b.clone());
+        let dir = std::env::temp_dir().join(format!("bs-u11-appimage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("BetterSPICE.AppImage");
+        std::fs::write(&target, b"old version").unwrap();
+        std::env::set_var("APPIMAGE", &target);
+        std::env::set_var("BS_UPDATE_TOKEN", "t");
+        *AFTER_DOWNLOAD.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(|f: &Path| {
+            let mut bytes = std::fs::read(f).unwrap();
+            bytes[0] ^= 1;
+            std::fs::write(f, bytes).unwrap();
+        }));
+        let r = install_found(a.handle(), &pkg(port, "appimage", &b, &b));
+        std::env::remove_var("APPIMAGE");
+        std::env::remove_var("BS_UPDATE_TOKEN");
+        let e = r.unwrap_err();
+        assert!(e.contains("changed since it was checked") && e.contains("SHA-256"), "{e}");
+        assert_eq!(std::fs::read(&target).unwrap(), b"old version".to_vec(), "the AppImage is untouched");
+        assert!(!downloads().join("BS-test-package").exists(), "the changed download is deleted");
+        let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(downloads());
     }
 }

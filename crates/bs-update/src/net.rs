@@ -81,6 +81,9 @@ const TAG_PREFIX: &str = "betterspice-v";
 /// A dropped connection is resumed; this many tries in a row without a new byte end the download.
 const DOWNLOAD_TRIES: u32 = 6;
 const EXPIRY_WARN_DAYS: i64 = 30;
+/// The most of one server answer the update check keeps in memory: a bigger answer is refused, not held, so a
+/// broken or hostile server cannot fill the memory this runs in.
+const MAX_ANSWER: u64 = 64 * 1024 * 1024;
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Access {
@@ -230,6 +233,11 @@ fn open(url: &str, token: &str, accept: &str, start: u64, body_timeout_s: u64) -
 /// (status, body, token expiry header, rate-limit reset time when the limit is used up)
 type Got = (u16, Vec<u8>, String, String);
 
+/// One answer's body, kept only up to [`MAX_ANSWER`].
+fn read_answer(body: &mut ureq::Body) -> Result<Vec<u8>, String> {
+    body.with_config().limit(MAX_ANSWER).read_to_vec().map_err(|e| e.to_string())
+}
+
 fn get_bytes(url: &str, token: &str, accept: &str) -> Result<Got, String> {
     let mut last = String::new();
     for attempt in 0..3 {
@@ -242,10 +250,10 @@ fn get_bytes(url: &str, token: &str, accept: &str) -> Result<Got, String> {
                 let exp = r.headers().get("github-authentication-token-expiration").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
                 let hv = |n: &str| r.headers().get(n).and_then(|v| v.to_str().ok()).unwrap_or("").trim().to_string();
                 let reset = if hv("x-ratelimit-remaining") == "0" { hv("x-ratelimit-reset") } else { String::new() };
-                match r.body_mut().with_config().limit(64 * 1024 * 1024).read_to_vec() {
+                match read_answer(r.body_mut()) {
                     Ok(b) if st < 500 => return Ok((st, b, exp, reset)),
                     Ok(_) => last = format!("the server answered HTTP {st}"),
-                    Err(e) => last = e.to_string(),
+                    Err(e) => last = e,
                 }
             }
             Err(e) => last = e,
@@ -657,6 +665,37 @@ mod tests {
         assert!(in_future > 300_000);
         assert!(days_until("2000-01-01 00:00:00 UTC").unwrap() < 0);
         assert!(days_until("").is_none());
+    }
+
+    /// A server answer one byte over the cap is refused, and the read stops at the cap: the byte over it is never
+    /// asked for. The body is made up as it is read (a small piece at a time, the test holds none of it).
+    #[test]
+    fn an_answer_over_the_size_cap_is_refused() {
+        use std::io::Read;
+        use std::sync::atomic::{AtomicU64, Ordering};
+        use std::sync::Arc;
+        /// `left` bytes made up as they are read, counting what was handed out.
+        struct Over(Arc<AtomicU64>, u64);
+        impl Read for Over {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                let n = (buf.len() as u64).min(self.1).min(64 * 1024) as usize;
+                if n == 0 {
+                    return Ok(0);
+                }
+                buf[..n].fill(b'.');
+                self.1 -= n as u64;
+                self.0.fetch_add(n as u64, Ordering::SeqCst);
+                Ok(n)
+            }
+        }
+        let seen = Arc::new(AtomicU64::new(0));
+        let mut body = ureq::Body::builder().reader(Over(seen.clone(), MAX_ANSWER + 1));
+        let e = match read_answer(&mut body) {
+            Ok(b) => panic!("an answer of {} bytes over the cap was read", b.len()),
+            Err(e) => e,
+        };
+        assert!(e.contains(&MAX_ANSWER.to_string()), "the refusal names the cap: {e}");
+        assert_eq!(seen.load(Ordering::SeqCst), MAX_ANSWER, "nothing over the cap was read");
     }
 }
 

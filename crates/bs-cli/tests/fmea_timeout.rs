@@ -129,8 +129,11 @@ fn timeout_message(secs: f64) -> String {
 }
 
 /// The timeout one case gives its fmea call: a quarter of its own measured plain workload, so the watchdog fires with
-/// that work still in flight whatever this machine's speed. The error text is formatted from the same f64 the child
-/// parses, so both sides print the same number.
+/// that work still in flight whatever this machine's speed. The value returned is the one the child acts on and prints:
+/// the timeout crosses to the `bspice mcp` child as JSON text, and the child parses that text with serde_json (1.0.157,
+/// no `float_roundtrip`), which can land one ulp away from this process's number - a 7.443285 s plain run gives the
+/// quarter 1.8608212499999999 here and 1.86082125 there. So the quarter goes through the same JSON text the child reads,
+/// and the expected timeout error text is formatted from what comes back.
 fn timeout_for(plain: Duration) -> f64 {
     let t = plain / TIMEOUT_DIVISOR;
     assert!(
@@ -138,7 +141,10 @@ fn timeout_for(plain: Duration) -> f64 {
         "the measured workload is {plain:?}, so the timeout derived from it is {t:?}, under {MIN_TIMEOUT:?}: too short to \
          fire while the work is in flight. Raise the stop time."
     );
-    t.as_secs_f64()
+    // the JSON text the child reads, parsed the way the child parses it; parsing a number's own JSON text does not move
+    // it (checked over 4 M values), so this is the number the child displays
+    let wire = serde_json::to_string(&t.as_secs_f64()).expect("the derived timeout is a finite number, so it has JSON text");
+    serde_json::from_str(&wire).expect("the timeout's JSON text is a number")
 }
 
 /// The square the long `simulate` task runs: a 1 kHz square, 1 V, into a 1 k / 100 nF low-pass.
