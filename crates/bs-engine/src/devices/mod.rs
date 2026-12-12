@@ -259,7 +259,7 @@ fn build_plain(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "ctrl" => {
             return Err(Diag::error(
                 codes::E_MODEL,
-                format!("{} (ctrl) needs script support, which this engine build does not include.", p.id),
+                format!("{} (ctrl) needs script support. This engine build does not include it.", p.id),
                 "Use a build of the engine with the `script` feature.",
             )
             .with_parts([p.id.clone()]))

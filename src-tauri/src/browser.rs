@@ -14,7 +14,11 @@
 //! Security: 127.0.0.1 only; `/ipc`, `/events`, `/bslive` and `/bs-ping` need the token (`X-BS-Token` header, or in the
 //! query or path where the page cannot set a header); the `Host` must be 127.0.0.1 or localhost on this port and an
 //! `Origin`, when sent, this server's. Cross-site requests with the custom header need a preflight this server never
-//! answers. The token is kept in `<config>/browser-token`; the page gets it in the launch URL.
+//! answers. The token is kept in `<config>/browser-token`; the page gets it in the launch URL, which on Linux and macOS
+//! goes to the browser through a private file (`<config>/browser-open.html`), never on a command line. A request
+//! without the token is answered before its body is read; heads, lines and bodies are capped, a silent connection
+//! times out, and the connections at once are capped. A second launch sends the token only to a server that proved
+//! it holds it (`/bs-ping?c=<nonce>`).
 //!
 //! Checks: `BSPICE_BROWSER_PORT` picks the first port, `BSPICE_BROWSER_IDLE_S` the idle time, `BSPICE_BROWSER_NO_OPEN`
 //! keeps the default browser closed (the
@@ -53,6 +57,13 @@ static LIVE_CALLS: AtomicU64 = AtomicU64::new(0);
 const EVENTS: &[&str] = &["agent://request", "app://open-files", "app://recent", "app://save-and-close", "file://changed", "file://error", "update://progress"];
 const HEAD_MAX: usize = 64 * 1024;
 const BODY_MAX: usize = 1 << 30;
+/// A chunk-size line (hex digits and extensions) longer than this is no request.
+const LINE_MAX: usize = 4096;
+/// A connection that sends nothing for this long is closed (an open tab's event stream only writes).
+const READ_IDLE: Duration = Duration::from_secs(60);
+/// Connections served at once; more are dropped at once.
+const CONN_MAX: usize = 128;
+static CONNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 
@@ -134,16 +145,10 @@ fn keep_token(p: &std::path::Path, t: &str) -> std::io::Result<()> {
     tmp.persist(p).map_err(|e| e.error).map(|_| ())
 }
 
-/// Is the file `p` there with no access for the group or others (Linux, macOS)? Windows keeps the user's settings
-/// folder private.
+/// Is the file `p` there, owned by this user, with no access for the group or others (Linux, macOS)? The agent token's
+/// rule. Windows keeps the user's settings folder private.
 fn private_to_user(p: &std::path::Path) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::metadata(p).is_ok_and(|m| m.permissions().mode() & 0o077 == 0)
-    }
-    #[cfg(not(unix))]
-    p.is_file()
+    bs_cli::hub::private_to_user(p)
 }
 
 fn url_for(port: u16) -> String {
@@ -157,10 +162,24 @@ pub fn running_url() -> Option<String> {
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
     let mut s = TcpStream::connect_timeout(&addr, Duration::from_millis(400)).ok()?;
     s.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
-    write!(s, "GET /bs-ping HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-BS-Token: {}\r\nConnection: close\r\n\r\n", token()).ok()?;
+    // no token yet: the server proves it holds it, so another program on the port never gets the token
+    let nonce = bs_cli::hub::new_nonce();
+    write!(s, "GET /bs-ping?c={nonce} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").ok()?;
     let mut r = String::new();
     let _ = s.read_to_string(&mut r);
-    r.contains("betterspice-browser").then(|| url_for(port))
+    let want = format!("proof={}", bs_cli::hub::server_proof(token(), "browser", port, &nonce));
+    let got = r.split_whitespace().find(|w| w.starts_with("proof=")).unwrap_or("");
+    (r.contains("betterspice-browser") && bs_cli::hub::token_eq(got, &want)).then(|| url_for(port))
+}
+
+/// The page `url` (it holds the token) as a private file that leads to it: Linux and macOS show every program's command
+/// line to other accounts, so the opener gets this file's path instead of the address.
+#[cfg(unix)]
+fn page_file(url: &str) -> std::io::Result<PathBuf> {
+    let attr = url.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;");
+    let p = crate::commands::config_dir().join("browser-open.html");
+    keep_token(&p, &format!("<!doctype html><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\"><meta http-equiv=\"refresh\" content=\"0;url={attr}\"><title>BetterSPICE</title><a href=\"{attr}\">BetterSPICE</a>\n"))?;
+    Ok(p)
 }
 
 /// Opens `url` in the default browser.
@@ -170,6 +189,23 @@ pub fn open_url(url: &str) {
         log!("BetterSPICE: BSPICE_BROWSER_NO_OPEN is set, no browser opened for {}", url.split('?').next().unwrap_or(url));
         return;
     }
+    #[cfg(unix)]
+    let file;
+    #[cfg(unix)]
+    let url = if url.contains("?bs=") {
+        match page_file(url) {
+            Ok(p) => {
+                file = p.to_string_lossy().into_owned();
+                file.as_str()
+            }
+            Err(e) => {
+                log!("BetterSPICE browser mode: cannot write the page file ({e}). Open {} yourself", url.split('?').next().unwrap_or(url));
+                return;
+            }
+        }
+    } else {
+        url
+    };
     #[cfg(target_os = "windows")]
     let r = {
         use std::os::windows::process::CommandExt;
@@ -299,8 +335,18 @@ pub fn start<R: Runtime>(app: tauri::AppHandle<R>) -> Result<String, String> {
         .name("bs-browser-accept".into())
         .spawn(move || {
             for s in listener.incoming().flatten() {
+                if CONNS.fetch_add(1, Ordering::SeqCst) >= CONN_MAX {
+                    CONNS.fetch_sub(1, Ordering::SeqCst);
+                    continue;
+                }
                 let a = a.clone();
-                let _ = std::thread::Builder::new().name("bs-browser-conn".into()).spawn(move || serve_conn(a, s, port));
+                let spawned = std::thread::Builder::new().name("bs-browser-conn".into()).spawn(move || {
+                    serve_conn(a, s, port);
+                    CONNS.fetch_sub(1, Ordering::SeqCst);
+                });
+                if spawned.is_err() {
+                    CONNS.fetch_sub(1, Ordering::SeqCst);
+                }
             }
         })
         .map_err(|e| e.to_string())?;
@@ -331,21 +377,25 @@ struct Req {
     body: Vec<u8>,
 }
 
-fn read_req<B: BufRead>(r: &mut B) -> Option<Req> {
+/// One line of at most `max` bytes (with its line end), or None: the end of the stream, an error, or a longer line.
+fn read_line_max<B: BufRead>(r: &mut B, max: usize) -> Option<String> {
     let mut line = String::new();
-    let mut head = 0usize;
-    if r.read_line(&mut line).ok()? == 0 {
-        return None;
-    }
+    let n = r.by_ref().take(max as u64).read_line(&mut line).ok()?;
+    (n > 0 && (line.ends_with('\n') || n < max)).then_some(line)
+}
+
+/// The request line and headers, the body not read yet; at most [`HEAD_MAX`] bytes in all.
+fn read_head<B: BufRead>(r: &mut B) -> Option<Req> {
+    let line = read_line_max(r, HEAD_MAX)?;
+    let mut head = line.len();
     let mut parts = line.split_whitespace();
     let method = parts.next()?.to_string();
     let target = parts.next()?.to_string();
     let mut headers = HashMap::new();
     loop {
-        let mut h = String::new();
-        let n = r.read_line(&mut h).ok()?;
-        head += n;
-        if n == 0 || head > HEAD_MAX {
+        let h = read_line_max(r, HEAD_MAX.checked_sub(head)?.max(1))?;
+        head += h.len();
+        if head > HEAD_MAX {
             return None;
         }
         let h = h.trim_end();
@@ -356,49 +406,70 @@ fn read_req<B: BufRead>(r: &mut B) -> Option<Req> {
             headers.insert(k.trim().to_ascii_lowercase(), v.trim().to_string());
         }
     }
-    // browsers send a Content-Length; other clients may send the body in chunks
-    let chunked = headers.get("transfer-encoding").is_some_and(|v| v.to_ascii_lowercase().contains("chunked"));
-    let body = if chunked {
-        read_chunked(r)?
-    } else {
-        let len = headers.get("content-length").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
-        if len > BODY_MAX {
-            return None;
-        }
-        let mut body = vec![0u8; len];
-        r.read_exact(&mut body).ok()?;
-        body
-    };
     let (path, query) = match target.split_once('?') {
         Some((p, q)) => (p.to_string(), q.to_string()),
         None => (target, String::new()),
     };
-    Some(Req { method, path, query, headers, body })
+    Some(Req { method, path, query, headers, body: Vec::new() })
+}
+
+/// Does the request say a body follows?
+fn has_body(req: &Req) -> bool {
+    req.headers.contains_key("transfer-encoding") || req.headers.get("content-length").is_some_and(|v| v.trim() != "0")
+}
+
+/// The body the head announced, read into `req`; None for a body over [`BODY_MAX`] or one cut off. Memory grows with
+/// what arrives, never with what a header claims.
+fn read_body<B: BufRead>(r: &mut B, req: &mut Req) -> Option<()> {
+    // browsers send a Content-Length; other clients may send the body in chunks
+    let chunked = req.headers.get("transfer-encoding").is_some_and(|v| v.to_ascii_lowercase().contains("chunked"));
+    req.body = if chunked {
+        read_chunked(r)?
+    } else {
+        let len = match req.headers.get("content-length") {
+            Some(v) => v.trim().parse::<usize>().ok()?,
+            None => 0,
+        };
+        if len > BODY_MAX {
+            return None;
+        }
+        let mut body = Vec::with_capacity(len.min(1 << 20));
+        r.by_ref().take(len as u64).read_to_end(&mut body).ok()?;
+        (body.len() == len).then_some(body)?
+    };
+    Some(())
+}
+
+/// A whole request, head and body (the tests read requests this way).
+#[cfg(test)]
+fn read_req<B: BufRead>(r: &mut B) -> Option<Req> {
+    let mut req = read_head(r)?;
+    read_body(r, &mut req)?;
+    Some(req)
 }
 
 /// A chunked request body (RFC 9112 7.1), trailers skipped.
 fn read_chunked<B: BufRead>(r: &mut B) -> Option<Vec<u8>> {
     let mut body = Vec::new();
     loop {
-        let mut line = String::new();
-        if r.read_line(&mut line).ok()? == 0 {
-            return None;
-        }
+        let line = read_line_max(r, LINE_MAX)?;
         let size = usize::from_str_radix(line.trim().split(';').next()?.trim(), 16).ok()?;
         if size == 0 {
             loop {
-                let mut t = String::new();
-                if r.read_line(&mut t).ok()? == 0 || t.trim().is_empty() {
+                let t = read_line_max(r, LINE_MAX)?;
+                if t.trim().is_empty() {
                     return Some(body);
                 }
             }
         }
-        if body.len() + size > BODY_MAX {
+        if body.len().checked_add(size)? > BODY_MAX {
             return None;
         }
         let at = body.len();
-        body.resize(at + size, 0);
-        r.read_exact(&mut body[at..]).ok()?;
+        r.by_ref().take(size as u64).read_to_end(&mut body).ok()?;
+        if body.len() - at != size {
+            return None;
+        }
         let mut crlf = [0u8; 2];
         r.read_exact(&mut crlf).ok()?;
     }
@@ -446,9 +517,10 @@ fn respond(s: &mut TcpStream, status: u16, ctype: &str, body: &[u8], extra: &[(&
 
 fn serve_conn<R: Runtime>(app: tauri::AppHandle<R>, stream: TcpStream, port: u16) {
     let Ok(mut out) = stream.try_clone() else { return };
+    let _ = stream.set_read_timeout(Some(READ_IDLE));
     let mut r = BufReader::new(stream);
     let own = [format!("127.0.0.1:{port}"), format!("localhost:{port}")];
-    while let Some(req) = read_req(&mut r) {
+    while let Some(mut req) = read_head(&mut r) {
         // DNS rebinding: a page of another site that resolves its name to 127.0.0.1 sends its own Host
         if !req.headers.get("host").is_some_and(|h| own.iter().any(|o| o.eq_ignore_ascii_case(h))) {
             respond(&mut out, 403, "text/plain", b"wrong host", &[]);
@@ -460,7 +532,28 @@ fn serve_conn<R: Runtime>(app: tauri::AppHandle<R>, stream: TcpStream, port: u16
             close(&mut out);
             return;
         }
-        let header_token = req.headers.get("x-bs-token").map(String::as_str);
+        let header_token = req.headers.get("x-bs-token").cloned();
+        let header_token = header_token.as_deref();
+        // the token is checked before the body is read: a request without it never gets memory for a body
+        let authed = if req.path.starts_with("/ipc/") || req.path == "/bs-ping" {
+            token_ok(header_token)
+        } else if req.path == "/events" {
+            token_ok(query_get(&req.query, "t"))
+        } else if let Some(rest) = req.path.strip_prefix("/bslive/") {
+            token_ok(Some(rest.split_once('/').map_or(rest, |(t, _)| t)))
+        } else {
+            false
+        };
+        if has_body(&req) {
+            if !authed {
+                respond(&mut out, 403, "text/plain", b"no token", &[]);
+                close(&mut out);
+                return;
+            }
+            if read_body(&mut r, &mut req).is_none() {
+                return;
+            }
+        }
         let ok = if let Some(cmd) = req.path.strip_prefix("/ipc/") {
             if req.method != "POST" || !token_ok(header_token) {
                 respond(&mut out, 403, "text/plain", b"no token", &[])
@@ -472,6 +565,8 @@ fn serve_conn<R: Runtime>(app: tauri::AppHandle<R>, stream: TcpStream, port: u16
             }
         } else if req.path == "/events" {
             if token_ok(query_get(&req.query, "t")) {
+                // an open stream only writes: the page's silence is no reason to close it
+                let _ = out.set_read_timeout(None);
                 events(out);
             } else {
                 respond(&mut out, 403, "text/plain", b"no token", &[]);
@@ -491,6 +586,10 @@ fn serve_conn<R: Runtime>(app: tauri::AppHandle<R>, stream: TcpStream, port: u16
                     let live = LIVE_CALLS.load(Ordering::Relaxed);
                     respond(&mut out, 200, "text/plain", format!("betterspice-browser {} tabs={tabs} live={live}", env!("CARGO_PKG_VERSION")).as_bytes(), &[])
                 }
+            } else if let Some(c) = query_get(&req.query, "c").filter(|c| bs_cli::hub::nonce_ok(c)) {
+                // a second launch checks this server before it sends the token: a proof, never the token
+                let proof = bs_cli::hub::server_proof(token(), "browser", port, c);
+                respond(&mut out, 200, "text/plain", format!("betterspice-browser proof={proof}").as_bytes(), &[])
             } else {
                 respond(&mut out, 403, "text/plain", b"no token", &[])
             }
@@ -875,3 +974,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 }
+
+#[cfg(test)]
+#[path = "browser_trust_tests.rs"]
+mod trust_tests;

@@ -201,7 +201,7 @@ impl Structure {
             let n = gi + 1;
             if g.parts.is_empty() {
                 return Err(bad(
-                    format!("The reliability structure's group {n} is empty; a group needs at least one part."),
+                    format!("The reliability structure's group {n} is empty. A group needs at least one part."),
                     "Add the parts that must fail together, or remove the group.",
                 ));
             }
@@ -216,14 +216,14 @@ impl Structure {
                     let (message, fix) = if first == gi {
                         (
                             format!(
-                                "The reliability structure names {part} twice in the group {}. A part is one block; name it once.",
+                                "The reliability structure names {part} twice in the group {}. A part is one block. Name it once.",
                                 bracket(&g.parts)
                             ),
                             format!("Remove one {part} entry from the group."),
                         )
                     } else {
                         (
-                            format!("The reliability structure names {part} twice (in the group {} and in the group {n}). A part is one block; name it once.", first + 1),
+                            format!("The reliability structure names {part} twice (in the group {} and in the group {n}). A part is one block. Name it once.", first + 1),
                             format!("Remove {part} from one group, or merge the groups."),
                         )
                     };

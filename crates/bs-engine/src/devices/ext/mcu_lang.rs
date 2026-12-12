@@ -1693,7 +1693,7 @@ fn compile_plain(code: &str) -> Result<Program, LangErr> {
             let mut cands: Vec<&str> = p.prog.pins.iter().map(|x| x.name.as_str()).collect();
             cands.extend(p.prog.vars.iter().enumerate().filter(|(i, _)| p.assigned[*i]).map(|(_, x)| x.as_str()));
             let dm = did_you_mean(v, &cands);
-            return err(l, c, format!("{v} has no value: set it first (e.g. {v} = 0) or declare it as a pin (pin {v} in).{dm}"));
+            return err(l, c, format!("{v} has no value. Set it first, {v} = 0, or declare it as a pin: pin {v} in.{dm}"));
         }
     }
     let n_main_bus = p.prog.buses.iter().filter(|b| b.kind == BusKind::Can).count();

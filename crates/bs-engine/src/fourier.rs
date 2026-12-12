@@ -617,17 +617,17 @@ pub fn four(t: &[f64], y: &[f64], o: &FourOptions) -> Result<Fourier, Vec<Diag>>
         return Err(bad(format!("The Fourier frequency f0 = {} Hz is not a positive number.", o.f0), "Give the fundamental frequency in hertz, for example --freq 1k."));
     }
     if o.harmonics == 0 || o.harmonics > MAX_HARMONICS {
-        return Err(bad(format!("The Fourier analysis computes 1 to {MAX_HARMONICS} harmonics; {} were asked for.", o.harmonics), "Ask for up to 50 harmonics; the default is 9."));
+        return Err(bad(format!("The Fourier analysis computes 1 to {MAX_HARMONICS} harmonics; {} were asked for.", o.harmonics), "Ask for up to 50 harmonics. The default is 9."));
     }
     if o.grid < MIN_GRID {
-        return Err(bad(format!("The Fourier grid has {} points per period; at least {MIN_GRID} are needed.", o.grid), "Use the default of 200 points per period, or a larger number."));
+        return Err(bad(format!("The Fourier grid has {} points per period. At least {MIN_GRID} are needed.", o.grid), "Use the default of 200 points per period, or a larger number."));
     }
     if o.grid > MAX_GRID_POINTS {
-        return Err(bad(format!("The Fourier grid has {} points per period; at most {MAX_GRID_POINTS} are taken.", o.grid), "Use the default of 200 points per period, or a smaller number."));
+        return Err(bad(format!("The Fourier grid has {} points per period. At most {MAX_GRID_POINTS} are taken.", o.grid), "Use the default of 200 points per period, or a smaller number."));
     }
     if 2 * o.harmonics >= o.grid {
         return Err(bad(
-            format!("Harmonic {} is the highest asked for, and it needs more than {} grid points per period; the grid has {}.", o.harmonics, 2 * o.harmonics, o.grid),
+            format!("Harmonic {} is the highest asked for, and it needs more than {} grid points per period. The grid has {}.", o.harmonics, 2 * o.harmonics, o.grid),
             &format!("Raise the grid to at least {} points per period, or ask for fewer harmonics.", 2 * o.harmonics + 1),
         ));
     }
@@ -643,7 +643,7 @@ pub fn four(t: &[f64], y: &[f64], o: &FourOptions) -> Result<Fourier, Vec<Diag>>
         Some(n) if n <= MAX_GRID_POINTS => n,
         _ => {
             return Err(bad(
-                format!("A Fourier window of {} period(s) on {} grid points per period needs {} points; at most {MAX_GRID_POINTS} are taken.", o.periods, o.grid, o.grid.saturating_mul(o.periods)),
+                format!("A Fourier window of {} period(s) on {} grid points per period needs {} points. At most {MAX_GRID_POINTS} are taken.", o.periods, o.grid, o.grid.saturating_mul(o.periods)),
                 "Use fewer grid points per period or fewer periods.",
             ))
         }
@@ -671,7 +671,7 @@ pub fn four(t: &[f64], y: &[f64], o: &FourOptions) -> Result<Fourier, Vec<Diag>>
     let t_end = t[t.len() - 1];
     if let Some(need) = window_need(t, o) {
         return Err(bad(
-            format!("A Fourier window of {} period(s) at {} Hz after {} s of settling must reach {} s; the samples end at {} s.", o.periods, o.f0, settle, need, t_end),
+            format!("A Fourier window of {} period(s) at {} Hz after {} s of settling must reach {} s. The samples end at {} s.", o.periods, o.f0, settle, need, t_end),
             &format!("Run the transient to at least {} s (raise the stop time).", need),
         ));
     }

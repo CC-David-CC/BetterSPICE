@@ -240,7 +240,7 @@ pub fn note(c: &Circuit, first: &[Diag], words: &str, apply: &Value) -> Diag {
     };
     let mut d = Diag::warning(
         codes::W_CONVERGENCE_AIDS,
-        format!("The first run stopped ({why}). Simulate ran it again with {words} and that converged. The result shown is from that second run.{}", cause.unwrap_or_default()),
+        format!("The first run stopped ({why}). Simulate ran it again with {words}. The result is from that run.{}", cause.unwrap_or_default()),
         settings,
     )
     .with_parts(parts)
@@ -258,7 +258,7 @@ pub fn failure(c: &Circuit, first: &[Diag], tried: &[String]) -> Diag {
     let mut d = Diag::warning(
         codes::W_CONVERGENCE_AIDS,
         format!("Simulate also tried {} and none of them converged.{cause}", tried.join(", then ")),
-        "Fix the part the first error names, or give the nodes it touches a series resistor or a DC path to ground.",
+        "Fix the part the first error names, or add a series resistor or a DC path to ground.",
     );
     if let Some(f) = first.iter().find(|d| d.is_error()) {
         d.parts = f.parts.clone();

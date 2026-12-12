@@ -718,7 +718,7 @@ pub fn unknown_key_notes(part: &Part, out: &mut Vec<Diag>) {
         out.push(
             Diag::warning(
                 "W_PARAM_KEY",
-                format!("{} has a parameter \"{}\" that no model of a {} reads, so it changes nothing. Did you mean \"{}\"?", part.id, k, part.kind, best),
+                format!("{} has a parameter \"{}\" that no {} model reads. Did you mean \"{}\"?", part.id, k, part.kind, best),
                 format!("Rename {} to {} on {} (or delete it).", k, best, part.id),
             )
             .with_parts([part.id.clone()])
@@ -738,8 +738,8 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
             out.push(
                 Diag::warning(
                     "W_PARAM",
-                    format!("{}: the junction potential vj has fallen to {:.3} V at {t:.0} degC (about -2 mV per kelvin), so the depletion capacitance is undefined. ngspice returns NaN here and stops. The engine keeps it at 0.01 V.", part.id, pot),
-                    format!("Raise vj of {} (a Schottky diode at {t:.0} degC needs 0.5 V or more) or lower its temperature.", part.id),
+                    format!("{}: vj has fallen to {:.3} V at {t:.0} degC, so the depletion capacitance is undefined. The engine keeps it at 0.01 V.", part.id, pot),
+                    format!("Raise vj of {} or lower its temperature.", part.id),
                 )
                 .with_parts([part.id.clone()])
                 .with_at(part.pins.first().copied()),
@@ -844,8 +844,8 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
                         out.push(
                             Diag::warning(
                                 "W_PARAM",
-                                format!("{} repeats from r = {} s, which is not inside its points ({} to {} s): the points play once.", part.id, fmt_num(r), fmt_num(first), fmt_num(last)),
-                                format!("Set {} r to a time of its list before the last point (e.g. {}), or clear it.", part.id, fmt_num(first)),
+                                format!("{} repeats from r = {} s, outside its points, {} to {} s. The points play once.", part.id, fmt_num(r), fmt_num(first), fmt_num(last)),
+                                format!("Set {} r to a time before its last point, or clear it.", part.id),
                             )
                             .with_parts([part.id.clone()])
                             .with_at(part.pins.first().copied()),
@@ -898,16 +898,14 @@ fn opamp_swing(part: &Part, out: &mut Vec<Diag>) {
             Diag::warning(
                 "W_PARAM",
                 format!(
-                    "{}: with slew {}, gbw {} and gain {} the slew spec and the gain do not fit together: the input stage would saturate at {} of differential input and hold the output to {}. The engine lets the output reach the supply instead, so this part slews faster than its {} spec.",
+                    "{}: slew {}, gbw {} and gain {} do not fit together. The engine lets the output reach the supply, so this part slews faster than its {} spec.",
                     part.id,
                     eng(slew, "V/s"),
                     eng(gbw, "Hz"),
                     fmt_num(gain),
-                    eng(vsat, "V"),
-                    eng(swing, "V"),
                     eng(slew, "V/s")
                 ),
-                format!("Raise {} slew to at least {} (gain x slew / (2 pi gbw) must exceed the supply), or raise its gain.", part.id, eng(5.0 * 2.0 * std::f64::consts::PI * gbw / gain, "V/s")),
+                format!("Raise {} slew to at least {}, or raise its gain.", part.id, eng(5.0 * 2.0 * std::f64::consts::PI * gbw / gain, "V/s")),
             )
             .with_parts([part.id.clone()])
             .with_at(part.pins.first().copied()),
@@ -935,7 +933,7 @@ fn pulse_fit(part: &Part, out: &mut Vec<Diag>) {
             Diag::warning(
                 "W_PARAM",
                 format!(
-                    "{}: rise {} + width {} + fall {} = {} is longer than the period {}. Each pulse is cut off when the next period starts, so it never settles back at the low level.",
+                    "{}: rise {} + width {} + fall {} = {} is longer than the period {}. Each pulse is cut off by the next period.",
                     part.id,
                     eng(rise, "s"),
                     eng(width, "s"),

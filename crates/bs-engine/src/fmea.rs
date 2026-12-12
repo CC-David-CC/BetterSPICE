@@ -772,30 +772,30 @@ fn run_inner(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef], owner: u64) -
     if !(opts.mission_hours.is_finite() && opts.mission_hours >= 0.0) {
         return Err(vec![Diag::error(
             codes::E_PARAM,
-            format!("The mission time must be a number of hours from 0 up (0 is off), got {}.", opts.mission_hours),
+            format!("Mission time must be 0 or more hours. Got {}.", opts.mission_hours),
             "Use for example 87600 (10 years).",
         )]);
     }
     if opts.mission_hours > 0.0 {
-        if let Some(max) = opts.max_faults {
+        if opts.max_faults.is_some() {
             return Err(vec![Diag::error(
                 codes::E_PARAM,
-                format!("The mission-time probability needs every failure mode. Remove `maxFaults` (it ran at most {max} of {planned} faults)."),
+                "Mission-time probability needs every failure mode. Remove `maxFaults`.",
                 "Run the full plan, or drop the mission time.",
             )]);
         }
         if defs.is_empty() {
             return Err(vec![Diag::error(
                 codes::E_PARAM,
-                "The mission-time probability needs a measurement to judge the faults by, and the circuit has none.",
-                "Add a measurement with limits (or use a circuit with ratings: a destructive cascade step can count a fault with no measurement).",
+                "Mission-time probability needs a measurement. The circuit has none.",
+                "Add a measurement with limits, or use a circuit with ratings.",
             )]);
         }
         if !resolved.iter().any(|p| !p.modes.is_empty()) {
             return Err(vec![Diag::error(
                 codes::E_PARAM,
-                "The mission-time probability needs a part with failure data, and no part of this circuit resolves to a failure mode.",
-                "Add an \"fm\" list to a part, or use a kind the table covers (resistor, capacitor, inductor, diode, LED, transistor, IC, fuse, connector).",
+                "Mission-time probability needs a part with failure data. No part here has any.",
+                "Add an \"fm\" list to a part, or use a kind the failure table covers.",
             )]);
         }
         // E4b: the mission temperature and the input bracket are request settings; a bad one is refused before the run
@@ -804,7 +804,7 @@ fn run_inner(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef], owner: u64) -
                 return Err(vec![Diag::error(
                     codes::E_PARAM,
                     format!(
-                        "The mission temperature must be a number of degrees Celsius from {} to {}, got {t}.",
+                        "Mission temperature must be {} to {} degrees Celsius. Got {t}.",
                         crate::temperature::RANGE.0, crate::temperature::RANGE.1
                     ),
                     "Use for example 25, 55 or 85.",
@@ -949,14 +949,14 @@ fn check_structure(c: &Circuit, resolved: &[PartModes], structure: &probability:
                 return Err(vec![Diag::error(
                     codes::E_PARAM,
                     format!("The reliability structure names {name}, which is not a part of the circuit."),
-                    "Use a part id from the circuit (the FMEA rows list them), or remove it from the structure.",
+                    "Use a part id from the circuit, or remove it from the structure.",
                 )]);
             };
             if failure_modes::is_drawing_part(&part.kind) {
                 let what = if part.kind == "gnd" { "a ground symbol".to_string() } else { format!("a {} drawing aid", part.kind) };
                 return Err(vec![Diag::error(
                     codes::E_PARAM,
-                    format!("The reliability structure names {name}, {what}. Drawing aids (ground, probe, label, net tie) are not parts and cannot fail."),
+                    format!("The reliability structure names {name}, {what}. Drawing aids are not parts and cannot fail."),
                     "Remove it from the structure.",
                 )]);
             }
@@ -964,20 +964,20 @@ fn check_structure(c: &Circuit, resolved: &[PartModes], structure: &probability:
                 return Err(vec![Diag::error(
                     codes::E_PARAM,
                     format!("The reliability structure names {name}, which is not a part of the circuit."),
-                    "Use a part id from the circuit (the FMEA rows list them), or remove it from the structure.",
+                    "Use a part id from the circuit, or remove it from the structure.",
                 )]);
             };
             if pm.modes.is_empty() {
                 return Err(vec![Diag::error(
                     codes::E_PARAM,
-                    format!("The reliability structure names {name}, which has no failure data, so its failure probability is unknown."),
+                    format!("The reliability structure names {name}, which has no failure data."),
                     format!("Give {name} an \"fm\" list and a fit, or remove it from the structure."),
                 )]);
             }
             if pm.fit.is_none() {
                 return Err(vec![Diag::error(
                     codes::E_PARAM,
-                    format!("The reliability structure names {name}, which has failure modes but no fit note, so its rate is unknown."),
+                    format!("The reliability structure names {name}, which has no fit note."),
                     format!("Add a fit note (FIT) to {name}, or remove it from the structure."),
                 )]);
             }
@@ -1575,7 +1575,7 @@ mod tests {
         assert!(e[0].message.contains("measurement"), "{}", e[0].message);
         for bad in [f64::NAN, -1.0, f64::INFINITY] {
             let e = run(&c, &FmeaOptions { mission_hours: bad, ..Default::default() }, &defs).expect_err("a bad mission time");
-            assert!(e[0].message.contains("mission time"), "{bad}: {}", e[0].message);
+            assert!(e[0].message.contains("Mission time"), "{bad}: {}", e[0].message);
         }
         let nodata = load(
             r#"{"bsc":1,"name":"nodata","parts":[

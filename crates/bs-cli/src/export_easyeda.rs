@@ -187,7 +187,7 @@ pub fn build(text: &str, base: &Path, shown: &str) -> Result<Exported, Vec<DiagJ
         ex.labels += 1;
     }
     if labels_dropped > 0 {
-        ex.notes.push(format!("{labels_dropped} net labels share a point with another label or name a net with no connection point; one label per point is drawn."));
+        ex.notes.push(format!("{labels_dropped} net labels share a point with another label or name a net with no connection point. One label per point is drawn."));
     }
 
     // ---------------------------------------------------------------- one symbol + device per part
@@ -343,14 +343,14 @@ pub fn build(text: &str, base: &Path, shown: &str) -> Result<Exported, Vec<DiagJ
     }
     ex.probes = src.probes.len();
     if ex.probes > 0 {
-        ex.notes.push(format!("{} probes are measurement markers with no EasyEDA counterpart; they are not written (the nets they measure are).", ex.probes));
+        ex.notes.push(format!("{} probes are measurement markers with no EasyEDA counterpart. They are not written, but the nets they measure are.", ex.probes));
     }
     let rects = src.graphics.iter().filter(|g| g.get("kind").and_then(Value::as_str) != Some("text")).count();
     if rects > 0 {
         ex.notes.push(format!("{rects} non-text graphics (rectangles) are not written: the reader takes no drawing rows from a page."));
     }
     let named = circuit.nets.iter().filter(|n| !n.name.is_empty() && !n.name.starts_with('N')).count();
-    ex.notes.push(format!("{} nets are named in the circuit, {} labels drawn; the other nets keep an automatic name.", named, ex.labels));
+    ex.notes.push(format!("{} nets are named in the circuit, {} labels drawn. The other nets keep an automatic name.", named, ex.labels));
 
     // ---------------------------------------------------------------- archive
     let mut sch_log = String::new();
@@ -364,7 +364,7 @@ pub fn build(text: &str, base: &Path, shown: &str) -> Result<Exported, Vec<DiagJ
 
 /// Export the `.bsc` file at `path`; its sheet files are read from its folder.
 pub fn from_path(path: &Path) -> Result<Exported, Vec<DiagJson>> {
-    let text = crate::fsx::read_text(path).map_err(|m| vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc circuit file (paths are relative to the current directory).")])?;
+    let text = crate::fsx::read_text(path).map_err(|m| vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc circuit file.")])?;
     let base = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
     let shown = path.to_string_lossy().replace('\\', "/");
     build(&text, base, &shown)
