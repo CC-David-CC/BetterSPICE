@@ -5,32 +5,33 @@
   "description": "A gain-of-2 amplifier whose op-amp (1 MHz gain-bandwidth, 50 Ω output resistance) drives 47 nF. The output resistance and the capacitor add a second pole at 68 kHz, below the 500 kHz where the loop would cross over on its own. The loop-gain analysis, broken at the inverting input of the op-amp, finds the crossover at 178 kHz with a phase margin of 20.9°: a 0.1 V step at the input overshoots by 50 % and rings at the same 178 kHz.",
   "sim": {"dt":2e-8,"speed":0.00002,"vRange":0.4,"simulate":{"stop":0.00006,"maxStep":2e-8},"loopgain":{"at":"U1.in-","fStart":10,"fStop":10000000,"ppd":40},"analysis":"loop","ac":{"source":"V1","fStart":10,"fStop":10000000,"ppd":20}},
   "parts": [
-    {"id":"V1","type":"vpulse","pins":[[2,6],[2,10]],"p":{"v1":0,"v2":0.1,"delay":0.00001,"rise":1e-8,"fall":1e-8,"width":0.000025,"period":0.00005}},
-    {"id":"U1","type":"opamp","variant":"5pin","pins":[[20,6],[20,8],[26,7],[23,9],[23,5]],"p":{"gain":100000,"gbw":1000000,"slew":500000,"rail":0.1,"rout":50}},
-    {"id":"RF","type":"res","pins":[[22,12],[26,12]],"p":{"r":10000}},
-    {"id":"RG","type":"res","pins":[[16,12],[16,16]],"p":{"r":10000}},
+    {"id":"V1","type":"vpulse","pins":[[2,8],[2,12]],"p":{"v1":0,"v2":0.1,"delay":0.00001,"rise":1e-8,"fall":1e-8,"width":0.000025,"period":0.00005}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[20,8],[20,6],[26,7],[23,5],[23,9]],"p":{"gain":100000,"gbw":1000000,"slew":500000,"rail":0.1,"rout":50}},
+    {"id":"RF","type":"res","pins":[[22,2],[26,2]],"p":{"r":10000}},
+    {"id":"RG","type":"res","pins":[[16,2],[12,2]],"p":{"r":10000}},
     {"id":"CL","type":"cap","pins":[[32,7],[32,11]],"p":{"c":4.7e-8}},
     {"id":"GND1","type":"gnd","pins":[[8,16]]},
     {"id":"VP","type":"vdc","pins":[[38,4],[38,8]],"p":{"v":12}},
     {"id":"VN","type":"vdc","pins":[[38,8],[38,12]],"p":{"v":12}},
-    {"id":"GND2","type":"gnd","pins":[[40,8]]}
+    {"id":"GND2","type":"gnd","pins":[[40,8]]},
+    {"id":"GND3","type":"gnd","pins":[[12,2]]}
   ],
   "wires": [
-    [2,10,2,16], [2,6,20,6], [23,9,23,10], [23,4,23,5], [20,8,20,12], [20,12,22,12],
-    [26,12,28,12], [28,7,28,12], [16,12,20,12], [26,7,28,7], [28,7,32,7], [32,11,32,16],
-    [2,16,8,16], [8,16,16,16], [16,16,32,16], [38,8,40,8]
+    [2,12,2,16], [2,8,20,8], [23,4,23,5], [23,9,23,10], [20,2,20,6], [20,2,22,2],
+    [26,2,28,2], [28,2,28,7], [16,2,20,2], [26,7,28,7], [28,7,32,7], [32,11,32,16],
+    [2,16,8,16], [8,16,32,16], [38,8,40,8]
   ],
   "labels": [
-    {"name":"VCC","at":[23,10]},
-    {"name":"VEE","at":[23,4]},
+    {"name":"VCC","at":[23,4]},
+    {"name":"VEE","at":[23,10]},
     {"name":"VCC","at":[38,4]},
     {"name":"VEE","at":[38,12]},
     {"name":"VOUT","at":[32,7]},
-    {"name":"FB","at":[20,12]},
-    {"name":"IN","at":[2,6]}
+    {"name":"FB","at":[20,2]},
+    {"name":"IN","at":[2,8]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[2,6]},
+    {"label":"V in","kind":"v","at":[2,8]},
     {"label":"V out","kind":"v","at":[32,7]}
   ],
   "graphics": [

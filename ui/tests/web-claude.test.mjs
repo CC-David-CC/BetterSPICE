@@ -30,7 +30,12 @@ async function dispatchChecks(M, stub) {
   sock.onmessage({ data: JSON.stringify({ t: 'call', id: 7, tool: 'list_examples', args: {} }) });
   let reply = null;
   for (let i = 0; i < 4000 && !(reply = sock.sent.find(m => m.t === 'result' && m.id === 7)); i++) await new Promise(r => setTimeout(r, 5));
-  return { tools: out, tab: { ack: sock.sent.some(m => m.t === 'ack' && m.id === 7), ok: !!(reply && reply.result && !reply.result.isError), reply: reply ? JSON.stringify(reply).slice(0, 300) : null } };
+  // import_file with the text form the list offers (`content`), Take over released: the call must reach the importer (the
+  // importer itself needs the WASM engine, which this stub cannot fetch), not be refused for its arguments
+  M.U.aiBlockedUntil.value = 0;
+  const imp = await M.B.callAsAgent('import_file', { name: 'divider.cir', content: ['* divider', 'V1 1 0 DC 5', 'R1 1 2 1k', 'R2 2 0 1k', '.end', ''].join(String.fromCharCode(10)), open: false }, 'W77')
+    .then(r => (r && r.error ? { code: r.error.code, message: r.error.message } : { ok: true }), e => ({ code: e?.code, message: String(e?.message ?? e) }));
+  return { tools: out, imp, tab: { ack: sock.sent.some(m => m.t === 'ack' && m.id === 7), ok: !!(reply && reply.result && !reply.result.isError), reply: reply ? JSON.stringify(reply).slice(0, 300) : null } };
 }
 
 if (process.env.BSPICE_CHECK_CHILD) await childMain(dispatchChecks);
@@ -171,6 +176,8 @@ test('every tool the web list offers is a method of the in-page dispatcher or a 
   assert.deepEqual(ran, [], 'a tool that should be blocked ran while the user held Take over');
   assert.equal(d.tab.ack, true, 'the tab did not acknowledge the call');
   assert.equal(d.tab.ok, true, `the tab did not answer list_examples: ${d.tab.reply}`);
+  assert.ok(tools.find(t => t.name === 'import_file').inputSchema.properties.content, 'import_file offers content');
+  assert.notEqual(d.imp.code, -32602, `import_file with name + content: ${JSON.stringify(d.imp)}`);
 });
 test('notifications and responses get no answer, bad messages and unknown tools get an error', async () => {
   assert.equal(await W.answer({ jsonrpc: '2.0', method: 'notifications/initialized' }, rel), null);

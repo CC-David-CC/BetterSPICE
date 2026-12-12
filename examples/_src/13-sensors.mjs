@@ -39,12 +39,14 @@ export default function (def) {
     c.add('RNTC', 'res', [[8, 6], [8, 10]], { r: 10000 });
     c.add('R1', 'res', [[8, 10], [8, 14]], { r: 10000 });
     c.wire([8, 14], [8, 18]);
-    c.sym('U1', 'comparator', [17, 11], 'mx', { hyst: 0.2, tpd: 1e-6 }); // in+ (14,10) in- (14,12) out (20,11) v+ (17,13) v- (17,9)
-    c.wire([8, 10], [14, 10]);
-    c.wire([14, 12], [12, 12], [12, 14]);
-    c.add('VREF', 'vref', [[12, 14], [12, 18]], { v: 2.5, rout: 0.1 });
-    c.wire([17, 13], [17, 14]); c.label('V5', [17, 14]);
-    c.wire([17, 9], [17, 7]); c.gnd([17, 7]);
+    c.sym('U1', 'comparator', [17, 11], 'r', { hyst: 0.2, tpd: 1e-6 }); // in- (14,10) top, in+ (14,12), out (20,11), v+ (17,9) top, v- (17,13)
+    c.wire([8, 10], [10, 10], [10, 12], [14, 12]);
+    // the 2.5 V reference from above, into the - input
+    c.add('VREF', 'vref', [[12, 4], [12, 8]], { v: 2.5, rout: 0.1 });
+    c.gnd([12, 8]);
+    c.wire([12, 4], [14, 4], [14, 10]);
+    c.wire([17, 9], [17, 7]); c.label('V5', [17, 7]);
+    c.wire([17, 13], [17, 14]); c.gnd([17, 14]);
     c.wire([20, 11], [22, 11]);
     horz(c, 'R2', 'res', 11, 22, 28, { r: 330 });
     vert(c, 'D1', 'led', 28, 11, 18, { color: 'blue' });

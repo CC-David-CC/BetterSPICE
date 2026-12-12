@@ -212,20 +212,22 @@ export default function (def) {
   def({ slug: 'opamp-with-real-supplies', category: cat, name: 'Non-inverting amp with ±12 V supplies and clipping',
     description: 'The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.9 V peak and the output clips at about ±9.8 V (9.79 V simulated). The supply current is drawn from VP and VN.',
     sim: S(2e-3, 13, 5e-3) }, c => {
-    vert(c, 'V1', 'vsin', 2, 6, 16, { amp: 1.2, freq: 1000 });
-    c.sym('U1', 'opamp', [17, 7], 'mx', TL072, '5pin');
-    c.wire([2, 6], [14, 6]);
-    c.wire([14, 8], [14, 10]);
-    horz(c, 'RF', 'res', 10, 14, 22, { r: 10000 });
-    c.wire([22, 10], [22, 7]);
+    vert(c, 'V1', 'vsin', 2, 8, 16, { amp: 1.2, freq: 1000 });
+    c.sym('U1', 'opamp', [17, 7], 'r', TL072, '5pin'); // in- (14,6) top, in+ (14,8), out (20,7), v+ (17,5) top
+    c.wire([2, 8], [14, 8]);
+    c.wire([14, 6], [14, 2]);
+    horz(c, 'RF', 'res', 2, 14, 22, { r: 10000 });
+    c.wire([22, 2], [22, 7]);
     c.wire([20, 7], [22, 7], [26, 7]);
-    vert(c, 'RG', 'res', 14, 10, 16, { r: 1000 });
+    c.add('RG', 'res', [[12, 2], [8, 2]], { r: 1000 });
+    c.wire([14, 2], [12, 2]);
     vert(c, 'RL', 'res', 26, 7, 16, { r: 2000 });
     opampRails(c, 'U1');
     c.wire([2, 16], [26, 16]);
     c.gnd([8, 16]);
     splitSupply(c, 32, 6, 12);
+    c.gnd([8, 2]);
     c.label('VOUT', [26, 7]);
-    c.v('V in', [2, 6]).v('V out', [26, 7]).i('I VP', 'VP');
+    c.v('V in', [2, 8]).v('V out', [26, 7]).i('I VP', 'VP');
   });
 }
