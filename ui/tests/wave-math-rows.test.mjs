@@ -132,3 +132,7 @@ test('a Math panel row fits a narrow plot (1150 px window): its delete button st
   // the plot beside the library and the Inspector is about 530 px inside the panel's padding at 1150 px; at most 400 px leaves room
   assert.ok(min <= 400, `the row needs ${min} px`);
 });
+
+test('the Templates menu is the approved board screen (math-button): eight templates', () => {
+  assert.deepEqual(M.TEMPLATES.map(t => t.label), ['A − B', 'A × B (power)', 'd/dt', 'Integral', 'FFT', 'Low-pass', 'Absolute value', 'RMS window']);
+});
