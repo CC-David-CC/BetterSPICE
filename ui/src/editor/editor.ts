@@ -29,6 +29,7 @@ import { drawnWireOp } from './wireJoin';
 import { diagTag, isNoteCode, noteTagFill } from './diagtag';
 import { DUTY_TYPES, DUTY_SIZE, dutyLabels } from './symbols/ic';
 import { bypassOf, type BypassMode } from './bypass';
+import { floatLabels } from './floatLabel';
 import { buildGeometry, fuseValueKey, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic, energyView, energyAverage, energyPanel } from './signals';
@@ -519,11 +520,13 @@ export class Editor {
   };
   ensureGeo(): Geometry {
     const d = C.doc.peek();
-    if (this.geoDoc !== d || !this.geo) {
+    // a floating input gets a warning line in its part's label (W_FLOATING_INPUT): room for it is part of the layout
+    const warn = floatLabels(viewDiags(S.diags.peek(), C.root.peek(), C.sheetPath.peek()));
+    if (this.geoDoc !== d || !this.geo || this.geo.warn !== warn) {
       this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0);
       // parameter-only edits (slider drags) patch the changed parts instead of re-placing every label of the sheet
-      const patched = this.geo && this.geoDoc ? patchGeometry(this.geo, this.geoDoc, d, this.measure) : null;
-      this.geo = patched || buildGeometry(d, this.measure, this.geo);
+      const patched = this.geo && this.geoDoc ? patchGeometry(this.geo, this.geoDoc, d, this.measure, warn) : null;
+      this.geo = patched || buildGeometry(d, this.measure, this.geo, warn);
       // after the last patch (the slider stopped) one full build re-places the labels the patches only stretched
       clearTimeout(this.geoRefine);
       if (patched) this.geoRefine = setTimeout(() => { if (this.geoDoc === C.doc.peek()) { this.geoDoc = null; this.markDirty(); } }, 300);
@@ -1211,6 +1214,8 @@ export class Editor {
           const pop = mainGeo.byId.get(id)?.s.pop;
           if (pop) { ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.accent; ctx.fillText(pop.open ? pop.word : `blew at ${eng(pop.runAt ?? NaN, 's')}`, tx, y + LABEL_LINE * 1.5); }
         }
+        // a floating input says so on its own line, in the warning colour (an exported picture only with its diagnostics)
+        if (lb.warn && (!ex || ex.diagnostics)) { ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.warn; ctx.fillText(lb.warn, tx, y + LABEL_LINE * (lb.value ? 2.5 : 1.5)); }
       }
     }
 
@@ -1492,6 +1497,8 @@ export class Editor {
     for (const dg of diags) {
       // a bypassed part carries its own mark, drawn with the part (drawBypassMark), also in exported images
       if (dg.code === 'W_BYPASSED') continue;
+      // a floating input says so in its part's label (the warning line), not with a ring and a tag
+      if (dg.code === 'W_FLOATING_INPUT') continue;
       // notes about how a part runs (converted vendor card, generic stand-in in the live view, a Gear re-run): a small
       // muted tag, not the dashed warning box that says something is wrong
       if (isNoteCode(dg.code)) {
