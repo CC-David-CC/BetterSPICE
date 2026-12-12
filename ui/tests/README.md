@@ -284,6 +284,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `js-step-control.test.mjs` | JS engine step control for a request shorter than the live step. |
 | `wave-math-js.test.mjs` | The JS twin of the waveform math. |
 | `wave-math-panel.test.mjs` | The Math panel expressions against closed forms. |
+| `wave-math-rows.test.mjs` | Math rows: time axis, sliding RMS, names, undo, FFT range. |
 | `wave-math-wasm.test.mjs` | Waveform math in the WASM engine. |
 | `wheel-step.test.mjs` | The mouse wheel step scheme. |
 
