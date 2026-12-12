@@ -77,6 +77,7 @@ const clipSel = (sel, pad = 0, maxH = 0) => page => page.evaluate((sel, pad, max
   const height = Math.min(innerHeight - y, Math.max(...rs.map(r => r.bottom)) - y + pad);
   return { x, y, width: Math.min(innerWidth - x, Math.max(...rs.map(r => r.right)) - x + pad), height: maxH ? Math.min(maxH, height) : height };
 }, sel, pad, maxH);
+const inspClip = page => page.evaluate(() => { const a = document.querySelector('aside.side').getBoundingClientRect(), mp = document.querySelector('.meas-panel')?.getBoundingClientRect(); return { x: a.left, y: a.top, width: a.width, height: Math.min(innerHeight - a.top, mp && mp.top - a.top > 200 ? mp.top - a.top - 2 : Math.min(a.height, 780)) }; });
 const codeClip = page => page.evaluate(() => { const a = document.querySelector('aside.side').getBoundingClientRect(), c = document.querySelector('.code-tab').getBoundingClientRect(), mp = document.querySelector('.meas-panel')?.getBoundingClientRect(); return { x: a.left, y: a.top, width: a.width, height: Math.min(innerHeight - a.top, c.bottom - a.top + 8, mp ? mp.top - a.top - 2 : 9999) }; });
 const clipBox = (x, y, width, height) => () => ({ x, y, width, height });
 
@@ -156,9 +157,9 @@ const SEQS = [
     const field = label => page.evaluate(label => { const l = [...document.querySelectorAll('label.insp-lab')].find(e => e.textContent.trim().startsWith(label)); const i = l ? (document.getElementById(l.getAttribute('for')) ?? l.parentElement.querySelector('input')) : null; if (!i) return null; const r = i.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, label);
     const typeIn = async (label, v) => { const f = await field(label); if (!f) throw new Error('no field ' + label); await page.mouse.click(f[0], f[1]); await sleep(150); await page.keyboard.type(v); await key('Enter')(page); };
     await gclick(page, 26, 10); await typeIn('Capacitance', '100n');
-    await snap('t1-capacitance', clipSel('aside.side', 0, 420));
+    await snap('t1-capacitance', inspClip);
     await gclick(page, 10, 10); await typeIn('Amplitude', '1'); await typeIn('Frequency', '1k');
-    await snap('t1-source', clipSel('aside.side', 0, 560));
+    await snap('t1-source', inspClip);
     await gclick(page, 4, 4); await key('p')(page); await gclick(page, 11, 8); await gclick(page, 25, 8); await sleep(400);
     await snap('t1-duplicate-toast', canvasDock); await key('Escape')(page);
     await gclick(page, 4, 4); await key('1')(page); await sleep(4500);
@@ -245,7 +246,7 @@ const SEQS = [
 const SCENES = [
   // ---- the window
   { name: 'window', steps: [warm(0.12), select(['U1']), wait(1500)], regions: true },
-  { name: 'window-light', steps: [run('view.theme'), warm(0.12), select(['C1']), wait(1500)] },
+  { name: 'window-light', steps: [run('view.theme.light'), warm(0.12), select(['C1']), wait(1500)] },
   ...['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', 'Tools', 'Examples', 'Help'].map(m => ({ name: 'menu-' + m.toLowerCase(), steps: [pause, ...menu(m)], clip: clipSel('nav.menu .drop, nav.menu .mbtn[aria-expanded=true]', 10) })),
   { name: 'palette', steps: [pause, key('k', 'Control'), wait(500)] },
   { name: 'shortcuts', steps: [pause, key('?'), wait(600)] },
@@ -258,8 +259,8 @@ const SCENES = [
   { name: 'library-search-mosfet', steps: [pause, async page => { await page.click('aside.lib input'); await page.keyboard.type('IRLZ44'); await sleep(1500); }], clip: clipSel('aside.lib', 0, 600) },
   { name: 'placing', steps: [pause, async page => { await page.mouse.move(760, 420); await page.keyboard.press('r'); await page.mouse.move(800, 430); await sleep(300); await page.mouse.move(820, 440); await sleep(500); }] },
   { name: 'context-menu', steps: [pause, rightClickPart('U1'), wait(400)] },
-  { name: 'inspector', steps: [warm(0.12), select(['U1']), wait(1200)], clip: clipSel('aside.side', 0, 560) },
-  { name: 'inspector-resistor', steps: [...ex(HP), warm(0.01), ev(() => { const r = window.__bs.firstPartOfType(['res']); window.__bs.select([r]); }), wait(1200)], clip: clipSel('aside.side', 0, 560) },
+  { name: 'inspector', steps: [warm(0.12), select(['U1']), wait(1200)], clip: inspClip },
+  { name: 'inspector-resistor', steps: [...ex(HP), warm(0.01), ev(() => { const r = window.__bs.firstPartOfType(['res']); window.__bs.select([r]); }), wait(1200)], clip: inspClip },
   { name: 'measurements', steps: [warm(0.12), wait(1000)], clip: clipSel('.meas-panel', 0, 470) },
   { name: 'overview', steps: [warm(0.05), clickText('^Overview$'), wait(800)] },
   { name: 'hierarchy', steps: [warm(0.05), ev(() => window.__bs.sheetDemo()), wait(1500)] },
@@ -277,10 +278,10 @@ const SCENES = [
     ev(() => { const c = window.__bs.firstPartOfType(['ctrl']); return c && window.__bs.patchCode(c, 'pwm(0, 100000.0, duty);', '\n    if (t * 2000.0) % 1.0 < 0.05 { log("vout=" + vout + " duty=" + duty); }', ''); }),
     wait(300), warm(0.004), ev(() => { const c = window.__bs.firstPartOfType(['ctrl']); if (c) window.__bs.select([c]); }), dock('console'), wait(1500),
     ev(() => { const b = [...document.querySelectorAll('.insp-tabs button')].find(x => x.textContent === 'Code'); b?.click(); }), wait(800)] },
-  { name: 'tline', steps: [warm(0.02), ev(() => window.__bs.addTline('tline', 'microstrip')), wait(1200)], clip: clipSel('aside.side', 0, 560) },
-  { name: 'tline-diff', steps: [warm(0.02), ev(() => window.__bs.addTline('tline_diff', 'microstrip')), wait(1200)], clip: clipSel('aside.side', 0, 560) },
+  { name: 'tline', steps: [warm(0.02), ev(() => window.__bs.addTline('tline', 'microstrip')), wait(1200)], clip: inspClip },
+  { name: 'tline-diff', steps: [warm(0.02), ev(() => window.__bs.addTline('tline_diff', 'microstrip')), wait(1200)], clip: inspClip },
   // ---- simulate and analyses
-  ...['tran', 'ac', 'dc', 'op', 'step', 'fft'].map(k => ({ name: 'setup-' + k, steps: [...ex(HP), pause, ...setup(k)], clip: clipSel('.dlg', 0) })),
+  ...['tran', 'ac', 'dc', 'op', 'step', 'fft'].map(k => ({ name: 'setup-' + k, steps: [page => page.setViewport({ width: W, height: 1500, deviceScaleFactor: 1.5 }), ...ex(HP), pause, ...setup(k)], clip: clipSel('.dlg', 0) })),
   { name: 'analysis-tran', steps: [...ex(HP), warm(0.01), ...analysis('tran', { stop: '20m' })] },
   { name: 'analysis-ac', steps: [...ex(HP), ...analysis('ac')] },
   { name: 'analysis-dc', steps: [...ex('basics/voltage-divider.bsc'), ...analysis('dc')] },
@@ -314,13 +315,13 @@ const SCENES = [
   { name: 'lang-switched', steps: [...ex('audio/overdrive-diode-clipping-stage.bsc'), pause, ...menu('Languages'), clickText('^简体中文'), wait(1500)] },
   { name: 'ai-presence', steps: [warm(0.1), dock('activity'), ev(() => window.__bs.presence()), ev(() => window.__bs.aiOps()), wait(1300)] },
   // ---- second edition: the inspector for sources, wires and pots, scope stats, cursors, step over AC, model preview, pin list
-  { name: 'insp-funcgen', steps: [ev(d => window.__bs.openDocJson(d, 'funcgen.bsc'), one('vfunc', 'square', { freq: 1000, vpp: 5, duty: 0.3 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 640) },
-  { name: 'insp-sine', steps: [ev(d => window.__bs.openDocJson(d, 'sine.bsc'), one('vsin', undefined, { amp: 2, freq: 1000, offset: 1 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 640) },
+  { name: 'insp-funcgen', steps: [ev(d => window.__bs.openDocJson(d, 'funcgen.bsc'), one('vfunc', 'square', { freq: 1000, vpp: 5, duty: 0.3 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: inspClip },
+  { name: 'insp-sine', steps: [ev(d => window.__bs.openDocJson(d, 'sine.bsc'), one('vsin', undefined, { amp: 2, freq: 1000, offset: 1 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: inspClip },
   { name: 'insp-pwl', steps: [ev(d => window.__bs.openDocJson(d, 'pwl.bsc'), one('vpwl', undefined, { points: [[0, 0], [1e-3, 5], [2e-3, 5], [3e-3, 0]] })), wait(900), warm(0.002), select(['X1']), wait(1200),
-    ev(() => { [...document.querySelectorAll('.insp label')].find(l => l.textContent.includes('Repeat the points'))?.querySelector('input')?.click(); }), wait(800), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500), ev((t, b) => { const e = [...document.querySelectorAll('.insp .insp-lab, .insp label, .insp .fg-sum')].find(x => x.textContent.trim().startsWith(t)); e?.scrollIntoView({ block: b }); }, 'After the last', 'end'), wait(500)], clip: clipSel('aside.side', 0, 585) },
-  { name: 'insp-wire', steps: [ev(d => window.__bs.openDocJson(d, 'wire.bsc'), wireDoc()), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 700) },
-  { name: 'insp-pot', steps: [ev(d => window.__bs.openDocJson(d, 'pot.bsc'), potDoc()), wait(900), warm(0.01), select(['P1']), wait(1200)], clip: clipSel('aside.side', 0, 560) },
-  { name: 'tline-coax', steps: [warm(0.02), ev(() => window.__bs.addTline('tline', 'coax')), wait(1200)], clip: clipSel('aside.side', 0, 640) },
+    ev(() => { [...document.querySelectorAll('.insp label')].find(l => l.textContent.includes('Repeat the points'))?.querySelector('input')?.click(); }), wait(800), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500), ev((t, b) => { const e = [...document.querySelectorAll('.insp .insp-lab, .insp label, .insp .fg-sum')].find(x => x.textContent.trim().startsWith(t)); e?.scrollIntoView({ block: b }); }, 'After the last', 'end'), wait(500)], clip: inspClip },
+  { name: 'insp-wire', steps: [ev(d => window.__bs.openDocJson(d, 'wire.bsc'), wireDoc()), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: inspClip },
+  { name: 'insp-pot', steps: [ev(d => window.__bs.openDocJson(d, 'pot.bsc'), potDoc()), wait(900), warm(0.01), select(['P1']), wait(1200)], clip: inspClip },
+  { name: 'tline-coax', steps: [warm(0.02), ev(() => window.__bs.addTline('tline', 'coax')), wait(1200)], clip: inspClip },
   { name: 'scope-stats', steps: [...ex(HP), warm(0.02), run('view.scope'), wait(800), async page => { await page.mouse.click(780, Math.round(H * 0.84), { button: 'right' }); await sleep(500); }, clickText('Display$'), clickText('Show stats'), wait(1500)], clip: page => page.evaluate(() => ({ x: 280, y: Math.round(innerHeight * 0.66), width: 1040, height: Math.round(innerHeight * 0.34) - 26 })) },
   { name: 'analysis-cursors', steps: [...ex(HP), warm(0.01), ...analysis('tran', { stop: '5m' }), clickText('^Cursors$', 'button'), wait(1200)] },
   // paused scope: the master Go to bar under the scopes, playhead in the middle of the history
@@ -361,7 +362,7 @@ const SCENES = [
     ev(() => window.__bsState.C.applyOps([{ op: 'del', ids: ['R1', 'R2'] }], 'user', { summary: 'Removed the pull-ups' })), wait(500), warm(0.02), dock('diagnostics'), wait(1500)] },
   { name: 'insp-presets', steps: [...ex(HP), warm(0.01), ev(() => { const r = window.__bs.firstPartOfType(['res']); window.__bs.select([r]); }), wait(1000), pause,
     async page => { await page.click('button.pi-pre'); await sleep(700); }] },
-  { name: 'insp-battery', steps: [ev(d => window.__bs.openDocJson(d, 'battery.bsc'), one('battery', 'liion', { cells: 1 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 760) },
+  { name: 'insp-battery', steps: [ev(d => window.__bs.openDocJson(d, 'battery.bsc'), one('battery', 'liion', { cells: 1 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: inspClip },
   { name: 'probe-tags', steps: [...ex(HP), warm(0.03), ev(() => { const C = window.__bsState.C; for (const p of C.doc.peek().probes) C.applyOps({ op: 'set', id: C.probeId(p), key: 'value', value: true }, 'user', { summary: 'value on' }); }), warm(0.04), wait(800)], clip: clipSel('main.canvas', 0, 600) },
   // ---- fifth edition: the Console input bar for a USB-UART bridge, the table editors of the filter and the state machine, PWL repeat
   { name: 'console-send', steps: [page => page.evaluate(uartCircuit, UART_CODE), wait(900), dock('console'), wait(500), async page => {
@@ -373,8 +374,8 @@ const SCENES = [
       await page.waitForFunction(t => window.__bsState.S.time.peek() >= t + 0.0030, { timeout: 60000, polling: 250 }, t1).catch(() => {});
       await sleep(700);
     }], clip: page => page.evaluate(() => { const c = document.querySelector('.con-wrap')?.getBoundingClientRect(); const r = c ?? document.querySelector('.console').getBoundingClientRect(); return { x: r.left, y: Math.max(0, r.top - 34), width: r.width, height: r.height + 34 }; }) },
-  { name: 'insp-fsm', steps: [...ex('mixed-signal/fsm-traffic-light.bsc'), pause, select(['U1']), wait(1200), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500), ev((t, b) => { const e = [...document.querySelectorAll('.insp .insp-lab, .insp label, .insp .fg-sum')].find(x => x.textContent.trim().startsWith(t)); e?.scrollIntoView({ block: b }); }, 'States', 'start'), wait(500)], clip: clipSel('aside.side', 0, 522) },
-  { name: 'insp-filter', steps: [...ex('control-systems/iir-low-pass-filter-block.bsc'), pause, select(['U1']), wait(1200), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500)], clip: clipSel('aside.side', 0, 640) },
+  { name: 'insp-fsm', steps: [...ex('mixed-signal/fsm-traffic-light.bsc'), pause, select(['U1']), wait(1200), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500), ev((t, b) => { const e = [...document.querySelectorAll('.insp .insp-lab, .insp label, .insp .fg-sum')].find(x => x.textContent.trim().startsWith(t)); e?.scrollIntoView({ block: b }); }, 'States', 'start'), wait(500)], clip: inspClip },
+  { name: 'insp-filter', steps: [...ex('control-systems/iir-low-pass-filter-block.bsc'), pause, select(['U1']), wait(1200), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500)], clip: inspClip },
   ...SEQS,
   ...makeScenes({ ev, wait, sleep, ex, pause, run, key, dock, warm, analysis, clipSel, clipBox, HP, RC_DOC, select, outDir }),
 ];
@@ -435,7 +436,9 @@ async function main() {
   try {
     for (const sc of SCENES) {
       if (only && !sc.name.includes(only)) continue;
-      const page = await browser.newPage();
+      // a fresh profile per scene: theme and language choices must not leak into the next picture
+      const ctx = await (browser.createBrowserContext ?? browser.createIncognitoBrowserContext).call(browser);
+      const page = await ctx.newPage();
       const errs = [];
       page.on('pageerror', e => errs.push(e.message));
       page.on('dialog', d => d.dismiss().catch(() => {}));
@@ -453,7 +456,7 @@ async function main() {
             console.log(`✓ ${name}${clip ? ' (clip)' : ''}`);
           };
           await sc.seq(page, snap);
-          await page.close();
+          await page.close(); await ctx.close().catch(() => {});
           continue;
         }
         for (const st of sc.steps) await st(page);
@@ -466,7 +469,7 @@ async function main() {
         meta.taken[sc.name] = { w: Math.round((clip?.width ?? W)), h: Math.round((clip?.height ?? H)), errors: errs.slice(0, 3) };
         console.log(`✓ ${sc.name}${clip ? ' (clip)' : ''}${errs.length ? '  page errors: ' + errs.join('; ').slice(0, 200) : ''}`);
       } catch (e) { meta.failed.push({ name: sc.name, error: String(e.message).slice(0, 300) }); console.log(`! ${sc.name}: ${e.message}`); }
-      await page.close();
+      await page.close(); await ctx.close().catch(() => {});
     }
   } finally { await browser.close(); }
   meta.examples = readdirSync(path.join(root, 'examples'), { withFileTypes: true }).filter(d => d.isDirectory())

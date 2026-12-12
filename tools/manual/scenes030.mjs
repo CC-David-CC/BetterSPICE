@@ -40,7 +40,7 @@ export function makeScenes(h) {
 
   return [
     { name: 'meas-ac', steps: acPlusMeas, clip: area },
-    { name: 'setup-tol', steps: [...ex(RCLP), pause, ev(() => window.__bs.setup('tol')), wait(800)], clip: clipSel('.dlg', 0) },
+    { name: 'setup-tol', steps: [page => page.setViewport({ width: 1600, height: 1500, deviceScaleFactor: 1.5 }), ...ex(RCLP), pause, ev(() => window.__bs.setup('tol')), wait(800)], clip: clipSel('.dlg', 0) },
     { name: 'tol-ac', steps: [...acPlusMeas, ...tolRun(200), typeIn('input[aria-label="Lowest allowed value"]', '1.55k'), typeIn('input[aria-label="Highest allowed value"]', '1.65k')], clip: area },
     { name: 'tol-worst', steps: [...acPlusMeas, ...tolRun(50, 'worst')], clip: area },
     { name: 'ref-kept', steps: [...ex('basics/rc-charge.bsc'), pause, run('analysis.view'), wait(400), clk('main.analysis [role=tab]', 'Transient'), clk('main.analysis button', 'Run transient'), idle, wait(400), clk('main.analysis button', 'Keep as reference'), wait(300),

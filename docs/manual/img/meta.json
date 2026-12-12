@@ -13,22 +13,22 @@
   },
   "menu-file": {
    "w": 479,
-   "h": 541,
+   "h": 601,
    "errors": []
   },
   "menu-edit": {
    "w": 620,
-   "h": 390,
+   "h": 412,
    "errors": []
   },
   "menu-view": {
    "w": 920,
-   "h": 547,
+   "h": 530,
    "errors": []
   },
   "menu-place": {
    "w": 920,
-   "h": 622,
+   "h": 564,
    "errors": []
   },
   "menu-simulate": {
@@ -37,8 +37,8 @@
    "errors": []
   },
   "menu-analysis": {
-   "w": 345,
-   "h": 463,
+   "w": 620,
+   "h": 323,
    "errors": []
   },
   "menu-tools": {
@@ -52,8 +52,8 @@
    "errors": []
   },
   "menu-help": {
-   "w": 306,
-   "h": 442,
+   "w": 280,
+   "h": 502,
    "errors": []
   },
   "palette": {
@@ -108,12 +108,12 @@
   },
   "inspector": {
    "w": 320,
-   "h": 560,
+   "h": 568,
    "errors": []
   },
   "inspector-resistor": {
    "w": 320,
-   "h": 560,
+   "h": 568,
    "errors": []
   },
   "measurements": {
@@ -178,42 +178,42 @@
   },
   "tline": {
    "w": 320,
-   "h": 560,
+   "h": 568,
    "errors": []
   },
   "tline-diff": {
    "w": 320,
-   "h": 560,
+   "h": 568,
    "errors": []
   },
   "setup-tran": {
-   "w": 760,
-   "h": 664,
+   "w": 820,
+   "h": 647,
    "errors": []
   },
   "setup-ac": {
-   "w": 760,
-   "h": 524,
+   "w": 820,
+   "h": 587,
    "errors": []
   },
   "setup-dc": {
-   "w": 760,
-   "h": 467,
+   "w": 820,
+   "h": 535,
    "errors": []
   },
   "setup-op": {
-   "w": 760,
-   "h": 373,
+   "w": 820,
+   "h": 440,
    "errors": []
   },
   "setup-step": {
-   "w": 760,
-   "h": 475,
+   "w": 820,
+   "h": 591,
    "errors": []
   },
   "setup-fft": {
-   "w": 760,
-   "h": 545,
+   "w": 820,
+   "h": 538,
    "errors": []
   },
   "analysis-tran": {
@@ -338,7 +338,7 @@
   },
   "report-dialog": {
    "w": 560,
-   "h": 606,
+   "h": 638,
    "errors": []
   },
   "ai-presence": {
@@ -348,32 +348,32 @@
   },
   "insp-funcgen": {
    "w": 320,
-   "h": 640,
+   "h": 568,
    "errors": []
   },
   "insp-sine": {
    "w": 320,
-   "h": 640,
+   "h": 568,
    "errors": []
   },
   "insp-pwl": {
    "w": 320,
-   "h": 585,
+   "h": 780,
    "errors": []
   },
   "insp-wire": {
    "w": 320,
-   "h": 700,
+   "h": 568,
    "errors": []
   },
   "insp-pot": {
    "w": 320,
-   "h": 560,
+   "h": 568,
    "errors": []
   },
   "tline-coax": {
    "w": 320,
-   "h": 640,
+   "h": 568,
    "errors": []
   },
   "scope-stats": {
@@ -422,22 +422,22 @@
    "errors": []
   },
   "t1-parts": {
-   "w": 847,
+   "w": 890,
    "h": 524,
    "errors": []
   },
   "t1-pin": {
-   "w": 847,
+   "w": 890,
    "h": 524,
    "errors": []
   },
   "t1-wired": {
-   "w": 847,
+   "w": 890,
    "h": 524,
    "errors": []
   },
   "t1-labels": {
-   "w": 847,
+   "w": 890,
    "h": 524,
    "errors": []
   },
@@ -472,8 +472,8 @@
    "errors": []
   },
   "t2-ac-setup": {
-   "w": 760,
-   "h": 627,
+   "w": 820,
+   "h": 587,
    "errors": []
   },
   "t2-ac": {
@@ -482,8 +482,8 @@
    "errors": []
   },
   "t2-step-setup": {
-   "w": 760,
-   "h": 666,
+   "w": 820,
+   "h": 591,
    "errors": []
   },
   "t2-step": {
@@ -517,7 +517,7 @@
    "errors": []
   },
   "context-canvas": {
-   "w": 901,
+   "w": 936,
    "h": 623,
    "errors": []
   },
@@ -572,8 +572,8 @@
    "errors": []
   },
   "mcu-symbol": {
-   "w": 425,
-   "h": 330,
+   "w": 428,
+   "h": 339,
    "errors": []
   },
   "mcu-blink-run": {
@@ -598,7 +598,7 @@
   },
   "subckt-menu": {
    "w": 381,
-   "h": 477,
+   "h": 602,
    "errors": []
   },
   "insp-presets": {
@@ -608,7 +608,7 @@
   },
   "insp-battery": {
    "w": 320,
-   "h": 760,
+   "h": 568,
    "errors": []
   },
   "probe-tags": {
@@ -633,12 +633,12 @@
   },
   "insp-fsm": {
    "w": 320,
-   "h": 522,
+   "h": 780,
    "errors": []
   },
   "insp-filter": {
    "w": 320,
-   "h": 640,
+   "h": 780,
    "errors": []
   },
   "meas-ac": {
@@ -647,8 +647,8 @@
    "errors": []
   },
   "setup-tol": {
-   "w": 760,
-   "h": 596,
+   "w": 820,
+   "h": 595,
    "errors": []
   },
   "tol-ac": {
@@ -733,7 +733,7 @@
   },
   "report-progress": {
    "w": 480,
-   "h": 104,
+   "h": 140,
    "errors": []
   },
   "live-look-classic": {
@@ -1142,7 +1142,7 @@
    "h": 50
   },
   "simgrp": {
-   "x": 1016.71875,
+   "x": 1029.71875,
    "y": 42.5,
    "w": 416.859375,
    "h": 32
@@ -1186,27 +1186,6 @@
  },
  "commands": [
   {
-   "id": "view.plotDrawing.auto",
-   "label": "Plot drawing: automatic (the graphics card when it is a hardware one, else the processor)",
-   "hotkey": "",
-   "scope": "shell",
-   "menu": "View"
-  },
-  {
-   "id": "view.plotDrawing.gpu",
-   "label": "Plot drawing: graphics card (WebGL2)",
-   "hotkey": "",
-   "scope": "shell",
-   "menu": "View"
-  },
-  {
-   "id": "view.plotDrawing.cpu",
-   "label": "Plot drawing: processor (compatible, slower with many traces)",
-   "hotkey": "",
-   "scope": "shell",
-   "menu": "View"
-  },
-  {
    "id": "analysis.kickRun",
    "label": "Simulate with a start-up kick",
    "hotkey": "",
@@ -1221,8 +1200,29 @@
    "menu": "Simulate"
   },
   {
+   "id": "view.plotDrawing.auto",
+   "label": "Plot drawing: automatic",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.plotDrawing.gpu",
+   "label": "Plot drawing: graphics card (WebGL2)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.plotDrawing.cpu",
+   "label": "Plot drawing: processor",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
    "id": "view.suggestProbes",
-   "label": "Suggest probes for circuits without any",
+   "label": "Suggest probes",
    "hotkey": "",
    "scope": "shell",
    "menu": "View"
@@ -1272,6 +1272,13 @@
   {
    "id": "file.restoreSession",
    "label": "Reopen the last session on start",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "File"
+  },
+  {
+   "id": "file.closeWithoutAsking",
+   "label": "Close tabs without asking to save",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
@@ -1336,6 +1343,20 @@
    "id": "file.exportNetlist",
    "label": "Export SPICE netlist…",
    "hotkey": "Ctrl+Alt+N",
+   "scope": "shell",
+   "menu": "File"
+  },
+  {
+   "id": "file.exportNetlistHier",
+   "label": "Export SPICE netlist with sheets as subcircuits…",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "file.exportFaust",
+   "label": "Export Faust program (.dsp)…",
+   "hotkey": "",
    "scope": "shell",
    "menu": "File"
   },
@@ -1414,6 +1435,13 @@
    "label": "Bypass part (leave it out of the simulation) or put it back",
    "hotkey": "Ctrl+Shift+D",
    "scope": "shell",
+   "menu": "Edit"
+  },
+  {
+   "id": "part.pin",
+   "label": "Pin or unpin live values",
+   "hotkey": "O",
+   "scope": "editor",
    "menu": "Edit"
   },
   {
@@ -1579,21 +1607,21 @@
   },
   {
    "id": "view.tolBand",
-   "label": "Tolerance band in the scope (corner engines beside the live view)",
+   "label": "Tolerance band",
    "hotkey": "",
    "scope": "shell",
    "menu": "View"
   },
   {
    "id": "view.tolBandEvery",
-   "label": "Tolerance band: every corner, on every free engine (off: at most 8 engines)",
+   "label": "Every tolerance corner",
    "hotkey": "",
    "scope": "shell",
    "menu": "View"
   },
   {
    "id": "view.energyAverage",
-   "label": "Energy figures as a moving average (off: instant values)",
+   "label": "Energy moving average",
    "hotkey": "",
    "scope": "shell",
    "menu": "View"
@@ -1621,7 +1649,7 @@
   },
   {
    "id": "view.nextPane",
-   "label": "Next pane (library, canvas, inspector, dock)",
+   "label": "Next pane",
    "hotkey": "Ctrl+F6",
    "scope": "shell",
    "menu": "View"
@@ -1636,6 +1664,13 @@
   {
    "id": "view.resetLayout",
    "label": "Reset pane sizes",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.interfaceSize",
+   "label": "Interface size…",
    "hotkey": "",
    "scope": "shell",
    "menu": "View"
@@ -1747,14 +1782,14 @@
   },
   {
    "id": "view.openBrowser",
-   "label": "Open in browser (the app in a tab of your web browser)",
+   "label": "Open in browser",
    "hotkey": "",
    "scope": "shell",
    "menu": "View"
   },
   {
    "id": "view.vcolor",
-   "label": "Orange and blue voltage colours (off: green and red)",
+   "label": "Voltage colours",
    "hotkey": "Ctrl+Shift+K",
    "scope": "shell",
    "menu": "View"
@@ -1768,21 +1803,21 @@
   },
   {
    "id": "view.look.new",
-   "label": "Live look: New (one voltage scale from 1 mV to 1 kV, dots sized by current)",
+   "label": "Live look: New, one scale from 1 mV to 1 kV",
    "hotkey": "",
    "scope": "shell",
    "menu": "View"
   },
   {
    "id": "view.vlegend",
-   "label": "Voltage legend (the colour scale of the New look, in the canvas corner)",
+   "label": "Voltage legend",
    "hotkey": "",
    "scope": "shell",
    "menu": "View"
   },
   {
    "id": "view.opOnSchematic",
-   "label": "Operating point on the schematic (net voltages and part currents of the last operating-point run)",
+   "label": "Schematic operating point",
    "hotkey": "",
    "scope": "shell",
    "menu": "View"
@@ -1854,41 +1889,6 @@
    "id": "tool.power",
    "label": "Power flag",
    "hotkey": "Shift+G",
-   "scope": "editor",
-   "menu": "Place"
-  },
-  {
-   "id": "tool.power5",
-   "label": "Power: +5V (rail flag, voltage source)",
-   "hotkey": "",
-   "scope": "editor",
-   "menu": "Place"
-  },
-  {
-   "id": "tool.power3v3",
-   "label": "Power: +3.3V (rail flag, voltage source)",
-   "hotkey": "",
-   "scope": "editor",
-   "menu": "Place"
-  },
-  {
-   "id": "tool.power12",
-   "label": "Power: +12V (rail flag, voltage source)",
-   "hotkey": "",
-   "scope": "editor",
-   "menu": "Place"
-  },
-  {
-   "id": "tool.powerm12",
-   "label": "Power: -12V (rail flag, voltage source)",
-   "hotkey": "",
-   "scope": "editor",
-   "menu": "Place"
-  },
-  {
-   "id": "tool.powerm5",
-   "label": "Power: -5V (rail flag, voltage source)",
-   "hotkey": "",
    "scope": "editor",
    "menu": "Place"
   },
@@ -2362,6 +2362,27 @@
    "menu": "Analysis"
   },
   {
+   "id": "analysis.tf",
+   "label": "Transfer function (.tf)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.sens",
+   "label": "Sensitivity (.sens)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.derate",
+   "label": "Derating",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
    "id": "analysis.noise",
    "label": "Noise (.noise)",
    "hotkey": "",
@@ -2446,13 +2467,6 @@
    "menu": "View"
   },
   {
-   "id": "scope.new",
-   "label": "New scope pane",
-   "hotkey": "",
-   "scope": "shell",
-   "menu": "View"
-  },
-  {
    "id": "scope.cursors",
    "label": "Scope cursors",
    "hotkey": "",
@@ -2531,7 +2545,7 @@
   },
   {
    "id": "help.website",
-   "label": "BetterSPICE website (bspicesim.com)",
+   "label": "BetterSPICE website",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"
@@ -2553,6 +2567,13 @@
   {
    "id": "help.report",
    "label": "Report a problem…",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Help"
+  },
+  {
+   "id": "help.contact",
+   "label": "Contact…",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"
