@@ -5,6 +5,9 @@
 //   node tools/text/en-pack.mjs [--out ui/public/lang/en.json] [--version 1.2.0]
 //   node tools/text/en-pack.mjs --check     lists the app texts en.json lacks (exit 1) and the texts it holds that the
 //                                           app no longer has. Run en-pack.mjs again to take them in.
+// Beside en.json, where.json says where each text shows, for Languages > Edit texts:
+//   { places: ["Toolbar.tsx · shell / SimulateGroup", ...], at: [index into places, one per text of en.json in order],
+//     line: [its line in that file, one per text] }
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,8 +26,8 @@ try {
   execFileSync(process.execPath, [path.join(here, 'inventory.mjs'), '--out', tmp, '--summary', path.join(tmp, 'summary.md')], { stdio: 'ignore' });
   const rows = JSON.parse(fs.readFileSync(path.join(tmp, 'inventory.json'), 'utf8'));
   // not text: markup from SVG and HTML templates, symbol pin maps ("IN:l OUT:r GND:b"), JSON templates for agents and
-  // guide anchors ("drawing#Labels")
-  const keep = t => /[A-Za-z]{2}/.test(t) && !/^\s*</.test(t) && !/^([^\s:]+:[lrtb])( [^\s:]+:[lrtb])*$/.test(t)
+  // guide anchors ("drawing#Labels"), and _ keys (a pack's own fields)
+  const keep = t => /[A-Za-z]{2}/.test(t) && !t.startsWith('_') && !/^"_/.test(t) && !/^\s*</.test(t) && !/^([^\s:]+:[lrtb])( [^\s:]+:[lrtb])*$/.test(t)
     && !/^\{ ?"/.test(t) && !/^[a-z]+#\S/.test(t);
   const texts = [...new Set(rows.map(r => r.text).filter(keep))].sort((a, b) => a.localeCompare(b, 'en'));
   const pack = { _language_native: 'English', _language_english: 'English', _code: 'en', _author: 'BetterSPICE', _version: VERSION };
@@ -39,6 +42,11 @@ try {
   } else {
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
     fs.writeFileSync(OUT, JSON.stringify(pack, null, 1) + '\n');
+    const first = new Map();
+    const firstLine = new Map();
+    for (const r of rows) if (!first.has(r.text)) { first.set(r.text, `${r.file.split('/').pop()} · ${r.shows}`); firstLine.set(r.text, r.line ?? 0); }
+    const places = [...new Set(texts.map(t => first.get(t)))], ix = new Map(places.map((p, i) => [p, i]));
+    fs.writeFileSync(path.join(path.dirname(OUT), 'where.json'), JSON.stringify({ places, at: texts.map(t => ix.get(first.get(t))), line: texts.map(t => firstLine.get(t)) }) + '\n');
     console.log(`${texts.length} texts -> ${path.relative(repo, OUT)}`);
   }
 } finally {

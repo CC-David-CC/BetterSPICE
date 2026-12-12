@@ -20,7 +20,7 @@ export function LanguageMenu() {
             <button key={p.id} role="menuitem" data-testid={'lang-pick-' + p.id} onClick={() => { usePack(p.id); openMenu.value = null; }}>
               <span class="ck">{cur === p.id ? '✓' : ''}</span>
               <span translate={false}>{p.native}</span>
-              <kbd class="lang-en">{p.id === 'en' ? '' : p.english}</kbd>
+              <kbd class="lang-en" translate={false}>{p.id === 'en' ? '' : p.english}</kbd>
             </button>
           ))}
           <hr />
