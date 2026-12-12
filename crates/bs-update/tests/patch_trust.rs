@@ -1,5 +1,5 @@
-//! Patch trust: the whole patch file is covered by its signature, `apply` checks the version itself, and a new signing
-//! key file is private to its owner.
+//! Patch trust: nothing before or after the signed zip is accepted, `apply` checks the version itself, and a signing key
+//! file is private to its owner.
 use bs_update::{patch, sign};
 use std::path::{Path, PathBuf};
 
@@ -22,6 +22,11 @@ fn meta() -> patch::Meta {
 
 /// base, new and install folders, and a patch from base to new (with `runner` in front when given).
 fn made(t: &Path, runner: Option<&[u8]>) -> (PathBuf, PathBuf, String) {
+    let (p, install, public, _) = made_with_key(t, runner);
+    (p, install, public)
+}
+
+fn made_with_key(t: &Path, runner: Option<&[u8]>) -> (PathBuf, PathBuf, String, String) {
     let (base, new, install) = (t.join("base"), t.join("new"), t.join("install"));
     put(&base, "a.txt", b"old");
     put(&install, "a.txt", b"old");
@@ -34,7 +39,7 @@ fn made(t: &Path, runner: Option<&[u8]>) -> (PathBuf, PathBuf, String) {
     });
     let p = t.join("p.bspatch");
     patch::make(&base, &new, &meta(), &private, runner_file.as_deref(), &p).unwrap();
-    (p, install, public)
+    (p, install, public, private)
 }
 
 /// Bytes put in front of a signed patch (no program was signed with it) are refused: the file is not the one signed.
@@ -64,6 +69,61 @@ fn a_changed_program_in_front_of_a_signed_patch_is_refused() {
     let e = t.join("swapped.exe");
     std::fs::write(&e, &bytes).unwrap();
     assert!(patch::read(&e, &public).is_err(), "a patch whose program was changed was accepted");
+    let _ = std::fs::remove_dir_all(&t);
+}
+
+/// Bytes after the zip are refused too: the file must end where the signed archive ends.
+#[test]
+fn bytes_put_after_a_signed_patch_are_refused() {
+    let t = scratch("after");
+    let (p, _, public) = made(&t, Some(&[0x4du8; 4096]));
+    patch::read(&p, &public).expect("the patch as made reads");
+    let mut bytes = std::fs::read(&p).unwrap();
+    bytes.extend_from_slice(b"JUNK");
+    let e = t.join("after.exe");
+    std::fs::write(&e, &bytes).unwrap();
+    assert!(patch::read(&e, &public).is_err(), "a patch with unsigned bytes after it was accepted");
+    // a second end record after the junk, as if the archive ended there
+    let n = bytes.len() - 4;
+    let end = bytes[n - 22..n].to_vec();
+    bytes.extend_from_slice(&end);
+    std::fs::write(&e, &bytes).unwrap();
+    assert!(patch::read(&e, &public).is_err(), "a patch with a copied end record after junk was accepted");
+    let _ = std::fs::remove_dir_all(&t);
+}
+
+/// A genuine patch made before the program in front was signed (its list names no program) is refused with a reason
+/// that says so, not as a changed file.
+#[test]
+fn a_patch_from_before_the_signed_program_is_named_as_such() {
+    use std::io::{Read, Write};
+    let t = scratch("older");
+    let program = vec![0x4du8; 4096];
+    let (p, _, public, private) = made_with_key(&t, Some(&program));
+    let mut z = zip::ZipArchive::new(std::fs::File::open(&p).unwrap()).unwrap();
+    let mut rd = |n: &str| {
+        let mut v = vec![];
+        z.by_name(n).unwrap().read_to_end(&mut v).unwrap();
+        v
+    };
+    let mut m: serde_json::Value = serde_json::from_slice(&rd("patch.json")).unwrap();
+    let file = rd("files/a.txt");
+    m.as_object_mut().unwrap().remove("runner");
+    let text = serde_json::to_vec_pretty(&m).unwrap();
+    let old = t.join("older.exe");
+    let mut f = std::fs::File::create(&old).unwrap();
+    f.write_all(&program).unwrap();
+    let mut w = zip::ZipWriter::new(f);
+    let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    w.start_file("patch.json", o).unwrap();
+    w.write_all(&text).unwrap();
+    w.start_file("patch.sig", o).unwrap();
+    w.write_all(sign::sign(&text, &private).unwrap().as_bytes()).unwrap();
+    w.start_file("files/a.txt", o).unwrap();
+    w.write_all(&file).unwrap();
+    w.finish().unwrap();
+    let e = patch::read(&old, &public).expect_err("a patch whose program is not signed was accepted");
+    assert!(!e.contains("changed after it was signed") && e.contains("before 1.2.0"), "{e}");
     let _ = std::fs::remove_dir_all(&t);
 }
 
@@ -110,5 +170,23 @@ fn keygen_writes_a_private_new_file() {
         assert!(!keygen(&link).status.success(), "keygen followed a link");
         assert!(!target.exists(), "the key was written through a link");
     }
+    let _ = std::fs::remove_dir_all(&t);
+}
+
+/// A key file other accounts can read is named on every use (Linux, macOS): an old key or a restored copy.
+#[cfg(unix)]
+#[test]
+fn a_key_file_others_can_read_is_named_on_use() {
+    use std::os::unix::fs::PermissionsExt;
+    let t = scratch("keymode");
+    let key = t.join("old.key");
+    std::fs::write(&key, sign::generate().unwrap().0).unwrap();
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_bs-patch")).arg("pubkey").arg(&key).output().unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("other accounts can read"), "no word about the readable key: {err}");
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_bs-patch")).arg("pubkey").arg(&key).output().unwrap();
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("other accounts can read"), "a private key was named");
     let _ = std::fs::remove_dir_all(&t);
 }

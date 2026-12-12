@@ -239,7 +239,7 @@ fn run_patch(file: &Path, args: &[String]) -> Result<(), String> {
 }
 
 fn make(args: &[String]) -> Result<(), String> {
-    let key = std::fs::read_to_string(need(args, "--key")?).map_err(|e| format!("the signing key: {e}"))?;
+    let key = read_key(&need(args, "--key")?).map_err(|e| format!("the signing key: {e}"))?;
     let notes = match opt(args, "--notes-file") {
         Some(f) => std::fs::read_to_string(f).map_err(|e| e.to_string())?,
         None => opt(args, "--notes").unwrap_or_default(),
@@ -275,6 +275,18 @@ fn write_new_private(path: &Path, text: &str) -> std::io::Result<()> {
     f.sync_all()
 }
 
+/// A signing key file, with a warning when other accounts can read it (Linux, macOS).
+fn read_key(path: &str) -> Result<String, String> {
+    #[cfg(unix)]
+    if let Ok(m) = std::fs::metadata(path) {
+        use std::os::unix::fs::PermissionsExt;
+        if m.permissions().mode() & 0o077 != 0 {
+            eprintln!("Warning: other accounts can read the signing key {path}. Run: chmod 600 {path}");
+        }
+    }
+    std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))
+}
+
 fn main_inner(args: &[String]) -> Result<bool, String> {
     let own = std::env::current_exe().map_err(|e| e.to_string())?;
     match args.first().map(String::as_str) {
@@ -295,14 +307,14 @@ fn main_inner(args: &[String]) -> Result<bool, String> {
         }
         Some("pubkey") => {
             // the public half of a key file, and whether this build trusts it: the check of a key backup
-            let key = std::fs::read_to_string(args.get(1).ok_or("pubkey <key file>")?).map_err(|e| e.to_string())?;
+            let key = read_key(args.get(1).ok_or("pubkey <key file>")?)?;
             let public = sign::public_of(key.trim())?;
             let trusted = sign::PUBLIC_KEY.split(',').any(|k| k.trim() == public);
             println!("{public}");
             println!("{}", if trusted { "trusted by this build" } else { "NOT trusted by this build: copies of it refuse what this key signs" });
         }
         Some("sign") => {
-            let key = std::fs::read_to_string(need(args, "--key")?).map_err(|e| e.to_string())?;
+            let key = read_key(&need(args, "--key")?)?;
             let file = args.last().ok_or("sign --key <key> <file>")?;
             println!("{}", sign::sign(&std::fs::read(file).map_err(|e| e.to_string())?, key.trim())?);
         }
