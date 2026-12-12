@@ -57,7 +57,7 @@ export function CheckDetails({ c }: { c: Check }) {
         </tbody>
       </table>
       {c.n > 0 && <p class="dsc-p">{c.n} more spec{c.n === 1 ? '' : 's'} of this part could not be read from the sheet and are not marked.</p>}
-      <p class="dsc-p">{c.t}{c.u ? <> · <a href={c.u} target="_blank" rel="noopener noreferrer">source</a></> : null} · checked {c.d}</p>
+      <p class="dsc-p">{c.t}{/^https?:/.test(c.u) ? <> · <a href={c.u} target="_blank" rel="noopener noreferrer">source</a></> : null} · checked {c.d}</p>
     </div>
   );
 }
