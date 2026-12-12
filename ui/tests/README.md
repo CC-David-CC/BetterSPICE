@@ -153,6 +153,8 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `mcu-debug.test.mjs` | MCU debugger breakpoints live on the part, are sorted and cleared, and move with their lines. |
 | `mcu-export.test.mjs` | Export of an MCU program as an Arduino sketch or an STM32 HAL file. |
 | `md1-network.test.mjs` | The JS fallback runs a multi-node vendor equivalent exactly as the same parts drawn flat. |
+| `measure-thd.test.mjs` | THD and THD+N measurements: the engine's Fourier core, units, limits, the noise band and refusals. |
+| `measure-badge.test.mjs` | The Measurements badge: no PASS over a result with no data to judge. |
 | `measure.test.mjs` | Named measurements on synthetic waveforms with the same expected numbers as the Rust tests. |
 | `modules.test.mjs` | Modules (subcircuit sheets with named, directed pins): creating with chosen pins, pin ops and label ties. |
 | `mos-presets.test.mjs` | The Set from rating presets of a generic N-channel MOSFET and the hint that names them. |
@@ -226,6 +228,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `spice-names.test.mjs` | A source written with ngspice parameter names opens with BetterSPICE's names, as the engine reads them. |
 | `suggest-feature.test.mjs` | Help > Suggest a feature: the body holds only the ticked parts and at most 3 pictures, a picture over 2 MB or of a wrong type is refused, only Send sends, and the report Worker takes the suggestion. |
 | `temp-sweep.test.mjs` | Temperature step and corners of the parameter step: lists, ranges, limits and one circuit copy per temperature. |
+| `thd-sweeps.test.mjs` | THD run plan, swept amplitudes, the sweeps' verdict and CSV, and the THD setup refusals. |
 | `themes.test.mjs` | The Graphite, Slate and Gray themes meet WCAG AA, and the New look's colours follow the light canvas. |
 | `time-left.test.mjs` | The progress line's numbers: percent held under 100 while working, and time left with the wrap-up. |
 | `timebase-roll.test.mjs` | The timebase slider rolls past its ends into the next or previous unit. |

@@ -26,6 +26,7 @@ import { probeColoured } from '@/panels/analysis/probeColours';
 import { runTolerance, TolError } from '@/panels/analysis/toleranceRun';
 import { runNoisePz } from '@/panels/analysis/noisePz';
 import { runLoop } from '@/panels/analysis/loopGain';
+import { engineThd, engineThdSweeps, thdSub } from '@/panels/analysis/thdRun';
 import type { MeasureDef } from '@/panels/measure/measure';
 import { resolveTran } from '@/panels/analysis/autoStepDoc';
 import { liveResult, liveView, LIVE_SLICES, LIVE_EVERY, type LiveResult } from '@/panels/analysis/live';
@@ -298,6 +299,7 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   if (kind === 'tol') return engineTolerance(d, params, tran, extra, probes, opts.tol);
   if (kind === 'noise' || kind === 'pz') return noisePz(kind, params, d);
   if (kind === 'loop') return loopGain(params, d);
+  if (kind === 'thd') return (thdSub.value === 'Sweeps' ? engineThdSweeps : engineThd)(d, params, tran, extra);
   // the native engine keeps every net and current at every step (packed.rs sends the columns as they are, gigabytes
   // too). Only when the user chose Keep less before a big run does the WASM pool run it, with the probes at every step
   // and the other signals as the lowest and highest value of each time slice
