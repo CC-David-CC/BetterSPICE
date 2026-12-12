@@ -905,7 +905,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {r?.kind === 'tol' && <TolView r={r} />}
         {r?.kind === 'fail' && <FailView rep={r.fmea} circuit={docTitle.value.replace(/\.bsc$/i, '')} signals={Object.fromEntries((((root.value as { measurements?: { name: string; signal: string }[] }).measurements) ?? []).map(m => [m.name, m.signal]))} editRates={() => openDialog('simsetup')} first={analysisParams.value.fail?.prop} />}
         {r?.kind === 'derate' && (() => {
-          const p = analysisParams.value.derate, show = { power: p.power !== 'off', voltage: p.voltage !== 'off', current: p.current !== 'off' };
+          const p = analysisParams.value.derate, show = { power: p.power !== 'off', voltage: p.voltage !== 'off', current: p.current !== 'off', temperature: p.temperature !== 'off' };
           return <DerateResultView result={r.derate} title={docTitle.value.replace(/[.]bsc$/i, '')} show={show} parts={root.value.parts} onAddToReport={() => addToReport('derate')} onExportCsv={() => saveCsv('derating.csv', derateCsv(r.derate, show))} />;
         })()}
         {r?.kind === 'noise' && <NoiseView r={r} />}

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 register('./ts-hooks.mjs', import.meta.url);
-const { ratedRows, unratedRows, counts, pct, barWidth, smokeList, nextRating, shownRows, partCounts, overBy, whenText, statusText, derateCsv, fig, stressName, groupedRows, partRange, rowCounts } = await import('../src/panels/derate/derate.ts');
+const { ambientOf, ratedRows, unratedRows, counts, pct, barWidth, smokeList, nextRating, shownRows, partCounts, overBy, whenText, statusText, derateCsv, fig, stressName, groupedRows, partRange, rowCounts } = await import('../src/panels/derate/derate.ts');
 const { refusals, unreadable } = await import('../src/panels/analysis/setup-check.ts');
 
 const row = (part, unit, value, rating, state, extra = {}) => ({ part, kind: 'res', key: unit === 'W' ? 'prated' : 'vwork', what: unit === 'W' ? 'power' : 'working voltage', unit, value, rating, percent: value == null ? null : 100 * value / rating, time: 0, rms: null, avg: null, avgPercent: null, statistic: 'peak', state, ...extra });
@@ -110,4 +110,20 @@ test('identical parts under one stress are one row of the worst, named D1 to D4;
 test('a sentence names watts in W, as the ratings are sold', () => {
   const r = { limit: 80, rows: [{ part: 'R1', what: 'rated power', key: 'prated', value: 0.1, rating: 0.05, unit: 'W', percent: 200, state: 'SMOKE' }] };
   assert.equal(smokeList(r)[0].text, '0.1 W on a 0.05 W part. Use 0.125 W.');
+});
+
+test('the Temperature row: its own switch, steady, the temperature around the parts and what to change', () => {
+  // Tj 117 °C on a 125 °C part at 55 °C: (117 - 55) / (125 - 55) = 88.6 % of the allowed rise
+  const t = { part: 'U1', kind: 'reg', key: 'tjmax', what: 'temperature', unit: '°C', value: 117, rating: 125, percent: 100 * 62 / 70, time: 0.004, rms: null, avg: 0.62, avgPercent: null, statistic: 'average', continuous: null, state: 'DERATE', note: null };
+  const r = { ...res, rows: [...res.rows, t] };
+  assert.equal(ambientOf(r.rows), 55);
+  assert.equal(ambientOf(res.rows), null);
+  assert.ok(shownRows(r).some(x => x.part === 'U1'));
+  assert.ok(!shownRows(r, { power: true, voltage: true, current: true, temperature: false }).some(x => x.part === 'U1'));
+  assert.equal(stressName(t), 'Temperature');
+  assert.equal(fig(117, '°C'), '117 °C');
+  assert.equal(whenText(r, t), 'steady, 55 °C around it');
+  assert.equal(whenText({ ...r, temp: 40 }, t), 'steady, 40 °C around it');
+  assert.equal(nextRating(t, 80), null);
+  assert.deepEqual(smokeList(r).find(x => x.part === 'U1'), { part: 'U1', text: '117 °C on a 125 °C part. Lower its power or thermal resistance.' });
 });

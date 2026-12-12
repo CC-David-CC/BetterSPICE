@@ -99,6 +99,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'power', label: 'Power', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: '' },
     { key: 'voltage', label: 'Voltage', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: '' },
     { key: 'current', label: 'Current', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: '' },
+    { key: 'temperature', label: 'Temperature', def: 'on', options: ['on', 'off'], labels: { on: 'On', off: 'Off' }, help: 'Needs Tj max and thermal resistance on the part.' },
     { key: 'start', label: 'Window', unit: 's', def: '', ph: '0', to: 'stop', help: 'Empty: the whole run.' },
     { key: 'stop', label: 'Window end', unit: 's', def: '', ph: 'Stop time', inRow: true, help: 'Empty: the whole run.' },
   ],

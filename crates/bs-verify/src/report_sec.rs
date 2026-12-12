@@ -631,6 +631,11 @@ fn derate_table(cx: &Ctx) -> String {
             ));
         }
         b.push_str("</table>");
+        // a Temperature row's percent is of the rise allowed above the temperature around the parts, not of Tj max
+        if rated.iter().any(|(_, r)| r.unit == "°C") {
+            let ta = bs_engine::temperature::circuit_temp(&cx.c.file).unwrap_or(25.0);
+            b.push_str(&format!("<p class=\"sub\">Temperature is the share of the rise allowed above {} °C.</p>", num_label(ta)));
+        }
     }
     if rows.iter().any(|r| r.state == St::NoRating) {
         b.push_str("<p class=\"sub\">Unrated parts are not listed.</p>");
@@ -649,6 +654,9 @@ fn derate_table(cx: &Ctx) -> String {
         .filter(|(_, r)| r.state == St::Smoke)
         .map(|(label, r)| {
             let base = format!("{} on a {} part.", der_short(r.value, r.unit), der_short(r.rating, r.unit));
+            if r.unit == "°C" {
+                return (label.clone(), format!("{base} Lower its power or thermal resistance."));
+            }
             let text = match next_rating(r.unit, r.value * 100.0 / limit) {
                 Some(x) => format!("{base} Use {}.", der_short(x, r.unit)),
                 None => base,
@@ -720,6 +728,7 @@ fn der_stress(what: &str) -> &str {
         "working voltage" | "maximum voltage" => "Voltage",
         "rated current" | "forward current" | "maximum current" => "Current",
         "reverse voltage" => "Reverse voltage",
+        "temperature" => "Temperature",
         "" => "\u{2013}",
         _ => "Rating",
     }
@@ -740,6 +749,7 @@ fn der_fig(v: f64, unit: &str) -> String {
         "A" if a >= 1e-3 => format!("{} mA", d(v * 1e3)),
         "V" if a >= 1.0 => format!("{} V", d(v)),
         "V" if a >= 0.01 => format!("{v:.2} V"),
+        "°C" => format!("{v:.0} °C"),
         _ => q(v, unit),
     }
 }
@@ -1924,6 +1934,24 @@ mod tests {
         {"id":"R2","type":"res","pins":[[0,0],[0,4]],"p":{"r":10000},"prated":0.02},
         {"id":"R3","type":"res","pins":[[0,0],[0,4]],"p":{"r":100000}},
         {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[]}"#;
+
+    /// The Temperature row: a diode with Tj max and Rth reads its junction temperature, the note names the temperature
+    /// the share is of, and a part past Tj max is told to lose power or thermal resistance.
+    #[test]
+    fn the_derating_section_has_a_temperature_row() {
+        let json = r#"{"bsc":1,"name":"hot","sim":{"temp":55},"parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{"v":5}},
+            {"id":"G","type":"gnd","pins":[[0,8]]},
+            {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":100}},
+            {"id":"D1","type":"diode","pins":[[10,0],[10,8]],"p":{},"tjmax":125,"rth":3000}],
+            "wires":[[0,8,10,8]],"labels":[]}"#;
+        let page = build(json, "hot.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
+        let s = section(&page, "derate");
+        assert!(s.contains("<td>Temperature</td>"), "{s}");
+        assert!(s.contains("125 °C"), "{s}");
+        assert!(s.contains("Temperature is the share of the rise allowed above 55 °C."), "{s}");
+        assert!(s.contains("Lower its power or thermal resistance."), "{s}");
+    }
 
     /// The section as the approved screen: the counts in one line, the parts largest share first, what to change.
     #[test]

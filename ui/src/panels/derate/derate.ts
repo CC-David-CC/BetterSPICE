@@ -99,6 +99,7 @@ const short = (v: number | null, unit: string | null) => (unit === 'W' && v != n
 export function smokeList(r: DerateResult, n = 3, rows: (DerateRow & { label?: string })[] = ratedRows(r)): { part: string; text: string }[] {
   return rows.filter(x => x.state !== 'PASS').slice(0, n).map(x => {
     const nx = nextRating(x, r.limit);
+    if (x.unit === '°C') return { part: x.label ?? x.part, text: `${short(x.value, x.unit)} on a ${short(x.rating, x.unit)} part. Lower its power or thermal resistance.` };
     const base = `${short(x.value, x.unit)} on a ${short(x.rating, x.unit)} part.`;
     return { part: x.label ?? x.part, text: nx != null ? `${base} Use ${short(nx, x.unit)}.` : base };
   });
@@ -110,12 +111,12 @@ export function rowCounts(rows: DerateRow[]): { beyond: number; near: number; ok
 }
 
 /** Which stresses the setup shows (Power, Voltage, Current: on or off). */
-export interface DerateShow { power: boolean; voltage: boolean; current: boolean }
-export const SHOW_ALL: DerateShow = { power: true, voltage: true, current: true };
+export interface DerateShow { power: boolean; voltage: boolean; current: boolean; temperature?: boolean }
+export const SHOW_ALL: DerateShow = { power: true, voltage: true, current: true, temperature: true };
 
 /** The rated rows of the stresses switched on, heaviest first. */
 export function shownRows(r: DerateResult, show: DerateShow = SHOW_ALL): DerateRow[] {
-  return ratedRows(r).filter(x => (x.unit === 'W' ? show.power : x.unit === 'V' ? show.voltage : x.unit === 'A' ? show.current : true));
+  return ratedRows(r).filter(x => (x.unit === 'W' ? show.power : x.unit === 'V' ? show.voltage : x.unit === 'A' ? show.current : x.unit === '°C' ? show.temperature !== false : true));
 }
 
 /** Parts by their worst shown row: beyond the rating, above the limit, within. */
@@ -136,10 +137,21 @@ export function overBy(x: DerateRow): string {
   return '+' + fig(Math.abs(x.value) - x.rating, x.unit);
 }
 
+/** The temperature around the parts a Temperature row was read at: Tj = Ta + P x Rth and percent = (Tj - Ta) / (Tj max -
+ *  Ta) give Ta back. Null with no such row. */
+export function ambientOf(rows: DerateRow[]): number | null {
+  const x = rows.find(y => y.unit === '°C' && y.value != null && y.rating != null && y.percent != null && Math.abs(y.percent - 100) > 1e-6);
+  if (!x) return null;
+  const f = x.percent! / 100;
+  return Math.round(((x.value! - f * x.rating!) / (1 - f)) * 10) / 10;
+}
+
 /** When the worst figure happened: "steady" when the run's average is within 5 % of it (or at the operating point),
  *  else "at 12.3 ms". */
 export function whenText(r: DerateResult, x: DerateRow): string {
   if (x.time == null) return '–';
+  // the junction temperature is read from the average power, at the temperature around the part
+  if (x.unit === '°C') { const ta = r.temp ?? ambientOf(r.rows); return ta != null ? `steady, ${ta} °C around it` : 'steady'; }
   if (!r.analysis.tran) return 'steady';
   if (x.avg != null && x.value != null && Math.abs(x.value) > 0 && Math.abs(x.avg) >= 0.95 * Math.abs(x.value)) return 'steady';
   return 'at ' + eng(x.time, 's');
