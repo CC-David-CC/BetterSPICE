@@ -22,6 +22,10 @@ import { derateCsv } from '../derate/derate';
 import { addToReport } from '../report/ReportDialog';
 import { NoiseView } from './NoiseView';
 import { PzView } from './PzView';
+import { TfView } from './TfView';
+import { SensView } from './SensView';
+import { tfCsv } from './tfResult';
+import { sensCsv } from './sensResult';
 import { LoopView } from './LoopView';
 import { ThdView } from './ThdView';
 import { refTraces, refBode } from './reference';
@@ -302,7 +306,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   );
 }
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'thd', 'tol', 'derate', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'derate', 'noise', 'pz', 'loop'];
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
   if (!popout && analysisOut.value) {
@@ -798,8 +802,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         );
       })()}
       {!analysisBusy.value && analysisError.value && <EngineErrorBox message={analysisError.value} />}
-      {/* the THD view fills the whole area under the tab row, derating is a table: no plot tools */}
-      <div class="an-tools" hidden={r?.kind === 'thd'} style={analysisKind.value === 'derate' ? { display: 'none' } : undefined}>
+      {/* the THD view fills the whole area under the tab row, derating, sensitivity and the transfer function are tables: no plot tools */}
+      <div class="an-tools" hidden={r?.kind === 'thd'} style={analysisKind.value === 'derate' || analysisKind.value === 'sens' || analysisKind.value === 'tf' ? { display: 'none' } : undefined}>
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
@@ -898,10 +902,12 @@ function AnalysisBody({ popout }: { popout?: number }) {
         })()}
         {r?.kind === 'noise' && <NoiseView r={r} />}
         {r?.kind === 'pz' && <PzView r={r} />}
+        {r?.kind === 'tf' && <TfView r={r.tf} circuit={docTitle.value.replace(/[.]bsc$/i, '')} onExportCsv={() => saveCsv('transfer-function.csv', tfCsv(r.tf))} />}
+        {r?.kind === 'sens' && <SensView r={r.sens} circuit={docTitle.value.replace(/[.]bsc$/i, '')} wtol={analysisParams.value.sens.wtol} parts={root.value.parts} onExportCsv={() => saveCsv('sensitivity.csv', sensCsv(r.sens))} />}
         {r?.kind === 'loop' && <LoopView r={r} />}
         {r?.kind === 'thd' && <ThdView r={r} />}
         {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}
-        {r && r.kind !== 'tol' && r.kind !== 'derate' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'loop' && r.kind !== 'thd' && !listMode && shown && !shown.series.length && (
+        {r && r.kind !== 'tol' && r.kind !== 'derate' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'tf' && r.kind !== 'sens' && r.kind !== 'loop' && r.kind !== 'thd' && !listMode && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.map(missingText).join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
@@ -934,7 +940,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           </table>
         )}
       </div>
-      {r && <MeasurePanel r={r} />}
+      {r && r.kind !== 'sens' && r.kind !== 'tf' && <MeasurePanel r={r} />}
       {picker && canPick && <TracePicker heading="Plot: click to add, click a ticked one to take it off" label="Add or remove traces on the plot" at={picker} doc={picker.doc} row={rowOf} onToggle={it => { void togglePick(it); }} onClose={() => setPicker(null)}
         note="Nets and parts the run did not save are added by a new run: a quick one starts at once, a long one waits for Run again." />}
       {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} fitY={fitY} limits={limits} stacked={stackedEff} panes={isTran ? { n: paneCount, custom } : undefined} split={split} overlay={overlay} canOverlay={overlayable}

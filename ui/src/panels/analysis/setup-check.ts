@@ -54,7 +54,10 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     if (!(v('harmonics') >= 2 && v('harmonics') <= 50)) out.harmonics = 'A whole number from 2 to 50.';
     if (!(v('settleP') >= 0)) out.settleP = 'A whole number of 0 or more.';
     if (!(v('periods') >= 1)) out.periods = 'A whole number of 1 or more.';
-  } else if (kind === 'noise' || kind === 'pz') {
+  } else if (kind === 'sens') {
+    if (!(p.output ?? '').trim()) out.output = 'Name the output net.';
+    if (p.scope === 'pick' && !(p.param ?? '').trim()) out.param = 'Name the parts.';
+  } else if (kind === 'noise' || kind === 'pz' || kind === 'tf') {
     if (!(p.out ?? '').trim()) out.out = 'Name the output net, for example OUT.';
     if (!(p.source ?? '').trim()) out.source = SOURCE_MISSING;
     if (kind === 'noise') {
@@ -70,6 +73,7 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
 const SOURCE_ORDER: Partial<Record<AnalysisKind, string[]>> = {
   ac: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
   noise: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
+  tf: ['vdc', 'battery', 'vsin', 'vfunc', 'vsquare', 'vpulse', 'idc', 'isin', 'ifunc'],
   pz: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
   dc: ['vdc', 'idc', 'vsin', 'vfunc', 'vsquare', 'vpulse'],
 };
@@ -89,7 +93,7 @@ export function sourceToFill(kind: AnalysisKind, p: Record<string, string>, part
 
 /** Numeric fields whose text is no number (the field keys). */
 export function unreadable(kind: AnalysisKind, p: Record<string, string>): string[] {
-  return FIELDS[kind].filter(f => f.unit !== undefined && !f.options && !autoOk(kind, f.key, p[f.key]) && !isFinite(parseEng(p[f.key] ?? ''))).map(f => f.key);
+  return FIELDS[kind].filter(f => f.unit !== undefined && !f.options && !f.fixed && !autoOk(kind, f.key, p[f.key]) && !isFinite(parseEng(p[f.key] ?? ''))).map(f => f.key);
 }
 
 /** The first thing wrong with a setup, as a sentence, or null. */

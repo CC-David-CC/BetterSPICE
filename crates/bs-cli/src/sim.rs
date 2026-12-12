@@ -1813,10 +1813,12 @@ mod imp {
                     }
                 };
                 // a present key that is not a name is a diagnostic (the 3.6 rule), not a silent default
-                for k in ["source", "output"] {
+                // (`out` is the app's own key for the output net: empty there means not set)
+                for k in ["source", "output", "out"] {
                     match saved.get(k) {
                         None => {}
                         Some(Value::String(s)) if !s.trim().is_empty() => {}
+                        Some(Value::String(_)) if k == "out" => {}
                         Some(v) => {
                             return Err(vec![DiagJson::error(
                                 "E_PARAM",
@@ -1835,7 +1837,7 @@ mod imp {
                 let output = text_strict(params, &["output", "out", "node"], "transfer function")?
                     .map(|s| s.to_string())
                     .filter(|s| !s.trim().is_empty())
-                    .or_else(|| saved.get("output").and_then(|v| v.as_str()).map(|s| s.to_string()))
+                    .or_else(|| ["output", "out"].iter().find_map(|k| saved.get(*k).and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()).map(|s| s.to_string())))
                     .or_else(|| c.nets.iter().find(|n| n.id != 0 && n.name.eq_ignore_ascii_case("out")).map(|n| n.name.clone()))
                     .or_else(|| c.file.probes.iter().find_map(|p| p.at.and_then(|at| c.net_at(at)).filter(|n| *n != 0).map(|n| c.nets[n].name.clone())))
                     .or_else(|| if c.nets.len() == 2 { Some(c.nets[1].name.clone()) } else { None })
@@ -2460,6 +2462,13 @@ mod tf {
             assert_eq!(e[0].code, "E_PARAM", "{sim}: {e:?}");
             assert!(e[0].message.contains(why), "{sim}: {}", e[0].message);
         }
+        // the app saves the output net as `out`: it is read, never replaced by the net OUT
+        let in_net = with(r#"{"tf": {"source": "V1", "out": "IN"}}"#).replacen(r#""labels": [{"name": "OUT", "at": [10,0]}]"#, r#""labels": [{"name": "OUT", "at": [10,0]}, {"name": "IN", "at": [0,0]}]"#, 1);
+        let v = super::simulate(&in_net, "tf", &json!({})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["output"], "V(IN)", "{v}");
+        assert!(close(v["gain"].as_f64().unwrap(), 1.0), "{v}");
+        let e = super::simulate(&with(r#"{"tf": {"out": 5}}"#), "tf", &json!({})).expect_err("out 5");
+        assert!(e[0].code == "E_PARAM" && e[0].message.contains("sim.tf.out is 5"), "{e:?}");
         // a name the engine cannot find is its E_PARAM too, naming the net or the part
         let e = super::simulate(DIVIDER, "tf", &json!({"output": "NOPE"})).unwrap_err();
         assert!(e[0].code == "E_PARAM" && e[0].message.contains("NOPE"), "{e:?}");

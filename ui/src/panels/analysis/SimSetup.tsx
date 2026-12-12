@@ -23,9 +23,9 @@ import { thdPlan, planText, sineSource } from './thdSweep';
 const sineFreq = (x: { p?: Record<string, unknown> }) => { const v = x.p?.freq; return typeof v === 'number' ? v : parseEng(String(v ?? '')); };
 import { predictorOn, predictorNote, predictorDetail } from '@/state/predictor';
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'thd', 'tol', 'derate', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'derate', 'noise', 'pz', 'loop'];
 /** The analyses that have no built-in JavaScript path (the JS fallback engine runs the live view and the operating point only). */
-const NEEDS_WASM: Partial<Record<AnalysisKind, string>> = { ac: 'The AC analysis', dc: 'The DC sweep', tol: 'The tolerance analysis', noise: 'The noise analysis', pz: 'The pole-zero analysis', loop: 'The loop-gain analysis' };
+const NEEDS_WASM: Partial<Record<AnalysisKind, string>> = { ac: 'The AC analysis', dc: 'The DC sweep', tol: 'The tolerance analysis', noise: 'The noise analysis', pz: 'The pole-zero analysis', tf: 'The transfer function', sens: 'The sensitivity analysis', loop: 'The loop-gain analysis' };
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
 
 /** What the circuit offers for each kind of pick field (the run uses the same flat document). */
@@ -44,6 +44,18 @@ function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param' | 'measu
     measure: ((d.measurements as { name?: string }[] | undefined) ?? []).map(m => String(m.name ?? '')).filter(Boolean),
     param: d.parts.flatMap(q => Object.entries(q.p ?? {}).filter(([k, v]) => !TEXT_KEYS.has(k) && (typeof v === 'number' || (typeof v === 'string' && isFinite(parseEng(v))))).map(([k]) => `${q.id}.${k}`)),
   };
+}
+/** The list of a choose field: the circuit's nets as V(NET), part currents as I(PART), or its sources. */
+const CURRENT = /^(res|cap|ind|vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery|diode)$/;
+export function choices(c: 'v' | 'vi' | 'source', d: BscDoc, nets: string[], sources: string[]): string[] {
+  if (c === 'source') return sources;
+  const v = nets.map(n => `V(${n})`);
+  return c === 'v' ? v : [...v, ...d.parts.filter(x => CURRENT.test(x.type)).map(x => `I(${x.id})`)];
+}
+/** The entry of `list` a saved value names: OUT names V(OUT). */
+export function chosen(v: string, list: string[]): string {
+  const t = v.trim();
+  return list.find(o => o.toLowerCase() === t.toLowerCase()) ?? list.find(o => o.toLowerCase() === `v(${t.toLowerCase()})`) ?? t;
 }
 const PICK_WORD = { source: 'source', probe: 'probe', param: 'part value', measure: 'measurement' } as const;
 
@@ -102,7 +114,12 @@ export function SimSetup() {
               <div key={f.key} class="setup-row">
                 <label for={`s-${f.key}`} class="setup-lab">{f.label}</label>
                 <div class="setup-in">
-                  {f.options ? (
+                  {f.fixed ? <input id={`s-${f.key}`} class="input" readOnly value={f.fixed} /> : f.choose ? (() => {
+                    const list = choices(f.choose, d, opts.node, opts.source), cur = chosen(v, list);
+                    return <select id={`s-${f.key}`} class="input" value={cur} onChange={e => setParam(kind, f.key, (e.currentTarget as HTMLSelectElement).value)}>
+                      {(list.includes(cur) ? list : [cur, ...list]).map(o => <option key={o} value={o}>{o}</option>)}
+                    </select>;
+                  })() : f.options ? (
                     <select id={`s-${f.key}`} class="input" value={v} onChange={e => setParam(kind, f.key, (e.currentTarget as HTMLSelectElement).value)}>
                       {f.options.map(o => <option key={o} value={o}>{kind === 'thd' && f.key === 'f0mode' && o === 'source' && sine ? `From source ${sine.id}` : f.labels?.[o] ?? o}</option>)}
                     </select>
