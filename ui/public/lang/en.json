@@ -3798,7 +3798,7 @@
  "distance too far": "distance too far",
  "Distortion": "Distortion",
  "Distortion figures and record": "Distortion figures and record",
- "Distortion of one signal over whole periods of its fundamental. THD counts harmonics. THD+N counts everything else in the band.": "Distortion of one signal over whole periods of its fundamental. THD counts harmonics. THD+N counts everything else in the band.",
+ "Distortion of one signal over whole periods. THD counts harmonics, THD+N everything else in the band.": "Distortion of one signal over whole periods. THD counts harmonics, THD+N everything else in the band.",
  "Divide by": "Divide by",
  "Divider": "Divider",
  "Divider {x} to {x}": "Divider {x} to {x}",

@@ -31,7 +31,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   noise: 'Noise at an output over frequency: the density, each part\'s share, the input-referred noise and the total over a band.',
   pz: 'Finds the poles and zeros of the transfer function from an input source to an output node at the operating point: their frequency, damping and Q, on the s-plane and in a table.',
   loop: 'Loop gain of a feedback loop and its stability: crossover, phase margin and gain margin. Opened at a point you mark, the circuit stays as it is.',
-  thd: 'Distortion of one signal over whole periods of its fundamental. THD counts harmonics. THD+N counts everything else in the band.',
+  thd: 'Distortion of one signal over whole periods. THD counts harmonics, THD+N everything else in the band.',
 };
 
 export const FIELDS: Record<AnalysisKind, Field[]> = {
