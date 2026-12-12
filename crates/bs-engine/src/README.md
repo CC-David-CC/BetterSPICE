@@ -36,6 +36,7 @@
 | `num.rs` | Numeric helpers: a scalar trait for the real and complex solvers, a small complex type and smooth functions so Newton never sees a kink. |
 | `par.rs` | Parallel device loading inside one Newton iteration with the same bits as the serial load. |
 | `params.rs` | The device type table: pin names (`pin_names`), parameter ranges (`specs`), and the ngspice source parameter aliases. |
+| `pin_roles.rs` | Pin roles for the floating-input check: the inputs that must not float and the open-drain outputs of each part. |
 | `probability.rs` | The first-order failure probability over a mission time (stage 3): the counted rate per part, `1 - exp(-lambda x T x 1e-9)`, the Arrhenius factor (`exp((Ea/k)(1/T_ref - 1/T))`, Ea by kind from the `.json`, reference 40 C), the declared reliability structure (parallel and k-of-n groups in series with the unnamed parts, the Poisson-binomial tail), the declared input bracket (`rateSpread`: every rate at `/spread` and `x spread`, never a confidence interval), the Birnbaum importance `dP/dp` ranked per part, and the `probability` JSON block. |
 | `pz.rs` | Pole-zero analysis like ngspice `.pz`, by shift and invert on the pencil G + sC. |
 | `readouts.rs` | A part's readouts (motor speed, relay armature, thermistor temperature) as signals named `@ID[key]`, with their units. |

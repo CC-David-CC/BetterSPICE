@@ -72,6 +72,7 @@ The modules of the one `it` test binary of the engine. `crates/bs-engine/tests/i
 | `f5_live_fixes.rs` | Beta fixes of the live engine (Phase 3, F5): D44 the first step from setDt's exact max step, D46 the step after a |
 | `f9_uc384x.rs` | beta D15: the `uc384x` controller, the live view's stand-in for vendor UC3842 / UC3843 subcircuits. |
 | `failure.rs` | Failure analysis, stage 1 (item E2, plan 3.2 and 3.6 B, E, F): the tests-first contract for the failure-mode |
+| `floating_input.rs` | W_FLOATING_INPUT: per part family, a floating input that warns and a fixed one that does not. |
 | `fmea_interval.rs` | The declared input bracket over the mission time (failure analysis stage 3, E4b): the tests-first contract for |
 | `fmea_temperature.rs` | Temperature acceleration over the mission time (failure analysis stage 3, E4b): the tests-first contract for the |
 | `fmea_worked_example.rs` | The worked example of the failure estimate, |

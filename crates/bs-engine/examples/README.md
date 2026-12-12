@@ -16,6 +16,7 @@ Command line programs built on `bs-engine` for looking into a circuit file: timi
 | `ch_ring.rs` | Decides whether a `W_TRAP_RINGING` flag is a real ring by running trapezoidal and Euler at the file's step and a quarter of it. |
 | `dcprof.rs` | DC sweep cost per point: Newton iterations, method and time. |
 | `editbench.rs` | Time of `Live::edit` on a big generated sheet. |
+| `float_sweep.rs` | Lists the W_FLOATING_INPUT warnings of every example circuit. |
 | `livebench.rs` | Live speed of every circuit under a folder: the fraction of real time reached, steps, microseconds per step and the share of rejected steps. |
 | `measure_dump.rs` | Reads waveforms and measurement definitions as JSON on stdin and prints the results of `measure::eval_all`. |
 | `netinfo.rs` | Prints the members of a named net with their part types. |

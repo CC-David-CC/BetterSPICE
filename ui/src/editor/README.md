@@ -24,6 +24,7 @@ The schematic canvas and everything that edits a circuit document. `EditorCanvas
 | `energy.ts` | Energy view: where the power of a running circuit comes from and goes, as a pure meter class. |
 | `export.ts` | Exports the schematic as PNG or SVG with the same renderer as the screen. |
 | `extras.ts` | Non-part elements: power flags, global labels, sheet ports, hierarchical sheets and graphics. Layout, drawing, hit tests. |
+| `floatLabel.ts` | The amber floating-input line of a part label, from the W_FLOATING_INPUT diagnostics. |
 | `file.ts` | Open and save `.bsc` files: native dialogs on the desktop, file input and download in the browser. |
 | `flatten.ts` | Hierarchy helpers: resolve a sheet path, flatten a hierarchical file for the live engine, map frames back. |
 | `fuseState.ts` | Blown fuses and tripped breakers shown on the schematic. |
