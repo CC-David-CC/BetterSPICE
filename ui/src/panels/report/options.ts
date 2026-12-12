@@ -23,7 +23,7 @@ export const REPORT_SECTIONS: ReportSection[] = [
   { id: 'appendix', label: 'Appendix', help: 'The SPICE netlist, the simulation settings and the verification status of the models.', needs: null },
 ];
 
-export interface ReportChoice { sections: string[]; runMissing: boolean; /** the report's look; absent: the app's theme */ look?: 'light' | 'dark' }
+export interface ReportChoice { sections: string[]; runMissing: boolean; /** the report's look, else the app's theme */ look?: 'light' | 'dark' }
 
 /** A plain browser has no native report builder: it writes the short report (schematic, parts and operating point, the
  *  transient, the diagnostics). These are the sections of the dialog it can honour. */
