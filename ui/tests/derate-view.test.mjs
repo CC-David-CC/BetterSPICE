@@ -140,8 +140,9 @@ test('the derating document keeps the parts\' ratings and the temperature', asyn
   // what analysisDoc gives the analyses: the parts without their rating notes (editor/flatten.ts withoutNotes)
   const engine = { ...root, parts: root.parts.map(p => Object.fromEntries(Object.entries(p).filter(([k]) => !RATING_KEYS.includes(k)))) };
   assert.ok(!('prated' in engine.parts.find(p => p.id === 'RL')), 'the engine document leaves the rating out');
-  const doc = derateDoc(engine, root, false, 55);
+  const doc = derateDoc(engine, root, 55);
   assert.equal(doc.parts.find(p => p.id === 'RL').prated, rl.prated);
   assert.equal(doc.sim.temp, 55);
-  assert.equal(derateDoc(engine, root, false).sim?.temp, root.sim?.temp);
+  assert.equal(derateDoc(engine, root).sim?.temp, root.sim?.temp);
 });
+

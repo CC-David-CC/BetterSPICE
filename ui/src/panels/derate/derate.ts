@@ -212,8 +212,8 @@ export function derateCsv(r: DerateResult, show: DerateShow = SHOW_ALL): string 
 
 /** The document Analysis > Derating sends to the desktop: the engine document with the parts' ratings put back (the
  *  engine document leaves them out, and without them every part reads "no rating"), and the temperature around the
- *  parts when one is set. A flattened multi-sheet document keeps its ratings already. */
-export function derateDoc(engineDoc: BscDoc, root: BscDoc, sheets: boolean, temp?: number): BscDoc {
-  const rated = sheets ? engineDoc : withRatings(engineDoc, root);
+ *  parts when one is set. `ratedFrom`: the circuit, flattened with its ratings when it has sheets. */
+export function derateDoc(engineDoc: BscDoc, ratedFrom: BscDoc, temp?: number): BscDoc {
+  const rated = withRatings(engineDoc, ratedFrom);
   return temp === undefined ? rated : { ...rated, sim: { ...(rated.sim ?? {}), temp } };
 }

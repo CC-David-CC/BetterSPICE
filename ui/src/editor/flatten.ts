@@ -105,7 +105,8 @@ const BLOCK = 4000; // grid units between instance coordinate blocks
 const isGroundName = (n: string) => /^(gnd|0)$/i.test(n.trim());
 export function flatName(n: string): string { return n.trim().replace(/[\\/:]/g, c => '\\' + c); }
 
-export function flatten(root: BscDoc): FlatResult {
+/** `ratings`: keep the parts' rating notes (derating and the failure estimate read them), else they are left out. */
+export function flatten(root: BscDoc, ratings = false): FlatResult {
   const out: BscDoc = { ...root, parts: [], wires: [], labels: [], probes: [], power: [], globals: [], graphics: [], sheets: [], ports: [] };
   const offsets = new Map<string, Pt>();
   const missing: string[] = [], refused: string[] = [], deep: string[] = [];
@@ -113,7 +114,7 @@ export function flatten(root: BscDoc): FlatResult {
   const walk = (d: BscDoc, prefix: string, off: Pt, pinNames: string[] = [], depth = 0) => {
     offsets.set(prefix, off);
     const P = (q: Pt): Pt => [q[0] + off[0], q[1] + off[1]];
-    for (const p of withoutNotes(d.parts)) out.parts.push({ ...p, id: prefix + p.id, pins: p.pins.map(P) } as BscPart);
+    for (const p of ratings ? d.parts : withoutNotes(d.parts)) out.parts.push({ ...p, id: prefix + p.id, pins: p.pins.map(P) } as BscPart);
     for (const w of d.wires) out.wires.push([w[0] + off[0], w[1] + off[1], w[2] + off[0], w[3] + off[1]]);
     out.labels.push(...auxLabels(d, prefix, off));
     // rule 2: inside one sheet, labels, globals, power flags and ports share one namespace (a label 0 / GND is the main

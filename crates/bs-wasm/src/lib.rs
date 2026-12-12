@@ -1257,6 +1257,30 @@ mod tests {
         assert!(super::imp::fmea_structure(&serde_json::json!({})).unwrap().is_none());
     }
 
+    /// Every shipped example with a failure structure is read by the web failure estimate.
+    #[cfg(feature = "engine")]
+    #[test]
+    fn web_failure_estimate_reads_every_example_structure() {
+        fn walk(d: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() { walk(&p, out) } else if p.extension().is_some_and(|x| x == "bsc") { out.push(p) }
+            }
+        }
+        let mut files = Vec::new();
+        walk(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples")), &mut files);
+        let mut n = 0;
+        for f in files {
+            let Ok(doc) = serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(&f).unwrap()) else { continue };
+            let st = &doc["sim"]["failure"]["structure"];
+            if st.is_null() { continue }
+            n += 1;
+            super::imp::fmea_structure(&serde_json::json!({ "structure": st }))
+                .unwrap_or_else(|m| panic!("{}: {m}", f.display()));
+        }
+        assert!(n >= 1, "no example has a failure structure");
+    }
+
     #[cfg(feature = "engine")]
     use super::export_spice_deck;
 

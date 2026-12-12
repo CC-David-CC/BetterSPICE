@@ -226,6 +226,9 @@ effect(() => { activeTool.value = C.tool.value.kind; });
 /** The document analyses run on: the root, flattened when it has sheets, custom-symbol package pins tied (same as the
  *  live engine and the desktop bridge). One copy per root, so the net map cache keeps working. */
 const auxDocs = new WeakMap<Doc, Doc>();
+/** The circuit with its parts' ratings, part names as the analysis document has them (sheets flattened). */
+function ratingSource(): Doc { const r = C.root.peek(); return hasSheets(r) ? flatten(r, true).doc : r; }
+
 export function analysisDoc(): { doc: Doc; offset: (at: [number, number]) => [number, number] } {
   const r = C.root.peek();
   if (!hasSheets(r)) {
@@ -413,7 +416,7 @@ async function engineFailure(d: Doc, p: Params, tran: Params): Promise<AnalysisR
     structure: ((d as any).sim?.failure?.structure ?? null),
   };
   // the cascades and the no-rating list read the parts' ratings, which the engine document leaves out
-  const rated = hasSheets(C.root.peek()) ? d : withRatings(d, C.root.peek());
+  const rated = withRatings(d, ratingSource());
   const fmea = JSON.parse(w.fmea(JSON.stringify(rated), JSON.stringify(opts), JSON.stringify(saved))) as FmeaReportJson;
   return { kind: 'fail', waves: { t: new Float64Array(0), series: [] }, fmea, elapsedMs: performance.now() - t0 };
 }
@@ -425,7 +428,7 @@ async function derating(d: Doc, p: Params, tran: Params): Promise<AnalysisResult
   const t0 = performance.now();
   const num = (s: string | undefined) => { const t = (s ?? '').trim(); const v = t ? parseEng(t) : NaN; return isFinite(v) ? v : undefined; };
   const temp = num(p.temp);
-  const doc = derateDoc(d, C.root.peek(), hasSheets(C.root.peek()), temp);
+  const doc = derateDoc(d, ratingSource(), temp);
   const params: Record<string, number> = { limit: num(p.limit) ?? 80 };
   const stop = num(p.stop) ?? num(tran.stop), step = num(tran.maxStep), start = num(p.start);
   if (stop !== undefined) params.stop = stop;
