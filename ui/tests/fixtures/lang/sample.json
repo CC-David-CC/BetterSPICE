@@ -1,0 +1,18 @@
+{
+ "_language_native": "Sample",
+ "_language_english": "Sample pack (test)",
+ "_code": "sample",
+ "_author": "BetterSPICE tests",
+ "_version": "0.1",
+ "File": "FILE (sample)",
+ "Languages": "LANGUAGES (sample)",
+ "Language packs": "LANGUAGE PACKS (sample)",
+ "Open packs folder": "OPEN PACKS FOLDER (sample)",
+ "Close": "CLOSE (sample)",
+ "Missing parameter {x}.": "PARAMETER {x} MISSING (sample).",
+ "From {x} to {x}": "TO {2} FROM {1} (sample)",
+ "source": "SOURCE (sample)",
+ "No {x} here.": "NO {x} HERE (sample).",
+ "Simulate": "",
+ "_note": "Keys with _ describe the pack. Simulate is left empty, so it shows in English."
+}

@@ -25,6 +25,7 @@ import { evalAll, type MData, type MeasureDef } from '../panels/measure/measure'
 import { autoStepOf } from '../panels/analysis/autoStepDoc';
 import { LIMITS } from '../web/claude/shape';
 import { loopSummary, loopToJson } from '../panels/analysis/loopGain';
+import { measure, simSummary, namesUnlabelled, type SummaryOpts } from './simSummary';
 
 type Json = any;
 export interface AgentRequest { rid: number; method: string; params: Json; author: string }
@@ -217,6 +218,21 @@ function firstSource(d: { parts: { id: string; type: string }[] }): string | und
 
 /** What an agent reads from a noise or pole-zero result (no waveform series): the totals and the largest shares, or
  *  the roots; null for other analyses. */
+/** What the summary needs beyond the result: the call's settle and stop, the circuit's own stop, and the pins of the
+ *  unlabelled nets (from the engine's net map, asked for only when the run names such a net). */
+async function summaryOpts(r: Json, p: Json): Promise<SummaryOpts> {
+  const o: SummaryOpts = { settle: numP(p, 'settle'), stop: numP(p, 'stop') ?? numP(p, 'tstop'), ownStop: num(C.doc.peek().sim?.simulate?.stop, NaN) };
+  if (namesUnlabelled(r)) {
+    try {
+      const W = await import('../engine/wasm');
+      const m: any = W.wasmAvailable() ? await W.loadWasmModule() : null;
+      const map = typeof m?.netMap === 'function' ? m.netMap(JSON.stringify(engineInputDoc())) : null;
+      if (map?.netPins) o.netPins = map.netPins;
+    } catch { /* no net map: the nets keep their N@x,y names */ }
+  }
+  return o;
+}
+
 function noisePzSummary(r: Json): Json | null {
   if (!r) return null;
   if (Array.isArray(r.onoise)) {
@@ -231,39 +247,6 @@ function noisePzSummary(r: Json): Json | null {
   if (lg) return lg;
   if (Array.isArray(r.poles)) return { transfer: r.transfer, poles: r.poles, zeros: r.zeros, gain: r.gain, dcGain: r.dc_gain, check: r.check, unit: 're, im in rad/s; f in Hz; q of complex pairs' };
   return null;
-}
-
-function stats(v: number[], t?: number[]) {
-  if (!v.length) return null;
-  let mn = Infinity, mx = -Infinity, s = 0, q = 0;
-  for (const x of v) { mn = Math.min(mn, x); mx = Math.max(mx, x); s += x; q += x * x; }
-  let mean = s / v.length, rms = Math.sqrt(q / v.length);
-  // a transient's mean and RMS are time-weighted (trapezoids): the engine's steps are uneven, crowded at edges, and the
-  // plain mean of the samples reads a 30 % duty square as 4 V instead of 3 V (as the report and Analysis view fixed)
-  if (t && t.length === v.length && t.length > 1) {
-    let span = 0, ws = 0, wq = 0;
-    for (let k = 1; k < v.length; k++) {
-      const dt = t[k] - t[k - 1];
-      if (dt > 0 && isFinite(v[k]) && isFinite(v[k - 1])) { span += dt; ws += dt * (v[k] + v[k - 1]) / 2; wq += dt * (v[k] * v[k] + v[k - 1] * v[k - 1]) / 2; }
-    }
-    if (span > 0) { mean = ws / span; rms = Math.sqrt(wq / span); }
-  }
-  return { min: mn, max: mx, mean, rms, pp: mx - mn, final: v[v.length - 1], points: v.length };
-}
-function measure(r: Json, names?: string[]) {
-  const want = names?.map(n => n.toLowerCase());
-  const out: Record<string, Json> = {};
-  if (Array.isArray(r?.series)) {
-    for (const s of r.series) {
-      if (want && !want.includes(String(s.name).toLowerCase())) continue;
-      out[s.name] = stats(s.values ?? s.mag_db ?? [], r.analysis === 'tran' && s.values ? r.t : undefined);
-    }
-  } else if (Array.isArray(r?.net_names)) {
-    r.net_names.forEach((n: string, i: number) => { out[`V(${n})`] = r.node_v[i]; });
-  } else if (Array.isArray(r?.rows)) {
-    for (const x of r.rows) if (!want || want.includes(String(x.name).toLowerCase())) out[x.name] = x.value;
-  }
-  return out;
 }
 
 /** A finished run as the named measurements read it (the engine's JSON: tran / dc `{t, series}`, ac `{f, series}`, op `{net_names, node_v}`). */
@@ -556,7 +539,8 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const series = Array.isArray(result?.series) ? result.series.map((s: any) => s.name) : undefined;
     const np = noisePzSummary(result);
     if (np) return { analysis, ...np, diags: result?.diags || [] };
-    return { analysis, signals: series, points: (result?.t || result?.f || []).length, measurements: measure(result), diags: result?.diags || [] };
+    if (!['op', 'tran', 'ac', 'dc'].includes(analysis)) return { analysis, signals: series, points: (result?.t || result?.f || []).length, measurements: measure(result), diags: result?.diags || [] };
+    return { ...simSummary({ ...result, analysis }, await summaryOpts(result, p)), diags: result?.diags || [] };
   },
   async get_measurements(p) {
     const last = lastSimulation.peek();
@@ -783,13 +767,13 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     for (const k of ['stop', 'maxStep', 'fStart', 'fStop', 'ptsPerDec', 'start', 'step']) numP(p, k); // a typo is an error, not a default
     const cur = { ...A.analysisParams.peek()[kind] };
     // a misnamed parameter is an error (a call that said `kind: "ac"` ran the default analysis without a word)
-    const known = new Set(['analysis', 'all', 'stop', 'maxStep', 'start', 'step', 'source', 'fStart', 'fStop', 'ptsPerDec', 'out', 'output', ...Object.keys(cur)]);
+    const known = new Set(['analysis', 'all', 'stop', 'maxStep', 'start', 'step', 'source', 'fStart', 'fStop', 'ptsPerDec', 'out', 'output', 'settle', ...Object.keys(cur)]);
     for (const k of Object.keys(withoutAuthor(p))) {
       if (!known.has(k)) throw new RpcError(E_PARAMS, `run_analysis has no parameter "${k}".${['kind', 'type', 'mode', 'analysisType', 'sim'].includes(k) ? ' The analysis is named by "analysis" (op, tran, ac, dc, noise, pz or loopgain).' : ''} It takes: analysis, all, ${[...known].filter(x => x !== 'analysis' && x !== 'all').join(', ')}.`);
     }
     // all: every signal of the run instead of the probed ones (the plot the user sees keeps showing the probes)
     const all = p.all === true || p.all === 'true';
-    for (const [k, v] of Object.entries(withoutAuthor(p))) if (k !== 'analysis' && k !== 'all' && v !== undefined && v !== null) cur[k === 'ptsPerDec' ? 'ppd' : k === 'output' ? 'out' : k] = String(v);
+    for (const [k, v] of Object.entries(withoutAuthor(p))) if (k !== 'analysis' && k !== 'all' && k !== 'settle' && v !== undefined && v !== null) cur[k === 'ptsPerDec' ? 'ppd' : k === 'output' ? 'out' : k] = String(v);
     A.analysisParams.value = { ...A.analysisParams.peek(), [kind]: cur };
     A.analysisKind.value = kind;
     if (following()) (await import('../shell/reveal')).revealResults();
@@ -804,7 +788,10 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const np = noisePzSummary(result);
     if (np) return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), ...np };
     const none = analysis !== 'op' && !all && !(result.series || []).length;
-    return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), synthetic: !!r.synthetic, signals: (result.series || []).map((s: any) => s.name), points: (result.t || result.f || []).length, measurements: measure(result),
+    // the summary keys of simulate (simSummary.ts) next to this tool's own
+    const sum = simSummary({ ...result, analysis }, await summaryOpts(result, p));
+    return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), synthetic: !!r.synthetic, signals: (result.series || []).map((s: any) => s.name), points: (result.t || result.f || []).length, measurements: sum.measurements ?? measure(result),
+      ...(sum.currents ? { currents: sum.currents } : {}), ...(sum.netNames ? { netNames: sum.netNames } : {}), ...(sum.unit ? { unit: sum.unit } : {}), ...(sum.note ? { note: sum.note } : {}),
       ...(r.missing?.length ? { missing: r.missing } : {}), ...(none ? { note: 'The circuit has no probes. Add some with the apply op "probe", or pass all: true for every voltage and current.' } : {}) };
   },
   async get_report(p, author) {
@@ -1082,7 +1069,7 @@ function startRelay() {
   window.addEventListener('focus', wake);
   const connect = () => {
     lastTry = Date.now();
-    // the relay accepts the dev server's own origin (localhost:5173); any other page needs the token
+    // the relay needs the token from every page, the dev server's origin included
     let token: string | null = null;
     try { token = localStorage.getItem('bspice.agentToken'); } catch { /* storage blocked */ }
     try { ws = new WebSocket(`ws://127.0.0.1:${port}/ui${token ? `?token=${encodeURIComponent(token)}` : ''}`); } catch (e) { console.warn(`agent relay: cannot connect to ws://127.0.0.1:${port}/ui: ${e}`); return; }

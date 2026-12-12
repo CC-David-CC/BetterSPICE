@@ -135,6 +135,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `keyfigures.test.mjs` | Key figures: which rows a kind has, numbers as written, the source mark, and golden lines the Rust reader must match. |
 | `kindsplit.test.mjs` | Library groups of zener, TVS and ESD models and AVX capacitor codes, each a real catalog entry. |
 | `label-turn.test.mjs` | A net label's flag side follows a turn or mirror of the selection, and a move leaves it. |
+| `lang-packs.test.mjs` | Language packs: a pack file's names, swapped texts, `{x}` fills and their order, English for any text a pack lacks, the zh-CN file format, the count against `en.json`. |
 | `led-glow.test.mjs` | An LED's glow follows its current: visible when dim, a solid body with a halo at full current. |
 | `live-keep.test.mjs` | A capacitor edited while the live view runs keeps its voltage and an inductor its current (JS engine). |
 | `live-speed-text.test.mjs` | The live view says how fast it runs (circuit time per second and the multiple of the timebase) from one function that the toolbar, its tooltip and the banner share. |
@@ -208,6 +209,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `scale-limits.test.mjs` | Min and max typed for a plot's y axis: reading the fields and the axis they set. |
 | `seg7mux.test.mjs` | Four-digit seven-segment lighting: LED currents from pin currents and the persistence average. |
 | `series-on-crossed-wire.test.mjs` | A part put in series on a wire at computed points (the diode quick fix's 330 Ω, the PCB calculators' series parts) keeps its pins off a wire that crosses there, so no net is joined. |
+| `sim-summary-shape.test.mjs` | The window's `simulate` summary has the headless one's keys, on one circuit and the shape file both check. |
 | `tab-bulk-close.test.mjs` | Right-click tab menu: Close other tabs, to the right and all, with one question (or none) for unsaved tabs. |
 | `session-restore.test.mjs` | Start-up session restore: what is kept per tab and what a restart reopens. |
 | `setup-check.test.mjs` | A setup the run would refuse is named before the run starts. |
@@ -280,6 +282,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `js-step-control.test.mjs` | JS engine step control for a request shorter than the live step. |
 | `wave-math-js.test.mjs` | The JS twin of the waveform math. |
 | `wave-math-panel.test.mjs` | The Math panel expressions against closed forms. |
+| `wave-math-rows.test.mjs` | Math rows: time axis, sliding RMS, names, undo, FFT range. |
 | `wave-math-wasm.test.mjs` | Waveform math in the WASM engine. |
 | `wheel-step.test.mjs` | The mouse wheel step scheme. |
 
