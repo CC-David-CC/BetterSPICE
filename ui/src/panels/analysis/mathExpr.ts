@@ -94,9 +94,6 @@ export const TEMPLATES: Template[] = [
   { id: 'lp', label: 'Low-pass', expr: 'lp(V(OUT), 5k)', unit: 'V', tip: 'First-order low-pass at 5 kHz' },
   { id: 'abs', label: 'Absolute value', expr: 'abs(V(OUT))', unit: 'V', tip: 'Rectified trace' },
   { id: 'rms', label: 'RMS window', expr: 'rms(V(OUT), 1m)', unit: 'V', tip: 'RMS over a sliding 1 ms window' },
-  { id: 'avg', label: 'Average', expr: 'avg(V(OUT))', unit: 'V', tip: 'Average from the start of the run' },
-  { id: 'xy', label: 'XY', expr: 'xy(V(IN), V(OUT))', unit: 'V vs V', tip: 'One trace against another, in a pane of its own' },
-  { id: 'db', label: 'dB', expr: 'dB(V(OUT))', unit: 'dB', tip: '20 log10 of the magnitude' },
 ];
 
 /* ------------------------------------------------------------ tokens and parse */

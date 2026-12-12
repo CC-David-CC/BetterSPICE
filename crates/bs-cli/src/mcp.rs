@@ -92,7 +92,7 @@ pub fn tools() -> Vec<Value> {
         tool(
             "simulate",
             "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q), loopgain {at, fStart, fStop, ptsPerDec} (loop gain T(f) of a feedback loop broken at `at` by double injection: crossover, phase margin, gain margin), tf {out, source} (DC transfer function: gain V(out)/source, input resistance at the source, output resistance at the output node, V(out) at the operating point), sens {out, param} (DC sensitivity of the output to every part parameter: sensitivity = the output unit per parameter unit, normalized_relative = per unit relative change, the part, its value and unit, param keeps only the rows naming that part or parameter), four {out, freq, harmonics, grid, periods, settle} (Fourier analysis at `freq` of the last whole periods of the transient, ngspice .four: harmonics with magnitude, phase and THD). Numbers may be SI strings ('10m'). tran {predictor: true}: the Newton predictor (off by default), faster, results differ slightly from the exact run. Returns a summary. Use get_waveform / get_measurements for data.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain", "tf", "sens", "four"]}, "stop": {}, "maxStep": {}, "predictor": {"type": "boolean", "description": "tran: start each step's Newton solve from a point extrapolated from the last two steps (off by default)"}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz / tf / sens / four: the output net, e.g. OUT or V(OUT,REF). Sens also takes a part current, I(V1)"}, "param": {"type": "array", "items": {"type": "string"}, "description": "sens: keep only the rows naming this part or parameter (R1, R1.r or r)"}, "at": {"type": "string", "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "freq": {"description": "four: the fundamental frequency in Hz, a number or text with an SI suffix ('1k'). Default the first source's frequency"}, "harmonics": {"type": "integer", "description": "four: highest harmonic, 1 to 50, default 9"}, "grid": {"type": "integer", "description": "four: uniform-grid points per period, default 200"}, "periods": {"type": "integer", "description": "four: whole periods of the last part of the run, default 1"}, "settle": {"description": "four: seconds after which the window must start, default 0"}, "maxMemory": {"description": "headless tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg', a bare 'm' is refused). Default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"}, "timeout": {"description": "headless tran: stop the run after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h'. A bare 'm' is refused, it is milli in SPICE values)"}, "probes": {"type": "array", "items": {"type": "string"}, "description": "headless tran: keep only these signals (V(OUT), I(L1)), every step of them"}}),
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain", "tf", "sens", "four"]}, "stop": {}, "maxStep": {}, "predictor": {"type": "boolean", "description": "tran: start each step's Newton solve from a point extrapolated from the last two steps (off by default)"}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz / tf / sens / four: the output net, e.g. OUT or V(OUT,REF). Sens also takes a part current, I(V1)"}, "param": {"type": "array", "items": {"type": "string"}, "description": "sens: keep only the rows naming this part or parameter (R1, R1.r or r)"}, "at": {"type": "string", "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "freq": {"description": "four: the fundamental frequency in Hz, a number or text with an SI suffix ('1k'). Default the first source's frequency"}, "harmonics": {"type": "integer", "description": "four: highest harmonic, 1 to 50, default 9"}, "grid": {"type": "integer", "description": "four: uniform-grid points per period, default 200"}, "periods": {"type": "integer", "description": "four: whole periods of the last part of the run, default 1"}, "settle": {"description": "four: seconds after which the window must start, default 0. tran: start of each signal's settled block, default the last 10 %"}, "maxMemory": {"description": "headless tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg', a bare 'm' is refused). Default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"}, "timeout": {"description": "headless tran: stop the run after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h'. A bare 'm' is refused, it is milli in SPICE values)"}, "probes": {"type": "array", "items": {"type": "string"}, "description": "headless tran: keep only these signals (V(OUT), I(L1)), every step of them"}}),
             &["analysis"],
         ),
         tool(
@@ -1272,7 +1272,7 @@ impl Headless {
                 let cols = scope.take();
                 drop(scope);
                 let last = Last::new(r, cols);
-                let summary = sim_summary(&last);
+                let summary = sim_summary_for(&last, self.doc.as_ref(), a);
                 self.last = Some(last);
                 self.last_seq = next_last_write_seq();
                 Ok(summary)
@@ -2686,18 +2686,40 @@ fn accurate_engine_shape_owned(analysis: &str, w: crate::ngspice::NgWaves, diags
 }
 
 fn sim_summary(last: &Last) -> Value {
+    sim_summary_with(last, None)
+}
+
+/// The summary of a run. `settle`: where a transient's settled block starts, default the last 10 % of the run.
+fn sim_summary_with(last: &Last, settle: Option<f64>) -> Value {
     let r = &last.v;
     let analysis = r.get("analysis").cloned().unwrap_or(Value::Null);
     let mut out = json!({"analysis": analysis});
     if let (Some(names), Some(v)) = (r.get("net_names").and_then(|x| x.as_array()), r.get("node_v").and_then(|x| x.as_array())) {
         let m: serde_json::Map<String, Value> = names.iter().zip(v.iter()).map(|(n, v)| (format!("V({})", n.as_str().unwrap_or("?")), v.clone())).collect();
         out["nodeVoltages"] = Value::Object(m);
+        if let Some(c) = op_currents(r) {
+            out["currents"] = c;
+        }
     }
     if let Some(series) = r.get("series").and_then(|x| x.as_array()) {
         out["signals"] = json!(series.iter().map(|s| s["name"].clone()).collect::<Vec<_>>());
         let n = last.len(r.get("t").or(r.get("f"))).unwrap_or(0);
         out["points"] = json!(n);
         out["measurements"] = measurements(last, None)["measurements"].clone();
+        match r.get("analysis").and_then(|a| a.as_str()) {
+            Some("ac") => {
+                if let Some(m) = out["measurements"].as_object_mut() {
+                    ac_details(last, series, m);
+                }
+                out["unit"] = json!("dB, phase in degrees, f in Hz");
+            }
+            Some("tran") => {
+                if let Some(m) = out["measurements"].as_object_mut() {
+                    settled_blocks(last, series, m, settle);
+                }
+            }
+            _ => {}
+        }
     }
     // noise: the totals and the largest shares; pole-zero: the roots (no waveform series)
     if let Some(on) = r.get("onoise").and_then(|x| x.as_array()) {
@@ -2757,6 +2779,125 @@ fn sim_summary(last: &Last) -> Value {
         out["diags"] = d.clone();
     }
     out
+}
+
+/// The op's currents: every two-pin part's (a voltage source's too), into its first pin, as `I(id)`. The ngspice path
+/// already names its own.
+fn op_currents(r: &Value) -> Option<Value> {
+    if let Some(c) = r.get("currents").and_then(|c| c.as_object()).filter(|c| !c.is_empty()) {
+        return Some(Value::Object(c.clone()));
+    }
+    let (ids, pins) = (r.get("part_ids")?.as_array()?, r.get("pin_i")?.as_array()?);
+    let m: serde_json::Map<String, Value> = ids
+        .iter()
+        .zip(pins)
+        .filter_map(|(id, p)| {
+            let p = p.as_array().filter(|p| p.len() == 2)?;
+            Some((format!("I({})", id.as_str()?), p[0].clone()))
+        })
+        .collect();
+    (!m.is_empty()).then_some(Value::Object(m))
+}
+
+/// AC: a 0 V signal (every point at the -300 dB floor) becomes "0 V, no AC". Every other signal gets its gain at the
+/// lowest frequency, the -3 dB frequency below that, the phase there, the peak with its frequency, and the phase at
+/// both ends.
+fn ac_details(last: &Last, series: &[Value], m: &mut serde_json::Map<String, Value>) {
+    let f = last.col(last.v.get("f"));
+    for s in series {
+        let Some(name) = s["name"].as_str() else { continue };
+        let Some(entry) = m.get_mut(name) else { continue };
+        let db = last.col(s.get("mag_db"));
+        let ph = last.col(s.get("phase_deg"));
+        if !db.iter().any(|v| v.is_finite() && *v > -290.0) {
+            *entry = json!(if name.starts_with("I(") { "0 A, no AC" } else { "0 V, no AC" });
+            continue;
+        }
+        let pts: Vec<(f64, f64, f64)> = (0..db.len().min(f.len())).filter(|&k| db[k].is_finite() && f[k].is_finite()).map(|k| (f[k], db[k], ph.get(k).copied().unwrap_or(f64::NAN))).collect();
+        let (Some(first), Some(lastp)) = (pts.first(), pts.last()) else { continue };
+        let low = first.1;
+        let peak = pts.iter().fold(*first, |a, p| if p.1 > a.1 { *p } else { a });
+        // the first crossing of low - 3 dB, between two points: log f and phase interpolated linearly
+        let mut f3 = Value::Null;
+        let mut ph3 = Value::Null;
+        for w in pts.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            if a.1 > low - 3.0 && b.1 <= low - 3.0 {
+                let u = (low - 3.0 - a.1) / (b.1 - a.1);
+                let fx = if a.0 > 0.0 && b.0 > 0.0 { a.0 * (b.0 / a.0).powf(u) } else { a.0 + u * (b.0 - a.0) };
+                f3 = json!(fx);
+                ph3 = json!(a.2 + u * (b.2 - a.2));
+                break;
+            }
+        }
+        let num = |x: f64| if x.is_finite() { json!(x) } else { Value::Null };
+        if let Some(o) = entry.as_object_mut() {
+            o.insert("lowDb".into(), num(low));
+            o.insert("f3dB".into(), f3);
+            o.insert("phaseAtF3dB".into(), ph3);
+            o.insert("peakDb".into(), num(peak.1));
+            o.insert("fPeak".into(), num(peak.0));
+            o.insert("phaseFirst".into(), num(first.2));
+            o.insert("phaseLast".into(), num(lastp.2));
+        }
+    }
+}
+
+/// Transient: each signal's `settled` block, from `from` (default the last 10 % of the run) to the end: time-weighted
+/// mean, pp, min and max, so a regulator's steady ripple reads without a measurement.
+fn settled_blocks(last: &Last, series: &[Value], m: &mut serde_json::Map<String, Value>, from: Option<f64>) {
+    let t = last.col(last.v.get("t"));
+    let (Some(&t0), Some(&t1)) = (t.iter().find(|x| x.is_finite()), t.iter().rev().find(|x| x.is_finite())) else { return };
+    let from = from.filter(|x| x.is_finite()).unwrap_or(t1 - 0.1 * (t1 - t0));
+    let start = t.partition_point(|x| !(*x >= from));
+    for s in series {
+        let Some(name) = s["name"].as_str() else { continue };
+        let Some(o) = m.get_mut(name).and_then(|e| e.as_object_mut()) else { continue };
+        let v = last.col(s.get("values"));
+        let (mut ts, mut vs) = (vec![], vec![]);
+        for k in start..v.len().min(t.len()) {
+            if t[k].is_finite() && v[k].is_finite() {
+                ts.push(t[k]);
+                vs.push(v[k]);
+            }
+        }
+        let b = stats(&vs, Some(&ts));
+        o.insert("settled".into(), if b.is_null() { b } else { json!({"from": from, "mean": b["mean"], "pp": b["pp"], "min": b["min"], "max": b["max"]}) });
+    }
+}
+
+/// `simulate`'s summary: [`sim_summary_with`] at the call's `settle`, a note when the call's stop is shorter than the
+/// circuit's own, and each unlabelled net named by its pins (`netNames`: `N@13,36` -> `R1.b/C1.a`).
+fn sim_summary_for(last: &Last, doc: Option<&Value>, a: &Value) -> Value {
+    let mut out = sim_summary_with(last, crate::sim::num(a, &["settle"]));
+    let r = &last.v;
+    if r.get("analysis").and_then(|x| x.as_str()) == Some("tran") {
+        let saved = doc.and_then(|d| crate::sim::num(&d["sim"]["simulate"], &["stop"]));
+        if let (Some(given), Some(own)) = (crate::sim::num(a, &["stop", "tstop"]), saved) {
+            if given < own * (1.0 - 1e-9) {
+                out["note"] = json!(format!("The circuit's own stop time is {}.", bs_engine::diag::eng(own, "s")));
+            }
+        }
+    }
+    let named: Vec<String> = match (r.get("net_names").and_then(|x| x.as_array()), r.get("series").and_then(|x| x.as_array())) {
+        (Some(n), _) => n.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+        (None, Some(s)) => s.iter().filter_map(|x| x["name"].as_str()?.strip_prefix("V(")?.strip_suffix(')').map(String::from)).collect(),
+        _ => vec![],
+    };
+    if let Some(doc) = doc.filter(|_| named.iter().any(|n| unlabelled(n))) {
+        if let Ok(c) = bs_engine::load(&doc.to_string()) {
+            let m: serde_json::Map<String, Value> = c.unlabelled_net_pins().into_iter().filter(|(n, _)| named.contains(n)).map(|(n, p)| (n, json!(p))).collect();
+            if !m.is_empty() {
+                out["netNames"] = Value::Object(m);
+            }
+        }
+    }
+    out
+}
+
+/// A net no label names: `N@x,y`, also inside a sheet (`sub/N@x,y`) or a second one (`N@x,y#2`).
+fn unlabelled(n: &str) -> bool {
+    n.rsplit('/').next().is_some_and(|b| b.starts_with("N@"))
 }
 
 fn measurements(last: &Last, names: Option<&Value>) -> Value {
@@ -5920,7 +6061,7 @@ mod platform_tests {
         let doc = h.doc.as_ref().unwrap().to_string();
         let mut plain: Last = crate::sim::simulate_in(&doc, None, "tran", &args).unwrap().into();
         assert!(plain.v["t"].is_array(), "no scope, a plain result");
-        assert_eq!(summary, sim_summary(&plain));
+        assert_eq!(summary, sim_summary_for(&plain, h.doc.as_ref(), &args));
         for w in [json!({"name": "V(OUT)", "maxPoints": 50}), json!({"name": "I(R1)", "from": 5e-4, "to": 1.5e-3}), json!({"name": "v(out)", "maxPoints": 100000})] {
             let mut got = h.call("get_waveform", &w).unwrap();
             got.as_object_mut().unwrap().remove("mode");

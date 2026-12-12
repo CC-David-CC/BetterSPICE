@@ -297,6 +297,15 @@ const SCENES = [
   { name: 'import-report', steps: [pause, ev(() => window.__bs.importDemo()), wait(900)] },
   { name: 'export-image', steps: [pause, run('file.exportPng'), wait(900)] },
   { name: 'export-netlist', steps: [pause, run('file.exportNetlist'), wait(900)] },
+  { name: 'export-faust', steps: [...ex('audio/overdrive-diode-clipping-stage.bsc'), pause, run('file.exportFaust'), wait(1800), ev(() => document.activeElement?.blur()), wait(200)] },
+  // ---- languages
+  { name: 'menu-languages', steps: [pause, ...menu('Languages')] },
+  { name: 'lang-dialog', steps: [pause, ...menu('Languages'), clickText('^Manage language packs'), wait(900)] },
+  { name: 'lang-edit', steps: [pause, ...menu('Languages'), clickText('^Manage language packs'), wait(900), clickText('^Edit texts$'), wait(1200)] },
+  { name: 'lang-new', steps: [pause, ...menu('Languages'), clickText('^Manage language packs'), wait(900), clickText('^New pack$'), wait(400),
+    async page => { for (const [l, v] of [['Language name in its own script', 'Français'], ['Name in English', 'French'], ['Language code', 'fr'], ['Author', 'Marie Dupont']]) { await page.click(`input[aria-label="${l}"]`); await page.keyboard.type(v); } await page.evaluate(() => document.activeElement?.blur()); await sleep(300); }] },
+  { name: 'lang-check', steps: [pause, ...menu('Languages'), clickText('^Manage language packs'), wait(900), clickText('^Check packs$'), wait(900)] },
+  { name: 'lang-switched', steps: [...ex('audio/overdrive-diode-clipping-stage.bsc'), pause, ...menu('Languages'), clickText('^简体中文'), wait(1500)] },
   { name: 'ai-presence', steps: [warm(0.1), dock('activity'), ev(() => window.__bs.presence()), ev(() => window.__bs.aiOps()), wait(1300)] },
   // ---- second edition: the inspector for sources, wires and pots, scope stats, cursors, step over AC, model preview, pin list
   { name: 'insp-funcgen', steps: [ev(d => window.__bs.openDocJson(d, 'funcgen.bsc'), one('vfunc', 'square', { freq: 1000, vpp: 5, duty: 0.3 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 640) },

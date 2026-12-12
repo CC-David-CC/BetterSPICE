@@ -242,7 +242,7 @@ pub fn parse(src: &str) -> Result<Expr, Vec<Diag>> {
         if matches!(root, Node::Xy { .. }) {
             return Err(param(
                 "xy needs a signal: a curve of two numbers is not a waveform.",
-                "Write xy(V(A),V(B)) with two signals of the run (one operand may be a number, a constant axis).",
+                "Write xy(V(A),V(B)) with two signals of the run.",
             ));
         }
         return Err(param("The expression is a number, not a waveform.", "Use a signal name (V(OUT)) or an expression such as 2*V(OUT)."));

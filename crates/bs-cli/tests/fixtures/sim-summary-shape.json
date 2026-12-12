@@ -1,0 +1,245 @@
+{
+  "ac": {
+    "analysis": "string",
+    "diags": "array",
+    "measurements": {
+      "V(DC5)": "string",
+      "V(HALF)": "string",
+      "V(N@0,0)": {
+        "f3dB": "null",
+        "fPeak": "number",
+        "final": "number",
+        "lowDb": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "peakDb": "number",
+        "phaseAtF3dB": "null",
+        "phaseFirst": "number",
+        "phaseLast": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number"
+      },
+      "V(N@8,0)": {
+        "f3dB": "number",
+        "fPeak": "number",
+        "final": "number",
+        "lowDb": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "peakDb": "number",
+        "phaseAtF3dB": "number",
+        "phaseFirst": "number",
+        "phaseLast": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number"
+      }
+    },
+    "netNames": {
+      "N@0,0": "V1.+/R1.1",
+      "N@8,0": "R1.2/C1.1"
+    },
+    "points": "number",
+    "signals": "array",
+    "unit": "string"
+  },
+  "op": {
+    "analysis": "string",
+    "currents": {
+      "I(C1)": "number",
+      "I(R1)": "number",
+      "I(R3)": "number",
+      "I(R4)": "number",
+      "I(V1)": "number",
+      "I(V2)": "number"
+    },
+    "diags": "array",
+    "netNames": {
+      "N@0,0": "V1.+/R1.1",
+      "N@8,0": "R1.2/C1.1"
+    },
+    "nodeVoltages": {
+      "V(0)": "number",
+      "V(DC5)": "number",
+      "V(HALF)": "number",
+      "V(N@0,0)": "number",
+      "V(N@8,0)": "number"
+    }
+  },
+  "tran": {
+    "analysis": "string",
+    "diags": "array",
+    "measurements": {
+      "I(C1)": {
+        "final": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number",
+        "settled": {
+          "from": "number",
+          "max": "number",
+          "mean": "number",
+          "min": "number",
+          "pp": "number"
+        }
+      },
+      "I(R1)": {
+        "final": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number",
+        "settled": {
+          "from": "number",
+          "max": "number",
+          "mean": "number",
+          "min": "number",
+          "pp": "number"
+        }
+      },
+      "I(R3)": {
+        "final": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number",
+        "settled": {
+          "from": "number",
+          "max": "number",
+          "mean": "number",
+          "min": "number",
+          "pp": "number"
+        }
+      },
+      "I(R4)": {
+        "final": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number",
+        "settled": {
+          "from": "number",
+          "max": "number",
+          "mean": "number",
+          "min": "number",
+          "pp": "number"
+        }
+      },
+      "I(V1)": {
+        "final": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number",
+        "settled": {
+          "from": "number",
+          "max": "number",
+          "mean": "number",
+          "min": "number",
+          "pp": "number"
+        }
+      },
+      "I(V2)": {
+        "final": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number",
+        "settled": {
+          "from": "number",
+          "max": "number",
+          "mean": "number",
+          "min": "number",
+          "pp": "number"
+        }
+      },
+      "V(DC5)": {
+        "final": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number",
+        "settled": {
+          "from": "number",
+          "max": "number",
+          "mean": "number",
+          "min": "number",
+          "pp": "number"
+        }
+      },
+      "V(HALF)": {
+        "final": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number",
+        "settled": {
+          "from": "number",
+          "max": "number",
+          "mean": "number",
+          "min": "number",
+          "pp": "number"
+        }
+      },
+      "V(N@0,0)": {
+        "final": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number",
+        "settled": {
+          "from": "number",
+          "max": "number",
+          "mean": "number",
+          "min": "number",
+          "pp": "number"
+        }
+      },
+      "V(N@8,0)": {
+        "final": "number",
+        "max": "number",
+        "mean": "number",
+        "min": "number",
+        "points": "number",
+        "pp": "number",
+        "rms": "number",
+        "settled": {
+          "from": "number",
+          "max": "number",
+          "mean": "number",
+          "min": "number",
+          "pp": "number"
+        }
+      }
+    },
+    "netNames": {
+      "N@0,0": "V1.+/R1.1",
+      "N@8,0": "R1.2/C1.1"
+    },
+    "note": "The circuit's own stop time is 10 ms.",
+    "points": "number",
+    "signals": "array"
+  }
+}
