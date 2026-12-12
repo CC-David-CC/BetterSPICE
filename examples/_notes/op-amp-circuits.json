@@ -1086,15 +1086,15 @@
   {
    "at": [
     2,
-    -10.4
+    -13
    ],
    "wrap": 88,
    "text": "WHAT IT DOES: the same gain-of-11 amplifier as the basic non-inverting example, but now the op-amp is powered from real supply rails. It shows what an ideal op-amp hides: the output cannot go beyond the supplies, and the supplies, not the signal source, provide the current.\n\nHOW IT WORKS: IN drives the + input. RF and RG return 1/11 of OUT to the - input, and the op-amp pushes OUT until the two inputs match, so OUT = 11 × IN. But U1's output transistors need about 1.5 V of room below each supply, and U1 also has 100 Ω of output resistance in series with the 2 kΩ load. With the rails at +12 V and -12 V, OUT can only reach about 9.8 V either way. V1 is 1.2 V peak, which asks for 13.2 V, so the peaks of the sine are chopped off flat: U1 is already pushing as hard as it can, and feedback cannot ask for more.\n\nWATCH: V out flattens at +9.8 V and -9.8 V. The current probe on VP shows 1.4 mA when the output is near zero (U1 running idle) and about 7 mA at the peaks, because the load current of 5 mA (9.8 V into 2 kΩ) comes out of VP or into VN.\n\nTRY: change V1 amplitude to 0.5 V. V out becomes a clean sine of 5.5 V peak with no clipping, and the supply current peaks at about 4.6 mA instead of 7.2 mA."
   },
   {
    "at": [
-    18,
-    17
+    23,
+    2
    ],
    "wrap": 36,
    "text": "RF and RG return 1/11 of OUT to the - input, so the gain is 1+RF/RG = 11 for as long as U1's output has room to follow."

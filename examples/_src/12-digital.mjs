@@ -28,13 +28,13 @@ export default function (def) {
   def({ slug: 'comparator-pwm', category: cat, name: 'PWM from a comparator and a triangle wave',
     description: 'The comparator outputs high whenever the slow 50 Hz control signal is above the 5 kHz triangle, so the duty cycle follows the control voltage. R1-C1 average the PWM back into a copy of the 50 Hz sine: the principle of every class-D amplifier.',
     sim: { dt: 2e-7, speed: 5e-3, vRange: 5, simulate: { stop: 0.04, maxStep: 5e-7 } } }, c => {
-    c.sym('U1', 'comparator', [13, 9], 'mx', { hyst: 0.01, tpd: 1e-7 }); // in+ (10,8), in- (10,10), out (16,9), v+ (13,11), v- (13,7)
-    vert(c, 'VC', 'vsin', 4, 8, 18, { amp: 1.8, freq: 50, offset: 2.5 });
+    c.sym('U1', 'comparator', [13, 9], 'r', { hyst: 0.01, tpd: 1e-7 }); // in- (10,8) top, in+ (10,10), out (16,9), v+ (13,7) top, v- (13,11)
+    vert(c, 'VT', 'vpulse', 4, 8, 18, { v1: 0.3, v2: 4.7, rise: 1e-4, fall: 1e-4, width: 0, period: 2e-4 });
     c.wire([4, 8], [10, 8]);
-    vert(c, 'VT', 'vpulse', 8, 12, 18, { v1: 0.3, v2: 4.7, rise: 1e-4, fall: 1e-4, width: 0, period: 2e-4 });
+    vert(c, 'VC', 'vsin', 8, 12, 18, { amp: 1.8, freq: 50, offset: 2.5 });
     c.wire([8, 12], [8, 10], [10, 10]);
-    c.wire([13, 11], [13, 12]); c.label('V5', [13, 12]);
-    c.wire([13, 7], [13, 5]); c.gnd([13, 5]);
+    c.wire([13, 7], [13, 5]); c.label('V5', [13, 5]);
+    c.wire([13, 11], [13, 12]); c.gnd([13, 12]);
     c.wire([16, 9], [18, 9]);
     horz(c, 'R1', 'res', 9, 18, 24, { r: 33000 });
     vert(c, 'C1', 'cap', 24, 9, 18, { c: 47e-9 });
@@ -43,7 +43,7 @@ export default function (def) {
     c.wire([4, 18], [30, 18]);
     c.gnd([20, 18]);
     c.label('PWM', [18, 9]).label('AVG', [24, 9]);
-    c.v('Control', [4, 8]).v('Triangle', [8, 12]).v('PWM', [18, 9]).v('Filtered', [24, 9]);
+    c.v('Control', [8, 12]).v('Triangle', [4, 8]).v('PWM', [18, 9]).v('Filtered', [24, 9]);
   });
 
   def({ slug: 'r2r-dac-staircase', category: cat, name: 'R-2R ladder DAC driven by a counter',
@@ -133,13 +133,14 @@ export default function (def) {
     c.wire([4, 6], [6, 6]);
     horz(c, 'R1', 'res', 6, 6, 12, { r: 10000 });
     vert(c, 'C1', 'cap', 12, 6, 16, { c: 100e-9 });
-    c.sym('U1', 'comparator', [19, 7], 'mx', { hyst: 1.6, tpd: 1e-6 }); // in+ (16,6), in- (16,8), out (22,7), v+ (19,9), v- (19,5)
-    c.wire([12, 6], [16, 6]);
-    c.wire([16, 8], [14, 8], [14, 10]);
-    c.add('VTH', 'vdc', [[14, 10], [14, 14]], { v: 2.5 });
-    c.wire([14, 14], [14, 16]);
-    c.wire([19, 9], [19, 10]); c.label('V5', [19, 10]);
-    c.wire([19, 5], [19, 3]); c.gnd([19, 3]);
+    c.sym('U1', 'comparator', [19, 7], 'r', { hyst: 1.6, tpd: 1e-6 }); // in- (16,6) top, in+ (16,8), out (22,7), v+ (19,5) top, v- (19,9)
+    c.wire([12, 6], [14, 6], [14, 8], [16, 8]);
+    // the 2.5 V threshold from above, into the - input
+    c.add('VTH', 'vdc', [[16, 2], [12, 2]], { v: 2.5 });
+    c.wire([16, 2], [16, 6]);
+    c.wire([12, 2], [10, 2]); c.gnd([10, 2]);
+    c.wire([19, 5], [19, 3]); c.label('V5', [19, 3]);
+    c.wire([19, 9], [19, 10]); c.gnd([19, 10]);
     c.wire([22, 7], [25, 7]);
     vert(c, 'VDD', 'vdc', 28, 7, 16, { v: 5 });
     c.label('V5', [28, 7]);

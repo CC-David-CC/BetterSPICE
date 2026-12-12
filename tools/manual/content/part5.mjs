@@ -77,6 +77,9 @@ V1 IN 0 DC 0 PULSE(0 5e0 0 1e-6 1e-6 5e-3 1e-2)
 R1 IN C1 1e3
 C1 C1 0 1e-6`)}
 <p>Every model parameter is written out, so ngspice's own defaults never change the result. Transmission lines export as T or LTRA elements. Behavioural parts (power blocks, controllers, most of the extended library) are written as comments, because ngspice has no equivalent.</p>
+<h3>Export EasyEDA Pro project and KiCad schematic</h3>
+<p>${m('File', 'Export EasyEDA Pro…')} and ${m('File', 'Export KiCad schematic…')} (desktop app only) write the circuit for board layout: an EasyEDA Pro <code>.epro2</code> project, or a KiCad <code>.kicad_sch</code> with its <code>.kicad_pro</code> next to it under the same name. An existing <code>.kicad_pro</code> is kept. The command line does the same with <code>bspice export-easyeda</code> and <code>bspice export-kicad</code>.</p>
+<p>The dialog offers a short file name: the circuit name cut at whole words to 24 characters, then the date. Type any name; the extension stays fixed. <b>Save</b> (or Enter) opens the Save dialog in the circuit's folder. <b>Parts</b> is the count the export draws. <b>Left out</b> says what is not written; click it to open the list. KiCad names each part it skips with the reason. EasyEDA names kinds (probes, parts with no pins, rectangles), not single parts. If the circuit cannot be exported, one line says why and Save stays off.</p>
 <h3>Export Faust</h3>
 ${fig('export-faust', 'Export Faust: the options on the left, the program on the right.', '', { crop: [300, 180, 1000, 640] })}
 <p>${m('File', 'Export Faust program (.dsp)…')} writes an audio circuit as a <a href="https://faust.grame.fr">Faust</a> program (<code>.dsp</code>). It runs as a plugin, a standalone application or in a web page. The program on the right follows the options as you change them.</p>

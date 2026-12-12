@@ -748,32 +748,32 @@
   },
   {
    "at": [
-    11.99,
-    11.46
+    16,
+    16
    ],
    "wrap": 22,
    "text": "The Wien network: it passes only about 1 kHz without a phase shift."
   },
   {
    "at": [
-    21.28,
-    17.46
+    6,
+    6
    ],
    "wrap": 22,
    "text": "RF1, RF2 and RG set the amplifier gain, which starts at 3.5."
   },
   {
    "at": [
-    32.15,
-    11.71
+    33.5,
+    1
    ],
    "wrap": 16,
    "text": "D1 and D2 reduce the gain as the swing grows, so the amplitude levels off."
   },
   {
    "at": [
-    28.15,
-    6.6
+    29,
+    11.5
    ],
    "wrap": 19,
    "text": "U1 amplifies. It runs from +/-12 V supplies."

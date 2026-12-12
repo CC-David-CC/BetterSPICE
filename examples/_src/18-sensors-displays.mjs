@@ -59,23 +59,25 @@ export default function (def) {
     sim: { dt: 1e-5, speed: 0.01, vRange: 5, simulate: { stop: 0.01, maxStep: 1e-5 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 2, 18, { v: 5 });
     c.label('V5', [2, 2]);
-    c.add('TC1', 'tcouple', [[8, 8], [8, 12]], { t_hot: 200, t_cold: 25, r: 10 }, 'K');
-    c.wire([8, 12], [8, 18]);
-    c.sym('U1', 'opamp', [16, 9], 'mx', OA, '5pin'); // in+ (13,8) in- (13,10) out (19,9) v+ (16,11) v- (16,7)
-    c.wire([8, 8], [13, 8]);
-    c.wire([16, 11], [16, 12]); c.label('V5', [16, 12]);
-    c.wire([16, 7], [16, 6]); c.gnd([16, 6]);
-    c.wire([13, 10], [11, 10], [11, 14]);
-    vert(c, 'RG', 'res', 11, 14, 18, { r: 1000 });
-    c.wire([11, 14], [13, 14]);
-    horz(c, 'RF', 'res', 14, 13, 21, { r: 100e3 });
-    c.wire([19, 9], [21, 9], [21, 14]);
+    c.add('TC1', 'tcouple', [[8, 10], [8, 14]], { t_hot: 200, t_cold: 25, r: 10 }, 'K');
+    c.wire([8, 14], [8, 18]);
+    c.sym('U1', 'opamp', [16, 9], 'r', OA, '5pin'); // in- (13,8) top, in+ (13,10), out (19,9), v+ (16,7) top, v- (16,11)
+    c.wire([8, 10], [13, 10]);
+    c.wire([16, 7], [16, 6]); c.label('V5', [16, 6]);
+    c.wire([16, 11], [16, 12]); c.gnd([16, 12]);
+    // the gain network over the top: RF from OUT to the - input, RG from there to ground
+    c.wire([13, 8], [13, 3]);
+    horz(c, 'RF', 'res', 3, 13, 21, { r: 100e3 });
+    c.add('RG', 'res', [[11, 3], [7, 3]], { r: 1000 });
+    c.wire([13, 3], [11, 3]);
+    c.gnd([7, 3]);
+    c.wire([19, 9], [21, 9], [21, 3]);
     c.wire([21, 9], [24, 9]);
     vert(c, 'RL', 'res', 24, 9, 18, { r: 10e3 });
     c.wire([2, 18], [24, 18]);
     c.gnd([5, 18]);
-    c.label('VTC', [8, 8]).label('VOUT', [24, 9]);
-    c.v('Thermocouple', [8, 8]).v('V out', [24, 9]);
+    c.label('VTC', [8, 10]).label('VOUT', [24, 9]);
+    c.v('Thermocouple', [8, 10]).v('V out', [24, 9]);
   });
 
   def({ slug: 'slot-interrupter-schmitt', category: cat, name: 'Slotted photo-interrupter with Schmitt trigger',

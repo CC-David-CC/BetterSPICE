@@ -417,15 +417,15 @@
   {
    "at": [
     1.05,
-    -7.86
+    -9.86
    ],
    "wrap": 90,
    "text": "WHAT IT DOES: switches a fan LED on when a temperature rises past a set point and off again only when it has fallen a good way below it.\n\nHOW IT WORKS: RNTC is a thermistor, a resistor that gets smaller as it warms, and R1 is a fixed resistor below it. With them as a voltage divider, V sense rises as the sensor warms. To keep things simple, the divider's supply VT ramps up and down slowly, standing in for the temperature rising and falling. The comparator U1 compares V sense with the 2.5 V reference VREF but has hysteresis: it turns on when V sense rises past 2.6 V and does not turn off until V sense falls below 2.4 V. The 0.2 V band between them prevents the output from switching on and off repeatedly when the temperature hovers near the set point. The output drives the fan LED D1 through R2.\n\nWATCH: V sense ramps from 1.75 V up to 3.25 V and back over 10 s. Comparator out goes high at 2.8 s (V sense 2.6 V) and does not fall again until 7.8 s (V sense 2.4 V), 5 s later on the way down. I fan LED is 5.7 mA while it is on.\n\nTRY: set U1's hyst to 0.6. The band widens to 2.2 V to 2.8 V: the fan LED comes on later, at 3.5 s, and goes off later still, at 8.5 s."
   },
   {
    "at": [
-    10.8,
-    5.58
+    9.5,
+    14
    ],
    "wrap": 16,
    "text": "RNTC and R1 divide VT. As RNTC warms, V sense rises."
@@ -654,16 +654,16 @@
   },
   {
    "at": [
-    3.47,
-    11.36
+    9,
+    12
    ],
    "wrap": 16,
    "text": "TC1 gives about 41 µV for every degree between the hot and cold junctions."
   },
   {
    "at": [
-    11.02,
-    18.66
+    7,
+    0
    ],
    "wrap": 28,
    "text": "The amplifier multiplies by 1 + RF/RG = 101."
