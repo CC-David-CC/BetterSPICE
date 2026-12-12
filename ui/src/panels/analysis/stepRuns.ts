@@ -103,7 +103,7 @@ export function cornerSupply(src: BscDoc, text: string | undefined): { id: strin
   const t = (text ?? '').trim();
   if (!t) {
     const q = src.parts.find(x => x.type === 'vdc' || x.type === 'battery') ?? src.parts.find(x => SUPPLY_TYPES.test(x.type));
-    if (!q) throw new AnalysisError('Corners vary a supply, and this circuit has no source to vary. Add a DC source first.');
+    if (!q) throw new AnalysisError('No source to vary for the corners. Add a DC source first.');
     checkSupplyKey(q, supplyKey(q.type));
     return { id: q.id, key: supplyKey(q.type), type: q.type };
   }
@@ -181,7 +181,7 @@ export function stepRuns(src: BscDoc, p: Params, paramPlan?: ParamPlan): StepRun
   if (mode === 'temp') return t.values.map(T => ({ label: tempLabel(T), doc: withTemp(src, T), temp: T }));
   const sup = cornerSupply(src, p.supply);
   const text = (p.supplyValues ?? '').trim() || defaultSupplyValues(src, p.supply);
-  if (!text) throw new AnalysisError(`Give the supply values of the corners, for example 10.8, 12, 13.2 (min, nominal, max of ${sup.id}).`);
+  if (!text) throw new AnalysisError(`Give the corner supply values: min, nominal and max of ${sup.id}, such as 10.8, 12, 13.2.`);
   const s = listOrRange(text, 'supply value');
   if (s.why) throw new AnalysisError(s.why);
   if (s.values.length * t.values.length > RUNS_MAX) throw new AnalysisError(`At most ${RUNS_MAX} runs: ${s.values.length} supply values times ${t.values.length} temperatures make ${s.values.length * t.values.length}.`);

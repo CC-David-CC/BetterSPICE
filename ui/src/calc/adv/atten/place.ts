@@ -70,7 +70,7 @@ export function parOpen(r: AttenResult): CalcOpen {
       { name: `Pad gain at ${eng(f, 'Hz')}, parasitics`, kind: 'gain', signal: 'V(OUT)', args: { at: f }, min: +(g.out - 0.05).toFixed(3), max: +(g.out + 0.05).toFixed(3) },
       { name: `Pad input at ${eng(f, 'Hz')}, parasitics`, kind: 'gain', signal: 'V(IN)', args: { at: f }, min: +(g.inp - 0.05).toFixed(3), max: +(g.inp + 0.05).toFixed(3) },
     ],
-    note: `Placed the pad with ESL ${eng(r.o.esl, 'H')} and Cp ${eng(r.o.cp, 'F')} on each resistor and ran the AC analysis to ${eng(f, 'Hz')}. OUT must read ${g.out.toFixed(2)} dB there.`,
+    note: `Placed the pad with ESL ${eng(r.o.esl, 'H')} and Cp ${eng(r.o.cp, 'F')} on each resistor. OUT must read ${g.out.toFixed(2)} dB.`,
   };
 }
 /** V(OUT) at 1 kHz over every tolerance corner of the pad resistors (the source and load exact) */
@@ -85,6 +85,6 @@ export function worstOpen(r: AttenResult): CalcOpen {
   return {
     view: 'split', analysis: { kind: 'tol', args: { mode: 'worst', base: 'ac', runs: 200, seed: 1 } },
     measurements: [{ name: 'Pad gain at 1 kHz, worst case', kind: 'gain', signal: 'V(OUT)', args: { at: 1000 }, min: +(w.min - 0.002).toFixed(4), max: +(w.max + 0.002).toFixed(4) }],
-    note: `Placed the pad with its resistors at ±${r.o.tol} % and ran the worst case of the AC analysis. OUT at 1 kHz must stay within ${w.min.toFixed(3)} to ${w.max.toFixed(3)} dB.`,
+    note: `Placed the pad with its resistors at ±${r.o.tol} %. OUT at 1 kHz must stay within ${w.min.toFixed(3)} to ${w.max.toFixed(3)} dB.`,
   };
 }

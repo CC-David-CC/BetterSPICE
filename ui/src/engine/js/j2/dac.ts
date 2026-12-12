@@ -190,7 +190,7 @@ class Lut extends Dev {
     if (!Array.isArray(tbl)) pts = [[0, 0], [1, 1]];
     else pts = tbl.filter(q => Array.isArray(q) && typeof q[0] === 'number' && typeof q[1] === 'number').map(q => [q[0], q[1]] as [number, number]);
     if (pts.length < 2 || pts.some((q, k) => k > 0 && !(q[0] > pts[k - 1][0]))) {
-      this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (lut) table must be at least two [x, y] pairs with x strictly rising.`, fix: `Set ${this.id} table, e.g. [[0, 0], [1, 2], [2, 3]].` }];
+      this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (lut) table must be at least two [x, y] pairs with x strictly rising.`, fix: `Set ${this.id} table like [[0, 0], [1, 2], [2, 3]].` }];
       return;
     }
     const it = sp.interp === undefined || sp.interp === null ? 'linear' : String(sp.interp);

@@ -322,7 +322,7 @@ function both(d, stop, names, pins = []) {
     const { j } = bothChip(d, 1.5e-3, ['TXD', 'RXD']);
     const wu = j.warn.filter(x => x.code === 'W_UART');
     assert.equal(wu.length, 1, JSON.stringify(j.warn));
-    assert.equal(wu[0].message, 'U1: framing error on RXD (the stop bit is low): the sender\'s baud rate differs from 115200 baud, or RXD is not a UART signal.');
+    assert.equal(wu[0].message, 'U1: framing error on RXD. The sender\'s baud rate differs from 115200 baud, or RXD is not a UART signal.');
   });
 
   /** an I2C master as PWL sources: SCL push-pull, SDA through 1 kOhm (the target pulls low through 50 ohm). bits: a list of
@@ -406,7 +406,7 @@ function both(d, stop, names, pins = []) {
     const e = new E2(), ds = e.load(structuredClone(d)).filter(x => x.code === 'E_PARAM');
     assert.equal(ds.length, 1, JSON.stringify(ds));
     assert.equal(ds[0].message, 'U1 regs: "7" is not valid.');
-    assert.equal(ds[0].fix, 'Write U1 regs as register=value pairs below 0x100, e.g. "0x00=0x12 0x01=0x34".');
+    assert.equal(ds[0].fix, 'Write U1 regs as register=value pairs below 0x100: "0x00=0x12 0x01=0x34".');
   });
 }
 

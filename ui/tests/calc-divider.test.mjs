@@ -76,7 +76,7 @@ test('figures: current, power in R1, R2 and the load, output resistance R1 || R2
 test('impossible inputs give a plain message, never a number: Vout above Vs, negatives, zeros, Vout at Vs', () => {
   const why = (u, k, rl) => { const r = D.solveDivider(u, k, rl); assert.equal(r.ok, false, `${u} ${JSON.stringify(k)}`); return r.why; };
   assert.match(why('r1', K(5, NaN, 10e3, 6)), /above Vs/);
-  assert.match(why('r2', K(5, 10e3, NaN, 5.5)), /A divider only gives an output below its input/);
+  assert.match(why('r2', K(5, 10e3, NaN, 5.5)), /The output must be below the input/);
   assert.match(why('r1', K(5, NaN, 10e3, 5)), /equals Vs/);
   assert.match(why('vo', K(-5, 1e3, 1e3, 0)), /cannot be negative/);
   assert.match(why('vo', K(5, -1e3, 1e3, 0)), /R1 cannot be negative/);
@@ -85,7 +85,7 @@ test('impossible inputs give a plain message, never a number: Vout above Vs, neg
   assert.match(why('vo', K(5, 0, 1e3, 0)), /R1 cannot be zero/);
   assert.match(why('vo', K(5, 1e3, 0, 0)), /R2 cannot be zero/);
   assert.match(why('vo', K(0, 1e3, 1e3, 0)), /input voltage has to be above zero/);
-  assert.match(why('r1', K(5, 0, 1e3, 0)), /output voltage has to be above zero/);
+  assert.match(why('r1', K(5, 0, 1e3, 0)), /output voltage must be above zero/);
   assert.match(why('vs', K(0, 1e3, 1e3, 0)), /output voltage has to be above zero/);
   assert.match(why('vo', K(NaN, 1e3, 1e3, 0)), /not a number/);
   assert.match(why('vo', K(5, 1e3, 1e3, 0), 0), /load has to be above zero/);
@@ -134,7 +134,7 @@ test('Solve mode results: Vout, ratio, current, the power in each resistor, the 
 test('solving R1 or R2 adds the nearest standard values as a note and the solved tile first', () => {
   const r = divider.solve(st({}, { vs: 5, r2: 10e3, vo: 3.3 }, 'r1'));
   assert.equal(r.outputs[0].label, 'R1 (top)'); near(r.outputs[0].value, 5151.515, 1e-6, 'R1 tile');
-  assert.ok(r.notes.some(n => /E24 values are 5\.1\D+kΩ and 5\.6\D+kΩ/.test(n)), r.notes.join('|'));
+  assert.ok(r.notes.some(n => /Nearest E24: 5\.1\D+kΩ and 5\.6\D+kΩ/.test(n)), r.notes.join('|'));
 });
 test('a message instead of results for impossible values in the window: Vout above Vs, a load that cannot be met', () => {
   const r = divider.solve(st({}, { vs: 5, r2: 10e3, vo: 6 }, 'r1'));

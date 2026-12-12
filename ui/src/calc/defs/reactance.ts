@@ -71,7 +71,7 @@ const actions: CalcAction[] = [
         view: 'split',
         analysis: { kind: 'ac', args: { source: 'V1', fStart: +(v.f / 100).toPrecision(4), fStop: +(v.f * 100).toPrecision(4), ppd: 100 } },
         measurements: [{ name: 'Reactance check gain', kind: 'gain', signal: 'V(OUT)', args: { at: f }, min: -3.0603, max: -2.9603 }, { name: 'Reactance check phase', kind: 'phase', signal: 'V(OUT)', args: { at: f }, ...(r.extra.c ? { min: -45.5, max: -44.5 } : { min: 44.5, max: 45.5 }) }],
-        note: `Placed the part with a ${eng(v.x, 'Ω')} resistor in front. Where the reactance equals R the output is 3.01 dB down, and the analysis checks that at ${eng(v.f, 'Hz')}.`,
+        note: `Placed the part with a ${eng(v.x, 'Ω')} resistor in front. The output is 3.01 dB down where the reactance equals R, checked at ${eng(v.f, 'Hz')}.`,
       };
     },
   },
@@ -85,7 +85,7 @@ const actions: CalcAction[] = [
 const def: CalcDef = {
   id: 'reactance', title: 'Reactance', group: 'Circuit',
   icon: '<path d="M3 27L27 3"/><path d="M3 3v24h24"/><path d="M27 3l-5 0M27 3v5"/>',
-  blurb: 'XL and XC at a frequency, the part value for a reactance, and the frequency where a part has a given reactance.',
+  blurb: 'XL and XC at a frequency, the part value for a reactance, and the frequency for a given reactance.',
   keywords: ['reactance', 'xl', 'xc', 'impedance', 'inductor', 'capacitor', 'frequency', 'ohms', 'admittance'],
   choices: [{ key: 'tab', label: 'Part', value: 'L', options: [{ value: 'L', label: 'Inductor' }, { value: 'C', label: 'Capacitor' }] }],
   fields: [
@@ -104,7 +104,7 @@ const def: CalcDef = {
     choiceLinks: [{ simple: 'tab', adv: 'head.part', map: { L: 'L', C: 'C' } }],
   },
   related: ['filter', 'lc', 'tau'],
-  source: 'Reactance of ideal parts. A real capacitor has ESL and a real inductor winding capacitance: past their self-resonance the curves turn over.',
+  source: 'Reactance of ideal parts. Real parts turn over past their self-resonance.',
   suggest: (sel): CalcSuggestion | null => {
     const L = sel.find(p => p.type === 'ind'), C = sel.find(p => p.type === 'cap');
     if (L && +L.p?.l > 0 && !C) return { why: `${L.id} ${eng(+L.p.l, 'H')} selected: XL = ${eng(TWO_PI * 1e6 * +L.p.l, 'Ω')} at 1 MHz`, v: { l: +L.p.l }, c: { tab: 'L' }, solve: 'x', parts: [L.id] };

@@ -7550,4 +7550,30 @@ mod platform_tests {
         assert_eq!(m["diags"], json!([]), "a fine enough step raises no Fourier guard: {m}");
         assert_eq!(m["mode"], "headless");
     }
+
+    /// The `measure` tool reads `fund` and the THD+N band: on the square reference deck a `thd+n` definition whose
+    /// fundamental is `fund: "1k"` reads the same decibels, in the 20 Hz..20 kHz band, as the definition that takes
+    /// the run's own dominant tone.
+    #[test]
+    fn measure_reads_fund_and_the_thdn_band_through_the_tool() {
+        let doc: Value = serde_json::from_str(include_str!("../../../verification/circuits/four_square.bsc")).expect("the square reference deck");
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": doc})).unwrap();
+        h.call("simulate", &json!({"analysis": "tran", "stop": "4m", "maxStep": "5e-7"})).expect("the square runs");
+        let m = h
+            .call("measure", &json!({"measurements": [
+                {"name": "own tone", "kind": "thd+n", "signal": "V(OUT)", "unit": "dB", "bw": 20000, "high_pass": 20},
+                {"name": "fund 1k", "kind": "thd+n", "signal": "V(OUT)", "fund": "1k", "unit": "dB", "bw": 20000, "high_pass": 20}
+            ]}))
+            .expect("the banded THD+N runs");
+        let rows = m["results"].as_array().unwrap();
+        assert_eq!(rows.len(), 2, "{m}");
+        let own = rows[0]["value"].as_f64().unwrap_or_else(|| panic!("no own-tone value: {m}"));
+        let fund = rows[1]["value"].as_f64().unwrap_or_else(|| panic!("no fund value: {m}"));
+        assert_eq!(rows[1]["kind"], "thdn");
+        assert_eq!(rows[1]["unit"], "dB");
+        assert!(fund < -6.5 && fund > -7.2, "the square's banded THD+N in dB is {fund}: {m}");
+        assert!((fund - own).abs() < 0.01, "fund = 1k reads {fund} dB, the run's own tone {own} dB: {m}");
+        assert!(rows[1].get("note").is_none(), "a clean run has no note: {m}");
+    }
 }

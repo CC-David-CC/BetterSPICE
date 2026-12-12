@@ -129,7 +129,7 @@ export function SignalList(p: SignalListProps) {
             <button role="radio" aria-checked={kind === 'all'} onClick={() => setKind('all')} title="Every signal of the run">All</button>
             {nV > 0 && <button role="radio" aria-checked={kind === 'v'} onClick={() => setKind('v')} title={`${nV} node voltages`}>V</button>}
             {nI > 0 && <button role="radio" aria-checked={kind === 'i'} onClick={() => setKind('i')} title={`${nI} part and source currents`}>I</button>}
-            {nQ > 0 && <button role="radio" aria-checked={kind === 'q'} onClick={() => setKind('q')} title={`${nQ} physical quantities of parts (speed, angle, temperature, state)`}>Q</button>}
+            {nQ > 0 && <button role="radio" aria-checked={kind === 'q'} onClick={() => setKind('q')} title={`${nQ} part quantities: speed, angle, temperature, state`}>Q</button>}
             <button role="radio" aria-checked={kind === 'on'} onClick={() => setKind('on')} title="Only the signals on the plot">Plotted</button>
           </span>
           <span class="grow" />
@@ -144,7 +144,7 @@ export function SignalList(p: SignalListProps) {
             const on = p.on.has(r.name), v = interpAt(p.x, r.values, at);
             return (
               <button key={r.name} class={'lg sl-row' + (on ? ' on' : '') + (sel.includes(r.name) ? ' sel' : '')} role="checkbox" aria-checked={on} style={{ top: `${(first + k) * ROW}px` }}
-                draggable title={`${r.label}: click to ${on ? 'take it off the plot' : 'plot it'}. Shift or Ctrl click picks several. Drag onto a chart to plot it there. Delete takes the picked ones off. Hover marks it on the schematic.`}
+                draggable title={`${r.label}: click to ${on ? 'take it off the plot' : 'plot it'}. Shift or Ctrl click picks several. Drag onto a chart to plot it there. Delete takes them off.`}
                 onClick={e => click(e as unknown as MouseEvent, r.name)} onDragStart={e => dragStart(e as unknown as DragEvent, r.name)} onDragEnd={() => { anDragging.value = false; }} onKeyDown={move} onFocus={() => enter(r.name)} onBlur={leave} onMouseEnter={() => enter(r.name)} onMouseLeave={leave}>
                 <i class="sl-box" style={on ? { background: p.colour(r.name), borderColor: p.colour(r.name) } : undefined} />
                 <span class="sl-name">{r.label}</span>

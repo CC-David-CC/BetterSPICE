@@ -75,11 +75,11 @@ export function viWarn(r: ViResult): string[] {
   const V = r.V, out: string[] = [];
   if (r.n * r.I1 < V.I) out.push(`${eng(V.I, 'A')} needs ${r.need} vias of this size for +${V.dT} °C.`);
   if (r.n < r.trMatch) out.push(`The ${mm(V.tw)} trace carries ${eng(r.trI, 'A')} at the same rise. Use ${r.trMatch} vias to match it.`);
-  if (r.fStub < 3 * r.fNyq) out.push(`${mm(r.stub)} stub resonates at ${eng(r.fStub, 'Hz')}, ${(r.fStub / r.fNyq).toFixed(1)}× the ${eng(r.fNyq, 'Hz')} Nyquist frequency of ${eng(V.rate, 'b/s')}. Back-drill to ${mm(V.resid)} (${eng(C0 / (4 * V.resid * Math.sqrt(V.er)), 'Hz')}), route on a layer near the bottom, or use a blind via.`);
-  if (r.aspect > (V.type === 'through' ? 8 : 0.75)) out.push(`Aspect ratio ${r.aspect.toFixed(1)} : 1 exceeds ${V.type === 'through' ? '8 : 1' : '0.75 : 1'}. Plating thins in the middle of the hole. Use a hole of ${mm(V.h / (V.type === 'through' ? 8 : 0.75) - V.drillAdd)} or larger.`);
-  if (V.type !== 'micro' && V.pad < r.padMin) out.push(`Pad ${mm(V.pad)} is under the IPC-2221 minimum of ${mm(r.padMin)} (hole + tolerance + 2 × ring + level ${V.lvl} allowance). Drill wander can break out. Use a ${mm(r.padMin)} pad.`);
+  if (r.fStub < 3 * r.fNyq) out.push(`${mm(r.stub)} stub resonates at ${eng(r.fStub, 'Hz')}, ${(r.fStub / r.fNyq).toFixed(1)}× the ${eng(r.fNyq, 'Hz')} Nyquist frequency of ${eng(V.rate, 'b/s')}. Back-drill to ${mm(V.resid)}, route near the bottom or use a blind via.`);
+  if (r.aspect > (V.type === 'through' ? 8 : 0.75)) out.push(`Aspect ratio ${r.aspect.toFixed(1)} : 1 exceeds ${V.type === 'through' ? '8 : 1' : '0.75 : 1'}. Use a hole of ${mm(V.h / (V.type === 'through' ? 8 : 0.75) - V.drillAdd)} or larger.`);
+  if (V.type !== 'micro' && V.pad < r.padMin) out.push(`Pad ${mm(V.pad)} is under the IPC-2221 minimum of ${mm(r.padMin)}. Drill wander can break out. Use a ${mm(r.padMin)} pad.`);
   if (V.tp < r.platReq) out.push(`IPC-6012 class ${V.cls} requires ${um(r.platReq)} average plating in the hole.`);
-  if (V.fill === 'open') out.push('Open vias in a thermal pad wick solder from the joint. Tent, plug, or fill and cap them (IPC-4761 type VII), or place them at the pad edge.');
+  if (V.fill === 'open') out.push('Open vias in a thermal pad wick solder from the joint. Tent, plug or fill and cap them, or place them at the pad edge.');
   return out;
 }
 /** |S21| in dB of a 50 ohm line with an open stub of length l, the barrel as a coax of impedance Zbar */

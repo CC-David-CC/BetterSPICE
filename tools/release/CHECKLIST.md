@@ -13,6 +13,7 @@ in the release, not later.
 - [ ] `python tools/release/version_sweep.py --from <previous> --to <version> --site <staging folder>`: read the whole list
 - [ ] Every hit is fixed, moved into the right place, or (history only) added to `tools/release/version-allow.txt` with a reason
 - [ ] Figures stored for this release: `version_sweep.py --facts-update --to <version>` once the catalog is frozen (facts.json)
+- [ ] The verification figure is the counts of `verification/runs/<version>.txt`, in `docs/VERIFICATION.md` and in the README's result table (`release.py publish` refuses any other counts, or a figure with no run)
 - [ ] The sweep is rerun at section 10 and must end PASS
 
 ## 1. Before the build

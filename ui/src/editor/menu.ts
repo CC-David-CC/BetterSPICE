@@ -242,7 +242,7 @@ function groundItems(part: BscPart, x: number, y: number): Item[] {
   const items: Item[] = [[`Start a new ground domain (${fresh})`, '', () => C.applyOps({ op: 'set', id: part.id, key: 'net', value: fresh }, 'user', { summary: `${part.id} starts ground domain ${fresh}` })]];
   if (!dom) return items;
   items.push([`Rename domain ${dom}…`, '', () => inlineAsk({
-    label: `Rename ground domain ${dom}`, value: dom, hint: 'Every ground symbol, flag and label of this name · Enter to apply',
+    label: `Rename ground domain ${dom}`, value: dom, hint: 'All grounds, flags and labels with this name · Enter',
     validate: t => validName(t) ?? (/^(gnd|0)$/i.test(t) ? 'GND and 0 are the main ground. Use "Make it the main ground".' : null),
     onCommit: name => { if (name !== dom) C.applyOps(renameDomainOps(C.doc.peek(), dom, name), 'user', { summary: `Renamed ground domain ${dom} to ${name}` }); },
   }, [x, y])]);

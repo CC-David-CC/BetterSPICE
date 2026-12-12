@@ -129,9 +129,9 @@ export function zWarn(r: ZResult): string[] {
   if (!r.reach) out.push(`No width reaches ${p.zt} Ω with this height and εr. ${r.z0.z > p.zt ? 'Use a thinner dielectric.' : 'Use a thicker dielectric or a smaller εr.'}`);
   if (r.yieldP < 0.997) { const top = r.sens.slice().sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]))[0]; out.push(`${pct(r.yieldP)} of boards inside ±${p.ztol} %. Largest share: ${top[0].toLowerCase()} (${top[1]}, ${n3(top[2], 2)} Ω). Tighten the ${top[0].toLowerCase()} tolerance or widen the impedance tolerance.`); }
   if (r.zf.db * p.len > p.lossMax) out.push(`${(r.zf.db * p.len).toFixed(2)} dB at ${eng(p.f, 'Hz')} over ${mm(p.len)}, budget ${p.lossMax} dB. ${r.zf.ad > r.zf.acr ? `Dielectric loss dominates (tan δ ${p.tand}). A laminate with tan δ 0.004 to 0.009 halves it.` : `Copper loss dominates. Use a wider line or a smoother foil (${p.foil === 'std' ? 'RTF or VLP' : 'HVLP'}).`}`);
-  if (p.type === 'emb') out.push(`The ${mm(p.h2)} cover lowers Z0 by ${n3(r.zNoMask.z - r.z0.z, 2)} Ω against the bare microstrip. Estimate from the IPC-2141 cover blend. Confirm with the fab field solver.`);
-  else if (p.mask > 0 && isMs(p.type)) out.push(`The ${um(p.mask)} solder mask lowers Z by ${n3(r.zNoMask.z - r.z0.z, 2)} Ω (estimate). Field solvers give 1 to 3 Ω on a 50 Ω line${r.d ? ' and more on a pair, where the mask fills the gap' : ''}. Ask the fab for a model with their mask.`);
-  if (isDiff(p.type)) out.push('Pair model: Kirschning-Jansen and Cohn coupled lines, as in the engine tline_diff. Within a few % of a field solver for 0.1 ≤ w/h and s/h ≤ 10.');
+  if (p.type === 'emb') out.push(`The ${mm(p.h2)} cover lowers Z0 by ${n3(r.zNoMask.z - r.z0.z, 2)} Ω. Estimate. Confirm with the fab field solver.`);
+  else if (p.mask > 0 && isMs(p.type)) out.push(`The ${um(p.mask)} solder mask lowers Z by ${n3(r.zNoMask.z - r.z0.z, 2)} Ω. Estimate. Ask the fab for a model with their mask.`);
+  if (isDiff(p.type)) out.push('Pair model: Kirschning-Jansen and Cohn coupled lines. Within a few % of a field solver for 0.1 ≤ w/h and s/h ≤ 10.');
   return out;
 }
 /** the engine's tline geometry for this structure (no mask, no etch, one εr): what a placed line really is */

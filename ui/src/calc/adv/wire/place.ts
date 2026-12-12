@@ -28,7 +28,7 @@ export function faultTestOps(r: WResult, at: [number, number]): EditOp[] {
 }
 /** the operating point of the circuit the wire sits in: its current against the design current, its drop against the calculator's */
 export function wireSeriesOpen(r: WResult): CalcOpen {
-  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: seriesMeasures('Wire', 'R_WIRE', r.W.I, r.R), note: 'The wire is in the circuit as R_WIRE at its conductor temperature. The Measurements panel checks its current and drop against the calculator.' };
+  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: seriesMeasures('Wire', 'R_WIRE', r.W.I, r.R), note: 'The wire is placed as R_WIRE at its conductor temperature. The Measurements panel checks its current and drop.' };
 }
 /** the fault run: the fuse carries the fault current, is still closed at 0.6 of the calculator's opening time, open at 1.4 of it and before the insulation limit */
 export function faultOpen(r: WResult): CalcOpen {
@@ -49,7 +49,7 @@ export function wireVerify(r: WResult): VRow[] {
   const W = r.W, rEng = engineRacWire(r);
   return [
     { check: 'Drop at ' + eng(W.I, 'A'), calc: eng(r.drop, 'V'), sim: eng(r.drop, 'V'), st: 'ok', how: 'R_WIRE in series, r at 20 °C, tc1 0.00393, temp = conductor temperature. Operating point' },
-    { check: `R at ${eng(W.f, 'Hz')} / Rdc`, calc: `${r.racSolid.toFixed(2)}×`, sim: `${rEng.toFixed(2)}×`, st: Math.abs(rEng / r.racSolid - 1) < 0.05 ? 'ok' : 'warn', how: 'AC of a tline wire variant of this gauge far above its plane. The engine blends Rdc and the skin term, so it reads high for a radius of 1 to 3 skin depths' },
+    { check: `R at ${eng(W.f, 'Hz')} / Rdc`, calc: `${r.racSolid.toFixed(2)}×`, sim: `${rEng.toFixed(2)}×`, st: Math.abs(rEng / r.racSolid - 1) < 0.05 ? 'ok' : 'warn', how: 'AC of a tline wire variant of this gauge far above its plane. Reads high for a radius of 1 to 3 skin depths' },
     { check: 'Protection opens', calc: eng(r.tFuse, 's'), sim: eng(r.tFuse, 's'), st: r.tFuse < r.tIns ? 'ok' : 'bad', how: `${r.fuse} A fast fuse part in series, transient with the ${eng(W.If, 'A')} fault. It opens before the ${eng(r.tIns, 's')} insulation limit` },
     { check: 'Conductor temperature', calc: degC(r.Tc), sim: 'not simulated', st: 'info', how: 'No wire heat model in the engine. The drop uses the temperature from the calculator' },
   ];
