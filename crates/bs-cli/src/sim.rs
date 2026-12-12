@@ -1996,14 +1996,32 @@ mod imp {
                 }
             }
         }
-        let (summary, rows) = e::stress::derate(&c, Some(&op), waves.as_ref(), limit);
+        // `start` (the app's Derating window): only the run from this time on is judged, so the operating point and
+        // the start-up before it are left out
+        let start = num_strict(params, &["start"], "derating")?.filter(|s| *s > 0.0 && s.is_finite());
+        if let (Some(t0), Some(w)) = (start, waves.as_mut()) {
+            let keep: Vec<bool> = w.t.iter().map(|&t| t >= t0).collect();
+            let cut = |v: &mut Vec<f64>| {
+                let mut i = 0;
+                v.retain(|_| {
+                    i += 1;
+                    keep.get(i - 1).copied().unwrap_or(false)
+                });
+            };
+            cut(&mut w.t);
+            for s in &mut w.series {
+                cut(&mut s.values);
+            }
+        }
+        let judged_op = if start.is_some() && waves.as_ref().is_some_and(|w| !w.t.is_empty()) { None } else { Some(&op) };
+        let (summary, rows) = e::stress::derate(&c, judged_op, waves.as_ref(), limit);
         let file = path.map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_else(|| "untitled.bsc".into());
         let mut out = json!({
             "file": file,
             "limit": limit,
             "analysis": {
                 "op": true,
-                "tran": tran.map(|(stop, max_step)| json!({"stop": stop, "maxStep": max_step})),
+                "tran": tran.map(|(stop, max_step)| json!({"stop": stop, "maxStep": max_step, "start": start.unwrap_or(0.0)})),
             },
             "summary": {
                 "parts": summary.parts,
@@ -3212,6 +3230,26 @@ mod derate_json {
         }
         // the tile is a fail, and its count is a part count
         assert!(html.contains("<b>Smoke</b><span>1 over a rating</span>"), "{}", html.lines().next().unwrap_or(""));
+    }
+
+    /// The app's Derating window: `start` judges only the run from that time on. A 10 V step at 1 ms into R1 1 kΩ and
+    /// C1 1 µF loads R1 as C1 starts to charge; from 6 ms on C1 is charged and R1 is nearly idle.
+    #[cfg(feature = "engine")]
+    #[test]
+    fn the_derating_window_leaves_out_the_run_before_its_start() {
+        let doc = r#"{"bsc":1,"name":"rc","parts":[
+            {"id":"V1","type":"vpulse","pins":[[0,0],[0,8]],"p":{"vlo":0,"vhi":10,"delay":1e-3,"rise":1e-6,"fall":1e-6,"width":1,"period":2}},
+            {"id":"G","type":"gnd","pins":[[0,8]]},
+            {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000},"prated":0.25},
+            {"id":"C1","type":"cap","pins":[[10,0],[10,8]],"p":{"c":1e-6}}],
+            "wires":[[0,8,10,8]],"labels":[]}"#;
+        let pct = |v: &serde_json::Value| v["rows"].as_array().into_iter().flatten().find(|r| r["part"] == "R1" && r["key"] == "prated").and_then(|r| r["percent"].as_f64()).unwrap_or_else(|| panic!("{v:#?}"));
+        let whole = super::derate_in(doc, None, &json!({"stop": 10e-3, "maxStep": 10e-6})).unwrap_or_else(|d| panic!("{d:?}"));
+        let late = super::derate_in(doc, None, &json!({"stop": 10e-3, "maxStep": 10e-6, "start": 6e-3})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert!(pct(&whole) > 5.0, "the charging peak is in the whole run: {}", pct(&whole));
+        assert!(pct(&late) < 0.1, "the window from 6 ms leaves the peak out: {} (whole run {})", pct(&late), pct(&whole));
+        assert_eq!(late["analysis"]["tran"]["start"], json!(6e-3));
+        assert_eq!(whole["analysis"]["tran"]["start"], json!(0.0));
     }
 
     /// W85 finding 2, reproducer 3: one part with two PASS rows is one part under the limit (used to render the Pass
