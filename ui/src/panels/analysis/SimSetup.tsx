@@ -25,7 +25,7 @@ import { predictorOn, predictorNote, predictorDetail } from '@/state/predictor';
 import { FailRates } from './FailRates';
 import { signalText, limText } from './FailView';
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'derate', 'fail', 'noise', 'pz', 'loop'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'tf', 'step', 'fft', 'thd', 'tol', 'sens', 'fail', 'derate', 'noise', 'pz', 'loop'];
 /** The analyses that have no built-in JavaScript path (the JS fallback engine runs the live view and the operating point only). */
 const NEEDS_WASM: Partial<Record<AnalysisKind, string>> = { ac: 'The AC analysis', dc: 'The DC sweep', tol: 'The tolerance analysis', fail: 'The failure estimate', noise: 'The noise analysis', pz: 'The pole-zero analysis', tf: 'The transfer function', sens: 'The sensitivity analysis', loop: 'The loop-gain analysis' };
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
