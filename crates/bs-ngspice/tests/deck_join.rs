@@ -247,15 +247,18 @@ fn ngspice_form(path: &str) -> Option<String> {
 /// An allowed `d_state` table: a file in BetterSPICE's own state folder (the one allowed exception), and its path as
 /// the deck builder spells it.
 fn own_table(case: &str) -> (PathBuf, String) {
-    for dir in bs_ngspice::deck_allow::state_file_dirs() {
-        let path = dir.join(format!("sech1_own_{case}_{}.txt", std::process::id()));
-        let Some(text) = ngspice_form(&path.to_string_lossy().replace('\\', "/")) else { continue };
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(&path, "0 1s 0 -> 0\n0 1s 1 -> 0\n").unwrap();
-        assert!(bs_ngspice::deck_allow::own_state_file(&text), "{text} is not in the own state folder");
-        return (path, text);
-    }
-    panic!("no state folder ngspice can take: {:?}", bs_ngspice::deck_allow::state_file_dirs());
+    let dirs = bs_ngspice::deck_allow::state_file_dirs();
+    let (dir, path, text) = dirs
+        .iter()
+        .find_map(|dir| {
+            let path = dir.join(format!("sech1_own_{case}_{}.txt", std::process::id()));
+            ngspice_form(&path.to_string_lossy().replace('\\', "/")).map(|text| (dir.clone(), path, text))
+        })
+        .unwrap_or_else(|| panic!("no state folder ngspice can take: {dirs:?}"));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&path, "0 1s 0 -> 0\n0 1s 1 -> 0\n").unwrap();
+    assert!(bs_ngspice::deck_allow::own_state_file(&text), "{text} is not in the own state folder");
+    (path, text)
 }
 
 /// True when the child wrote a marker with this prefix in `dir` (checked between the two children, so the raw run can
