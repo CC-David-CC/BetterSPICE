@@ -14,7 +14,7 @@
 - LTspice import: a .zip project imports its real top sheet, hierarchical blocks become sub-sheets, and several files can be dropped together.
 - View and Help: View > Interface size sets 90 to 150 %. Tabs have a right-click menu. Help > Contact lists the addresses.
 - Command line: `bspice test` runs saved design checks and writes JUnit XML for CI.
-- Accuracy: a crystal's step is limited to 1/300 of its period, a digital edge no longer damps an analog oscillator, a warm operating point leaves no stale rotor momentum, and the .tf analysis handles a source on an insulated input.
+- Accuracy: a crystal oscillator runs at its true frequency at any step, a digital edge no longer damps an analog oscillator, a warm operating point leaves no stale rotor momentum, and the .tf analysis handles a source on an insulated input.
 - Speed: big boards import, route and simulate faster, and a board with one shared vendor model builds its deck in 0.13 s instead of 5.3 s.
 - Safer: the update path, the control API and the local servers check more before they act, and circuit sheet files are read only inside the circuit's folder.
 - Text: every message and label in the app is shorter and plainer.

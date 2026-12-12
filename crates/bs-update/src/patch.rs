@@ -23,6 +23,46 @@ use std::path::{Path, PathBuf};
 
 use crate::{sign, version, APP};
 
+/// Why a patch could not be made, read or applied: one plain message for the person (the app's update dialog, bs-patch's
+/// output). A small type (not a bare `String`), as `FmeaError` in bs-cli: it shows as the message itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PatchError(String);
+
+impl std::fmt::Display for PatchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for PatchError {}
+
+/// The message as text (`e.contains(..)`, `&*e`), as the `String` error read before.
+impl std::ops::Deref for PatchError {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for PatchError {
+    fn from(message: String) -> PatchError {
+        PatchError(message)
+    }
+}
+
+impl From<&str> for PatchError {
+    fn from(message: &str) -> PatchError {
+        PatchError(message.to_string())
+    }
+}
+
+/// Back to the plain message, for the callers that answer with a `String` error.
+impl From<PatchError> for String {
+    fn from(e: PatchError) -> String {
+        e.0
+    }
+}
+
 pub const FORMAT: u32 = 1;
 const MANIFEST: &str = "patch.json";
 const SIGNATURE: &str = "patch.sig";
@@ -134,20 +174,20 @@ fn long_path(p: &Path) -> io::Result<PathBuf> {
 }
 
 /// `rel` under `root`, or an error for anything that could climb out of it. Forward slashes in the patch.
-fn under(root: &Path, rel: &str) -> Result<PathBuf, String> {
+fn under(root: &Path, rel: &str) -> Result<PathBuf, PatchError> {
     let mut p = root.to_path_buf();
     if rel.is_empty() {
         return Err("an empty file name in the patch".into());
     }
     for part in rel.split('/') {
         if part.is_empty() || part == "." || part == ".." || part.contains(['\\', ':', '\0']) {
-            return Err(format!("the patch names a file outside the install: {rel}"));
+            return Err(format!("the patch names a file outside the install: {rel}").into());
         }
         p.push(part);
     }
     let first = rel.split('/').next().unwrap_or("");
     if LEFT_ALONE.iter().any(|x| x.eq_ignore_ascii_case(first)) {
-        return Err(format!("the patch names a file it may not change: {rel}"));
+        return Err(format!("the patch names a file it may not change: {rel}").into());
     }
     Ok(p)
 }
@@ -186,7 +226,7 @@ fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, PathBuf>) -> io::Res
     Ok(())
 }
 
-fn tree(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+fn tree(root: &Path) -> Result<BTreeMap<String, PathBuf>, PatchError> {
     let r = long_path(root).map_err(|e| format!("{}: {e}", root.display()))?;
     let mut out = BTreeMap::new();
     walk(&r, &r, &mut out).map_err(|e| format!("{}: {e}", root.display()))?;
@@ -205,7 +245,7 @@ fn mode_of(_p: &Path) -> Option<u32> {
 
 /// Build the patch from two unpacked installs. `runner`: the bs-patch program, put in front of the zip to make a file
 /// that patches when it is run. Returns what went in.
-pub fn make(base: &Path, new: &Path, meta: &Meta, private_key: &str, runner: Option<&Path>, out: &Path) -> Result<Manifest, String> {
+pub fn make(base: &Path, new: &Path, meta: &Meta, private_key: &str, runner: Option<&Path>, out: &Path) -> Result<Manifest, PatchError> {
     let (old, cur) = (tree(base)?, tree(new)?);
     let mut files = vec![];
     for (rel, p) in &cur {
@@ -262,28 +302,28 @@ pub fn make(base: &Path, new: &Path, meta: &Meta, private_key: &str, runner: Opt
     Ok(manifest)
 }
 
-fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>, String> {
+fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>, PatchError> {
     let f = fs::File::open(long_path(path).unwrap_or_else(|_| path.to_path_buf())).map_err(|e| format!("{}: {e}", path.display()))?;
-    zip::ZipArchive::new(f).map_err(|_| format!("{} is not a BetterSPICE patch", path.display()))
+    zip::ZipArchive::new(f).map_err(|_| format!("{} is not a BetterSPICE patch", path.display()).into())
 }
 
 /// Read the zip member `name`, refusing one larger than `most` bytes by its stated size before it is held in memory (and
 /// again after reading, in case the entry's header understates it).
-fn read_member<R: Read + Seek>(z: &mut zip::ZipArchive<R>, name: &str, most: u64) -> Result<Vec<u8>, String> {
+fn read_member<R: Read + Seek>(z: &mut zip::ZipArchive<R>, name: &str, most: u64) -> Result<Vec<u8>, PatchError> {
     let e = z.by_name(name).map_err(|_| format!("this is not a BetterSPICE patch (no {name})"))?;
     if e.size() > most {
-        return Err(format!("{name} in this patch is {} bytes, larger than the {most} bytes a patch's {name} can have: this file is not a BetterSPICE patch. Nothing was installed", e.size()));
+        return Err(format!("{name} in this patch is {} bytes, larger than the {most} bytes a patch's {name} can have: this file is not a BetterSPICE patch. Nothing was installed", e.size()).into());
     }
     let mut v = Vec::with_capacity(e.size() as usize);
     e.take(most + 1).read_to_end(&mut v).map_err(|e| format!("the patch can't be read: {e}"))?;
     if v.len() as u64 > most {
-        return Err(format!("{name} in this patch is larger than the {most} bytes a patch's {name} can have: this file is not a BetterSPICE patch. Nothing was installed"));
+        return Err(format!("{name} in this patch is larger than the {most} bytes a patch's {name} can have: this file is not a BetterSPICE patch. Nothing was installed").into());
     }
     Ok(v)
 }
 
 /// The patch's list, its signature checked. Nothing else in the file is trusted until it matches this list.
-pub fn read(path: &Path, public_key: &str) -> Result<Manifest, String> {
+pub fn read(path: &Path, public_key: &str) -> Result<Manifest, PatchError> {
     let mut z = open_zip(path)?;
     let text = read_member(&mut z, MANIFEST, MAX_MANIFEST)?;
     let signature = read_member(&mut z, SIGNATURE, MAX_SIGNATURE)?;
@@ -292,10 +332,10 @@ pub fn read(path: &Path, public_key: &str) -> Result<Manifest, String> {
     }
     let m: Manifest = serde_json::from_slice(&text).map_err(|e| format!("the patch's list can't be read: {e}"))?;
     if m.format != FORMAT {
-        return Err(format!("this patch is in a newer format ({}): install it with a setup instead", m.format));
+        return Err(format!("this patch is in a newer format ({}): install it with a setup instead", m.format).into());
     }
     if m.app != APP {
-        return Err(format!("this patch is for another program ({})", m.app));
+        return Err(format!("this patch is for another program ({})", m.app).into());
     }
     whole_file_signed(path, &mut z, m.runner.as_ref())?;
     Ok(m)
@@ -303,7 +343,7 @@ pub fn read(path: &Path, public_key: &str) -> Result<Manifest, String> {
 
 /// Are the bytes in front of the zip exactly the program the signed list names (none when it names none)? The zip's
 /// first entry starts where the front ends.
-fn whole_file_signed(path: &Path, z: &mut zip::ZipArchive<fs::File>, runner: Option<&Runner>) -> Result<(), String> {
+fn whole_file_signed(path: &Path, z: &mut zip::ZipArchive<fs::File>, runner: Option<&Runner>) -> Result<(), PatchError> {
     const CHANGED: &str = "the patch file was changed after it was signed. Nothing was installed";
     let mut front = u64::MAX;
     for i in 0..z.len() {
@@ -434,7 +474,7 @@ pub struct NotPutBack {
     pub files: Vec<String>,
 }
 
-fn write_journal(work: &Path, j: &Journal) -> Result<(), String> {
+fn write_journal(work: &Path, j: &Journal) -> Result<(), PatchError> {
     let tmp = work.join("journal.tmp");
     let write = || -> io::Result<()> {
         let mut f = fs::File::create(&tmp)?;
@@ -442,7 +482,7 @@ fn write_journal(work: &Path, j: &Journal) -> Result<(), String> {
         f.sync_all()?;
         fs::rename(&tmp, work.join(JOURNAL))
     };
-    write().map_err(|e| format!("the patch's journal can't be written in {}: {e}", work.display()))
+    write().map_err(|e| format!("the patch's journal can't be written in {}: {e}", work.display()).into())
 }
 
 fn rename_retry(a: &Path, b: &Path) -> io::Result<()> {
@@ -623,25 +663,25 @@ fn free_bytes(dir: &Path) -> Option<u64> {
 
 /// Apply `path` to the install at `root`, which is at version `installed`. `progress(done, total)` counts bytes unpacked.
 /// A patch older than the copy, or for a copy older than its lowest version, is refused.
-pub fn apply(path: &Path, root: &Path, installed: &str, public_key: &str, mut progress: impl FnMut(u64, u64)) -> Result<Applied, String> {
+pub fn apply(path: &Path, root: &Path, installed: &str, public_key: &str, mut progress: impl FnMut(u64, u64)) -> Result<Applied, PatchError> {
     let m = read(path, public_key)?;
     if let Some(why) = version_refusal(&m, installed) {
-        return Err(format!("{why}. Nothing was changed"));
+        return Err(format!("{why}. Nothing was changed").into());
     }
     apply_checked(path, &m, root, installed, &mut progress)
 }
 
 /// [`apply`] that also checks the platform: one read of the patch for the check and the install.
-pub fn apply_on(path: &Path, root: &Path, platform: &str, installed: &str, public_key: &str, mut progress: impl FnMut(u64, u64)) -> Result<Applied, String> {
+pub fn apply_on(path: &Path, root: &Path, platform: &str, installed: &str, public_key: &str, mut progress: impl FnMut(u64, u64)) -> Result<Applied, PatchError> {
     let m = read(path, public_key)?;
     if let Some(why) = refusal(&m, platform, installed) {
-        return Err(format!("{why}. Nothing was changed"));
+        return Err(format!("{why}. Nothing was changed").into());
     }
     apply_checked(path, &m, root, installed, &mut progress)
 }
 
 /// [`apply`] with no version or platform check, the signature still checked: `bs-patch --force` only.
-pub fn apply_forced(path: &Path, root: &Path, installed: &str, public_key: &str, mut progress: impl FnMut(u64, u64)) -> Result<Applied, String> {
+pub fn apply_forced(path: &Path, root: &Path, installed: &str, public_key: &str, mut progress: impl FnMut(u64, u64)) -> Result<Applied, PatchError> {
     let m = read(path, public_key)?;
     apply_checked(path, &m, root, installed, &mut progress)
 }
@@ -664,16 +704,16 @@ fn version_refusal(m: &Manifest, installed: &str) -> Option<String> {
     None
 }
 
-fn apply_checked(path: &Path, m: &Manifest, root: &Path, installed: &str, progress: &mut impl FnMut(u64, u64)) -> Result<Applied, String> {
+fn apply_checked(path: &Path, m: &Manifest, root: &Path, installed: &str, progress: &mut impl FnMut(u64, u64)) -> Result<Applied, PatchError> {
     apply_checked_free(path, m, root, installed, None, progress)
 }
 
 /// [`apply_checked`], with `free` giving the free space on the install's disk (None: read it here). A test passes the
 /// number a nearly full disk would give; the refusal below is the same one the app uses.
-fn apply_checked_free(path: &Path, m: &Manifest, root: &Path, installed: &str, free: Option<u64>, progress: &mut impl FnMut(u64, u64)) -> Result<Applied, String> {
+fn apply_checked_free(path: &Path, m: &Manifest, root: &Path, installed: &str, free: Option<u64>, progress: &mut impl FnMut(u64, u64)) -> Result<Applied, PatchError> {
     let root = long_path(root).map_err(|e| format!("{}: {e}", root.display()))?;
     if !root.is_dir() {
-        return Err(format!("{} is not a folder", root.display()));
+        return Err(format!("{} is not a folder", root.display()).into());
     }
     let work = work_dir(&root);
     let denied = |e: &io::Error, what: &Path| {
@@ -689,7 +729,7 @@ fn apply_checked_free(path: &Path, m: &Manifest, root: &Path, installed: &str, f
     let stage = work.join("stage");
     fs::create_dir_all(&stage).map_err(|e| denied(&e, &work))?;
     fs::create_dir_all(work.join("old")).map_err(|e| denied(&e, &work))?;
-    let fail_clean = |msg: String| {
+    let fail_clean = |msg: PatchError| {
         clean_work(&work);
         msg
     };
@@ -709,7 +749,7 @@ fn apply_checked_free(path: &Path, m: &Manifest, root: &Path, installed: &str, f
     if let Some(free) = free.or_else(|| free_bytes(&root)) {
         // room for the new files beside the old ones
         if free < total + 16 * 1024 * 1024 {
-            return Err(fail_clean(format!("not enough free disk space: {} MB needed in {}, {} MB free. Nothing was changed", total / 1_000_000 + 16, root.display(), free / 1_000_000)));
+            return Err(fail_clean(format!("not enough free disk space: {} MB needed in {}, {} MB free. Nothing was changed", total / 1_000_000 + 16, root.display(), free / 1_000_000).into()));
         }
     }
 
@@ -719,7 +759,7 @@ fn apply_checked_free(path: &Path, m: &Manifest, root: &Path, installed: &str, f
     progress(0, total);
     for (i, f) in todo.iter().enumerate() {
         let target = stage.join(i.to_string());
-        let result = (|| -> Result<(), String> {
+        let result = (|| -> Result<(), PatchError> {
             let mut e = z.by_name(&format!("{FILES}{}", f.path)).map_err(|_| format!("the patch has no file {}", f.path))?;
             let mut o = fs::File::create(&target).map_err(|e| denied(&e, &target))?;
             let mut h = Sha256::new();
@@ -732,7 +772,7 @@ fn apply_checked_free(path: &Path, m: &Manifest, root: &Path, installed: &str, f
                 }
                 this_file += n as u64;
                 if this_file > f.size {
-                    return Err(format!("{}: the patch is damaged (larger than its signed size)", f.path));
+                    return Err(format!("{}: the patch is damaged (larger than its signed size)", f.path).into());
                 }
                 h.update(&buf[..n]);
                 o.write_all(&buf[..n]).map_err(|e| format!("{}: {e}", f.path))?;
@@ -741,11 +781,11 @@ fn apply_checked_free(path: &Path, m: &Manifest, root: &Path, installed: &str, f
             }
             o.sync_all().map_err(|e| format!("{}: {e}", f.path))?;
             if sign::hex(&h.finalize()) != f.sha256 {
-                return Err(format!("{}: the patch is damaged (its contents don't match the signed list)", f.path));
+                return Err(format!("{}: the patch is damaged (its contents don't match the signed list)", f.path).into());
             }
             Ok(())
         })();
-        result.map_err(|e| fail_clean(format!("{e}. Nothing was changed")))?;
+        result.map_err(|e| fail_clean(format!("{e}. Nothing was changed").into()))?;
     }
 
     // the change itself, from here on undoable
@@ -805,7 +845,7 @@ fn apply_checked_free(path: &Path, m: &Manifest, root: &Path, installed: &str, f
                 clean_work(&work);
             }
             let why = if e.kind() == io::ErrorKind::PermissionDenied { format!("{e}: is that file open in another program?") } else { e.to_string() };
-            return Err(format!("{} could not be replaced ({why}). {tail}", op.path));
+            return Err(format!("{} could not be replaced ({why}). {tail}", op.path).into());
         }
     }
 
@@ -815,7 +855,7 @@ fn apply_checked_free(path: &Path, m: &Manifest, root: &Path, installed: &str, f
         if sha256_file(&p).ok().as_deref() != Some(&f.sha256) {
             let problems = roll_back(&root, &work, &ops);
             let tail = if problems.is_empty() { "Everything was put back".to_string() } else { format!("Some files could not be put back: {}", problems.join(", ")) };
-            return Err(format!("{} did not read back as it was written. {tail}", f.path));
+            return Err(format!("{} did not read back as it was written. {tail}", f.path).into());
         }
     }
     journal.state = "done".into();
@@ -842,7 +882,7 @@ fn is_translocated(path: &Path) -> bool {
 /// Replace a Mac app with the one in `archive` (a .tar.gz holding one .app). A signed bundle can't be patched file by file: the
 /// signature seals every file in it. The new one is unpacked and checked beside the old, the two change places by rename, and
 /// any failure leaves the old one where it was. macOS lets a running app be renamed: it keeps its old code until it is restarted.
-pub fn replace_app_bundle(archive: &Path, target: &Path) -> Result<(), String> {
+pub fn replace_app_bundle(archive: &Path, target: &Path) -> Result<(), PatchError> {
     if is_translocated(target) {
         return Err("macOS is running this copy from a temporary read-only place. Move BetterSPICE to Applications, start it from there and update again. Nothing was changed".into());
     }
@@ -852,7 +892,7 @@ pub fn replace_app_bundle(archive: &Path, target: &Path) -> Result<(), String> {
     let _ = fs::remove_dir_all(&stage);
     let _ = fs::remove_dir_all(&old);
     fs::create_dir_all(&stage).map_err(|e| format!("{} can't be written ({e}): move BetterSPICE to a folder you can change, such as Applications. Nothing was changed", parent.display()))?;
-    let result = (|| -> Result<(), String> {
+    let result = (|| -> Result<(), PatchError> {
         let st = std::process::Command::new("tar").arg("-xzf").arg(archive).arg("-C").arg(&stage).stderr(std::process::Stdio::null()).status().map_err(|e| format!("tar did not start: {e}"))?;
         if !st.success() {
             return Err("the downloaded app can't be unpacked. Nothing was changed".into());
@@ -870,7 +910,7 @@ pub fn replace_app_bundle(archive: &Path, target: &Path) -> Result<(), String> {
         fs::rename(target, &old).map_err(|e| format!("{} can't be moved ({e}). Nothing was changed", target.display()))?;
         if let Err(e) = fs::rename(&new, target) {
             let back = fs::rename(&old, target);
-            return Err(format!("the new app can't be put in place ({e}). {}", if back.is_ok() { "The old one is back" } else { "The old one is at .BetterSPICE-old.app beside it" }));
+            return Err(format!("the new app can't be put in place ({e}). {}", if back.is_ok() { "The old one is back" } else { "The old one is at .BetterSPICE-old.app beside it" }).into());
         }
         Ok(())
     })();

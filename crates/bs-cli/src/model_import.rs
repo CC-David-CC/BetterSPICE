@@ -7,6 +7,7 @@
 //! [`bs_import::modelsym::symbol_from_asy`], and the mapping into a `.bsc` part is [`bs_parts::to_bsc_part`], the same
 //! code the app's place path uses. docs/MODELS.md, "Import a model file".
 
+use crate::diag::ToolError;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -426,7 +427,9 @@ fn read_model(sorted: &pile::Pile, file: &PileFile, req: &Request, diags: &mut V
     for f in pile_files {
         let p = tmp.path().join(&f.name);
         if let Some(d) = p.parent() {
-            let _ = std::fs::create_dir_all(d);
+            if std::fs::create_dir_all(d).is_err() {
+                return Err(vec![error(E_MODEL_FILE, format!("Cannot make the folder of {} while reading the pile.", f.name), "Check the temp folder is writable and has space.")]);
+            }
         }
         if std::fs::write(&p, &f.bytes).is_err() {
             return Err(vec![error(E_MODEL_FILE, format!("Cannot write {} while reading the pile.", f.name), "Check the temp folder is writable and has space.")]);
@@ -442,7 +445,7 @@ fn read_model(sorted: &pile::Pile, file: &PileFile, req: &Request, diags: &mut V
     let mut rec = usermodel::read(&mut lib, fid, choose.as_deref()).map_err(|d| d.iter().map(dj).collect::<Vec<_>>())?;
     rec.source.bytes = file.bytes.len();
     let mos = mos_extras(&lib, &rec);
-    let _ = tmp; // the files stay until the import returns; the record's text is already extracted
+    // `tmp` (the pile's files) stays until the import returns; the record's text is already extracted
 
     // the symbol: the first `.asy` of the pile that fits the model's pins
     let model_pins: Vec<String> = if rec.pins.is_empty() { rec.device_pins() } else { rec.pins.iter().map(|p| p.name.clone()).collect() };
@@ -458,7 +461,7 @@ fn read_model(sorted: &pile::Pile, file: &PileFile, req: &Request, diags: &mut V
                 symbol = Some(found);
                 break;
             }
-            Err(e) => reasons.push((base_name(&s.name).to_string(), e)),
+            Err(e) => reasons.push((base_name(&s.name).to_string(), e.into())),
         }
     }
     if symbol.is_none() {
@@ -1133,7 +1136,7 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> ExitC
 }
 
 /// The part a `.bspart` file holds, for tests and the MCP tool.
-pub fn read_part_json(text: &str) -> Result<(Value, bs_parts::Part), String> {
+pub fn read_part_json(text: &str) -> Result<(Value, bs_parts::Part), ToolError> {
     let v: Value = serde_json::from_str(text).map_err(|e| format!("not valid JSON: {e}"))?;
     let p: bs_parts::Part = serde_json::from_value(v.clone()).map_err(|e| format!("not a .bspart: {e}"))?;
     Ok((v, p))

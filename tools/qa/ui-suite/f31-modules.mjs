@@ -4,7 +4,8 @@ import { check, DIVIDER, sleep } from './core.mjs';
 
 check({ id: 'B3-31', tier: 'prerelease', prio: 'P1', family: 'b3-31', timeout: 120000 }, async t => {
   await t.reset(); await t.openDoc(DIVIDER());
-  const op = async () => { const r = await t.ev(async () => { const x = await window.__bs.agent('simulate', { analysis: 'op' }); return x.result ?? x; }); const m = r.measurements ?? {}; const k = Object.keys(m).find(x => /OUT/.test(x)); return k ? m[k] : undefined; };
+  // the op summary's node voltages (M4, crates/bs-cli/tests/fixtures/sim-summary-shape.json)
+  const op = async () => { const r = await t.ev(async () => { const x = await window.__bs.agent('simulate', { analysis: 'op' }); return x.result ?? x; }); const m = r.nodeVoltages ?? {}; const k = Object.keys(m).find(x => /OUT/.test(x)); return k ? m[k] : undefined; };
   const v0 = await op();
   t.sub('B3-31/divider-reads-2.5-V-before', Math.abs(v0 - 2.5) < 1e-6, `V(OUT) = ${v0}`);
   const id = await t.ev(async () => { const { C } = window.__bsState; C.select(['R2']); const id = C.createSubcircuitFromSelection('Lower leg'); return id ?? null; });

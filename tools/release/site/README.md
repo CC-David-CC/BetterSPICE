@@ -7,7 +7,7 @@ not in git, so these scripts are how a release reaches it. Order: `sync_chrome.p
 
 | File | What it does |
 |---|---|
-| `stage_site.py` | On a staging copy: the old version becomes the new one in the top pages, `calculators/` and `llms.txt`; the release date becomes `[[date]]`; every size of a release file becomes `[[size:FILE NAME]]`; the example count changes where a page states it. Prints what it left. |
+| `stage_site.py` | On a staging copy: the old version becomes the new one in the top pages, `calculators/` and `llms.txt`. The release date becomes `[[date]]`, every size of a release file becomes `[[size:FILE NAME]]`, and the example count changes where a page states it. Prints what it left. |
 | `fill_site_downloads.py` | Fills `[[size:...]]` and `[[date]]` from the release folder (`D:/BetterSpice Installer/<version>`), checks every linked file against `SHA256SUMS*.txt` (`--verify` hashes them), copies the signed update feed from `site-update/`, writes `site-downloads.json`. Exit 1 while a placeholder or a problem is left. |
 | `gen_parts.py` | Writes the 12,000 SPICE model pages (`part/`, `parts/`, `parts.html`) from the catalog, with the version and the model count of the release. Run it again after the catalog freeze. |
 | `fixclean.py` | Unit and wording clean-up that `gen_parts.py` applies to the text of a model's fix note. |

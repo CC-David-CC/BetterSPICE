@@ -1972,9 +1972,10 @@ const UNLET_MIN_POINTS: usize = 1 << 17;
 /// unchanged: printable ASCII only, and none of the characters its command line acts on (measured with `echo`, item
 /// 0.8: `,` splits a word, `{`/`}` expand, a leading `~` becomes a home folder, `;` starts a command, `<`/`>`
 /// redirect, `&` stands alone, `$` and the back quote substitute, quotes join words; `!` stays out as history
-/// substitution would act on it).
+/// substitution would act on it). A backslash stays out too: the shipped Linux library drops it (`a\b` comes back as
+/// `ab`, so the unlet would free another vector), the Windows one keeps it.
 pub fn is_command_word(name: &str) -> bool {
-    !name.is_empty() && name.chars().all(|c| c.is_ascii_graphic() && !"\"';`$&|<>,{}~!".contains(c))
+    !name.is_empty() && name.chars().all(|c| c.is_ascii_graphic() && !"\"';`$&|<>,{}~!\\".contains(c))
 }
 
 fn normalise_vec_name(raw: &str) -> (String, String) {

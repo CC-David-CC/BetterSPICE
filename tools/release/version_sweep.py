@@ -159,15 +159,24 @@ def in_foreign_url(line, start, end):
 
 def scan_versions(text, rx):
     """[(line number, line, col start, col end)] for every whole-version match."""
+    # one pass over the whole text: a version never spans a newline and a newline passes the pattern's look-arounds like
+    # a line end, so these are the per-line matches; the first one in a line that is not in a foreign URL counts
     out = []
-    if not rx.search(text):
-        return out
-    for n, line in enumerate(text.split('\n'), 1):
-        for m in rx.finditer(line):
-            if in_foreign_url(line, m.start(), m.end()):
-                continue
-            out.append((n, line, m.start(), m.end()))
-            break
+    n, ls, done = 1, 0, 0   # the line number and start of the last match's line, the last line with a hit
+    for m in rx.finditer(text):
+        s, e = m.start(), m.end()
+        k = text.count('\n', ls, s)
+        if k:
+            n += k
+            ls = text.rfind('\n', 0, s) + 1
+        if n == done:
+            continue
+        le = text.find('\n', ls)
+        line = text[ls:le if le >= 0 else len(text)]
+        if in_foreign_url(line, s - ls, e - ls):
+            continue
+        out.append((n, line, s - ls, e - ls))
+        done = n
     return out
 
 
@@ -361,8 +370,16 @@ def scan(a):
                 for n, line, s, e in scan_versions(text, old_rx):
                     found.append(('version', n, line, f'names {a.frm}'))
             if figs and not rel.startswith(PROSE_SKIP) and not rel.endswith(('.rs', '.py', '.mjs', '.sh')):
+                lines = None
                 for name, ov, nv, rx in figs:
-                    for n, line in enumerate(text.split('\n'), 1):
+                    # no figure pattern is anchored and a newline is neither a word character nor a digit, so a match in a
+                    # line is a match in the whole text: a file without one is not split (the same hits, far fewer searches)
+                    # (and a match holds the number, with or without its commas: a plain substring test first)
+                    if (f'{ov:,}' not in text and str(ov) not in text) or not rx.search(text):
+                        continue
+                    if lines is None:
+                        lines = text.split('\n')
+                    for n, line in enumerate(lines, 1):
                         if rx.search(line):
                             found.append(('figure', n, line, f'{name}: {ov:,} was the {a.frm} figure, now {nv:,}' if nv is not None else f'{name}: {ov:,}'))
                             break

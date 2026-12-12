@@ -203,7 +203,7 @@ V12 N_13_2 0 DC 1.2e1
 * Resettable PTC fuse tripping on a short
 * exported by bs-engine for ngspice
 VCC N_2_2 0 DC 1.2e1 PWL(0 1.2e1 5e0 1.2e1 5.001e0 0 6.5e0 0 6.501e0 1.2e1 1e1 1.2e1)
-* F1 (pptc): exported at its untripped resistance; ngspice does not trip it
+* F1 (pptc): exported at its untripped resistance, ngspice does not trip it
 RF1 N_2_2 VLOAD 2.1000000000000002e-1
 RL VLOAD 0 4.7e1
 BS1 VLOAD 0 I=V(VLOAD,0)*1.9999999999999996e1*exp((-2.37189981105004e1)+(2.37189981105004e1)*min(max((V(N_17_7,0)-(0))/(1e0),0),1)*min(max((V(N_17_7,0)-(0))/(1e0),0),1)*(3-2*min(max((V(N_17_7,0)-(0))/(1e0),0),1)))

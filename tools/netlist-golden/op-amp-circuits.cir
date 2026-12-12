@@ -1155,7 +1155,7 @@ BU1_OUT OUT 0 I = V(xu1_io)
 * exported by bs-engine for ngspice
 V1 IN 0 DC 0 SIN(0 1.2e0 1e3 0 0 0)
 * U1 (opamp): behavioural op-amp, gain 2e5 gbw 3e6 slew 1.3e7 rail 1.5e0
-BU1_DRV 0 xu1_pole I = ((max(1.3793428401297596e5, 1.05*max(abs(V(VCC)), abs(V(VEE)))))*tanh(2e5*(V(IN) - V(N_14_8) + 0)/(max(1.3793428401297596e5, 1.05*max(abs(V(VCC)), abs(V(VEE)))))))
+BU1_DRV 0 xu1_pole I = ((max(1.3793428401297596e5, 1.05*max(abs(V(VCC)), abs(V(VEE)))))*tanh(2e5*(V(IN) - V(N_12_2) + 0)/(max(1.3793428401297596e5, 1.05*max(abs(V(VCC)), abs(V(VEE)))))))
 RU1_POLE xu1_pole 0 1
 CU1_POLE xu1_pole 0 1.0610329539459689e-2
 BU1_HI xu1_hi 0 V = V(VCC) - 1.5e0
@@ -1167,8 +1167,8 @@ BU1_IO xu1_io 0 V = 1e-2*(V(VOUT) - V(xu1_vt))
 BU1_OUT VOUT 0 I = V(xu1_io)
 BU1_VP VCC 0 I = 1.4e-3*((max(min(V(VCC) - V(VEE) - 0.5, 1), 0))*(max(min(V(VCC) - V(VEE) - 0.5, 1), 0))*(3 - 2*(max(min(V(VCC) - V(VEE) - 0.5, 1), 0)))) + ((-V(xu1_io)) > 0 ? ((-V(xu1_io)) < 1e-6 ? (-V(xu1_io))*(-V(xu1_io))/(2*1e-6) : (-V(xu1_io)) - 0.5*1e-6) : 0)
 BU1_VN VEE 0 I = -(1.4e-3*((max(min(V(VCC) - V(VEE) - 0.5, 1), 0))*(max(min(V(VCC) - V(VEE) - 0.5, 1), 0))*(3 - 2*(max(min(V(VCC) - V(VEE) - 0.5, 1), 0)))) + ((-V(xu1_io)) > 0 ? ((-V(xu1_io)) < 1e-6 ? (-V(xu1_io))*(-V(xu1_io))/(2*1e-6) : (-V(xu1_io)) - 0.5*1e-6) : 0) + V(xu1_io))
-RF N_14_8 VOUT 1e4
-RG N_14_8 0 1e3
+RF N_12_2 VOUT 1e4
+RG N_12_2 0 1e3
 RL VOUT 0 2e3
 VP VCC 0 DC 1.2e1
 VN 0 VEE DC 1.2e1

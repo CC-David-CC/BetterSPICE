@@ -1051,7 +1051,7 @@ VT N_2_6 0 DC 3.5e0 PWL(0 3.5e0 5e0 6.5e0 1e1 3.5e0)
 RNTC N_2_6 SENSE 1e4
 R1 SENSE 0 1e4
 * U1 (comparator): XSPICE hysteresis latch, hysteresis 2e-1 V, offset 0 V, output edges over 1e-6 s (rising) and 1e-6 s (falling) behind 1e1 ohm
-BU1_VD au1_vd 0 V = V(SENSE) - V(N_12_12) + 0
+BU1_VD au1_vd 0 V = V(SENSE) - V(N_12_4) + 0
 BU1_SET au1_set 0 V = V(au1_vd) - 1e-1
 BU1_RST au1_rst 0 V = (-1e-1) - V(au1_vd)
 AU1_ADS [au1_set] [au1_ds] AU1_ads
@@ -1067,7 +1067,7 @@ BU1_O au1_oi 0 V = (V(V5) - 0)*(min(max(V(au1_u),0),1)*min(max(V(au1_u),0),1)*(3
 RU1_O au1_oi COMPARATOR_OUT 1e1
 BU1_Q V5 0 I = 1e-4*(min(max(((V(V5) - 0) - 0.5)/1,0),1)*min(max(((V(V5) - 0) - 0.5)/1,0),1)*(3-2*min(max(((V(V5) - 0) - 0.5)/1,0),1))) + ((((V(au1_oi) - V(COMPARATOR_OUT))/1e1)) > 0 ? ((((V(au1_oi) - V(COMPARATOR_OUT))/1e1)) < 1e-6 ? (((V(au1_oi) - V(COMPARATOR_OUT))/1e1))*(((V(au1_oi) - V(COMPARATOR_OUT))/1e1))/(2*1e-6) : (((V(au1_oi) - V(COMPARATOR_OUT))/1e1)) - 0.5*1e-6) : 0)
 VREF_REF xvref_int 0 DC 2.5e0
-RVREF_OUT N_12_12 xvref_int 1e-1
+RVREF_OUT N_12_4 xvref_int 1e-1
 R2 COMPARATOR_OUT N_27_11 3.3e2
 D1 N_27_11 0 DM_D1
 V5 V5 0 DC 5e0
@@ -1546,7 +1546,7 @@ C9 VOUT 0 1e-7
 * Self-regulating PTC heater on 12 V with a switch and a fuse
 * exported by bs-engine for ngspice
 V1 V12 0 DC 1.2e1
-* F1 (fuse): exported at its cold resistance; ngspice does not blow it
+* F1 (fuse): exported at its cold resistance, ngspice does not blow it
 RF1 V12 N_16_4 4.061261981781178e-2
 * H1 (ptc) on N_16_4 HEAT: approximate-class model, not exported
 MQ1 HEAT N_12_12 0 0 MM_MQ1 L=1e-4 W=1e-4
@@ -1746,7 +1746,7 @@ RG N_10_11 0 1e3
 VCC V5 0 DC 5e0
 * TC1 (tcouple) on VTC 0: approximate-class model, not exported
 * U1 (opamp): behavioural op-amp, gain 1e5 gbw 1e6 slew 5e5 rail 5e-2
-BU1_DRV 0 xu1_pole I = ((max(7.957747154594767e3, 1.05*max(abs(V(V5)), abs(0))))*tanh(1e5*(V(VTC) - V(N_11_10) + 0)/(max(7.957747154594767e3, 1.05*max(abs(V(V5)), abs(0))))))
+BU1_DRV 0 xu1_pole I = ((max(7.957747154594767e3, 1.05*max(abs(V(V5)), abs(0))))*tanh(1e5*(V(VTC) - V(N_11_3) + 0)/(max(7.957747154594767e3, 1.05*max(abs(V(V5)), abs(0))))))
 RU1_POLE xu1_pole 0 1
 CU1_POLE xu1_pole 0 1.5915494309189534e-2
 BU1_HI xu1_hi 0 V = V(V5) - 5e-2
@@ -1757,8 +1757,8 @@ BU1_VT xu1_vt 0 V = (V(xu1_hi) - V(xu1_lo)) > 0 ? (0.5*((0.5*(V(xu1_pole) + V(xu
 BU1_IO xu1_io 0 V = 2e-2*(V(VOUT) - V(xu1_vt))
 BU1_OUT VOUT 0 I = V(xu1_io)
 BU1_VP V5 0 I = 1e-3*((max(min(V(V5) - 0 - 0.5, 1), 0))*(max(min(V(V5) - 0 - 0.5, 1), 0))*(3 - 2*(max(min(V(V5) - 0 - 0.5, 1), 0)))) + ((-V(xu1_io)) > 0 ? ((-V(xu1_io)) < 1e-6 ? (-V(xu1_io))*(-V(xu1_io))/(2*1e-6) : (-V(xu1_io)) - 0.5*1e-6) : 0)
-RG N_11_10 0 1e3
-RF N_11_10 VOUT 1e5
+RF N_11_3 VOUT 1e5
+RG N_11_3 0 1e3
 RL VOUT 0 1e4
 *#### sensors/thermocouple-type-j-inamp-single-supply.bsc
 * Type J thermocouple read by an instrumentation amplifier from 5 V

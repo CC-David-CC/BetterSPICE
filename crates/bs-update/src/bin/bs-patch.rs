@@ -10,6 +10,7 @@
 //!   bs-patch sign --key <file> <file>                prints the signature of a file (app.json)
 //!   bs-patch pubkey <key file>                       the public half of a key file, and whether this build trusts it (key backup check)
 //!   bs-patch keygen <file>                           a new private key, prints the public half
+use bs_update::patch::PatchError;
 use bs_update::patch::{self, Manifest};
 use bs_update::sign;
 use std::io::{BufRead, Write};
@@ -24,8 +25,8 @@ fn opt(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
 }
 
-fn need(args: &[String], name: &str) -> Result<String, String> {
-    opt(args, name).ok_or_else(|| format!("{name} is missing"))
+fn need(args: &[String], name: &str) -> Result<String, PatchError> {
+    opt(args, name).ok_or_else(|| format!("{name} is missing").into())
 }
 
 fn flag(args: &[String], name: &str) -> bool {
@@ -154,7 +155,7 @@ fn update_registry(root: &Path, version: &str) {
     let _ = (root, version);
 }
 
-fn run_patch(file: &Path, args: &[String]) -> Result<(), String> {
+fn run_patch(file: &Path, args: &[String]) -> Result<(), PatchError> {
     let force = flag(args, "--force");
     let yes = flag(args, "--yes");
     let m = patch::read(file, sign::PUBLIC_KEY)?;
@@ -174,7 +175,7 @@ fn run_patch(file: &Path, args: &[String]) -> Result<(), String> {
                     PathBuf::from(d.trim_matches('"'))
                 }
                 1 => found[0].clone(),
-                _ if yes => return Err(format!("{} installed copies found: name one with --dir", found.len())),
+                _ if yes => return Err(format!("{} installed copies found: name one with --dir", found.len()).into()),
                 _ => {
                     println!("More than one installed copy:");
                     for (i, d) in found.iter().enumerate() {
@@ -187,7 +188,7 @@ fn run_patch(file: &Path, args: &[String]) -> Result<(), String> {
         }
     };
     if !looks_installed(&root) {
-        return Err(format!("{} does not hold BetterSPICE ({} is not there)", root.display(), exe_name()));
+        return Err(format!("{} does not hold BetterSPICE ({} is not there)", root.display(), exe_name()).into());
     }
     // an update cut off earlier is put back first, so the version read next is true
     let rec = patch::recover(&root);
@@ -200,7 +201,7 @@ fn run_patch(file: &Path, args: &[String]) -> Result<(), String> {
             n.version,
             n.files.join(", "),
             n.from
-        ));
+        ).into());
     }
     let installed = installed_version(&root);
     let platform = patch::platform_of(&exe_in(&root));
@@ -212,7 +213,7 @@ fn run_patch(file: &Path, args: &[String]) -> Result<(), String> {
     };
     if !force {
         if let Some(why) = patch::refusal(&m, &platform, &from) {
-            return Err(format!("{why}. Nothing was changed"));
+            return Err(format!("{why}. Nothing was changed").into());
         }
     }
     if !yes {
@@ -238,7 +239,7 @@ fn run_patch(file: &Path, args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn make(args: &[String]) -> Result<(), String> {
+fn make(args: &[String]) -> Result<(), PatchError> {
     let key = read_key(&need(args, "--key")?).map_err(|e| format!("the signing key: {e}"))?;
     let notes = match opt(args, "--notes-file") {
         Some(f) => std::fs::read_to_string(f).map_err(|e| e.to_string())?,
@@ -276,7 +277,7 @@ fn write_new_private(path: &Path, text: &str) -> std::io::Result<()> {
 }
 
 /// A signing key file, with a warning when other accounts can read it (Linux, macOS).
-fn read_key(path: &str) -> Result<String, String> {
+fn read_key(path: &str) -> Result<String, PatchError> {
     #[cfg(unix)]
     if let Ok(m) = std::fs::metadata(path) {
         use std::os::unix::fs::PermissionsExt;
@@ -284,16 +285,16 @@ fn read_key(path: &str) -> Result<String, String> {
             eprintln!("Warning: other accounts can read the signing key {path}. Run: chmod 600 {path}");
         }
     }
-    std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))
+    std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}").into())
 }
 
-fn main_inner(args: &[String]) -> Result<bool, String> {
+fn main_inner(args: &[String]) -> Result<bool, PatchError> {
     let own = std::env::current_exe().map_err(|e| e.to_string())?;
     match args.first().map(String::as_str) {
         Some("keygen") => {
             let path = args.get(1).ok_or("keygen <file>")?;
             if Path::new(path).exists() {
-                return Err(format!("{path} exists: a new key would make every older copy refuse new patches"));
+                return Err(format!("{path} exists: a new key would make every older copy refuse new patches").into());
             }
             let (private, public) = sign::generate()?;
             write_new_private(Path::new(path), &private).map_err(|e| {

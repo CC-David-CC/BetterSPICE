@@ -14,6 +14,7 @@ An entry is {id, tier, cmd, cwd, timeout_s, lane, needs, env, parse, p0, est_s, 
   --list  one line per entry: the tiers it runs in (from tier/only, resolved as the run resolves membership), lane,
           est_s, uses and needs
   cmd     argv list. Placeholders: {repo} {py} {node} {bspice} {target} {run} {tmp} {id} {harness_exe} {harness_dir}
+          {version} (the workspace version) {next_version} (its last number plus one)
   lane    entries of one lane run one after the other, different lanes run in parallel up to --jobs
   needs   preflight requirements: bspice, wasm, harness, ngspice, repo-examples, wsl
   uses    resource tokens. "port1_listener" (the real app on BSPICE_PORT=1) never overlaps "port1_free" (a test that needs
@@ -39,6 +40,12 @@ def workspace_version():
     t = open(os.path.join(REPO, 'Cargo.toml'), encoding='utf-8').read()
     m = re.search(r'^version\s*=\s*"([^"]+)"', t, re.M)
     return m.group(1) if m else '?'
+
+
+def next_version(v):
+    """The version after `v` (its last number plus one): the update test builds the app under it."""
+    m = re.match(r'^(.*?)(\d+)$', v)
+    return f'{m.group(1)}{int(m.group(2)) + 1}' if m else v
 
 
 def git(*a):
@@ -95,6 +102,32 @@ def find_bspice():
     return max(cands, key=os.path.getmtime) if cands else os.path.join(t, 'release', 'bspice.exe')
 
 
+def pid_alive(pid):
+    """True while process `pid` runs. Never os.kill(pid, 0): on Windows that ends the process."""
+    if pid <= 0:
+        return False
+    if os.name == 'nt':
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
+    return os.path.exists(f'/proc/{pid}')
+
+
+def pin_in_use(d):
+    """A pinned folder whose run (owner.pid) is still going. A second run on the same target folder (a WSL lane beside a
+    weekly run) removed the first run's copy while none of its bspice calls ran, and the first run's later entries found
+    no bspice (perf-full: 6 x WinError 2)."""
+    try:
+        return pid_alive(int(open(os.path.join(d, 'owner.pid')).read().strip()))
+    except (OSError, ValueError):
+        return False
+
+
 def pin_bspice(b, stamp, log=print):
     """A copy of the checked bspice for the whole run, at the same depth in the target folder ({target}/pinned/<stamp>/),
     so the exe-relative lookups (repo, examples, ngspice) find what target/quick/bspice.exe finds. cargo-workspace builds
@@ -112,8 +145,10 @@ def pin_bspice(b, stamp, log=print):
     except OSError as ex:
         log(f'warn   pinned bspice: cannot copy {b} ({ex}): the run uses it in place')
         return b
-    for old in os.listdir(root):  # earlier runs' copies; one still in use stays
-        if old != stamp:
+    with open(os.path.join(d, 'owner.pid'), 'w') as f:
+        f.write(str(os.getpid()))
+    for old in os.listdir(root):  # earlier runs' copies; one whose run is still going stays
+        if old != stamp and not pin_in_use(os.path.join(root, old)):
             shutil.rmtree(os.path.join(root, old), ignore_errors=True)
     log(f'ok     pinned bspice: {dst} (a copy of {b}) for the whole run')
     return dst.replace('\\', '/')
@@ -718,7 +753,7 @@ def main():
     hx, hd = harness_paths()
     ctx = {'repo': REPO.replace('\\', '/'), 'py': sys.executable, 'node': shutil.which('node') or 'node', 'bspice': find_bspice().replace('\\', '/'),
            'target': target_dir().replace('\\', '/'), 'run': run_dir.replace('\\', '/'), 'harness_exe': hx.replace('\\', '/'), 'harness_dir': hd.replace('\\', '/'),
-           'tier': tier, 'models': models_dir().replace('\\', '/')}
+           'tier': tier, 'models': models_dir().replace('\\', '/'), 'version': workspace_version(), 'next_version': next_version(workspace_version())}
     lf = open(os.path.join(run_dir, 'run.log'), 'w', encoding='utf-8')
     t00 = time.time()
 

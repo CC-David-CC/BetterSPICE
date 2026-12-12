@@ -43,6 +43,7 @@ This folder holds the end-to-end QA scripts. Most are Node scripts (`.mjs`) that
 | `interface-size.mjs` | View > Interface size at 100, 120 and 150 % in a 1920 x 1080 window, web (the slider, CSS zoom) and desktop (webview zoom emulated): page = window, panels inside, click and right-click on R1, canvases fill their boxes and stay sharp, text larger, slider applied on release, step-down in a small window. `--dir` a built UI, `--shots` a folder for pictures, `--plain-zoom` for code without the slider. |
 | `pin-cards.mjs` | Pinned live values cards (P27) with the real mouse and keys on `555-astable`: O pins three parts, each card dragged to a new spot, a part moved (its card follows), zoom, fold, unpin, the menu item, save and reopen, delete + Undo, copy / paste, Export image off by default and on. `--url` a dev server or `--dir` a built UI, `--shots` a folder for pictures. Through `real-exe.py` it drives the desktop exe. |
 | `p23-shots.mjs` | Screenshots (dark theme) of a part before and after Assign model: the LTspice symbol on a generic box, and the internal resistors of a passive network in a generated box (P23). |
+| `p13-preview.mjs` | Checks that Assign model and the library card show the symbol a model draws (P13). |
 | `p13-shots.mjs` | Screenshots of a library part with its LTspice symbol and of a generated symbol with the no-connect pins left out (P13). |
 | `ha-editor-keys.mjs` | Edit > Mirror works while a part is being placed, and the empty-sheet hint follows rebound keys. |
 | `ha-paste-fuzz.mjs` | Random copy, paste and duplicate of selections in real examples never merges separate nets, and undo restores the document. |
@@ -67,6 +68,7 @@ This folder holds the end-to-end QA scripts. Most are Node scripts (`.mjs`) that
 | `hx2-loop-margin.mjs` | The loop-gain view's gain margin for a loop whose phase passes -180 degrees, against a hand calculation. |
 | `hx2-measure.mjs` | The Measurements panel and its editor against hand calculations on the RC charge example. |
 | `hx2-png-legend.mjs` | The PNG export of a plot carries the whole legend, also for a parameter step with many traces. |
+| `png-legend-tran-exe.mjs` | The PNG of a transient plot carries the trace chips of its pane headers as its legend. |
 | `hx2-progress.mjs` | The Simulate progress line tells the truth in the browser engine: no early time-left guess, a bar that only moves forward. |
 | `hx2-two-runs-exe.mjs` | Two simultaneous runs with different run ids keep their own progress, and Cancel stops only its own run. |
 | `hx3-adv-numbers.mjs` | Advanced calculator views against independent hand formulas and published forms, three input sets each. |

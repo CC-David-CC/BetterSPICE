@@ -14,4 +14,6 @@ File > Export bill of materials (desktop app). `ExportBom.tsx` shows the parts t
 | `ExportFaust.tsx` | The Faust export dialog. |
 | `ExportNetlist.tsx` | The SPICE netlist dialog: Flat or Hierarchical, the Subcircuits table, what was written, the preview, Copy and Export .cir. |
 | `ExportBom.tsx` | The bill of materials dialog. |
+| `ExportSchematic.tsx` | The EasyEDA Pro and KiCad export dialog: parts, the Left out list, the file name and Save. |
 | `bom.ts` | The `bom_build` call and the dialog's columns, counts and warning. |
+| `schName.ts` | The file name the schematic export offers. |

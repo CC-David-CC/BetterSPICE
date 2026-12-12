@@ -81,14 +81,26 @@
 //! of it (the net it is on, by the KiCad net name) and the net count. The tests run it on the reviewed examples,
 //! and on every example with `BSPICE_KICAD_ALL=1`.
 
+use crate::diag::ToolError;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
 use std::path::Path;
 
 use bs_engine::circuit::Circuit;
 use bs_engine::Part;
 
 use crate::diag::DiagJson;
+
+/// `writeln!` into a `String`: the same bytes (`format!`, then a newline), and no `Result` to drop, since a `String`
+/// always takes the text.
+macro_rules! wln {
+    ($t:expr) => {
+        $t.push('\n')
+    };
+    ($t:expr, $($arg:tt)*) => {{
+        $t.push_str(&format!($($arg)*));
+        $t.push('\n');
+    }};
+}
 
 /// Which file version the schematic is written in: KiCad 9 (20250114). KiCad 10 opens it and writes the newer
 /// version itself on the first save.
@@ -1028,112 +1040,112 @@ fn layout(heights: &[f64]) -> Layout {
 
 fn write_property(out: &mut String, depth: usize, name: &str, value: &str, x: f64, y: f64, angle: i32, justify: Option<&str>, hide: bool) {
     let pad = "\t".repeat(depth);
-    let _ = writeln!(out, "{pad}(property \"{}\" \"{}\"", esc(name), esc(value));
-    let _ = writeln!(out, "{pad}\t(at {} {} {angle})", mm(x), mm(y));
-    let _ = writeln!(out, "{pad}\t(effects");
-    let _ = writeln!(out, "{pad}\t\t(font");
-    let _ = writeln!(out, "{pad}\t\t\t(size {} {})", mm(FONT), mm(FONT));
-    let _ = writeln!(out, "{pad}\t\t)");
+    wln!(out, "{pad}(property \"{}\" \"{}\"", esc(name), esc(value));
+    wln!(out, "{pad}\t(at {} {} {angle})", mm(x), mm(y));
+    wln!(out, "{pad}\t(effects");
+    wln!(out, "{pad}\t\t(font");
+    wln!(out, "{pad}\t\t\t(size {} {})", mm(FONT), mm(FONT));
+    wln!(out, "{pad}\t\t)");
     if let Some(j) = justify {
-        let _ = writeln!(out, "{pad}\t\t(justify {j})");
+        wln!(out, "{pad}\t\t(justify {j})");
     }
     if hide {
-        let _ = writeln!(out, "{pad}\t\t(hide yes)");
+        wln!(out, "{pad}\t\t(hide yes)");
     }
-    let _ = writeln!(out, "{pad}\t)");
-    let _ = writeln!(out, "{pad})");
+    wln!(out, "{pad}\t)");
+    wln!(out, "{pad})");
 }
 
 fn write_prim(out: &mut String, depth: usize, prim: &Prim) {
     let pad = "\t".repeat(depth);
     match prim {
         Prim::Rect(x1, y1, x2, y2) => {
-            let _ = writeln!(out, "{pad}(rectangle");
-            let _ = writeln!(out, "{pad}\t(start {} {})", mm(*x1), mm(*y1));
-            let _ = writeln!(out, "{pad}\t(end {} {})", mm(*x2), mm(*y2));
-            let _ = writeln!(out, "{pad}\t(stroke (width 0.254) (type default))");
-            let _ = writeln!(out, "{pad}\t(fill (type none))");
-            let _ = writeln!(out, "{pad})");
+            wln!(out, "{pad}(rectangle");
+            wln!(out, "{pad}\t(start {} {})", mm(*x1), mm(*y1));
+            wln!(out, "{pad}\t(end {} {})", mm(*x2), mm(*y2));
+            wln!(out, "{pad}\t(stroke (width 0.254) (type default))");
+            wln!(out, "{pad}\t(fill (type none))");
+            wln!(out, "{pad})");
         }
         Prim::Line(pts) => {
-            let _ = writeln!(out, "{pad}(polyline");
-            let _ = writeln!(out, "{pad}\t(pts");
+            wln!(out, "{pad}(polyline");
+            wln!(out, "{pad}\t(pts");
             let mut line = format!("{pad}\t\t");
             for (x, y) in pts {
                 line.push_str(&format!("(xy {} {}) ", mm(*x), mm(*y)));
             }
-            let _ = writeln!(out, "{}", line.trim_end());
-            let _ = writeln!(out, "{pad}\t)");
-            let _ = writeln!(out, "{pad}\t(stroke (width 0.254) (type default))");
-            let _ = writeln!(out, "{pad}\t(fill (type none))");
-            let _ = writeln!(out, "{pad})");
+            wln!(out, "{}", line.trim_end());
+            wln!(out, "{pad}\t)");
+            wln!(out, "{pad}\t(stroke (width 0.254) (type default))");
+            wln!(out, "{pad}\t(fill (type none))");
+            wln!(out, "{pad})");
         }
         Prim::Circle(x, y, r) => {
-            let _ = writeln!(out, "{pad}(circle");
-            let _ = writeln!(out, "{pad}\t(center {} {})", mm(*x), mm(*y));
-            let _ = writeln!(out, "{pad}\t(radius {})", mm(*r));
-            let _ = writeln!(out, "{pad}\t(stroke (width 0.254) (type default))");
-            let _ = writeln!(out, "{pad}\t(fill (type none))");
-            let _ = writeln!(out, "{pad})");
+            wln!(out, "{pad}(circle");
+            wln!(out, "{pad}\t(center {} {})", mm(*x), mm(*y));
+            wln!(out, "{pad}\t(radius {})", mm(*r));
+            wln!(out, "{pad}\t(stroke (width 0.254) (type default))");
+            wln!(out, "{pad}\t(fill (type none))");
+            wln!(out, "{pad})");
         }
     }
 }
 
 fn write_pin(out: &mut String, depth: usize, p: &SymPin) {
     let pad = "\t".repeat(depth);
-    let _ = writeln!(out, "{pad}(pin {} line", p.etype);
-    let _ = writeln!(out, "{pad}\t(at {} {} {})", mm(p.x), mm(p.y), p.angle);
-    let _ = writeln!(out, "{pad}\t(length {})", mm(p.length));
-    let _ = writeln!(out, "{pad}\t(name \"{}\"", esc(&p.name));
-    let _ = writeln!(out, "{pad}\t\t(effects (font (size {} {})))", mm(FONT), mm(FONT));
-    let _ = writeln!(out, "{pad}\t)");
-    let _ = writeln!(out, "{pad}\t(number \"{}\"", esc(&p.number));
-    let _ = writeln!(out, "{pad}\t\t(effects (font (size {} {})))", mm(FONT), mm(FONT));
-    let _ = writeln!(out, "{pad}\t)");
-    let _ = writeln!(out, "{pad})");
+    wln!(out, "{pad}(pin {} line", p.etype);
+    wln!(out, "{pad}\t(at {} {} {})", mm(p.x), mm(p.y), p.angle);
+    wln!(out, "{pad}\t(length {})", mm(p.length));
+    wln!(out, "{pad}\t(name \"{}\"", esc(&p.name));
+    wln!(out, "{pad}\t\t(effects (font (size {} {})))", mm(FONT), mm(FONT));
+    wln!(out, "{pad}\t)");
+    wln!(out, "{pad}\t(number \"{}\"", esc(&p.number));
+    wln!(out, "{pad}\t\t(effects (font (size {} {})))", mm(FONT), mm(FONT));
+    wln!(out, "{pad}\t)");
+    wln!(out, "{pad})");
 }
 
 fn write_lib_symbol(out: &mut String, d: &SymbolDef) {
-    let _ = writeln!(out, "\t\t(symbol \"{}\"", esc(&d.lib_id));
+    wln!(out, "\t\t(symbol \"{}\"", esc(&d.lib_id));
     if d.power {
         // KiCad 9 writes the bare token; 10 writes `(power global)` and reads both
-        let _ = writeln!(out, "\t\t\t(power)");
+        wln!(out, "\t\t\t(power)");
     }
     if d.hide_numbers {
-        let _ = writeln!(out, "\t\t\t(pin_numbers");
-        let _ = writeln!(out, "\t\t\t\t(hide yes)");
-        let _ = writeln!(out, "\t\t\t)");
+        wln!(out, "\t\t\t(pin_numbers");
+        wln!(out, "\t\t\t\t(hide yes)");
+        wln!(out, "\t\t\t)");
     }
-    let _ = writeln!(out, "\t\t\t(pin_names");
-    let _ = writeln!(out, "\t\t\t\t(offset {})", mm(d.name_offset));
+    wln!(out, "\t\t\t(pin_names");
+    wln!(out, "\t\t\t\t(offset {})", mm(d.name_offset));
     if d.hide_names {
-        let _ = writeln!(out, "\t\t\t\t(hide yes)");
+        wln!(out, "\t\t\t\t(hide yes)");
     }
-    let _ = writeln!(out, "\t\t\t)");
-    let _ = writeln!(out, "\t\t\t(exclude_from_sim no)");
-    let _ = writeln!(out, "\t\t\t(in_bom yes)");
-    let _ = writeln!(out, "\t\t\t(on_board yes)");
+    wln!(out, "\t\t\t)");
+    wln!(out, "\t\t\t(exclude_from_sim no)");
+    wln!(out, "\t\t\t(in_bom yes)");
+    wln!(out, "\t\t\t(on_board yes)");
     write_property(out, 3, "Reference", &d.ref_prefix, 0.0, 0.0, 0, None, true);
     write_property(out, 3, "Value", &d.value, 2.54, 0.0, 0, Some("left"), false);
     write_property(out, 3, "Footprint", "", 0.0, 0.0, 0, None, true);
     write_property(out, 3, "Datasheet", "", 0.0, 0.0, 0, None, true);
     write_property(out, 3, "Description", &d.description, 0.0, 0.0, 0, None, true);
     if !d.prims.is_empty() {
-        let _ = writeln!(out, "\t\t\t(symbol \"{}_0_1\"", esc(&d.base));
+        wln!(out, "\t\t\t(symbol \"{}_0_1\"", esc(&d.base));
         for p in &d.prims {
             write_prim(out, 4, p);
         }
-        let _ = writeln!(out, "\t\t\t)");
+        wln!(out, "\t\t\t)");
     }
     if !d.pins.is_empty() {
-        let _ = writeln!(out, "\t\t\t(symbol \"{}_1_1\"", esc(&d.base));
+        wln!(out, "\t\t\t(symbol \"{}_1_1\"", esc(&d.base));
         for p in &d.pins {
             write_pin(out, 4, p);
         }
-        let _ = writeln!(out, "\t\t\t)");
+        wln!(out, "\t\t\t)");
     }
-    let _ = writeln!(out, "\t\t\t(embedded_fonts no)");
-    let _ = writeln!(out, "\t\t)");
+    wln!(out, "\t\t\t(embedded_fonts no)");
+    wln!(out, "\t\t)");
 }
 
 /// The footprint + package text a part carries in its own parameters (the part library is not read, so an export
@@ -1152,15 +1164,15 @@ fn footprint_of(p: &bs_engine::Part) -> String {
 
 fn write_placed(out: &mut String, r: &Row, x: f64, y: f64, root_uuid: &str, stem: &str) {
     let (min_x, min_y, _max_x, max_y) = r.def.bbox();
-    let _ = writeln!(out, "\t(symbol");
-    let _ = writeln!(out, "\t\t(lib_id \"{}\")", esc(&r.def.lib_id));
-    let _ = writeln!(out, "\t\t(at {} {} 0)", mm(x), mm(y));
-    let _ = writeln!(out, "\t\t(unit 1)");
-    let _ = writeln!(out, "\t\t(exclude_from_sim no)");
-    let _ = writeln!(out, "\t\t(in_bom yes)");
-    let _ = writeln!(out, "\t\t(on_board yes)");
-    let _ = writeln!(out, "\t\t(dnp no)");
-    let _ = writeln!(out, "\t\t(uuid \"{}\")", uuid4(&format!("sym|{}", r.reference)));
+    wln!(out, "\t(symbol");
+    wln!(out, "\t\t(lib_id \"{}\")", esc(&r.def.lib_id));
+    wln!(out, "\t\t(at {} {} 0)", mm(x), mm(y));
+    wln!(out, "\t\t(unit 1)");
+    wln!(out, "\t\t(exclude_from_sim no)");
+    wln!(out, "\t\t(in_bom yes)");
+    wln!(out, "\t\t(on_board yes)");
+    wln!(out, "\t\t(dnp no)");
+    wln!(out, "\t\t(uuid \"{}\")", uuid4(&format!("sym|{}", r.reference)));
     // The reference above the drawing, the value below it.
     let ref_x = x + min_x;
     let ref_y = y - max_y - 2.54;
@@ -1181,46 +1193,46 @@ fn write_placed(out: &mut String, r: &Row, x: f64, y: f64, root_uuid: &str, stem
     write_property(out, 2, "Datasheet", "", x, y, 0, None, true);
     write_property(out, 2, "Description", &r.def.description, x, y, 0, None, true);
     for p in &r.def.pins {
-        let _ = writeln!(out, "\t\t(pin \"{}\"", esc(&p.number));
-        let _ = writeln!(out, "\t\t\t(uuid \"{}\")", uuid4(&format!("pin|{}|{}", r.reference, p.number)));
-        let _ = writeln!(out, "\t\t)");
+        wln!(out, "\t\t(pin \"{}\"", esc(&p.number));
+        wln!(out, "\t\t\t(uuid \"{}\")", uuid4(&format!("pin|{}|{}", r.reference, p.number)));
+        wln!(out, "\t\t)");
     }
-    let _ = writeln!(out, "\t\t(instances");
-    let _ = writeln!(out, "\t\t\t(project \"{}\"", esc(stem));
-    let _ = writeln!(out, "\t\t\t\t(path \"/{root_uuid}\"");
-    let _ = writeln!(out, "\t\t\t\t\t(reference \"{}\")", esc(&r.reference));
-    let _ = writeln!(out, "\t\t\t\t\t(unit 1)");
-    let _ = writeln!(out, "\t\t\t\t)");
-    let _ = writeln!(out, "\t\t\t)");
-    let _ = writeln!(out, "\t\t)");
-    let _ = writeln!(out, "\t)");
+    wln!(out, "\t\t(instances");
+    wln!(out, "\t\t\t(project \"{}\"", esc(stem));
+    wln!(out, "\t\t\t\t(path \"/{root_uuid}\"");
+    wln!(out, "\t\t\t\t\t(reference \"{}\")", esc(&r.reference));
+    wln!(out, "\t\t\t\t\t(unit 1)");
+    wln!(out, "\t\t\t\t)");
+    wln!(out, "\t\t\t)");
+    wln!(out, "\t\t)");
+    wln!(out, "\t)");
 }
 
 fn wire(x1: f64, y1: f64, x2: f64, y2: f64, key: &str) -> String {
     let mut out = String::new();
-    let _ = writeln!(out, "\t(wire");
-    let _ = writeln!(out, "\t\t(pts");
-    let _ = writeln!(out, "\t\t\t(xy {} {}) (xy {} {})", mm(x1), mm(y1), mm(x2), mm(y2));
-    let _ = writeln!(out, "\t\t)");
-    let _ = writeln!(out, "\t\t(stroke (width 0) (type solid))");
-    let _ = writeln!(out, "\t\t(uuid \"{}\")", uuid4(key));
-    let _ = writeln!(out, "\t)");
+    wln!(out, "\t(wire");
+    wln!(out, "\t\t(pts");
+    wln!(out, "\t\t\t(xy {} {}) (xy {} {})", mm(x1), mm(y1), mm(x2), mm(y2));
+    wln!(out, "\t\t)");
+    wln!(out, "\t\t(stroke (width 0) (type solid))");
+    wln!(out, "\t\t(uuid \"{}\")", uuid4(key));
+    wln!(out, "\t)");
     out
 }
 
 fn label(name: &str, x: f64, y: f64, dx: f64, _dy: f64, key: &str) -> String {
     let (angle, justify) = if dx < -0.5 { (180, "right bottom") } else { (0, "left bottom") };
     let mut out = String::new();
-    let _ = writeln!(out, "\t(label \"{}\"", esc(name));
-    let _ = writeln!(out, "\t\t(at {} {} {})", mm(x), mm(y), angle);
-    let _ = writeln!(out, "\t\t(effects");
-    let _ = writeln!(out, "\t\t\t(font");
-    let _ = writeln!(out, "\t\t\t\t(size {} {})", mm(FONT), mm(FONT));
-    let _ = writeln!(out, "\t\t\t)");
-    let _ = writeln!(out, "\t\t\t(justify {justify})");
-    let _ = writeln!(out, "\t\t)");
-    let _ = writeln!(out, "\t\t(uuid \"{}\")", uuid4(key));
-    let _ = writeln!(out, "\t)");
+    wln!(out, "\t(label \"{}\"", esc(name));
+    wln!(out, "\t\t(at {} {} {})", mm(x), mm(y), angle);
+    wln!(out, "\t\t(effects");
+    wln!(out, "\t\t\t(font");
+    wln!(out, "\t\t\t\t(size {} {})", mm(FONT), mm(FONT));
+    wln!(out, "\t\t\t)");
+    wln!(out, "\t\t\t(justify {justify})");
+    wln!(out, "\t\t)");
+    wln!(out, "\t\t(uuid \"{}\")", uuid4(key));
+    wln!(out, "\t)");
     out
 }
 
@@ -1228,15 +1240,15 @@ fn label(name: &str, x: f64, y: f64, dx: f64, _dy: f64, key: &str) -> String {
 fn power_symbol(x: f64, y: f64, lib_id: &str, value: &str, reference: &str, root_uuid: &str, stem: &str, rotation: i32) -> String {
     let def = power_def(lib_id);
     let mut out = String::new();
-    let _ = writeln!(out, "\t(symbol");
-    let _ = writeln!(out, "\t\t(lib_id \"{}\")", esc(lib_id));
-    let _ = writeln!(out, "\t\t(at {} {} {})", mm(x), mm(y), rotation);
-    let _ = writeln!(out, "\t\t(unit 1)");
-    let _ = writeln!(out, "\t\t(exclude_from_sim no)");
-    let _ = writeln!(out, "\t\t(in_bom yes)");
-    let _ = writeln!(out, "\t\t(on_board yes)");
-    let _ = writeln!(out, "\t\t(dnp no)");
-    let _ = writeln!(out, "\t\t(uuid \"{}\")", uuid4(&format!("pwr|{reference}")));
+    wln!(out, "\t(symbol");
+    wln!(out, "\t\t(lib_id \"{}\")", esc(lib_id));
+    wln!(out, "\t\t(at {} {} {})", mm(x), mm(y), rotation);
+    wln!(out, "\t\t(unit 1)");
+    wln!(out, "\t\t(exclude_from_sim no)");
+    wln!(out, "\t\t(in_bom yes)");
+    wln!(out, "\t\t(on_board yes)");
+    wln!(out, "\t\t(dnp no)");
+    wln!(out, "\t\t(uuid \"{}\")", uuid4(&format!("pwr|{reference}")));
     let dy = if value == "GND" { -3.81 } else { 2.54 };
     write_property(&mut out, 2, "Reference", reference, x, y + dy, 0, None, true);
     write_property(&mut out, 2, "Value", value, x, y + dy, 0, None, false);
@@ -1244,19 +1256,19 @@ fn power_symbol(x: f64, y: f64, lib_id: &str, value: &str, reference: &str, root
     write_property(&mut out, 2, "Datasheet", "", x, y, 0, None, true);
     write_property(&mut out, 2, "Description", &def.description, x, y, 0, None, true);
     for pin in &def.pins {
-        let _ = writeln!(out, "\t\t(pin \"{}\"", esc(&pin.number));
-        let _ = writeln!(out, "\t\t\t(uuid \"{}\")", uuid4(&format!("pwrpin|{reference}|{}", pin.number)));
-        let _ = writeln!(out, "\t\t)");
+        wln!(out, "\t\t(pin \"{}\"", esc(&pin.number));
+        wln!(out, "\t\t\t(uuid \"{}\")", uuid4(&format!("pwrpin|{reference}|{}", pin.number)));
+        wln!(out, "\t\t)");
     }
-    let _ = writeln!(out, "\t\t(instances");
-    let _ = writeln!(out, "\t\t\t(project \"{}\"", esc(stem));
-    let _ = writeln!(out, "\t\t\t\t(path \"/{root_uuid}\"");
-    let _ = writeln!(out, "\t\t\t\t\t(reference \"{}\")", esc(reference));
-    let _ = writeln!(out, "\t\t\t\t\t(unit 1)");
-    let _ = writeln!(out, "\t\t\t\t)");
-    let _ = writeln!(out, "\t\t\t)");
-    let _ = writeln!(out, "\t\t)");
-    let _ = writeln!(out, "\t)");
+    wln!(out, "\t\t(instances");
+    wln!(out, "\t\t\t(project \"{}\"", esc(stem));
+    wln!(out, "\t\t\t\t(path \"/{root_uuid}\"");
+    wln!(out, "\t\t\t\t\t(reference \"{}\")", esc(reference));
+    wln!(out, "\t\t\t\t\t(unit 1)");
+    wln!(out, "\t\t\t\t)");
+    wln!(out, "\t\t\t)");
+    wln!(out, "\t\t)");
+    wln!(out, "\t)");
     out
 }
 
@@ -1337,10 +1349,10 @@ impl Exported {
     /// names the designator, not only the reference the suffix rule wrote. The net name itself is not a difference:
     /// KiCad prefixes a local label with the sheet path (`/OUT` for our `OUT`) and draws ground with a power symbol
     /// (`GND`); [`Compare::renamed`] lists those names for information.
-    pub fn compare(&self, kicad_netlist: &str) -> Result<Compare, String> {
+    pub fn compare(&self, kicad_netlist: &str) -> Result<Compare, ToolError> {
         let root = bs_import::sexpr::parse(kicad_netlist).map_err(|e| format!("line {} column {}: {}", e.line, e.col, e.message))?;
         if root.head() != Some("export") {
-            return Err(format!("the KiCad netlist starts with '{}', not 'export'", root.head().unwrap_or("?")));
+            return Err(format!("the KiCad netlist starts with '{}', not 'export'", root.head().unwrap_or("?")).into());
         }
         let mut comps: BTreeMap<String, String> = BTreeMap::new();
         if let Some(cs) = root.get("components") {

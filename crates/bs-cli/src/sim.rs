@@ -243,6 +243,7 @@ pub fn parse_run(text: String) -> RunDocument {
 
 /// Does the document need the vendor (ngspice) route? `accurate_needed` answered this with a second full parse; the answer
 /// is the same on the model this run parsed (`needs_accurate_file`), with the parts netlisting keeps and the inline sheets.
+#[cfg_attr(not(feature = "engine"), allow(unused_variables))]
 pub fn vendor_needed(doc: &RunDocument) -> bool {
     #[cfg(feature = "engine")]
     {
@@ -250,13 +251,13 @@ pub fn vendor_needed(doc: &RunDocument) -> bool {
     }
     #[cfg(not(feature = "engine"))]
     {
-        let _ = doc;
         false
     }
 }
 
 /// The native run of a document [`parse_run`] read: the format checks, then the sheet files, the netlist, the checks and
 /// the analysis. `as_text`: the result as JSON text (the command line's JSON output) instead of a value.
+#[cfg_attr(not(feature = "engine"), allow(unused_variables))]
 pub fn simulate_document(doc: RunDocument, base: &std::path::Path, analysis: &str, params: &Value, as_text: bool) -> Result<SimOutput, Vec<DiagJson>> {
     if !doc.diags.is_empty() {
         return Err(doc.diags);
@@ -271,7 +272,6 @@ pub fn simulate_document(doc: RunDocument, base: &std::path::Path, analysis: &st
     }
     #[cfg(not(feature = "engine"))]
     {
-        let _ = (base, as_text);
         imp::simulate(&doc.text, analysis, params).map(SimOutput::Value)
     }
 }
@@ -321,6 +321,7 @@ pub fn conv_diags(d: Vec<bs_engine::Diag>) -> Vec<DiagJson> {
 
 /// `simulate` for an in-memory document saved at `path` (sheet files resolve next to it); falls back
 /// to `simulate` when there is no path.
+#[cfg_attr(not(feature = "engine"), allow(unused_variables))]
 pub fn simulate_in(json: &str, path: Option<&std::path::Path>, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
     #[cfg(feature = "engine")]
     {
@@ -329,11 +330,11 @@ pub fn simulate_in(json: &str, path: Option<&std::path::Path>, analysis: &str, p
             return imp::simulate_circuit(&c, analysis, params);
         }
     }
-    let _ = path;
     simulate(json, analysis, params)
 }
 
 /// `validate` for an in-memory document saved at `path` (sheet files resolve next to it).
+#[cfg_attr(not(feature = "engine"), allow(unused_variables))]
 pub fn validate_in(json: &str, path: Option<&std::path::Path>) -> Vec<DiagJson> {
     #[cfg(feature = "engine")]
     {
@@ -346,12 +347,12 @@ pub fn validate_in(json: &str, path: Option<&std::path::Path>) -> Vec<DiagJson> 
             }
         }
     }
-    let _ = path;
     validate(json)
 }
 
 /// The diagnostics of an operating point: its run-time warnings (a diode across a source, a part over a rating it carries,
 /// the convergence doctor's note) or, if it fails, the errors. Empty without the engine or when the circuit does not load.
+#[cfg_attr(not(feature = "engine"), allow(unused_variables))]
 pub fn op_diags(json: &str, path: Option<&std::path::Path>) -> Vec<DiagJson> {
     #[cfg(feature = "engine")]
     {
@@ -366,7 +367,6 @@ pub fn op_diags(json: &str, path: Option<&std::path::Path>) -> Vec<DiagJson> {
             };
         }
     }
-    let _ = (json, path);
     Vec::new()
 }
 
@@ -848,6 +848,7 @@ pub struct FaustCli {
     pub solver: String,
 }
 
+#[cfg_attr(not(feature = "engine"), allow(unused_variables))]
 pub fn export_faust_path(path: &std::path::Path, f: FaustCli) -> Result<(String, Vec<DiagJson>), Vec<DiagJson>> {
     #[cfg(feature = "engine")]
     {
@@ -871,7 +872,6 @@ pub fn export_faust_path(path: &std::path::Path, f: FaustCli) -> Result<(String,
     }
     #[cfg(not(feature = "engine"))]
     {
-        let _ = (path, f);
         Err(vec![faust_engine_missing()])
     }
 }
@@ -879,6 +879,7 @@ pub fn export_faust_path(path: &std::path::Path, f: FaustCli) -> Result<(String,
 /// The Faust export of an in-memory document saved at `path` (sheet files resolve next to it), for the MCP
 /// `export_faust`: `opts` as bs_engine::export_faust::FaustOpts::from_json reads them (an `out` key is the caller's).
 /// Returns `{text, method, notes, controls}`.
+#[cfg_attr(not(feature = "engine"), allow(unused_variables))]
 pub fn export_faust_doc(json: &str, path: Option<&std::path::Path>, opts: &Value) -> Result<Value, Vec<DiagJson>> {
     #[cfg(feature = "engine")]
     {
@@ -895,13 +896,13 @@ pub fn export_faust_doc(json: &str, path: Option<&std::path::Path>, opts: &Value
     }
     #[cfg(not(feature = "engine"))]
     {
-        let _ = (json, path, opts);
         Err(vec![faust_engine_missing()])
     }
 }
 
 /// One circuit of `bspice verify-faust`: its sidecar (`<name>.faust.json`, if any), then the checks of
 /// bs_engine::export_faust::verify. Ok(None) when the sidecar skips it, with the reason.
+#[cfg_attr(not(feature = "engine"), allow(unused_variables))]
 pub fn verify_faust_path(path: &std::path::Path) -> Result<Result<Vec<(String, String, f64, f64, bool, String)>, String>, Vec<DiagJson>> {
     #[cfg(feature = "engine")]
     {
@@ -920,59 +921,64 @@ pub fn verify_faust_path(path: &std::path::Path) -> Result<Result<Vec<(String, S
     }
     #[cfg(not(feature = "engine"))]
     {
-        let _ = path;
         Err(vec![faust_engine_missing()])
     }
 }
 
 /// What `bspice export-faust --list` prints: the inputs, outputs and controls the export can take, `*` on the ones it
 /// takes when none is named.
+#[cfg_attr(not(feature = "engine"), allow(unused_variables))]
 pub fn faust_interface_path(path: &std::path::Path) -> Result<String, Vec<DiagJson>> {
     #[cfg(feature = "engine")]
     {
-        use std::fmt::Write as _;
+        // `writeln!` into the String: the same bytes, no Result to drop (a String always takes the text)
+        macro_rules! wln {
+            ($t:expr, $($arg:tt)*) => {{
+                $t.push_str(&format!($($arg)*));
+                $t.push('\n');
+            }};
+        }
         let c = imp::load_in(&read_file(path)?, &base_of(path))?;
         let io = bs_engine::export_faust::interface(&c);
         let mut t = String::new();
         let mark = |d: bool| if d { "*" } else { " " };
-        let _ = writeln!(t, "inputs (* taken when none is named):");
+        wln!(t, "inputs (* taken when none is named):");
         if io.inputs.is_empty() {
-            let _ = writeln!(t, "    none: the circuit has no voltage source");
+            wln!(t, "    none: the circuit has no voltage source");
         }
         for p in &io.inputs {
-            let _ = writeln!(t, "  {} {}  ({})", mark(p.default), p.name, p.why);
+            wln!(t, "  {} {}  ({})", mark(p.default), p.name, p.why);
         }
-        let _ = writeln!(t, "outputs:");
+        wln!(t, "outputs:");
         if io.outputs.is_empty() {
-            let _ = writeln!(t, "    none: place a voltage probe on the output, or name the net with --output");
+            wln!(t, "    none: place a voltage probe on the output, or name the net with --output");
         }
         for p in &io.outputs {
-            let _ = writeln!(t, "  {} {}  ({})", mark(p.default), p.name, p.why);
+            wln!(t, "  {} {}  ({})", mark(p.default), p.name, p.why);
         }
-        let _ = writeln!(t, "controls (* live in the dk program, the others frozen at their value in the file):");
+        wln!(t, "controls (* live in the dk program, the others frozen at their value in the file):");
         if io.controls.is_empty() {
-            let _ = writeln!(t, "    none");
+            wln!(t, "    none");
         }
         for k in &io.controls {
             let taper = k.taper.as_deref().map(|x| format!(", {x} taper")).unwrap_or_default();
             let log = if k.log { ", log" } else { "" };
-            let _ = writeln!(t, "  {} {}.{} = {}  ({}{}, {} to {}{})", mark(k.live), k.part, k.key, k.value, k.kind, taper, k.min, k.max, log);
+            wln!(t, "  {} {}.{} = {}  ({}{}, {} to {}{})", mark(k.live), k.part, k.key, k.value, k.kind, taper, k.min, k.max, log);
         }
         let ports: Vec<&str> = io.ports.iter().map(|s| s.as_str()).collect();
         let method = io.method.as_str();
-        let _ = writeln!(t, "method (default): {method}");
+        wln!(t, "method (default): {method}");
         if !ports.is_empty() {
-            let _ = writeln!(t, "kept nonlinear by the dk method: {}", ports.join(", "));
+            wln!(t, "kept nonlinear by the dk method: {}", ports.join(", "));
         }
         let rest: Vec<&str> = io.linearized.iter().map(|s| s.as_str()).filter(|s| !ports.contains(s)).collect();
         if !rest.is_empty() {
-            let _ = writeln!(t, "linearized at the operating point: {}", rest.join(", "));
+            wln!(t, "linearized at the operating point: {}", rest.join(", "));
         }
         Ok(t)
     }
     #[cfg(not(feature = "engine"))]
     {
-        let _ = path;
         Err(vec![faust_engine_missing()])
     }
 }
@@ -2700,6 +2706,7 @@ pub fn export_spice(json: &str) -> Result<String, Vec<DiagJson>> {
 /// [`export_spice`] with the P17 hierarchical option. The JSON form has no folder, so a sheet `file` cannot be
 /// resolved here: use [`export_spice_path_with`] for a circuit with sheet files. An accurate (vendor-model) circuit is
 /// refused exactly as on the file path.
+#[cfg_attr(not(feature = "spice-export"), allow(unused_variables))]
 pub fn export_spice_with(json: &str, hier: bool) -> Result<String, Vec<DiagJson>> {
     #[cfg(feature = "spice-export")]
     {
@@ -2711,7 +2718,6 @@ pub fn export_spice_with(json: &str, hier: bool) -> Result<String, Vec<DiagJson>
     }
     #[cfg(not(feature = "spice-export"))]
     {
-        let _ = (json, hier);
         Err(vec![DiagJson::error(
             "E_ENGINE_MISSING",
             "export-spice needs bs_engine::export::to_spice, which this build does not include (cargo feature `spice-export` of bs-cli is off).",

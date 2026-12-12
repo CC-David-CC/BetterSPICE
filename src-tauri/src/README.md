@@ -12,6 +12,7 @@
 | `browser_trust_tests.rs` | Browser mode checks: the token goes only to a server that proved it holds it and never on a command line, a request without the token is answered before its body, a chunk size that overflows, a token file of another account. |
 | `bom.rs` | `bom_build`: the bill of materials of the open circuit (`bs_cli::bom`): the table as JSON and the CSV `bspice bom` writes. |
 | `bugreport.rs` | `send_report`: posts the Report a problem dialog's text through `bs_update::bugreport`. |
+| `cmd_error.rs` | `CmdError`: the plain-message error of a desktop command. It reaches the window as the message itself. |
 | `commands.rs` | Core commands: open, save and read files, `simulate` with progress and cancel, `set_threads`, `validate`, examples, manual, user parts folder, `verify_circuit`. |
 | `desktop.rs` | Recent files, files opened from Explorer or the command line, window state, unsaved-changes prompt, autosave recovery, log folder, language packs folder (list, open, save a pack and a new pack with How to translate.txt), About info. |
 | `hotkeys.rs` | Finds keys that another program holds as a global hotkey (Windows), so the UI can warn. |
@@ -22,6 +23,7 @@
 | `models.rs` | Vendor model commands: `simulate_accurate`, `needs_accurate`, `export_accurate_deck`, `model_text`, `model_symbol` (the LTspice symbol of a library model) and `model_measure`. |
 | `packed.rs` | Compact binary results for long transients: `simulate_packed`, `simulate_chunk`, `memory_available`, `simulate_live`, CSV export. |
 | `report.rs` | The `report` command (File > Generate report) with progress and cancel, and `verification_status`. |
+| `schexport.rs` | File > Export EasyEDA Pro project and KiCad schematic: the preview counts and Save, over the `bspice` exporters. |
 | `testdialog.rs` | Test hook that answers native file dialogs from an environment variable. Compiled only with the `test-dialogs` feature. |
 | `tests.rs` | Calls every command with normal, edge and malformed input on the mock runtime, with the settings folder redirected to a temporary one. |
 | `testscale.rs` | Display scaling hook for test builds, on the WebView2 controller. |

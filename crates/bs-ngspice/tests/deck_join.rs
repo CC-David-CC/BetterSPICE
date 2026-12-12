@@ -215,14 +215,49 @@ fn case_dir(case: &str) -> PathBuf {
     dir
 }
 
+/// The words ngspice 47 rewrites inside a quoted model parameter (`bs_models::deck::NGSPICE_PATH_WORDS`): a d_state
+/// card whose `state_file` path holds one as a whole lower-case word crashes ngspice at load (FX4). The temp folder
+/// `D:/BetterSPICE-temp/...` does, so the raw control child crashed before it could show anything.
+const NGSPICE_PATH_WORDS: &[&str] = &["temp", "temper", "vt"];
+
+/// `path` in the form the deck builder gives ngspice (`bs_models::deck::place_state_table`): the words of
+/// [`NGSPICE_PATH_WORDS`] in capitals on Windows (the same file there). None elsewhere when the path holds one.
+fn ngspice_form(path: &str) -> Option<String> {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut out = String::with_capacity(path.len());
+    let mut rest = path;
+    while let Some(s) = rest.find(word) {
+        out.push_str(&rest[..s]);
+        let w = &rest[s..];
+        let n = w.find(|c: char| !word(c)).unwrap_or(w.len());
+        if NGSPICE_PATH_WORDS.contains(&&w[..n]) {
+            if !cfg!(windows) {
+                return None;
+            }
+            out.push_str(&w[..n].to_ascii_uppercase());
+        } else {
+            out.push_str(&w[..n]);
+        }
+        rest = &w[n..];
+    }
+    out.push_str(rest);
+    Some(out)
+}
+
 /// An allowed `d_state` table: a file in BetterSPICE's own state folder (the one allowed exception), and its path as
-/// the deck spells it.
+/// the deck builder spells it.
 fn own_table(case: &str) -> (PathBuf, String) {
-    let dir = std::env::temp_dir().join(bs_ngspice::deck_allow::STATE_DIR);
+    let dirs = bs_ngspice::deck_allow::state_file_dirs();
+    let (dir, path, text) = dirs
+        .iter()
+        .find_map(|dir| {
+            let path = dir.join(format!("sech1_own_{case}_{}.txt", std::process::id()));
+            ngspice_form(&path.to_string_lossy().replace('\\', "/")).map(|text| (dir.clone(), path, text))
+        })
+        .unwrap_or_else(|| panic!("no state folder ngspice can take: {dirs:?}"));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join(format!("sech1_own_{case}_{}.txt", std::process::id()));
     std::fs::write(&path, "0 1s 0 -> 0\n0 1s 1 -> 0\n").unwrap();
-    let text = path.to_string_lossy().replace('\\', "/");
+    assert!(bs_ngspice::deck_allow::own_state_file(&text), "{text} is not in the own state folder");
     (path, text)
 }
 

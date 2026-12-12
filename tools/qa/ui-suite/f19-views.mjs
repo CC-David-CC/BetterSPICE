@@ -21,7 +21,8 @@ check({ id: 'B3-19', tier: 'prerelease', prio: 'P1', family: 'b3-19', timeout: 2
   const n0 = await t.ev(() => document.querySelectorAll('.scope canvas, [class*="scope"] canvas').length);
   t.sub('B3-19/scope-draws', n0 >= 1, `${n0} scope canvases`);
   await t.ev(() => window.__bs.pause());
-  const count = () => t.ev(() => (document.body.innerText.match(/SCOPE \d/g) || []).length);
+  // one name per pane: "Pane 1" since U3 (9cfb7a2de), "Scope 1" before
+  const count = () => t.ev(() => document.querySelectorAll('.scope .sp-name').length);
   const traces0 = await count();
   await t.ev(() => window.__bs.scopes.addScope()); await sleep(200);  // (a drop on the new-pane strip does this; no command makes an empty pane)
   const traces1 = await count();

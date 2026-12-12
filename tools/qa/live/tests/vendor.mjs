@@ -304,7 +304,7 @@ async function vs1Bench() {
   return res;
 }
 
-/** The vendor-chip examples without a stand-in say why (E_MODEL with "no stand-in"), naming the part. */
+/** The vendor-chip examples without a stand-in say why (E_MODEL "... is accurate-only", the approved short text of b801b2178), naming the part. */
 async function vs1None() {
   const m = await loadWasm();
   const res = [];
@@ -313,7 +313,7 @@ async function vs1None() {
     const open = doc.parts.filter(p => p.type === 'subckt' && !p.p?.equiv);
     if (!open.length) continue;
     const e = new m.Engine(text); const d = e.diags() || []; e.free();
-    const miss = open.filter(p => !d.some(x => x.code === 'E_MODEL' && (x.parts || []).includes(p.id) && /no stand-in/.test(x.message)));
+    const miss = open.filter(p => !d.some(x => x.code === 'E_MODEL' && (x.parts || []).includes(p.id) && /is accurate-only/.test(x.message)));
     res.push(check(`LV-VS1:none:${short(f)}`, !miss.length, miss.length ? `no message saying why ${miss.map(p => p.id).join(', ')} has no stand-in` : `${open.map(p => `${p.id} ${p.p.model}`).join(', ')}: no honest stand-in (an averaged regulator model), E_MODEL says so and Simulate runs it`));
   }
   return res;

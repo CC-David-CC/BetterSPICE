@@ -44,7 +44,8 @@ def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else 'quick'
     base = ['cargo', 'test', '--profile', PROFILE]
     if mode == 'workspace':
-        rc = run(base + ['--workspace', '--lib', '--bins', '--tests', '--no-fail-fast', '--', '--nocapture']).returncode
+        # bs-py's wheel_record checks a built wheel: python-api-tests (py_api.py) builds one and runs it there
+        rc = run(base + ['--workspace', '--lib', '--bins', '--tests', '--no-fail-fast', '--', '--nocapture', '--skip', 'the_wheel_record_hashes_match']).returncode
         return max(rc, run(base + ['--workspace', '--doc', '--no-fail-fast', '--', '--nocapture']).returncode)
     if mode == 'examples':
         return run(['cargo', 'check', '--profile', PROFILE, '--workspace', '--examples']).returncode

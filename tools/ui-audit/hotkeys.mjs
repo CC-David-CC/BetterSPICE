@@ -54,10 +54,11 @@ for (const r of rows) {
   if (r.scope === 'shell' && edPlain.has(r.key)) problems.push(`${r.key}: shell command ${r.id} is shadowed by the editor (${edPlain.get(r.key)})`);
   if (r.scope === 'editor' && !edPlain.has(r.key)) problems.push(`${r.key}: ${r.id} says the editor handles it, but EDITOR_KEYS has no such key`);
 }
-// The editor matches letters case-insensitively; a shell Shift+letter on a letter the editor binds without Shift never fires.
+// A Shift+letter the shell says the editor handles must be in the editor's table. (A shell Shift+letter beside an editor
+// letter is no conflict: since 397cb3f25 the editor looks every key up exactly (editor.ts onKey: eventToHotkey, then
+// findCommand), so Shift+O reaches place.tax.optocoupler and O part.pin; B3-12 presses each one in the app.)
 for (const r of rows) {
   const m = /^Shift\+([A-Z])$/.exec(r.key);
-  if (m && r.scope !== 'editor' && edPlain.has(m[1]) && !edPlain.has(r.key)) problems.push(`${r.key}: shell command ${r.id}, but the editor treats Shift+${m[1]} like ${m[1]} (${edPlain.get(m[1])})`);
   if (m && r.scope === 'editor' && !edPlain.has(r.key)) problems.push(`${r.key}: ${r.id} expects the editor to handle it`);
 }
 

@@ -14,6 +14,10 @@ const BUILT_IN: &[&str] = &[
     "hfet1", "hfet2", "hicum2", "hisim2", "hisimhv1", "hisimhv2", "inductor", "mutual", "isource", "jfet", "jfet2", "ltra",
     "mes", "mesa", "mos1", "mos2", "mos3", "mos6", "mos9", "resistor", "soi3", "switch", "tranline", "transline", "vbic",
     "vccs", "vcvs", "vsource", "vdmos",
+    // the Linux library (ngspice 47 built from source) also offers these transmission lines. Reviewed on 12 Dec 2026
+    // with `devhelp <name>`: every parameter is line physics (length, width, gap, impedance, attenuation, substrate,
+    // dispersion and model choice), none names a file or a program.
+    "mlin", "tline", "cpline", "cpmlin", "msopen",
 ];
 
 #[test]

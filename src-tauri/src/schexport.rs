@@ -6,6 +6,7 @@
 //! `sch_export_save({ json, path?, target, name })` shows the Save dialog and writes the file (KiCad: the `.kicad_sch`,
 //! and a `.kicad_pro` of the same name next to it when there is none: an existing project file is the user's KiCad
 //! project and is kept). Returns the written path, `null` on cancel.
+use crate::cmd_error::CmdError;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use tauri_plugin_dialog::DialogExt;
@@ -75,7 +76,7 @@ pub async fn sch_export_preview(json: String, path: Option<String>, target: Stri
 /// The file to write for the name the Save dialog returned: that name when it ends in `.ext`, else that name with
 /// `.ext` added (never a changed name: `board rev 2.1` is `board rev 2.1.kicad_sch`). A name made that way that is
 /// already a file is refused: the dialog asked about the other name.
-pub fn out_path(picked: PathBuf, ext: &str) -> Result<PathBuf, String> {
+pub fn out_path(picked: PathBuf, ext: &str) -> Result<PathBuf, CmdError> {
     if picked.extension().is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case(ext)) {
         return Ok(picked);
     }
@@ -84,7 +85,7 @@ pub fn out_path(picked: PathBuf, ext: &str) -> Result<PathBuf, String> {
     let out = picked.with_file_name(name);
     if out.exists() {
         let n = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        return Err(format!("{n} already exists. Pick it in the Save dialog to replace it."));
+        return Err(format!("{n} already exists. Pick it in the Save dialog to replace it.").into());
     }
     Ok(out)
 }
@@ -108,7 +109,7 @@ pub async fn sch_export_save<R: tauri::Runtime>(app: tauri::AppHandle<R>, json: 
         }
     };
     let Some(picked) = picked else { return Ok(None) };
-    let out = out_path(picked, ext).map_err(Value::String)?;
+    let out = out_path(picked, ext).map_err(|e| Value::String(e.into()))?;
     match tauri::async_runtime::spawn_blocking(move || write(&json, path.as_deref(), &target, &out)).await {
         Ok(r) => r.map(Some),
         Err(e) => Err(Value::String(format!("The export thread crashed: {e}. Save the circuit and report it with the file attached."))),
@@ -166,7 +167,7 @@ mod tests {
         assert_eq!(out_path(dir.join("a.KICAD_SCH"), "kicad_sch").unwrap(), dir.join("a.KICAD_SCH"));
         // the added name is a file the dialog never asked about: refused
         std::fs::write(dir.join("v1.2.kicad_sch"), "x").unwrap();
-        let e = out_path(dir.join("v1.2"), "kicad_sch").unwrap_err();
+        let e = out_path(dir.join("v1.2"), "kicad_sch").unwrap_err().to_string();
         assert!(e.contains("v1.2.kicad_sch"), "{e}");
         assert_eq!(std::fs::read_to_string(&old).unwrap(), "keep me");
         let _ = std::fs::remove_dir_all(&dir);

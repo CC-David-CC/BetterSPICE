@@ -1648,7 +1648,7 @@ BUPWM_Q VIN 0 I = 1e-4*(min(max(((V(VIN) - 0) - 0.5)/1,0),1)*min(max(((V(VIN) - 
 * Offline flyback, 230 V AC to 12 V and 24 V, MCU closes the loop through an optocoupler
 * exported by bs-engine for ngspice
 VAC N_4_14 N_4_26 DC 3.093786847508135e2 SIN(0 3.253e2 5e1 0 0 7.2e1)
-* F1 (fuse): exported at its cold resistance; ngspice does not blow it
+* F1 (fuse): exported at its cold resistance, ngspice does not blow it
 RF1 N_4_14 N_11_14 5.428052288186521e-2
 * NTC1 (ntc) on N_11_14 LINE: approximate-class model, not exported
 D1 LINE HV DM_D1

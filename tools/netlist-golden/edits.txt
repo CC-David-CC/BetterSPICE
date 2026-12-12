@@ -7770,7 +7770,7 @@ op-amp-circuits/opamp-capacitive-load-loop-gain.bsc | mirror-parts3 | ok
 op-amp-circuits/opamp-capacitive-load-loop-gain.bsc | move-all | ok
 op-amp-circuits/opamp-capacitive-load-loop-gain.bsc | move-half | ok
 op-amp-circuits/opamp-capacitive-load-loop-gain.bsc | module-rotate-all | ok
-op-amp-circuits/opamp-capacitive-load-loop-gain.bsc | module-mirror-all | refused
+op-amp-circuits/opamp-capacitive-load-loop-gain.bsc | module-mirror-all | ok
 op-amp-circuits/opamp-capacitive-load-loop-gain.bsc | paste-all | ok
 op-amp-circuits/opamp-class-ab-output-booster.bsc | rotate-all | ok
 op-amp-circuits/opamp-class-ab-output-booster.bsc | mirror-all | ok
@@ -7809,7 +7809,7 @@ op-amp-circuits/opamp-with-real-supplies.bsc | mirror-parts3 | ok
 op-amp-circuits/opamp-with-real-supplies.bsc | move-all | ok
 op-amp-circuits/opamp-with-real-supplies.bsc | move-half | ok
 op-amp-circuits/opamp-with-real-supplies.bsc | module-rotate-all | ok
-op-amp-circuits/opamp-with-real-supplies.bsc | module-mirror-all | refused
+op-amp-circuits/opamp-with-real-supplies.bsc | module-mirror-all | ok
 op-amp-circuits/opamp-with-real-supplies.bsc | paste-all | ok
 op-amp-circuits/peak-detector-with-hold-and-reset.bsc | rotate-all | ok
 op-amp-circuits/peak-detector-with-hold-and-reset.bsc | mirror-all | ok

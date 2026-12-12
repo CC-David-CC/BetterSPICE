@@ -387,7 +387,7 @@ fn every_example_round_trips_through_kicad_cli() {
                         return Err(format!("kicad-cli reports annotation errors: {output}"));
                     }
                     let netlist = std::fs::read_to_string(td.path().join("out.net")).map_err(|e| e.to_string())?;
-                    exported.compare(&netlist).map(|cmp| (cmp, changed))
+                    exported.compare(&netlist).map(|cmp| (cmp, changed)).map_err(String::from)
                 })();
                 results.lock().unwrap().push((rel, out));
             });

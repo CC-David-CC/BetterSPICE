@@ -26,7 +26,7 @@ The modules of `bs-import`. `lib.rs` has the entry points and the `Files` trait 
 | `multisim.rs` | Reads Multisim `.ms11` to `.ms14` design files. |
 | `netlist.rs` | Geometric netlisting with union-find, following KiCad connection rules. |
 | `oracle.rs` | Compares our netlist with the one `kicad-cli` exports, for the tests and the `kicad_oracle` example, and parses an LTspice netlist into pin membership, following the `.subckt` blocks of a hierarchical design into their X placements. |
-| `pile.rs` | Sorts a pile of files a user drops (a maker's zip, a model, its `.asy`, a folder) into model / symbol / schematic / netlist / picture / datasheet, with the entry-name, unpack and size checks. `bspice models import` reads its pile with it. `bspice import` names the model door with it. |
+| `pile.rs` | Sorts a pile of files a user drops (a maker's zip, a model, its `.asy`, a folder) into model / symbol / schematic / netlist / picture / datasheet, with the entry-name, unpack and size checks. `bspice models import` reads its pile with it. `bspice import` names the model door with it. `ImportError` is the plain-message refusal of a file or symbol. |
 | `pinouts.rs` | Package pin tables that map source pin numbers to our pin names. |
 | `report.rs` | The import report as JSON and a short human summary. |
 | `sexpr.rs` | Minimal S-expression reader for KiCad files. |

@@ -15,7 +15,6 @@ use super::Control;
 use crate::analysis::SimOptions;
 use crate::circuit::Circuit;
 use crate::diag::Diag;
-use std::fmt::Write as _;
 
 /// The resistance of a probe leaf (ohms): it loads its node by 1e-12 S.
 pub const PROBE_R: f64 = 1e12;
@@ -506,30 +505,30 @@ impl WdfModel {
     /// The Faust program: the tree for `wd.buildtree`, the root, the sliders.
     pub fn faust(&self, head: &str) -> String {
         let mut t = String::from(head);
-        let _ = writeln!(t, "import(\"stdfaust.lib\");");
-        let _ = writeln!(t);
+        wln!(t, "import(\"stdfaust.lib\");");
+        wln!(t);
         let ctls: Vec<String> = (0..self.controls.len()).map(|i| format!("ctl{i}")).collect();
         if !self.controls.is_empty() {
-            let _ = writeln!(t, "// live controls (sliders), each starting at its value in the circuit file");
+            wln!(t, "// live controls (sliders), each starting at its value in the circuit file");
             for (ci, ct) in self.controls.iter().enumerate() {
                 let (step, meta) = if ct.key == "pos" { (0.001, String::new()) } else { ((ct.max - ct.min) / 1000.0, format!(" [unit:ohm]{}", if ct.log && ct.min > 0.0 { " [scale:log]" } else { "" })) };
-                let _ = writeln!(t, "ctl{ci} = hslider(\"{}{meta}\", {}, {}, {}, {});", super::quoted(&ct.part), super::fnum(ct.value), super::fnum(ct.min), super::fnum(ct.max), super::fnum(step));
+                wln!(t, "ctl{ci} = hslider(\"{}{meta}\", {}, {}, {}, {});", super::quoted(&ct.part), super::fnum(ct.value), super::fnum(ct.min), super::fnum(ct.max), super::fnum(step));
             }
-            let _ = writeln!(t);
+            wln!(t);
         }
         if let WRoot::Diode { port, ids } = &self.root {
             super::dk::write_omega(&mut t);
-            let _ = writeln!(t, "// the root: {ids}, v + R q(v) = a solved in closed form (the diodes that conduct for the sign of a)");
-            let _ = writeln!(t, "dioderoot = case {{");
-            let _ = writeln!(t, "    (0) => b1");
-            let _ = writeln!(t, "    with {{");
-            let _ = writeln!(t, "        b1(R1, a1) = 2.0*v - a1");
-            let _ = writeln!(t, "        with {{");
-            let _ = writeln!(t, "            gom = 1.0 + R1*{};", super::fnum(port.gmin));
-            let _ = writeln!(t, "            oms(p, isat, vte, oth) = pp/gom - vte*omega(log(R1*isat/(gom*vte)) + pp/(gom*vte))");
-            let _ = writeln!(t, "            with {{");
-            let _ = writeln!(t, "                pp = p + R1*(isat - oth);");
-            let _ = writeln!(t, "            }};");
+            wln!(t, "// the root: {ids}, v + R q(v) = a solved in closed form (the diodes that conduct for the sign of a)");
+            wln!(t, "dioderoot = case {{");
+            wln!(t, "    (0) => b1");
+            wln!(t, "    with {{");
+            wln!(t, "        b1(R1, a1) = 2.0*v - a1");
+            wln!(t, "        with {{");
+            wln!(t, "            gom = 1.0 + R1*{};", super::fnum(port.gmin));
+            wln!(t, "            oms(p, isat, vte, oth) = pp/gom - vte*omega(log(R1*isat/(gom*vte)) + pp/(gom*vte))");
+            wln!(t, "            with {{");
+            wln!(t, "                pp = p + R1*(isat - oth);");
+            wln!(t, "            }};");
             let (is1, a1) = (super::fnum(port.fwd.0), super::fnum(port.fwd.1));
             let pv = "a1";
             let vexpr = match port.rev {
@@ -539,25 +538,25 @@ impl WdfModel {
                     format!("select2({pv} >= 0.0, 0.0 - oms(0.0 - {pv}, {is2}, {a2}, {is1}), oms({pv}, {is1}, {a1}, {is2}))")
                 }
             };
-            let _ = writeln!(t, "            v = {vexpr};");
-            let _ = writeln!(t, "        }};");
-            let _ = writeln!(t, "    }};");
-            let _ = writeln!(t, "    (1) => !, !;");
-            let _ = writeln!(t, "    (2) => 0;");
-            let _ = writeln!(t, "}};");
-            let _ = writeln!(t);
+            wln!(t, "            v = {vexpr};");
+            wln!(t, "        }};");
+            wln!(t, "    }};");
+            wln!(t, "    (1) => !, !;");
+            wln!(t, "    (2) => 0;");
+            wln!(t, "}};");
+            wln!(t);
         }
         // the elements and adaptors, one definition each
-        let _ = writeln!(t, "// the circuit as a wave digital filter (wdmodels.lib), u0 the input source's voltage");
-        let _ = writeln!(t, "wdf(u0) = wd.buildtree(tree)");
-        let _ = writeln!(t, "with {{");
+        wln!(t, "// the circuit as a wave digital filter (wdmodels.lib), u0 the input source's voltage");
+        wln!(t, "wdf(u0) = wd.buildtree(tree)");
+        wln!(t, "with {{");
         let tree = self.tree_text(self.top);
         let rootdef = match &self.root {
             WRoot::Source { sign } => format!("wd.u_voltage(i, {})", signed(*sign, "u0")),
             WRoot::Diode { .. } => "dioderoot(i)".to_string(),
         };
-        let _ = writeln!(t, "    tree = rt : {};", paren(&tree));
-        let _ = writeln!(t, "    rt(i) = {rootdef};");
+        wln!(t, "    tree = rt : {};", paren(&tree));
+        wln!(t, "    rt(i) = {rootdef};");
         let vout: Vec<usize> = self.outs.iter().map(|o| o.0).collect();
         for (i, n) in self.nodes.iter().enumerate() {
             let out = if vout.contains(&i) { "_Vout" } else { "" };
@@ -570,7 +569,7 @@ impl WdfModel {
                         let mut f = String::new();
                         super::dk::write_fn(&mut f, &format!("r{i}"), &defs, &outs);
                         for line in f.lines() {
-                            let _ = writeln!(t, "    {line}");
+                            wln!(t, "    {line}");
                         }
                     }
                     format!("wd.resistor{out}(i, {rv}); // {part}")
@@ -581,16 +580,16 @@ impl WdfModel {
                 WNode::Parallel(..) => "wd.parallel(i);".into(),
                 WNode::SerV { sign, .. } => format!("wd.seriesVoltage(i, {}); // the input source", signed(*sign, "u0")),
             };
-            let _ = writeln!(t, "    n{i}(i) = {def}");
+            wln!(t, "    n{i}(i) = {def}");
         }
-        let _ = writeln!(t, "}};");
-        let _ = writeln!(t);
+        wln!(t, "}};");
+        wln!(t);
         // buildtree gives the _Vout leaves in the order of the tree
         let order: Vec<usize> = self.vout_order(self.top);
         let ny = self.outs.len();
         let same = (0..ny).all(|o| order.get(o) == Some(&self.outs[o].0) && self.outs[o].1 == 1.0) && order.len() == ny;
         if same {
-            let _ = writeln!(t, "process = wdf;");
+            wln!(t, "process = wdf;");
         } else {
             let sel: Vec<String> = self
                 .outs
@@ -605,7 +604,7 @@ impl WdfModel {
                     }
                 })
                 .collect();
-            let _ = writeln!(t, "process = wdf <: {};", sel.join(", "));
+            wln!(t, "process = wdf <: {};", sel.join(", "));
         }
         t
     }

@@ -38,15 +38,23 @@ const scope = async () => { await ev(() => window.__bs.run('view.schematic')); a
 // signal list (the list keeps the run's own order, so they compare as a set)
 const plotted = async () => {
   const all = await ev(() => window.__bs.A.showAllSignals.value);
-  const got = await chips('[class*="an-"] .wave-legend .lg');
+  // the legend strip, or the pane headers of the transient plot (1.2.0, U3)
+  const got = await chips('main.analysis .wave-legend .lg, main.analysis .wave-pane-head .lg');
   const rows = all ? (await chips('.signal-list .sl-row.on')).map(x => x[0]) : null;
-  return { all, got, rows };
+  // the transient plot puts the traces of one unit in a pane of their own: the chips of each pane header, in their order
+  const panes = await ev(() => [...document.querySelectorAll('main.analysis .wave-pane-head')].map(h => [...h.querySelectorAll('.lg')].map(e => (e.childNodes[1] ?? e).textContent.trim())));
+  return { all, got, rows, panes };
 };
 const sameSet = (want, rows) => !!rows && rows.length === want.length && want.every(([n]) => rows.includes(n));
 const waitIdle = async () => { for (let i = 0; i < 300 && await ev(() => window.__bs.A.analysisBusy.value); i++) await sleep(200); await sleep(1200); };
 // Simulate (F5) from the live view, as the user does it
 const simulate = async () => { await ev(() => window.__bs.run('sim.simulate')); await sleep(500); await waitIdle(); };
 const sameAs = (want, got) => got.length === want.length && want.every(([n, c], i) => got[i] && got[i][0] === n && got[i][1] === c);
+// the plot against the scope: the same chips with the same colours; in probe order along the legend strip, and with pane
+// headers in probe order inside each pane (the panes split the traces by unit)
+const samePlot = (want, p) => p.panes.length === 0 ? sameAs(want, p.got)
+  : p.got.length === want.length && want.every(([n, c]) => p.got.some(([g, gc]) => g === n && gc === c))
+    && p.panes.every(names => JSON.stringify(names) === JSON.stringify(want.map(([n]) => n).filter(n => names.includes(n))));
 
 await ev(async d => { await window.__bs.openDocJson(d, 'default probes'); window.__bs.run('view.schematic'); window.__bsState.S.play(); }, doc);
 await sleep(2500);
@@ -59,7 +67,7 @@ check(live.length === 4, 'the live scope shows the four probes', JSON.stringify(
 await simulate();
 let p = await plotted();
 await shot('2-tran-probes-only');
-check(!p.all && sameAs(live, p.got), 'Simulate: the plot shows exactly the probes, names and colours of the live scope, in probe order', JSON.stringify(p));
+check(!p.all && samePlot(live, p), 'Simulate: the plot shows exactly the probes, names and colours of the live scope, in probe order', JSON.stringify(p));
 
 // 2. "All signals" on (a user who turned it on before): Simulate again from the live view
 await ev(() => window.__bs.A.setShowAll(true));
@@ -67,7 +75,7 @@ await ev(() => window.__bs.run('view.schematic')); await sleep(400);
 await simulate();
 p = await plotted();
 await shot('3-tran-all-signals');
-check(p.all && sameAs(live, p.got) && sameSet(live, p.rows), 'All signals: the plot and the ticked list rows are exactly the probes, names and colours of the live scope, in probe order', JSON.stringify(p));
+check(p.all && samePlot(live, p) && sameSet(live, p.rows), 'All signals: the plot and the ticked list rows are exactly the probes, names and colours of the live scope, in probe order', JSON.stringify(p));
 
 // 3. the user's own choice in the list survives a re-run
 await ev(() => { const s = [...document.querySelectorAll('.signal-list .sl-row:not(.on)')][0]; s?.click(); });
@@ -88,13 +96,13 @@ try {
   await simulate();
   p = await plotted();
   await shot('4-example-all-signals');
-  check(lv.length > 0 && sameAs(lv, p.got) && sameSet(lv, p.rows), 'example rc-charge, All signals: exactly its probes in the scope\'s names and colours', JSON.stringify({ live: lv, p }));
+  check(lv.length > 0 && samePlot(lv, p) && sameSet(lv, p.rows), 'example rc-charge, All signals: exactly its probes in the scope\'s names and colours', JSON.stringify({ live: lv, p }));
   await ev(() => window.__bs.A.setShowAll(false));
   await ev(() => window.__bs.run('view.schematic')); await sleep(400);
   await simulate();
   p = await plotted();
   await shot('5-example-probes-only');
-  check(sameAs(lv, p.got), 'example rc-charge, Probes only: exactly its probes', JSON.stringify(p));
+  check(samePlot(lv, p), 'example rc-charge, Probes only: exactly its probes', JSON.stringify(p));
 } catch (e) { check(false, 'example part ran', e.message); }
 
 console.log('errors', log.errors.filter(e => !/favicon/.test(e)).slice(0, 5));

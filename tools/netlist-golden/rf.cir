@@ -97,7 +97,7 @@ RL LOAD 0 5e1
 * exported by bs-engine for ngspice
 V1 IN 0 DC 0 SIN(0 1e0 8e6 0 0 0)
 R1 IN N_16_10 1e3
-* X1 (resonator): BVD model, series resonance 7.719298245614035e6 Hz; the engine's start-up kick is not exported
+* X1 (resonator): BVD model, series resonance 7.719298245614035e6 Hz, no start-up kick
 RX1_ESR N_16_10 x1_rm 1e1
 LX1_LM x1_rm x1_lm 2.1254682699764686e-4
 CX1_CM x1_lm OUT 2e-12
@@ -112,7 +112,7 @@ R2 OUT 0 1e3
 * exported by bs-engine for ngspice
 V1 IN 0 DC 0 SIN(0 1e0 8e6 0 0 0)
 R1 IN A 1e2
-* X1 (resonator): BVD model, series resonance 7.719298245614035e6 Hz; the engine's start-up kick is not exported
+* X1 (resonator): BVD model, series resonance 7.719298245614035e6 Hz, no start-up kick
 RX1_ESR A x1_rm 1e1
 LX1_LM x1_rm x1_lm 2.1254682699764686e-4
 CX1_CM x1_lm 0 2e-12
@@ -153,7 +153,7 @@ R3 AUDIO 0 8e3
 * exported by bs-engine for ngspice
 V1 SOURCE 0 DC 0 SIN(0 1e0 1e7 0 0 0)
 RS SOURCE IN 5e1
-* X1 (xtal): BVD model, series resonance 9.99847849240333e6 Hz; the engine's start-up kick is not exported
+* X1 (xtal): BVD model, series resonance 9.99847849240333e6 Hz, no start-up kick
 RX1_ESR IN x1_rm 4e1
 LX1_LM x1_rm x1_lm 3.619715102521442e-2
 CX1_CM x1_lm OUT 7e-15
@@ -193,7 +193,7 @@ RT B1 B2 1e2
 * A ferrite bead and a feed-through capacitor keep switching noise off the supply of a 433 MHz LNA
 * exported by bs-engine for ngspice
 VN RAW 0 DC 3.2e0 PULSE(3.2e0 3.4e0 0 2e-8 2e-8 2.3e-7 5e-7)
-* FB1 (ferrite bead): exported at zero DC bias; the engine derates L and Rp with the DC current
+* FB1 (ferrite bead): exported at zero DC bias, without DC derating
 RFB1_DCR RAW xfb1_bead 1.5e-1
 LFB1_L xfb1_bead NOISE 9.54929658551372e-7
 RFB1_RP xfb1_bead NOISE 9e2
