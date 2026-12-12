@@ -194,7 +194,7 @@ class UsbUart extends Dev {
         if (lv) this.gotByte(sr, t);
         else if (!this.st.warnedFrame) {
           this.st.warnedFrame = true;
-          this.diags.push({ code: 'W_UART', message: `${this.id}: framing error on RXD (the stop bit is low): the sender's baud rate differs from ${fmtNum(this.baud)} baud, or RXD is not a UART signal.`, fix: `Set ${this.id} baud to the sender's rate. RXD idles high.`, severity: 'warning', time: t });
+          this.diags.push({ code: 'W_UART', message: `${this.id}: framing error on RXD. The sender's baud rate differs from ${fmtNum(this.baud)} baud, or RXD is not a UART signal.`, fix: `Set ${this.id} baud to the sender's rate. RXD idles high.`, severity: 'warning', time: t });
         }
       }
     }
@@ -301,7 +301,7 @@ class RegMap {
     m.regs = new Array(size).fill(0);
     const listed: number[] = [];
     for (const t of tokens(str(p, 'regs') ?? '')) {
-      const fix = `Write ${id} regs as register=value pairs below ${hex2(size)}, e.g. "0x00=0x12 0x01=0x34".`;
+      const fix = `Write ${id} regs as register=value pairs below ${hex2(size)}: "0x00=0x12 0x01=0x34".`;
       const eq = t.indexOf('=');
       if (eq < 0) return bad('regs', t, fix);
       const a = parseInt0(t.slice(0, eq)), v = parseInt0(t.slice(eq + 1));
@@ -311,7 +311,7 @@ class RegMap {
     }
     m.ro = new Array(size).fill(false);
     for (const t of tokens(str(p, 'ro') ?? '')) {
-      const fix = `List ${id} read-only registers as numbers or ranges below ${hex2(size)}, e.g. "0x00 0x10-0x13".`;
+      const fix = `List ${id} read-only registers as numbers or ranges below ${hex2(size)}: "0x00 0x10-0x13".`;
       const dash = t.indexOf('-');
       const [a, b] = dash > 0 ? [parseInt0(t.slice(0, dash)), parseInt0(t.slice(dash + 1))] : [parseInt0(t), parseInt0(t)];
       if (a === null || b === null || !(a >= 0 && a <= b && b < size)) return bad('ro', t, fix);

@@ -239,15 +239,15 @@ export function oaChecks(r: OpampResult): Row[] {
 export function oaWarnings(r: OpampResult, partNotes: string[] = []): string[] {
   const o = r.o, w: string[] = [];
   if (r.headHi < 0 || r.headLo < 0) w.push(`Output range ${eng(r.vodc - r.voPk, 'V')} to ${eng(r.vodc + r.voPk, 'V')} exceeds the swing ${eng(r.vlo, 'V')} to ${eng(r.vhi, 'V')} at ${eng(o.rl, 'Ω')}. Lower the gain or the input, or use a rail-to-rail output.`);
-  if (r.cmHead < 0) w.push(`Input common mode ${eng(r.cm0, 'V')} to ${eng(r.cm1, 'V')} is outside the input range ${eng(r.icm0, 'V')} to ${eng(r.icm1, 'V')}. The output distorts or phase-reverses. Move the bias point or use a part whose input range includes that rail.`);
-  if (o.sr < r.srNeed) w.push(`A ${eng(r.voPk, 'V')} peak sine at ${eng(o.fmax, 'Hz')} needs ${eng(r.srNeed, 'V/s')}. The part slews ${eng(o.sr, 'V/s')}, so the output is slew-limited above ${eng(r.fpbw, 'Hz')}. Use a faster part or keep the swing under ${eng(r.ampAtFmax, 'V')} peak.`);
+  if (r.cmHead < 0) w.push(`Input common mode ${eng(r.cm0, 'V')} to ${eng(r.cm1, 'V')} is outside the input range ${eng(r.icm0, 'V')} to ${eng(r.icm1, 'V')}. The output distorts or phase-reverses. Move the bias point or use a part with a wider input range.`);
+  if (o.sr < r.srNeed) w.push(`A ${eng(r.voPk, 'V')} peak sine at ${eng(o.fmax, 'Hz')} needs ${eng(r.srNeed, 'V/s')}. The part slews ${eng(o.sr, 'V/s')}. Use a faster part or keep the swing under ${eng(r.ampAtFmax, 'V')} peak.`);
   if (r.lp.pm < 45) w.push(`Phase margin ${r.lp.pm.toFixed(0)}° with ${eng(o.cl, 'F')}${isFinite(r.lp0.pm) ? ` (${r.lp0.pm.toFixed(0)}° without)` : ''}.${isFinite(r.stS.os) ? ` Small-step overshoot ${pct(r.stS.os, 0)}.` : ''} ${isFinite(r.risoNeed) && r.risoNeed > 0 ? `Riso ${eng(nearestS(r.risoNeed, 'E24'), 'Ω')} between output and capacitor gives ${r.pmTarget.toFixed(0)}° (SBOA418 start value ${eng(r.riso0, 'Ω')}).` : 'Raise the noise gain or reduce CL.'}`);
   if (o.vmax > 0 && o.vmax < o.vp - o.vn) w.push(`The rails span ${eng(o.vp - o.vn, 'V')}, above the ${o.vmax} V rating of the part. Lower the rails or pick a part rated for them.`);
   w.push(...partNotes);
   if (o.rsrc === 'target' && !r.pairs.length) w.push(`No resistor pair for gain ${o.gain}. A non-inverting stage has a gain of at least 1. Typed values shown.`);
-  if (o.mode === 'inv' && o.rs > 0 && r.r1 < o.rs) w.push(`R1 ${eng(r.r1, 'Ω')} is below the source resistance ${eng(o.rs, 'Ω')}, so the source sets most of the gain. Raise Rf about to ${eng(10 * o.gain * o.rs, 'Ω')} or more.`);
+  if (o.mode === 'inv' && o.rs > 0 && r.r1 < o.rs) w.push(`R1 ${eng(r.r1, 'Ω')} is below the source resistance ${eng(o.rs, 'Ω')}. Raise Rf to about ${eng(10 * o.gain * o.rs, 'Ω')} or more.`);
   else if (o.mode === 'inv' && o.rs > 0) w.push(`Rs ${eng(o.rs, 'Ω')} is in series with R1 and sets part of the gain. R1 ${eng(r.r1, 'Ω')} is chosen for R1 + Rs. A different source resistance changes the gain.`);
-  if (o.intype === 'bipolar' && Math.abs(r.rp - r.rn) / r.rn > 0.2 && r.budget[2][1] > 0.2 * r.errWorst) w.push(`Bias current is a large share of the error. Add ${eng(nearestS(r.rn, 'E96'), 'Ω')} (R1 ∥ Rf) in series with the + input to cancel Ib. Ios remains.`);
+  if (o.intype === 'bipolar' && Math.abs(r.rp - r.rn) / r.rn > 0.2 && r.budget[2][1] > 0.2 * r.errWorst) w.push(`Bias current is a large share of the error. Add R1 ∥ Rf = ${eng(nearestS(r.rn, 'E96'), 'Ω')} in series with the + input to cancel Ib.`);
   if (Math.max(r.r1, r.rf) > 1e6) w.push('A resistor above 1 MΩ adds noise, and with Cin it puts a pole near the crossover. Scale both resistors down.');
   return w;
 }

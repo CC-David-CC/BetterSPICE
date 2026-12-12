@@ -12,7 +12,7 @@ fn trapezoidal_ringing_is_warned_and_plain_circuits_are_not() {
     let s = c.file.sim.simulate.clone().unwrap();
     let w = bs_engine::analysis::tran(&c, s.stop.unwrap(), s.max_step.unwrap_or(0.0)).unwrap();
     let d = w.diags.iter().find(|d| d.code == "W_TRAP_RINGING").unwrap_or_else(|| panic!("no warning: {:?}", w.diags));
-    assert!(d.message.contains("numerical oscillation") && d.message.contains("not ringing in the real circuit") && d.fix.contains("Backward Euler"), "{d:?}");
+    assert!(d.message.contains("numerical oscillation") && d.message.contains("not the real circuit") && d.fix.contains("Backward Euler"), "{d:?}");
     // backward Euler is damped: no ringing, no warning
     let o = SimOptions { method: bs_engine::analysis::Method::Euler, ..SimOptions::default() };
     let w = tran_with(&c, s.stop.unwrap(), s.max_step.unwrap_or(0.0), &o).unwrap();
@@ -33,14 +33,14 @@ fn diode_whose_junction_potential_vanishes_with_temperature_still_solves() {
         ("R1", "res", &["a", "k"], r#"{"r":10}"#),
         ("D1", "diode", &["k", "0"], r#"{"is":1.3e-9,"n":1.43,"cjo":8.7e-11,"vj":0.3526,"isr":2.9e-11,"temp":147.0,"area":0.11}"#),
     ]);
-    assert!(c.diags.iter().any(|d| d.code == "W_PARAM" && d.message.contains("D1") && d.message.contains("junction potential")), "{:?}", c.diags);
+    assert!(c.diags.iter().any(|d| d.code == "W_PARAM" && d.message.contains("D1") && d.message.contains("vj has fallen")), "{:?}", c.diags);
     let r = op(&c).unwrap_or_else(|d| panic!("{} {}", d[0].code, d[0].message));
     assert!(v(&r, "k").is_finite() && v(&r, "k") < -4.9, "{}", v(&r, "k"));
     let w = bs_engine::analysis::tran(&c, 1e-6, 1e-8).unwrap_or_else(|d| panic!("{} {}", d[0].code, d[0].message));
     assert!(w.get("V(k)").unwrap().values.iter().all(|x| x.is_finite()));
     // a cold or capacitance-free diode gets no warning
     let c = net(&[("V1", "vdc", &["a", "0"], r#"{"v":-5}"#), ("R1", "res", &["a", "k"], r#"{"r":10}"#), ("D1", "diode", &["k", "0"], r#"{"is":1.3e-9,"cjo":8.7e-11,"vj":0.3526,"temp":27.0}"#)]);
-    assert!(!c.diags.iter().any(|d| d.message.contains("junction potential")), "{:?}", c.diags);
+    assert!(!c.diags.iter().any(|d| d.message.contains("vj has fallen")), "{:?}", c.diags);
 }
 
 /// Complex impedance of the winding seen from net p (R1 = 100 ohm from the AC source): Z = 100 H / (1 - H), H = V(p)/V(in).

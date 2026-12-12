@@ -117,13 +117,13 @@ export function dvWarnings(r: DividerResult): string[] {
   const o = r.o, w: string[] = [];
   if (r.fsMargin < 0) w.push(`Worst-case output at Vin max is ${eng(r.corners[2].hi, 'V')}, above the ${eng(o.vfs, 'V')} full scale. Lower the target to ${eng(o.voutT * (o.vfs * 0.98) / r.corners[2].hi, 'V')}.`);
   if (r.se > r.lsb / 2) w.push(o.cf > 0
-    ? `Sampling error ${(r.se / r.lsb).toFixed(1)} LSB. Each sample takes Cs·V from Cf, and the divider replaces it at an average ${eng(o.cs * r.vNom * o.fsamp, 'A')}. ${o.fsamp * r.rth * o.cf > 3 ? 'With Rth·Cf ≫ 1/fs the error is Rth·Cs·fs·V and a larger Cf does not reduce it. ' : ''}Use Rth ≤ ${eng((r.lsb / 2) / (o.cs * o.fsamp * r.vNom), 'Ω')}, a lower sample rate or a buffer.`
-    : `Without Cf, Rth ${eng(r.rth, 'Ω')} does not settle Cs ${eng(o.cs, 'F')} within ${eng(o.tacq, 's')}. Rth ≤ ${eng(Math.max(r.rthMax, 0), 'Ω')} is required. Add Cf (10 nF to 100 nF) or lengthen the sampling time.`);
+    ? `Sampling error ${(r.se / r.lsb).toFixed(1)} LSB. ${o.fsamp * r.rth * o.cf > 3 ? 'With Rth·Cf ≫ 1/fs the error is Rth·Cs·fs·V and a larger Cf does not reduce it. ' : ''}Use Rth ≤ ${eng((r.lsb / 2) / (o.cs * o.fsamp * r.vNom), 'Ω')}, a lower sample rate or a buffer.`
+    : `Rth ${eng(r.rth, 'Ω')} does not settle Cs ${eng(o.cs, 'F')} within ${eng(o.tacq, 's')}. Use Rth ≤ ${eng(Math.max(r.rthMax, 0), 'Ω')}, add Cf or lengthen the sampling time.`);
   if (r.leak > r.lsb / 2) w.push(`Pin leakage ${eng(o.ileak, 'A')} through ${eng(r.rth, 'Ω')} shifts the reading by ${(r.leak / r.lsb).toFixed(1)} LSB. Lower the divider resistance or add a buffer.`);
   if (r.clampI > o.iinj) w.push(`A ${eng(o.vabs, 'V')} surge drives ${eng(r.clampI, 'A')} into the pin clamp diode, limit ${eng(o.iinj, 'A')}. Raise R1, or add a series resistor and an external clamp.`);
   if (r.pR1abs > r.pAllow) w.push(`R1 dissipates ${eng(r.pR1abs, 'W')} at ${eng(o.vabs, 'V')}, above the ${o.pkg} rating of ${eng(r.pAllow, 'W')} at ${o.tmax} °C. Use a larger package or check the pulse rating.`);
-  if (r.iq > o.iqMax) w.push(`Divider current ${eng(r.iq, 'A')} exceeds the ${eng(o.iqMax, 'A')} budget. Use R1 + R2 ≥ ${eng(o.vinNom / o.iqMax, 'Ω')}. Leakage and sampling error rise with it.`);
-  if (o.mode === 'pick' && !r.pairs.length) w.push(`No pair for ${eng(o.voutT, 'V')} from ${eng(o.vinNom, 'V')}. The output must be below the input. Typed values shown.`);
+  if (r.iq > o.iqMax) w.push(`Divider current ${eng(r.iq, 'A')} exceeds the ${eng(o.iqMax, 'A')} budget. Use R1 + R2 ≥ ${eng(o.vinNom / o.iqMax, 'Ω')}.`);
+  if (o.mode === 'pick' && !r.pairs.length) w.push(`No pair for ${eng(o.voutT, 'V')} from ${eng(o.vinNom, 'V')}. The output must be below the input.`);
   return w;
 }
 /** the smallest package that takes R1's power (normal and surge) and the surge voltage */

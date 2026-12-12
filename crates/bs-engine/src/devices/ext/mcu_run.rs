@@ -327,7 +327,7 @@ impl McuRun {
                 return Err(Diag::error(
                     codes::E_SCRIPT,
                     format!("{} line {} col 1: {} is not a pin of this chip ({}).{}", p.id, d.line, wanted, names.iter().filter(|n| !super::models_b::is_supply(n) && !super::models_b::is_ground(n)).take(6).cloned().collect::<Vec<_>>().join(", "), lang::did_you_mean(wanted, &names.iter().map(|x| x.as_str()).collect::<Vec<_>>())),
-                    format!("Use the generic MCU (its pins follow the program) or a pin name of {}.", p.id),
+                    format!("Use the generic MCU, or a pin name of {}.", p.id),
                 )
                 .with_parts([p.id.clone()]));
             };
@@ -516,7 +516,7 @@ impl McuRun {
                     self.pins[i].warned = true;
                     let n = self.pins[i].name.clone();
                     let line = self.prog.threads[th].lines.get(pc).copied().unwrap_or(1);
-                    self.warn_once(codes::E_SCRIPT, n.clone(), format!("{} line {line}: {n} = {} is above 1. A pwm duty goes from 0 to 1 (write {n} = 0.5 or {n} = 50%).", self.id, fmt_num(v)), format!("Scale the duty of {n} to a value from 0 to 1."), t);
+                    self.warn_once(codes::E_SCRIPT, n.clone(), format!("{} line {line}: {n} = {} is above 1. A pwm duty is 0 to 1: write {n} = 0.5 or {n} = 50%.", self.id, fmt_num(v)), format!("Scale the duty of {n} to a value from 0 to 1."), t);
                 }
                 self.pins[i].val = d;
                 if let Some(pw) = self.pins[i].pwm.as_mut() {
@@ -934,12 +934,12 @@ impl McuRun {
         if xf.kind == XKind::I2cWrite && !xf.ok && !bus.warned.iter().any(|w| w == "nack") && bus.warned.is_empty() {
             bus.warned.push("nack".into());
             let msg = format!("{} bus {}: no target answered (NACK) on line {}. {}.ack = 0.", self.id, bus.name, xf.line, bus.name);
-            self.diags.push(Diag::warning(W_MCU_BUS, msg, "Check the target address (7-bit, e.g. 0x3C for an SSD1306), its supply and its wiring.".to_string()).with_parts([self.id.clone()]).at_time(t));
+            self.diags.push(Diag::warning(W_MCU_BUS, msg, "Check the target address, its supply and its wiring.".to_string()).with_parts([self.id.clone()]).at_time(t));
         }
         if xf.kind == XKind::Can && self.buses[b].ack == 0.0 && !self.buses[b].warned.iter().any(|w| w == "canack") {
             self.buses[b].warned.push("canack".into());
             let msg = format!("{} bus {}: nobody acknowledged the CAN frame sent on line {} ({}.ack = 0).", self.id, self.buses[b].name, xf.line, self.buses[b].name);
-            self.diags.push(Diag::warning(W_MCU_BUS, msg, "Connect a second node (with a when ... gets block) on the same bus, at the same bit rate, with 120 Ω terminations on CANH-CANL.".to_string()).with_parts([self.id.clone()]).at_time(t));
+            self.diags.push(Diag::warning(W_MCU_BUS, msg, "Connect a second node on the same bus, at the same bit rate, with 120 Ω terminations on CANH-CANL.".to_string()).with_parts([self.id.clone()]).at_time(t));
         }
         if let (Some(v), Some(r)) = (xf.into, result) {
             self.vars[v] = r;
@@ -1421,7 +1421,7 @@ impl McuRun {
                         } else {
                             format!("{} pin {n} {} {} (an MCU pin is rated about {}).", self.id, if i_in < 0.0 { "sources" } else { "sinks" }, eng(i_in.abs(), "A"), eng(self.imax, "A"))
                         };
-                        self.diags.push(Diag::warning(W_MCU_PIN, m, format!("Add a series resistor on {n} (e.g. 330 Ω for an LED) or drive the load through a transistor. Never tie two outputs together.")).with_parts([self.id.clone()]).at_time(t));
+                        self.diags.push(Diag::warning(W_MCU_PIN, m, format!("Add a series resistor on {n} or drive the load through a transistor. Never tie two outputs together.")).with_parts([self.id.clone()]).at_time(t));
                     }
                 }
             }
@@ -1463,7 +1463,7 @@ impl McuRun {
             if v > VIL * vdd && v < VIH * vdd {
                 let n = self.pins[i].name.clone();
                 let m = format!("{} bus {}: chip select {n} floats ({}) while the MCU is in reset: the SPI target may be selected at power-up.", self.id, self.buses[b].name, eng(v, "V"));
-                self.diags.push(Diag::warning(W_MCU_BUS, m, format!("Add a 10 kΩ pull-up from {n} to VDD so the target stays deselected until the program runs.")).with_parts([self.id.clone()]).at_time(0.0));
+                self.diags.push(Diag::warning(W_MCU_BUS, m, format!("Add a 10 kΩ pull-up from {n} to VDD to keep the target deselected.")).with_parts([self.id.clone()]).at_time(0.0));
             }
         }
     }

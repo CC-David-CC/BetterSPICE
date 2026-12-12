@@ -228,7 +228,7 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], pin_names: &BTreeSet<String>, 
         if depth >= 16 {
             diags.push(Diag::error(
                 codes::E_MODEL,
-                format!("Sheet {cinst} is nested more than 16 levels deep (a sheet that contains itself?)."),
+                format!("Sheet {cinst} is nested more than 16 levels deep."),
                 format!("Remove the recursive sheet {cinst}."),
             ));
             continue;
@@ -357,8 +357,8 @@ fn resolve_sheets(f: &mut BscFile, root: &std::path::Path, base: &std::path::Pat
             if !sheet_file_is_relative(&file) {
                 diags.push(Diag::error(
                     codes::E_MODEL,
-                    format!("Sheet {} ({}) refers to {file}, a path with a drive, share or root. A sheet file is read only from inside the folder of the circuit that was opened, and this one is not read.", sh.id, sh.name),
-                    format!("Put the file in the circuit's folder or a folder inside it, and give sheet {} a relative path such as stage.bsc or blocks/stage.bsc.", sh.id),
+                    format!("Sheet {} ({}) refers to {file}, an absolute path. It is not read.", sh.id, sh.name),
+                    format!("Put the file in the circuit's folder and give sheet {} a relative path.", sh.id),
                 ));
                 continue;
             }
@@ -375,8 +375,8 @@ fn resolve_sheets(f: &mut BscFile, root: &std::path::Path, base: &std::path::Pat
                     Err(why) => {
                         diags.push(Diag::error(
                             codes::E_MODEL,
-                            format!("Sheet {} ({}) refers to {file}, and {why}. A sheet file is read only from inside the folder of the circuit that was opened, and this one is not read.", sh.id, sh.name),
-                            format!("Put the file in the circuit's folder or a folder inside it, and give sheet {} a path such as stage.bsc or blocks/stage.bsc.", sh.id),
+                            format!("Sheet {} ({}) refers to {file}, and {why}. It is not read.", sh.id, sh.name),
+                            format!("Put the file in the circuit's folder and give sheet {} a relative path.", sh.id),
                         ));
                         continue;
                     }
@@ -385,7 +385,7 @@ fn resolve_sheets(f: &mut BscFile, root: &std::path::Path, base: &std::path::Pat
                 if stack.contains(&key) {
                     diags.push(Diag::error(
                         codes::E_MODEL,
-                        format!("Sheet {} ({}) refers to {}, which is already open further up: a sheet file cannot contain itself, directly or through other sheets.", sh.id, sh.name, path.display()),
+                        format!("Sheet {} ({}) refers to {}, which is already open further up. A sheet cannot contain itself.", sh.id, sh.name, path.display()),
                         format!("Remove the recursive sheet {} or point it at a different file.", sh.id),
                     ));
                     continue;

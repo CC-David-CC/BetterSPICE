@@ -27,7 +27,7 @@ export function ReportDialog() {
       <div class="dlg report" role="dialog" aria-label="Generate report">
         <div class="dlg-h"><h2>Generate report</h2><span class="x">Esc to close</span></div>
         <div class="report-b">
-          <p>One HTML file with the analyses you have run, each in its own section. It prints cleanly to PDF from the browser.</p>
+          <p>One HTML file with the analyses you have run. Prints cleanly to PDF.</p>
           <div class="report-secs" role="group" aria-label="Sections">
             {REPORT_SECTIONS.map(s => (
               <label key={s.id} class="report-sec" title={can(s.id) ? s.help : 'Needs the desktop app: a browser writes the short report.'}>

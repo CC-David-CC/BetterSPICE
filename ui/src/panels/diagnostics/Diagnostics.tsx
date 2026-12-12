@@ -61,14 +61,14 @@ export function quickFixes(d: Diag): { label: string; title: string; run: () => 
     // sheet (a diagnostic of a child sheet) gets no button. The spot is looked for on click (every row renders this).
     const [x, y] = d.at[0] as Pt;
     if (!topology.value.netOf.has(pkey(x, y))) return [];
-    return [{ label: 'Add 1 GΩ to ground', title: 'A 1 GΩ bleeder from this net to ground gives it a DC path without loading it', run: () => {
+    return [{ label: 'Add 1 GΩ to ground', title: 'A 1 GΩ bleeder to ground gives this net a DC path', run: () => {
       const t = topology.peek(), d0 = doc.peek();
       // wires and the bodies of straight two-pin parts (the line between their pins)
       const segs = [...d0.wires, ...d0.parts.filter(p => p.pins.length === 2).map(p => [p.pins[0][0], p.pins[0][1], p.pins[1][0], p.pins[1][1]])];
       const onWire = ([qx, qy]: Pt) => segs.some(w => qx >= Math.min(w[0], w[2]) && qx <= Math.max(w[0], w[2]) && qy >= Math.min(w[1], w[3]) && qy <= Math.max(w[1], w[3])
         && (w[2] - w[0]) * (qy - w[1]) === (w[3] - w[1]) * (qx - w[0]));
       const dir = ([[0, 1], [1, 0], [-1, 0], [0, -1]] as Pt[]).find(([dx, dy]) => [1, 2, 3, 4].every(k => { const q: Pt = [x + dx * k, y + dy * k]; return !t.netOf.has(pkey(q[0], q[1])) && !onWire(q); }));
-      if (!dir) { showToast('No free spot next to this net for the bleeder: place a 1 GΩ resistor to ground by hand.', 5000, { kind: 'warn' }); return; }
+      if (!dir) { showToast('No room for the bleeder. Place a 1 GΩ resistor to ground by hand.', 5000, { kind: 'warn' }); return; }
       const g: Pt = [x + dir[0] * 4, y + dir[1] * 4];
       applyOps([
         { op: 'add', splice: false, part: { type: 'res', pins: [[x, y], g], p: { r: 1e9 } } },
@@ -134,12 +134,12 @@ export function quickFixes(d: Diag): { label: string; title: string; run: () => 
       }
       showToast(`No free wire at ${dio.id}: add the resistor by hand.`, 6000, { kind: 'warn' });
     };
-    return [{ label: 'Add 330 Ω in series', title: `Put a 330 Ω resistor between ${dio.id} and the source (one undo step)`, run }];
+    return [{ label: 'Add 330 Ω in series', title: `Put a 330 Ω resistor between ${dio.id} and the source`, run }];
   }
   if (d.code === 'W_CONVERGENCE_AIDS' && d.apply && (d.apply.method || d.apply.maxStep || d.apply.gmin)) {
     const a = d.apply;
     const said = [a.method ? `integration method ${a.method}` : '', a.maxStep ? `maximum step ${eng(a.maxStep, 's')}` : '', a.gmin ? `gmin ${eng(a.gmin, 'S')}` : ''].filter(Boolean).join(', ');
-    return [{ label: 'Fix convergence', title: `Write ${said} into the simulate setup (undo with Ctrl+Z)`, run: () => {
+    return [{ label: 'Fix convergence', title: `Write ${said} into the simulate setup`, run: () => {
       const cur = { ...(((root.peek().sim as any)?.simulate ?? {}) as Record<string, unknown>) };
       if (a.method) cur.method = a.method;
       if (a.maxStep) cur.maxStep = a.maxStep;
@@ -157,32 +157,32 @@ const dkey = (d: Diag) => `${d.code}|${d.message}|${d.parts.join(',')}`;
 
 /** One short reason per code: why it appears, in plain words. The guide has the long form. */
 const WHY: Record<string, string> = {
-  E_NO_GROUND: 'Voltages need a zero point. Without a ground symbol the engine cannot tell which net is 0 V.',
-  E_FLOATING_NET: 'A net with no path to ground has no defined voltage, so the equations have no single answer.',
+  E_NO_GROUND: 'Voltages need a 0 V reference. Add a ground symbol.',
+  E_FLOATING_NET: 'A net with no path to ground has no defined voltage.',
   E_UNCONNECTED_PIN: 'A pin that goes nowhere usually means a wire was missed.',
   E_VSRC_LOOP: 'Voltage sources, inductors and 0 Ω links in a loop force two different voltages onto one net.',
   E_VSRC_SHORT: 'A source with both pins on one net is a short that no value can satisfy.',
   E_ISRC_OPEN: 'A current source needs a path for its current, or its voltage grows without limit.',
   E_SINGULAR: 'The equations are singular. A net is held by nothing, or two parts fix the same voltage.',
-  E_NEWTON: 'The solver could not find a steady point. A sharp nonlinear part or an unrealistic value is the usual cause.',
-  E_TIMESTEP: 'The time step shrank below what the solver can use. A near-instant edge or an ideal source on a gate is the usual cause.',
+  E_NEWTON: 'The solver found no steady point. Usually a sharp nonlinear part or an unrealistic value.',
+  E_TIMESTEP: 'The time step is too small. Usually a near-instant edge or an ideal source on a gate.',
   E_PARAM: 'A value is outside what the part accepts.',
   E_MODEL: 'The assigned model could not be used as given.',
-  W_CONVERGENCE_AIDS: 'The first run did not converge and a retry with other settings did. The note says which settings worked.',
+  W_CONVERGENCE_AIDS: 'The first run did not converge, a retry with other settings did. The note names them.',
   W_GMIN_SHUNT: 'A net had no DC path, so a tiny conductance holds it near 0 V. Give it a real path.',
   W_PART_SHORTED: 'Both pins of the part are on one net, so a wire runs across it and it does nothing.',
   W_NETS_JOINED: 'A wire you drew joined two named nets into one.',
   W_ISO_TIED: 'Two grounds meant to be isolated are joined by a net.',
   W_TRAP_RINGING: 'The trapezoidal rule rings on stiff switching nodes. Gear integration removes it.',
-  W_TRAP_GEAR: 'The trapezoidal rule rang at a stiff node, so the engine took a few Gear steps there. The result needs nothing from you.',
-  W_LEAKAGE_NODE: 'Only leakage sets the voltage of this net at the operating point, so its value is not a result. Add a real leakage path if it matters.',
-  W_OVER_POWER: 'The power in the part is above the rating typed for it. Real parts overheat there.',
-  W_OVER_VOLTAGE: 'The voltage across the part is above the rating typed for it. Real parts break down or age fast.',
-  W_OVER_CURRENT: 'The current through the part is above the rating typed for it. Real parts overheat or saturate.',
-  W_DIODE_ACROSS_SOURCE: 'A diode straight across a source has nothing to limit its current. The simulation shows a number no real part survives.',
+  W_TRAP_GEAR: 'Trapezoidal rang at a stiff node, so a few Gear steps were used. Nothing to do.',
+  W_LEAKAGE_NODE: 'Only leakage sets this net\'s operating-point voltage, so it is not a real result. Add a leakage path if it matters.',
+  W_OVER_POWER: 'Power above the part\'s rating. Real parts overheat.',
+  W_OVER_VOLTAGE: 'Voltage above the part\'s rating. Real parts break down or age fast.',
+  W_OVER_CURRENT: 'Current above the part\'s rating. Real parts overheat or saturate.',
+  W_DIODE_ACROSS_SOURCE: 'A diode straight across a source has nothing to limit its current. No real part survives it.',
   W_RATING: 'A part runs over a rating it carries.',
-  W_UNPHYSICAL: 'A voltage or current came out far beyond anything a real circuit reaches. Something in a loop has no resistance to limit it, for example a source straight across diodes or a near-zero resistor.',
-  W_PARAM_KEY: 'A part carries a setting the part does not know, so it does nothing. It is usually a typing slip, and the note names the setting the part has.',
+  W_UNPHYSICAL: 'A voltage or current is far beyond any real circuit. Something in a loop has no resistance to limit it.',
+  W_PARAM_KEY: 'A part has a setting it does not know, usually a typing slip. The note names the right one.',
 };
 const GUIDE_ROW: Record<string, string> = { W_OVER_POWER: 'W_RATING', W_OVER_VOLTAGE: 'W_RATING', W_OVER_CURRENT: 'W_RATING', W_DIODE_ACROSS_SOURCE: 'W_RATING' };
 /** Codes the guide has a row for (the others open the chapter). */

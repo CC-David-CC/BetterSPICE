@@ -74,10 +74,10 @@ function solve(s: CalcState): Solved {
   const unit = (s.c.unit || 'dBm') as Unit;
   const l = levels(unit, v.x, v.z);
   const warnings: string[] = [];
-  if (v.z <= 0) warnings.push('Impedance must be above zero. Enter a value above 0 Ω.');
-  if (unit === 'W' && v.x <= 0) warnings.push('A power of zero or less has no level in dB. Enter a power above 0 W.');
-  if ((unit === 'Vrms' || unit === 'Vpk' || unit === 'Vpp') && v.x <= 0) warnings.push('A voltage of zero or less has no level in dB. Enter a voltage above 0 V.');
-  if (unit === 'dBu' || unit === 'dBV' || unit === 'dBuV') warnings.push('Voltage levels do not depend on the impedance. Watts and dBm do, so check the impedance.');
+  if (v.z <= 0) warnings.push('Impedance must be above 0 Ω.');
+  if (unit === 'W' && v.x <= 0) warnings.push('Enter a power above 0 W.');
+  if ((unit === 'Vrms' || unit === 'Vpk' || unit === 'Vpp') && v.x <= 0) warnings.push('Enter a voltage above 0 V.');
+  if (unit === 'dBu' || unit === 'dBV' || unit === 'dBuV') warnings.push('Watts and dBm depend on the impedance. Voltage levels do not.');
   const order: Unit[] = ['dBm', 'dBW', 'dBV', 'dBu', 'dBuV', 'Vrms', 'Vpk', 'Vpp', 'W'];
   const outputs: Output[] = order.filter(u => u !== unit).map(u => {
     const isDb = u.startsWith('dB');
@@ -92,7 +92,7 @@ const def: CalcDef = {
   title: 'dB and unit converter',
   group: 'Units',
   icon: '<path d="M4 22l6-12 5 8 4-6 7 10"/>',
-  blurb: 'Convert between dBm, dBW, dBV, dBu, volts (rms, peak, peak to peak) and watts into an impedance, ratios and decibels both ways, and SI prefixes.',
+  blurb: 'Convert dBm, dBW, dBV, dBu, volts and watts into an impedance, ratios and decibels, and SI prefixes.',
   keywords: ['db', 'decibel', 'dbm', 'dbv', 'dbu', 'dbw', 'rms', 'peak', 'volts', 'watts', 'power', 'ratio', 'gain', 'prefix', 'si', 'convert', 'units'],
   choices: [
     { key: 'tab', label: 'Convert', value: 'level', options: [{ value: 'level', label: 'Levels' }, { value: 'ratio', label: 'Ratio and dB' }, { value: 'prefix', label: 'SI prefixes' }] },
@@ -138,7 +138,7 @@ const def: CalcDef = {
     choiceLinks: [{ simple: 'unit', adv: 'lv.unit' }, { simple: 'rkind', adv: 'rt.kind', map: { voltage: 'v', power: 'p' } }],
   },
   related: ['wire', 'trace', 'impedance'],
-  source: 'Standard definitions: dBm is 10 log10 of the power over 1 mW, dBW over 1 W, dBV 20 log10 of the voltage over 1 V rms, dBu over 0.7746 V rms (the voltage across 600 Ω at 1 mW). Peak and peak to peak values are for a sine wave.',
+  source: 'dBm is 10 log10 of the power over 1 mW, dBW over 1 W, dBV 20 log10 of the voltage over 1 V rms, dBu over 0.7746 V rms. Peak and peak to peak values are for a sine wave.',
 };
 register(def);
 export default def;

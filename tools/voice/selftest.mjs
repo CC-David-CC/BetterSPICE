@@ -48,7 +48,7 @@ const CASES = [
   ['TX10', 13, 'toast', 'Make the Analysis pane larger.', 'Make the Analysis view larger.'],
   ['TX10', 13, 'heading', 'Analysis window', 'Analysis view'],
   ['TX10', 13, 'label', 'Output node', 'Output net'],
-  ['TX10', 13, 'error', 'The {x} analysis needs an output node: name the output net in the setup, for example OUT.', 'The {x} analysis needs an output net: name it in the setup, for example OUT.'],
+  ['TX10', 13, 'error', 'The {x} analysis needs an output node: name the output net in the setup, for example OUT.', 'The {x} analysis needs an output net: name it in the setup.'],
   // rule 14: no "got", no "was not" in a message (TX11)
   ['TX11', 14, 'error', 'The number of runs must be between 1 and {x}, got {x}.', 'Runs must be 1 to {x}. You set {x}.'],
   ['TX11', 14, 'diag-message', 'Sheet {x} was not loaded: the circuit reads more than {x} sheet files.', 'Sheet {x} did not load.'],
@@ -56,6 +56,24 @@ const CASES = [
   // rule 15: a placeholder carries the unit the message has (TX12)
   ['TX12', 15, 'diag-message', 'Set the time to {x} and the stop to {x} V.', 'Set the time to {x} s and the stop to {x} V.'],
   ['TX12', 15, 'error', 'The range is {x} to {x} V.', 'The range is {x} V to {x} V.'],
+  // rule 16: no text in brackets (TX13)
+  ['TX13', 16, 'hint', 'The datasheet chart of on-resistance (the drain resistance coefficients).', 'The datasheet chart of on-resistance over temperature.'],
+  ['TX13', 16, 'toast', '{x} can no longer be written (it was moved or deleted).', '{x} was moved or deleted.'],
+  ['TX13', 16, 'body', 'Drag a trace here (for example V(OUT)) to give it a pane.', 'Drag a trace here to give it a pane.'],
+  ['TX13', 16, 'diag-fix', 'Put {x} back in the circuit (Inspector, Simulation: In circuit).', 'Put {x} back in the circuit in the Inspector.'],
+  // rule 17: no e.g. or for example (TX14)
+  ['TX14', 17, 'body', 'The output of the transfer function, e.g. OUT.', 'The output net of the transfer function.'],
+  ['TX14', 17, 'diag-fix', 'Set the temperature in degrees Celsius, for example 25.', 'Set the temperature in degrees Celsius.'],
+  // rule 18: no semicolons (TX15)
+  ['TX15', 18, 'error', 'No signal named {x} in the last run; signals: {x}.', 'No signal named {x} in the last run.'],
+  ['TX15', 18, 'diag-fix', 'Restart the simulation; report it if it happens again.', 'Restart the simulation.'],
+  // rule 19: at most 2 sentences and 140 characters (TX16)
+  ['TX16', 19, 'hint', 'How far below V+ the inputs can go before the gain falls. The gain falls past it. A part with an input range of V+ - 1.5 V has 1.5 V here.', 'How far below V+ the inputs can go. Empty: rail-to-rail.'],
+  ['TX16', 19, 'diag-message', 'The time step shrank below what the solver can use, because a near-instant edge or an ideal source on a gate leaves it nothing to work with at all.', 'The time step is too small. Usually a near-instant edge or an ideal source on a gate.'],
+  // rule 20: no over-explaining (TX17)
+  ['TX17', 20, 'body', 'Turn it off so that the run is faster.', 'Turn it off for a faster run.'],
+  ['TX17', 20, 'prose', 'You can turn it off in Help.', 'Turn it off in Help.'],
+  ['TX17', 20, 'body', 'Default 0.3 for slow fuses, 0 otherwise.', 'Default 0.3 for slow fuses.'],
 ];
 
 for (const [id, rule, surface, bad, good] of CASES) {
@@ -86,6 +104,32 @@ ok(noHits('diag-message', 'Connect the node, or add a resistor.', 'rust'), 'TX10
 ok(noHits('label', 'Switch node'), 'the technical "switch node" stays');
 ok(noHits('label', 'Stiff node'), 'the technical "stiff node" stays');
 
+// rules 16 to 20: what stays
+for (const [surface, text, what] of [
+  ['body', 'Run the transient (F5) to see it.', 'a key in brackets'],
+  ['tooltip', 'Plot it on its own axis (Ctrl+Shift+P).', 'a chord in brackets'],
+  ['diag-message', 'Held at 0 V by gmin (1e-12 S).', 'a figure with its unit in brackets'],
+  ['body', 'Relax the tolerance (reltol) for this run.', 'one term in brackets'],
+  ['body', 'Plot V(OUT, REF) against the input.', 'notation glued to a name'],
+  ['hint', 'Write each net voltage on the schematic (View > Operating point).', 'a menu path in brackets'],
+  ['label', 'Efficiency (class D)', 'a label (not a TX13 surface)'],
+  ['prose', 'Efficiency (class D)', 'a name under 4 words'],
+  ['body', 'Datasheet phase margin at unity gain, no load. Below 90° the amp can ring. Empty: 90°.', 'a short Empty note after 2 sentences'],
+  ['body', 'Links made in this browser. Each is kept for a year. A deleted link stops working.', '3 short sentences within 120 characters'],
+  ['prose', 'uniform vec4 uClip; uniform float uH; void main() { o = vec4(1.0); }', 'shader code'],
+  ['body', 'Choose what the part simulates as before you go on.', '"as before you" is not "as before"'],
+]) ok(noHits(surface, text), `rules 16 to 20 leave ${what} alone: "${text}"`);
+// a tour step (ui/src/tutorial) has 3 sentences and 220 characters
+const tourStep = 'Parts and models live here. Click a tile, then click the sheet to place it. The key beside a category picks up its main part, and My parts holds your own.';
+ok(lintTx('body', tourStep, { where: 'ui/src/tutorial/steps-full.ts' }).length === 0, 'a tour step of 3 sentences and 160 characters passes');
+ok(lintTx('body', tourStep, { where: 'ui/src/panels/x.ts' }).some(h => h.id === 'TX16'), 'the same text outside the tour is TX16');
+// the example circuits may stay long and explanatory (owner, 11 Dec)
+const exampleText = 'A 1 kHz square wave goes in and a sine comes out (the band-pass keeps only the fundamental); for example the 3rd harmonic is 40 dB down, so that you can see the filter work.';
+ok(lintTx('body', exampleText, { where: 'ui/src/panels/examples/Examples.tsx' }).every(h => !/^TX1[3-7]$/.test(h.id)), 'the Examples dialog is exempt from rules 16 to 20');
+ok(lintTx('body', exampleText, { where: 'examples/filters/mfb.bsc' }).every(h => !/^TX1[3-7]$/.test(h.id)), 'an example circuit description is exempt from rules 16 to 20');
+ok(['TX13', 'TX14', 'TX15', 'TX16', 'TX17'].every(id => lintTx('body', exampleText, { where: 'ui/src/panels/x.tsx' }).some(h => h.id === id)), 'the same text elsewhere hits rules 16 to 20');
+ok(!ids('label', 'Text in (brackets here) and e.g. this; you can').some(id => /^TX1[3-7]$/.test(id)), 'rules 16 to 20 do not read labels');
+
 /* ---------------------------------------------------------------- planted in a source tree: the extractor and the surfaces */
 
 const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'bspice-tx-selftest-'));
@@ -114,6 +158,7 @@ fn build(n: usize) -> Vec<Diag> {
     vec![
         Diag::error(codes::E_LOAD, format!("Sheet {} was not loaded.", n), "Connect the node, or add a resistor."),
         Diag::error(codes::E_UNIT, format!("Set the time to {} and the stop to {} V.", n, n), "Fix it."),
+        Diag::error(codes::E_PATH, format!("Net {} has no path to ground at all, and a net without one has no defined voltage in the operating point or in any later transient run of the circuit.", n), "Add a resistor so that the net has a path (e.g. 1 MOhm to ground); then run it again."),
     ]
 }
 `);
@@ -123,7 +168,7 @@ fn build(n: usize) -> Vec<Diag> {
     let hits = [];
     try { hits = check.textHits({ src, crates }); } catch (e) { ok(false, 'the text area runs the text inventory', e.message); }
     const found = id => hits.filter(h => h.id === id);
-    for (const id of ['TX2', 'TX3', 'TX5', 'TX6', 'TX10', 'TX11', 'TX12']) {
+    for (const id of ['TX2', 'TX3', 'TX5', 'TX6', 'TX10', 'TX11', 'TX12', 'TX13', 'TX14', 'TX15', 'TX16', 'TX17']) {
       ok(found(id).length > 0, `the planted source tree reports ${id}`, 'not reached through the inventory');
     }
     ok(found('TX2').every(h => h.surface === 'toast'), 'TX2 reached the toast surface');
@@ -131,6 +176,8 @@ fn build(n: usize) -> Vec<Diag> {
     ok(found('TX6').every(h => h.surface === 'tooltip'), 'TX6 reached the tooltip surface');
     ok(!found('TX10').some(h => h.side === 'rust'), 'TX10 did not reach the Rust message');
     ok(found('TX12').length === 1, 'the two placeholders with one unit give one TX12 hit', `${found('TX12').length} hit(s)`);
+    ok(found('TX16').some(h => h.surface === 'diag-message' && h.side === 'rust'), 'TX16 reached the Rust diagnostic message');
+    for (const id of ['TX13', 'TX14', 'TX15', 'TX17']) ok(found(id).some(h => h.surface === 'diag-fix'), `${id} reached the Rust diagnostic fix`);
   }
 } finally {
   fs.rmSync(fixture, { recursive: true, force: true });

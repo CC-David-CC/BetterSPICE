@@ -456,7 +456,7 @@ is listed, the `tp`, `fiducial`, `mhole` and `conn` board features included.
 | `manufacturer` | `p.manufacturer` / `p.mfr`, else the library entry's `identity.manufacturer`; empty when neither has one |
 | `package` | `p.package` / `p.footprint`, else the library entry's `package.name`; empty when unknown |
 | `tolerance` | `p.tol` in percent (`1 %`); empty when the part does not set one (the engine's per-kind default, a resistor's 1 %, is not an ordering tolerance) |
-| `notes` | the part's `note` / `notes` text, `not fitted (bypass open)` or `not fitted (bypass short: replaced by a wire)` for a bypassed part (docs/ARCHITECTURE.md keeps a bypassed part in the BOM), `vendor model: <p.lib>` for a part whose model comes from a library file, `no part chosen (model <name>)` (or `(title <name>)` for a part with only a title) for a part whose model or title names no library part, and `no part chosen` for a part with no value and no part number either |
+| `notes` | the part's `note` / `notes` text, `not fitted, bypass open` or `not fitted, bypass short` for a bypassed part (docs/ARCHITECTURE.md keeps a bypassed part in the BOM), `vendor model: <p.lib>` for a part whose model comes from a library file, `no part chosen, model <name>` (or `, title <name>` for a part with only a title) for a part whose model or title names no library part, and `no part chosen` for a part with no value and no part number either |
 
 ### The part library
 

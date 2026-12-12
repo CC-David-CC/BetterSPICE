@@ -245,7 +245,7 @@ impl<'a> Reader<'a> {
             Diag::error(
                 codes::E_IMPORT_MISSING,
                 format!("Sub-sheet file {name} (used by {}) was not found next to the root schematic.", self.ir.file),
-                "Import the whole project folder (or a .zip of it) so every .kicad_sch file is available.",
+                "Import the whole project folder or a .zip of it so every .kicad_sch file is available.",
             )
         })?;
         let text = String::from_utf8_lossy(&bytes).into_owned();
@@ -468,8 +468,8 @@ impl<'a> Reader<'a> {
         let Some(lib) = lib else {
             self.ir.notes.push(Diag::warning(
                 codes::E_IMPORT_MISSING,
-                format!("{reference} ({lib_id}) on sheet {} of {file}: its library symbol is not embedded in the schematic, so its pins are unknown. Skipped.", self.ir.sheets[sheet].path),
-                "Open the schematic in KiCad and save it (KiCad embeds every used symbol), then import again.",
+                format!("{reference} ({lib_id}) on sheet {} of {file}: its library symbol is not embedded, so its pins are unknown. Skipped.", self.ir.sheets[sheet].path),
+                "Open the schematic in KiCad and save it, then import again.",
             ));
             return;
         };

@@ -6,8 +6,8 @@ import { IS_WEB_APP } from './mode';
 
 export const MSG_VENDOR_MISSING = "This part's vendor model isn't included in the web app. Import the model file with the Part Wizard, or open the circuit in the desktop app.";
 export const MSG_ENCRYPTED = 'This is an encrypted PSpice model. It only runs in the desktop app.';
-export const FIX_VENDOR_MISSING = 'Open the Part Wizard (Tools > Part Wizard) and attach the model file, or open this circuit in the desktop app. Until then the part is a plain box with open pins.';
-export const FIX_ENCRYPTED = 'Open this circuit in the desktop app with PSpice installed. The web app never runs encrypted models.';
+export const FIX_VENDOR_MISSING = 'Attach the model file in Tools > Part Wizard, or open the circuit in the desktop app. Until then the part has open pins.';
+export const FIX_ENCRYPTED = 'Open this circuit in the desktop app with PSpice installed.';
 
 interface Rule { source: string; origin: string; allow?: string[]; exclude?: string[] }
 interface WebModels { ids: Set<string>; encrypted: Set<string>; rules: Map<string, Rule> }

@@ -868,9 +868,9 @@ export function WaveView(props: WaveViewProps) {
       {props.scrub && !xLog && n > 1 && (
         <div class="wave-scrub">
           <label for="ws-time">Go to</label>
-          <input id="ws-time" class="ws-t" spellcheck={false} placeholder="time, e.g. 65.5m"
+          <input id="ws-time" class="ws-t" spellcheck={false} placeholder="time, like 65.5m"
             value={phText ?? (ph !== null ? eng(ph + off, xUnit, rd).replace(/\u2060/g, '') : '')}
-            title="Type a time and press Enter: the playhead goes there and the view centres on it"
+            title="Type a time and press Enter to move the playhead there and centre the view"
             onInput={e => setPhText((e.target as HTMLInputElement).value)}
             onKeyDown={e => {
               if (e.key === 'Enter') { const v = parseEng((e.target as HTMLInputElement).value.replace(/[\u2060\u2009\s]/g, '')); if (isFinite(v)) goTo(v - off); setPhText(null); }

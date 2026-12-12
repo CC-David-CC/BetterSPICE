@@ -35,7 +35,7 @@ export const DIAG = [
     ['E_TIMESTEP', 'The time step fell below the minimum at t = T, Newton fails at … Or: time advances only … per step.', 'Add a gate resistor, slow source edges, raise the maximum step or shorten the run.'],
     ['E_SINGULAR', 'The circuit equations are singular at net N: its voltage is not determined. When the net is connected but the resistances span about 30 decades, the message adds how far the resistances span: the net is not floating, the matrix is badly conditioned.', 'Connect the net to ground through a resistor or a source, or bring the extreme resistances closer together.'],
     ['W_GMIN_SHUNT', 'The operating point needed a small conductance from every net to ground, like ngspice rshunt. The JavaScript fallback keeps this solution too, as the main engine does.', 'Give open nets a real DC path.'],
-    ['W_DC_CYCLE', 'Parts keep switching at the DC operating point: the circuit is an oscillator.', 'Use a transient.'],
+    ['W_DC_CYCLE', 'Parts keep switching at the DC point: the circuit is an oscillator.', 'Use a transient.'],
     ['E_NUMERIC', 'The voltage of a net or the current of a pin is not a finite number.', 'Look for parameters near 10<sup>308</sup> or 10<sup>-308</sup>.'],
     ['E_PARAM (analyses)', 'Transient stop time, AC source and range, DC sweep source and step problems, too many points, and Simulation cancelled.', 'The message names the setting.'],
   ]],
@@ -59,7 +59,7 @@ export const DIAG = [
     ['W_OVER_POWER', 'R3 dissipates 1.2 W, over its 250 mW power rating. Also a potentiometer, a Zener diode or a transistor against its maximum power. In a transient the power is the average over 1 % of the run, so a spike shorter than that does not count.', 'Use a part rated for more power, or lower the voltage or current. A part with no rating is never warned about.'],
     ['W_OVER_VOLTAGE', 'C1 sees 28 V, over its 25 V voltage rating. Also a polarised capacitor driven backwards, a diode\'s reverse voltage and a transistor\'s maximum voltage. The value is a peak.', 'Use a part rated above the voltage, or lower it. Turn a polarised capacitor around.'],
     ['W_OVER_CURRENT', 'L1 carries 3.4 A, over its 2 A current rating. Also a diode\'s forward current and a transistor\'s maximum current. The value is a peak.', 'Use a part rated above the current, or add series resistance.'],
-    ['W_DIODE_ACROSS_SOURCE', 'D1 sits straight across V1: nothing limits its forward current, which reaches 40 A. A diode or LED with both pins on the two pins of a DC source, above 5 A (1 A for an LED). It needs no rating.', 'Put a resistor in series with the diode, or move it so it does not touch both pins of the source.'],
+    ['W_DIODE_ACROSS_SOURCE', 'D1 sits straight across V1: nothing limits its forward current, which reaches 40 A (or: nothing limits it past 1 MA). A diode or LED with both pins on the two pins of a DC source, above 5 A (1 A for an LED). It needs no rating.', 'Put a resistor in series with the diode, or move it off the source.'],
   ]],
   ['Simulate with vendor models', [
     ['E_MODEL (files)', 'The model file was not found, is not installed, has no definition of that name, or a pin map points past its pins. <code>validate</code> reports a missing file too, naming the file and where it looked.', 'Choose the model again in Assign model, or set its file path.'],

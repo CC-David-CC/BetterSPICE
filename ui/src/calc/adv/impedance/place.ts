@@ -66,7 +66,7 @@ export function lineAcOpen(r: ZResult): CalcOpen {
     view: 'split',
     analysis: { kind: 'ac', args: { source: 'V1', fStart: p6(p.f / 100), fStop: p6(p.f * 4), ppd: 20 } },
     measurements: [{ name: `Line loss at ${eng(p.f, 'Hz')}`, kind: 'gain', signal: 'V(OUT)', args: { at: p6(p.f) }, min: p6(HALF_DB - hi * 1.08 - 0.01), max: p6(HALF_DB - lo * 0.92 + 0.01) }],
-    note: `Placed the line and ran the AC analysis. V(OUT) must read ${(HALF_DB - loss).toFixed(3)} dB at ${eng(p.f, 'Hz')}: half the source less the calculator's ${loss.toFixed(3)} dB.`,
+    note: `Placed the line and ran the AC analysis. V(OUT) must read ${(HALF_DB - loss).toFixed(3)} dB at ${eng(p.f, 'Hz')}.`,
   };
 }
 export function zVerify(r: ZResult): VRow[] {

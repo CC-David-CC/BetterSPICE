@@ -11,7 +11,8 @@ import { toCss } from '@/shell/uiZoom';
 
 export interface MenuTrace { name: string; label: string; unit: string; hidden: boolean; colour: string; fft: boolean; /** why FFT is off for this trace */ fftWhy?: string;
   /** a probe of the circuit: whether its value shows on the schematic (undefined: a trace added to the plot only) */ onSchematic?: boolean;
-  /** the pane (0-based) it is in, when the plot has panes to move traces between */ pane?: number }
+  /** the pane (0-based) it is in, when the plot has panes to move traces between */ pane?: number;
+  /** a math trace (waveform math, M1, M2 ...) */ math?: boolean }
 
 export interface AnalysisMenuProps {
   at: { x: number; y: number }; doc: Document;
@@ -31,6 +32,8 @@ export interface AnalysisMenuProps {
     setScale(m: AnScale): void; setFitY(on: boolean): void; setLimits(l: Limits): void; setStacked(on: boolean): void; setSplit(on: boolean): void; setOverlay(on: boolean): void; setStats(on: boolean): void; setCursors(on: boolean): void;
     zoom(dir: 1 | -1): void; resetZoom(): void; csv(): void; png(): void;
     toggleOnSchematic(name: string): void;
+    /** waveform math: open the Math panel with this trace filled in / on the row of this math trace */
+    addMath?(name: string): void; editMath?(name: string): void;
     /** with `panes` */
     addPane?(): void; autoPanes?(): void; removePane?(k: number): void; moveToPane?(name: string, k: number): void;
   };
@@ -78,7 +81,7 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, fitY, limits, st
     return createPortal(
       <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`${t.label} options`} style={{ left: toCss(at.x, doc) + 'px', top: toCss(at.y, doc) + 'px' }}>
         <div class="ctx-h">{t.label}</div>
-        <button role="menuitem" title="Take it off the plot (the circuit and its probe stay)" onClick={act(() => a.remove(t.name))}><span />Remove from plot<kbd>Del</kbd></button>
+        <button role="menuitem" title="Take it off the plot. The probe stays." onClick={act(() => a.remove(t.name))}><span />Remove from plot<kbd>Del</kbd></button>
         <button role="menuitemcheckbox" aria-checked={t.hidden} onClick={act(() => a.toggleHidden(t.name))}>{ck(t.hidden)}Hide (keep in the run)<span /></button>
         {t.onSchematic !== undefined && <button role="menuitemcheckbox" aria-checked={t.onSchematic} onClick={act(() => a.toggleOnSchematic(t.name))}>{ck(t.onSchematic)}Show value on the schematic<span /></button>}
         {renaming === t.name
@@ -95,6 +98,12 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, fitY, limits, st
           <button onClick={act(() => a.moveToPane!(t.name, panes.n))}><span />Move to a new pane<span /></button>
         </>}
         <button disabled={!t.fft} title={t.fft ? `Spectrum of ${t.label}: opens the FFT analysis for it` : t.fftWhy ?? 'A spectrum needs a probe of a transient run'} onClick={act(() => a.fft(t.name))}><span />Spectrum (FFT)<span /></button>
+        {a.addMath && <>
+          <hr />
+          {t.math
+            ? <button role="menuitem" title="Open this trace's row in the Math panel" onClick={act(() => a.editMath!(t.name))}><span />Edit math…<span /></button>
+            : <button role="menuitem" title="Open the Math panel with this trace filled in" onClick={act(() => a.addMath!(t.name))}><span />Add math…<span /></button>}
+        </>}
       </div>,
       doc.body,
     );
@@ -116,7 +125,7 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, fitY, limits, st
               {SWATCHES.map(c => <button key={c} class={'sw' + (t.colour === c ? ' on' : '')} title={c ? 'Colour' : 'Default colour (by order)'} style={{ background: c || 'transparent' }} onClick={() => a.setColour(t.name, c)}>{c ? '' : '×'}</button>)}
             </span>
             <button class="mini" disabled={!t.fft} title={t.fft ? `Spectrum of ${t.label}: opens the FFT analysis for it` : t.fftWhy ?? 'A spectrum needs a probe of a transient run'} onClick={act(() => a.fft(t.name))}>FFT</button>
-            <button class="mini" title={`Take ${t.label} off the plot (the circuit and its probe stay)`} onClick={() => a.remove(t.name)}>Remove</button>
+            <button class="mini" title={`Take ${t.label} off the plot. The probe stays.`} onClick={() => a.remove(t.name)}>Remove</button>
           </div>
         ))}
         {removed > 0 && <button onClick={act(a.restore)}><span />Show the {removed} removed trace{removed > 1 ? 's' : ''} again<span /></button>}

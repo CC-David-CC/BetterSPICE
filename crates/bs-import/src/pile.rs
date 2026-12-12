@@ -425,7 +425,7 @@ pub fn sort(entries: Vec<(String, Vec<u8>)>) -> Pile {
                 encrypted: false,
                 note: Some("a nested archive".into()),
             });
-            p.diags.push(Diag::warning(codes::W_MODEL, format!("{name} is an archive inside the archive; a pile is unpacked one level only."), "Unzip it yourself and pass its files."));
+            p.diags.push(Diag::warning(codes::W_MODEL, format!("{name} is an archive inside the archive. Only one level is unpacked."), "Unzip it yourself and pass its files."));
             continue;
         }
         let f = classify(&name, &bytes);

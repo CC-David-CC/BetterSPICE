@@ -47,10 +47,10 @@ export const lastRunThreads = signal<number | null>(null);
 export const lastRunKind = signal<string | null>(null);
 const plural = (n: number) => `${n} thread${n === 1 ? '' : 's'}`;
 
-/** Status bar text for the last run: "Last run" + bold "1 thread" + "(a transient goes step by step)" after a
- *  transient, just "Last run 1 thread" after an AC, DC or operating point run (no transient), and "Last run 23 threads"
- *  for a parameter step or Monte Carlo run whose values ran side by side. */
-export const threadsLabel = (n: number, kind?: string | null) => ({ lead: 'Last run', count: plural(n), note: n === 1 && (kind ?? 'tran') === 'tran' ? '(a transient goes step by step)' : '' });
+/** Status bar text for the last run: "Last run" + bold "1 thread" after a transient, an AC, DC or operating point
+ *  run, and "Last run 23 threads" for a parameter step or Monte Carlo run whose values ran side by side. The note is
+ *  empty (the owner-approved text dropped it), the field stays for the status bar. */
+export const threadsLabel = (n: number, _kind?: string | null) => ({ lead: 'Last run', count: plural(n), note: '' });
 
 /** Threads that parameter steps, Monte Carlo runs and the analysis pool may spread over (desktop: native engines). */
 export const parallelThreads = (): number => (isDesktop() ? nativeThreads() : poolThreads());

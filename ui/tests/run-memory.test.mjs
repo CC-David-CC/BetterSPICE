@@ -22,7 +22,7 @@ test('a run heading for far more points than its setup gives is warned about, wi
   assert.ok(Math.abs(w.need - 8.43e9) < 0.01e9, `${w.need}`);
   const t = memoryWarningText(w);
   assert.equal(t.head, 'This run is heading for about 5.0 million points of 70 signals, 55 times the 90,000 steps its stop time over its maximum step gives.');
-  assert.match(t.detail, /^It has made 495,000 in the first 10 % of the way\. The figure is projected from the recent progress and moves as the run goes\. That is about 2\.8 GB of results and 8\.4 GB of memory while they come in\. The limit is 13\.0 GB \(80 % of the memory free now\)\. If the run heads over it, it stops and keeps nothing\./);
+  assert.match(t.detail, /^It has made 495,000 in the first 10 % of the way\. The figure moves as the run goes\. That is about 2\.8 GB of results and 8\.4 GB of memory while they come in\. The limit is 13\.0 GB \(80 % of the memory free now\)\. If the run heads over it, it stops and keeps nothing\./);
   for (const x of [t.head, t.detail]) assert.doesNotMatch(x, /[;!—]/, 'no semicolons, exclamation marks or em dashes in user text');
 });
 
@@ -72,7 +72,7 @@ test('the warning shows the projection from the recent progress, at least while 
   assert.equal(w.over, false, 'the stop stays with bs_ngspice');
   const t = memoryWarningText(w);
   assert.equal(t.head, 'This run is heading for at least 3.6 million points of 70 signals, at least 40 times the 90,000 steps its stop time over its maximum step gives.');
-  assert.match(t.detail, /^It has made 77,702 in the first 18 % of the way\. Each part of the run makes more points than the part before, so it can be more\. That is at least 2\.0 GB of results and 6\.1 GB of memory while they come in\. At this rate it heads over the limit of 3\.0 GB \(BSPICE_MAX_MEMORY\) and stops before the end, keeping nothing\./);
+  assert.match(t.detail, /^It has made 77,702 in the first 18 % of the way\. It can be more\. That is at least 2\.0 GB of results and 6\.1 GB of memory while they come in\. At this rate it heads over the limit of 3\.0 GB \(BSPICE_MAX_MEMORY\) and stops before the end, keeping nothing\./);
   for (const x of [t.head, t.detail]) assert.doesNotMatch(x, /[;!—]/);
   // a recent projection under the average one changes nothing
   const w2 = memoryWarning(m, 90000, ALL_BUDGET, MEM_FACTOR, { total: 1e5, lowerBound: false });

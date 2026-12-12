@@ -21,8 +21,8 @@ import { numericParams } from './modelParse';
 import { MSG_ENCRYPTED, FIX_ENCRYPTED } from './vendorModels';
 import { findEntry, modelText, type ModelEntry } from './userModels';
 
-export const MSG_USER_SUBCKT = "This part's model is a subcircuit from your own file. In the browser app every part runs on its generic model, and this part has none, so it does not run until a later version. The full vendor model needs the desktop app.";
-export const FIX_USER_SUBCKT = 'Until then the part is a plain box with open pins. Open this circuit in the desktop app, the full experience, to run the subcircuit.';
+export const MSG_USER_SUBCKT = "This part's model is a subcircuit from your own file. It does not run in the browser yet. The desktop app runs it.";
+export const FIX_USER_SUBCKT = 'Until then it is a box with open pins. Open the circuit in the desktop app to run it.';
 export const MSG_USER_MISSING = 'The model file this part came from is not in this browser. Add it under My models to see its nodes.';
 
 export type CardPlan =
@@ -43,10 +43,10 @@ export function cardPlan(e: ModelEntry): CardPlan {
     if (lv !== undefined && lv !== 1) return { ok: false, reason: `Diode level ${lv}: the engine runs level 1 diode cards only. The full model needs the desktop app.` };
     type = 'diode';
   } else if (t === 'NPN' || t === 'PNP') {
-    if (lv !== undefined && lv !== 1) return { ok: false, reason: `Bipolar level ${lv} (VBIC, Mextram, HICUM and others): the engine runs the Gummel-Poon card (level 1) only. The full model needs the desktop app.` };
+    if (lv !== undefined && lv !== 1) return { ok: false, reason: `Bipolar level ${lv}: the engine runs the level 1 Gummel-Poon card only. The full model needs the desktop app.` };
     type = t.toLowerCase();
   } else if (t === 'NMOS' || t === 'PMOS') {
-    if (lv !== undefined && !MOS_LEVELS.has(lv)) return { ok: false, reason: `MOSFET level ${lv} (BSIM and others): the engine runs levels 1, 2 and 3 only. The full model needs the desktop app.` };
+    if (lv !== undefined && !MOS_LEVELS.has(lv)) return { ok: false, reason: `MOSFET level ${lv}: the engine runs levels 1, 2 and 3 only. The full model needs the desktop app.` };
     type = t.toLowerCase();
   } else if (t === 'VDMOS') {
     type = flags.includes('pchan') ? 'pmos' : 'nmos'; variant = 'power'; vdmos = true;
@@ -79,7 +79,7 @@ export function cardPlan(e: ModelEntry): CardPlan {
 export function entryStatus(e: ModelEntry): { text: string; kind: 'ok' | 'stored' | 'enc' | 'no' } {
   if (e.kind === 'subckt') {
     if (e.encrypted) return { text: 'encrypted PSpice model, desktop app only', kind: 'enc' };
-    return { text: `subcircuit, ${e.nodes?.length ?? 0} nodes. Stored and placeable, but in the browser it does not run yet. The desktop app runs it`, kind: 'stored' };
+    return { text: `subcircuit, ${e.nodes?.length ?? 0} nodes. Placeable. Runs in the desktop app, not yet in the browser`, kind: 'stored' };
   }
   const p = cardPlan(e);
   if (!p.ok) return { text: p.reason, kind: 'no' };
@@ -96,7 +96,7 @@ export function placeEntry(e: ModelEntry): boolean {
     if (!nodes.length) { showToast(`${e.name} has no nodes in its .SUBCKT line, so it has nothing to draw.`, 6000, { kind: 'warn' }); return false; }
     const enc = e.encrypted;
     editor.place('subckt', undefined, e.name, { title: e.name, pinout: icPinout(nodes), userModel: tag(enc ? 'enc' : 'sub', e) });
-    showToast(enc ? MSG_ENCRYPTED : `${e.name} placed with its own ${nodes.length} nodes. In the browser it does not run until a later version, the desktop app runs it.`, enc ? 9000 : 6000, { kind: 'warn' });
+    showToast(enc ? MSG_ENCRYPTED : `${e.name} placed with its own ${nodes.length} nodes. It runs in the desktop app, not yet in the browser.`, enc ? 9000 : 6000, { kind: 'warn' });
     return true;
   }
   const p = cardPlan(e);

@@ -131,8 +131,8 @@ pub fn tf(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<TfR
     let singular = || {
         vec![Diag::error(
             codes::E_SINGULAR,
-            format!("The transfer function from {source} to {target} could not be computed: the small-signal matrix is singular at the operating point."),
-            "Look for a floating net or a loop of voltage sources; if the operating point needed a shunt to ground (W_GMIN_SHUNT), the node that needed it has no DC path.",
+            format!("The transfer function from {source} to {target} could not be computed. The small-signal matrix is singular."),
+            "Look for a floating net or a loop of voltage sources. If W_GMIN_SHUNT was needed, that node has no DC path.",
         )
         .with_parts([source.to_string()])]
     };
@@ -150,7 +150,7 @@ pub fn tf(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<TfR
                 return Err(vec![Diag::error(
                     codes::E_NUMERIC,
                     format!("The input resistance could not be computed: the branch current with a 1 V drive is {i} A, which is not a finite number."),
-                    "Check the circuit for parts with extreme values (a huge or tiny resistance) and run the operating point first.",
+                    "Check for parts with extreme values. Run the operating point first.",
                 )
                 .with_parts([source.to_string()])]);
             }

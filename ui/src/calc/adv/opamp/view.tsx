@@ -91,7 +91,7 @@ function noiseTable(r: OpampResult) {
   return <>
     <Table head={['Source', 'at 1 kHz', 'rms in band', 'share']} rows={[...NOISE_KEYS.map(k => [<><Sq c={NOISE_COL[k]} /> {names[k]}</>, eng(Math.sqrt(d1k[k]), 'V/√Hz'), eng(r.tot[k], 'V'), pct(r.tot[k] ** 2 / r.vn ** 2, 0)]),
       [<b>Total at the output</b>, '', <b>{eng(r.vn, 'V')}</b>, ''], ['At the input (÷ gain)', '', eng(r.vn / r.ga, 'V'), ''], ['Peak-to-peak (≈ 6.6 × rms)', '', eng(r.vn * 6.6, 'V'), '']]} />
-    <Note>Band {eng(r.o.fL, 'Hz')} to {eng(r.fH, 'Hz')} (shaded). Each source passes through its own transfer of the network, including Cf, Cin and the roll-off. No 1.57 noise-bandwidth factor is applied.</Note>
+    <Note>Band {eng(r.o.fL, 'Hz')} to {eng(r.fH, 'Hz')} (shaded). Each source passes through its own transfer, including Cf, Cin and the roll-off.</Note>
   </>;
 }
 const plotStep = (r: OpampResult, full: boolean, w?: number, h = 190) => {
@@ -214,7 +214,7 @@ export default function View(p: AdvViewProps) {
     const [{ modelById, fitById }, { rolePinmap }] = await Promise.all([import('@/panels/library/catalog'), import('@/panels/library/pinroles')]);
     const [m, f] = await Promise.all([modelById('opamp', q.id), fitById('opamp', q.id)]);
     const pinmap = (f && Array.isArray((f as any).pinmap) ? (f as any).pinmap : null) ?? (m?.pins?.length ? rolePinmap('opamp', '5pin', m.pins) : null);
-    if (!pinmap && m?.pins?.length) { setModelErr(`The pins of ${q.mpn} (${m.pins.join(' ')}) do not name the inputs, the supplies and the output. Place it from the library and wire it by hand.`); return; }
+    if (!pinmap && m?.pins?.length) { setModelErr(`The pins of ${q.mpn} do not name the inputs, supplies and output. Place it from the library and wire it by hand.`); return; }
     const ref: ModelRef = { id: q.id, pinmap, fit: (f as any)?.params ?? null };
     await p.place(`Place with ${q.mpn}`, ctx => placeOps(r, ctx.placeAt, ref), modelOpen(r, q.mpn));
   };
@@ -233,8 +233,8 @@ export default function View(p: AdvViewProps) {
     ]} />
     <Acts><Btn pri onClick={() => place('ac')}>Place and run AC</Btn><Btn onClick={() => place('step')}>Place and run step</Btn><Btn onClick={() => place('worst')}>Place and run worst case</Btn><Btn onClick={() => place('plain')}>Place circuit</Btn>{part && <Btn onClick={() => void placeModel(part)}>Place with {part.mpn}</Btn>}<Btn disabled={nRes < 2} onClick={applySel} title="R1 to the first selected resistor, Rf to the second">Apply to selection</Btn></Acts>
     {modelErr ? <Warn items={[modelErr]} /> : null}
-    {part && <Note>Place with {part.mpn} places the vendor model {part.sub ?? part.mpn} instead of the datasheet values. Its gain and offset follow the calculator. Its bandwidth and phase margin come from the vendor model's own poles and output stage, which the two-pole model of the calculator only approximates.</Note>}
-    <Note>The placed op-amp carries the datasheet values above (gbw, gain, pm, slew, vos, vos_tc, ib, ios, rail_hi / rail_lo, icmr_hi / icmr_lo, rout, isc, cmrr_db, psrr_db, cin, en, en_fc, inoise). R1 and Rf carry tol and tc1. The load is RL and CL behind Riso. The step run steps the input by 2 % of the swing, then by the full swing. The worst case sets the bias currents off and the other parts exact. Each run marks its measurements pass or fail. The DC error budget terms other than Vos and the resistors (drift, bias current, PSRR, CMRR) stay calculator-only.</Note>
+    {part && <Note>Place with {part.mpn} places the vendor model {part.sub ?? part.mpn} instead of the datasheet values. Gain and offset follow the calculator. Bandwidth and phase margin come from the vendor model.</Note>}
+    <Note>The placed op-amp carries the datasheet values above. The step run steps the input by 2 % of the swing, then the full swing. Each run marks its measurements pass or fail.</Note>
   </>;
   const pmRight = <span class={r.lp.pm < 45 ? 'warn' : 'ok'}>PM {isFinite(r.lp.pm) ? r.lp.pm.toFixed(0) : '–'}°</span>;
   const errRight = <span class={r.errWorst > o.errMax ? 'warn' : 'ok'}>{eng(r.errWorst, 'V')} worst</span>;
@@ -299,7 +299,7 @@ function Picker({ o, r, lib, set, use, place, full }: { o: OpampState; r: OpampR
     </Group>
     <Group title="Sources">
       <div class="adv-oa-src"><Tag src="m" /> measured on the vendor model<br /><Tag src="h" /> the vendor header lists it as modelled<br /><Tag src="d" /> datasheet value<br /><Tag src="a" /> estimate: typical scaled to a maximum, or a placeholder<br /><Tag src={{ c: 'a', t: 'not in catalog' }} /> the typed value is used</div>
-      <Note>Ranked by worst-case DC error at the output, then by the number of warnings. A part that fails a check is listed last. A part with a figure not in the catalog is ranked with the library's 90th percentile for it (or the typed value if that is worse) and after the parts with every figure.</Note>
+      <Note>Ranked by worst-case DC error at the output, then by warnings. A part that fails a check is last. A part with a figure missing from the catalog is ranked with the library's 90th percentile for it.</Note>
     </Group>
   </>;
   let n = 0;
@@ -389,6 +389,6 @@ function How({ x, o }: { x: Ranked; o: OpampState }) {
   const rows: [string, string, SrcTag][] = [['GBW, slew, Aol, PM, Zout, swing, Iq, Vos', 'catalog bench (model-figures), ±5 V, 10 kΩ', 'm'], ['Ib, Ios, CMRR, input range', 'follower, DC sweep of Vcm from rail to rail', 'm'], ['PSRR', 'V+ changed by ±10 %', 'm'], ['Drift, Ib at temperature', 'DC sweep of TEMP, −40 to 125 °C', 'm'], ['en', '.noise at 10 Hz and 1 kHz, source 0 Ω', 'm'], ['in', '.noise with 1 MΩ at the + input, minus en and 4kTR', 'm'], ['Isc', 'output shorted, input 1 V', 'm'], ['Vos, drift, Ib maxima', o.basis === 'max' ? 'typical × 4 (Vos), × 3 (drift, Ib, Ios), CMRR and PSRR − 10 dB' : 'not used: typical values', 'a'], ['Supply rating, rail-to-rail class', 'datasheet', 'd']];
   return <>
     <Table cls="adv-oa-how" left={[0, 1]} head={['Figure', 'Method', 'Source']} rows={rows.map(([a, b, c]) => [a, b, <Tag src={c} />])} />
-    <Note>{x.q.mpn}: {x.q.bench ? 'about 3 s of ngspice runs on the vendor model' : 'the catalog bench figures only, the bench on the vendor model is not in the catalog yet'}. The vendor model gives typical values (TI's own models match the typical column of the datasheet). The worst case needs the maximum column, a catalog field to add.</Note>
+    <Note>{x.q.mpn}: {x.q.bench ? 'about 3 s of ngspice runs on the vendor model' : 'the catalog bench figures only, no bench on the vendor model yet'}. The vendor model gives typical values. The worst case needs the maximum column.</Note>
   </>;
 }

@@ -68,7 +68,6 @@ function ContactDialog() {
       <div class="dlg contact" role="dialog" aria-label="Contact">
         <div class="dlg-h"><h2>Contact</h2><span class="x">Esc to close</span></div>
         <div class="about-b">
-          <p class="contact-lead">BetterSPICE is made by one person, Arwid. Every address comes to me; replies can take a few days.</p>
           {CONTACTS.map(c => (
             <div class="contact-row" key={c.addr}>
               <span class="k">{c.what}</span>

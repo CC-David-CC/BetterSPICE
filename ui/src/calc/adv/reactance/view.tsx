@@ -58,10 +58,10 @@ function Decades({ r }: { r: any }) {
 }
 function Ref({ r }: { r: any }) {
   if (!r.isC) return <><Table head={['Inductor model', 'Value']} left={[0]} rows={[['L', eng(r.v.l, 'H')], ['DCR', eng(r.s.ind.dcr, 'Ω')], ['Winding capacitance Cp', `${eng(r.Cp, 'F')} (from SRF)`], ['Rp (peak at SRF)', eng(r.s.ind.rp, 'Ω')], ['Q at f', r.Q.toFixed(1)]]} />
-    <Note>Datasheets give the SRF and a Q or |Z| curve. Rp sets the peak at the SRF to match the |Z| curve.</Note></>;
+    <Note>Rp sets the peak at the SRF to match the datasheet |Z| curve.</Note></>;
   return <><Table head={['Case', 'ESL typ', 'SRF of 100 nF']} left={[0]} hl={PKG_ORDER.indexOf(r.s.cap.pkg)}
     rows={PKG_ORDER.map(k => [k === 'Radial' ? 'Radial / through-hole' : k, eng(ESLPKG[k], 'H'), eng(1 / (TWO_PI * Math.sqrt((ESLPKG[k] + r.s.cap.mnt) * 100e-9)), 'Hz')])} />
-    <Note>Typical part ESL from vendor impedance data. Mounting (pads, vias, trace) adds {eng(r.s.cap.mnt, 'H')} here and is often larger than the part ESL. Reverse-geometry (0306) and 3-terminal parts go lower.</Note></>;
+    <Note>Typical part ESL from vendor impedance data. Mounting adds {eng(r.s.cap.mnt, 'H')} here and is often larger than the part ESL. Reverse-geometry and 3-terminal parts go lower.</Note></>;
 }
 
 export default function View(p: AdvViewProps) {
@@ -105,7 +105,7 @@ export default function View(p: AdvViewProps) {
   const Verify = () => <>
     <VerifyTable rows={[{ name: '|Z| at f (dB re 1 Ω)', calc: `${eng(r.mag, 'Ω')}, ${gdb.toFixed(2)} dBΩ`, range: `${(20 * Math.log10(cx.abs(r.Zt(r.v.f))) - 0.3).toFixed(2)} to ${(20 * Math.log10(cx.abs(r.Zt(r.v.f))) + 0.3).toFixed(2)} dBΩ` }, { name: 'Phase of Z at f', calc: `${r.ph.toFixed(1)}°`, range: '±3°' }, { name: 'Self-resonance', calc: eng(r.srf, 'Hz'), range: 'read from the AC plot' }, ...(r.two ? [{ name: 'Anti-resonance peak', calc: `${eng(r.ar.z, 'Ω')} at ${eng(r.ar.f, 'Hz')}`, range: 'read from the AC plot' }] : [])]} />
     {acts}
-    <Note>The placed circuit is the part with its parasitics ({isC ? `cap with esr and esl, C_eff after the DC bias, the mounting as a series ind` : 'ind with dcr, srf (the engine sets cp) and rp'}), driven by an isin AC current of 1 A, so V across it is Z. The AC gain in dB is 20 log |Z| and the phase is the phase of Z. The SRF needs a frequency-of-minimum measurement, which the measurement list lacks, so it is read from the plot.</Note></>;
+    <Note>The placed circuit is the part with its parasitics ({isC ? `cap with esr and esl, C_eff after the DC bias, the mounting as a series ind` : 'ind with dcr, srf (the engine sets cp) and rp'}), driven by an isin AC current of 1 A, so V across it is Z. The AC gain in dB is 20 log |Z|. The SRF is read from the plot.</Note></>;
   const checks = rows(r.checks);
   const pickSt = (re: RegExp) => { const c = r.checks.filter((x: any) => re.test(x[0])); return c.some((x: any) => x[3] === 'bad') ? 'bad' : c.some((x: any) => x[3] === 'warn') ? 'warn' : 'ok'; };
   const tabs = [{ id: 'z', label: 'Impedance', status: pickSt(/SRF|real vs/) }, { id: 'real', label: 'Real part: value and Q', status: pickSt(/Apparent|DC bias|Q at/) }, { id: 'pdn', label: 'Parallel parts', status: pickSt(/target|Anti/) }, { id: 'verify', label: 'Verify in simulation' }] as any;
