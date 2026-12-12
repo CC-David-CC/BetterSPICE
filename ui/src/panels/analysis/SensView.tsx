@@ -19,7 +19,7 @@ export function SensView({ r, circuit, wtol = 'parts', parts = [], onExportCsv }
       <div class="sens-head">
         <div class="tol-sum"><span><b>Sensitivity</b> of {r.output}{circuit ? <>, {circuit}</> : null}</span>
           <span>{r.output} is <b>{n} {p}{ou}</b>{src ? <> with {src.part} at {(([a, b]) => `${a} ${b}${unitSym(src.unit)}`)(siParts(src.value))}</> : null}</span>
-          <span><b>{nParts}</b> parts</span></div>
+          <span><b>{nParts}</b> parts</span><span>Step <b>0.02 %</b></span></div>
         {onExportCsv && <button class="btn2 sm" onClick={onExportCsv}>Export CSV</button>}
       </div>
       <div class="sens-grid">
@@ -33,9 +33,9 @@ export function SensView({ r, circuit, wtol = 'parts', parts = [], onExportCsv }
           <div class="dimn">Orange: output rises with the value. Grey: it falls.</div></div>
         <div class="sens-side">
           <div class="tol-card"><h3>Worst case</h3>
-            <div class="bigv">{(([a, b]) => <>±{a}<small>{b}{ou}</small></>)(siParts(w.value))}</div>
-            <div class="dimn">{w.pct !== null ? `±${w.pct.toFixed(1)} % of ${r.output} ` : ''}{wtol === '1' ? 'with every part off by 1 %' : 'with each part at its tolerance'}</div></div>
-          {say.length > 0 && <div class="tol-card"><h3>What it says</h3>{say.map(s => <p class="sens-say" key={s}>{s}</p>)}</div>}
+            <div class="bigv">{(([a, b]) => <>±{a}<small>{b}{ou}</small></>)(siParts(w.value, 3))}</div>
+            <div class="dimn">{w.pct !== null ? `±${w.pct.toFixed(1)} % of ${r.output} ` : ''}{wtol !== 'parts' ? `with every part off by ${wtol} %` : 'with each part at its tolerance'}</div></div>
+          {say.length > 0 && <div class="tol-card"><h3>What it says</h3>{say.map(s => { const k = s.indexOf(' matter'); return <p class="sens-say" key={s}>{k > 0 ? <><b>{s.slice(0, k)}</b>{s.slice(k)}</> : s}</p>; })}</div>}
         </div>
       </div>
     </div>

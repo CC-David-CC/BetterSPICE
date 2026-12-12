@@ -9,8 +9,8 @@ export interface SensRow { rank: number; part: string; param: string; value: str
 
 /** The engine's unit names in the app's symbols ('ohm' -> 'Ω', '1' -> no unit). */
 export const unitSym = (u: string) => (u === 'ohm' ? 'Ω' : u === '1' ? '' : u);
-const si = (v: number, unit: string) => { const [n, p] = siParts(v); return `${n} ${p}${unit}`.trim(); };
-const signed = (v: number, unit: string) => (v > 0 ? '+' : '') + si(v, unit);
+const si = (v: number, unit: string, digits = 4) => { const [n, p] = siParts(v, digits); return `${n} ${p}${unit}`.trim(); };
+const signed = (v: number, unit: string) => (v > 0 ? '+' : '') + si(v, unit, 3);
 const sorted = (j: SensJson) => [...j.rows].sort((a, b) => Math.abs(b.normalized_relative) - Math.abs(a.normalized_relative) || a.name.localeCompare(b.name));
 
 export function sensRows(j: SensJson): SensRow[] {
@@ -23,7 +23,7 @@ export function sensRows(j: SensJson): SensRow[] {
     return {
       rank: i + 1, part: r.part, param: r.param,
       value: si(r.value, pu),
-      perUnit: `${si(r.sensitivity, ou)}${pu ? ' per ' + pu : ''}`,
+      perUnit: `${si(r.sensitivity, ou, 3)}${pu ? ' per ' + pu : ''}`,
       perPct: signed(r.normalized_relative / 100, ou),
       pctPerPct: isFinite(pct) ? pct.toFixed(2).replace('-', '−') : '–',
       size: Math.abs(r.normalized_relative) / top,
@@ -43,13 +43,24 @@ const pctOf = (v: unknown): number | null => {
 
 export interface SensPart { id: string; type: string; p?: Record<string, unknown> }
 
-/** The worst case: every row moved by its tolerance in the direction that adds up. `wtol` '1': every part off by 1 %;
+/** The engine's row filter for the Parts choice: every part, the resistors' r, the capacitors' c, or the parts named. */
+export function sensFilter(p: { scope?: string; param?: string }, parts: SensPart[]): string[] {
+  const of = (type: string, key: string) => parts.filter(x => x.type === type).map(x => `${x.id}.${key}`);
+  if (p.scope === 'r' || p.scope === 'c') {
+    const f = p.scope === 'r' ? of('res', 'r') : of('cap', 'c');
+    if (!f.length) throw new Error(p.scope === 'r' ? 'No resistors in this circuit.' : 'No capacitors in this circuit.');
+    return f;
+  }
+  return p.scope === 'pick' || !p.scope ? (p.param ?? '').split(',').map(x => x.trim()).filter(Boolean) : [];
+}
+
+/** The worst case: every row moved by its tolerance in the direction that adds up. `wtol` '1' or '5': every part off by that %;
  *  'parts': each part at its own tolerance (a resistor 1 %, a capacitor 10 %, an inductor 20 % when it sets none). */
 export function worstCase(j: SensJson, wtol: string, parts: SensPart[]): { value: number; pct: number | null } {
   let sum = 0;
   for (const r of j.rows) {
     let t = 0;
-    if (wtol === '1') t = 0.01;
+    if (wtol !== 'parts' && isFinite(Number(wtol))) t = Number(wtol) / 100;
     else if (TOL_KEY[r.kind] === r.param) {
       const part = parts.find(x => x.id === r.part);
       t = (pctOf(part?.p?.tol) ?? DEFAULT_TOL[r.kind] ?? 0) / 100;

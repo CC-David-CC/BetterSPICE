@@ -45,6 +45,7 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     if (!(v('ppd') >= 1)) out.ppd = 'A whole number of 1 or more, such as 20.';
   } else if (kind === 'sens') {
     if (!(p.output ?? '').trim()) out.output = 'Name the output net.';
+    if (p.scope === 'pick' && !(p.param ?? '').trim()) out.param = 'Name the parts.';
   } else if (kind === 'noise' || kind === 'pz' || kind === 'tf') {
     if (!(p.out ?? '').trim()) out.out = 'Name the output net.';
     if (!(p.source ?? '').trim()) out.source = SOURCE_MISSING;
@@ -81,7 +82,7 @@ export function sourceToFill(kind: AnalysisKind, p: Record<string, string>, part
 
 /** Numeric fields whose text is no number (the field keys). */
 export function unreadable(kind: AnalysisKind, p: Record<string, string>): string[] {
-  return FIELDS[kind].filter(f => f.unit !== undefined && !f.options && !autoOk(kind, f.key, p[f.key]) && !isFinite(parseEng(p[f.key] ?? ''))).map(f => f.key);
+  return FIELDS[kind].filter(f => f.unit !== undefined && !f.options && !f.fixed && !autoOk(kind, f.key, p[f.key]) && !isFinite(parseEng(p[f.key] ?? ''))).map(f => f.key);
 }
 
 /** The first thing wrong with a setup, as a sentence, or null. */

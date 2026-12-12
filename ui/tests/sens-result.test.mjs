@@ -81,3 +81,34 @@ test('the Sensitivity tab exists: a setup, a label and a refusal without an outp
   assert.ok(F.FIELDS.sens.some(f => f.key === 'output'));
   assert.equal(F.KIND_LABEL.sens, 'Sensitivity');
 });
+
+test('the Parts choice gives the engine the resistors, the capacitors or the parts named', async () => {
+  const parts = [{ id: 'R1', type: 'res' }, { id: 'R2', type: 'res' }, { id: 'C1', type: 'cap' }, { id: 'V1', type: 'vdc' }];
+  assert.deepEqual(S.sensFilter({ scope: 'all', param: 'R1' }, parts), []);
+  assert.deepEqual(S.sensFilter({ scope: 'r' }, parts), ['R1.r', 'R2.r']);
+  assert.deepEqual(S.sensFilter({ scope: 'c' }, parts), ['C1.c']);
+  assert.deepEqual(S.sensFilter({ scope: 'pick', param: 'R1, C1.c' }, parts), ['R1', 'C1.c']);
+  assert.throws(() => S.sensFilter({ scope: 'c' }, parts.filter(x => x.type !== 'cap')), /No capacitors/);
+});
+
+test('a 5 % worst case moves every row by 5 %', () => {
+  const j = { output: 'V(OUT)', output_value: 2, rows: [{ part: 'R1', param: 'r', kind: 'res', normalized_relative: 1 }, { part: 'R2', param: 'r', kind: 'res', normalized_relative: -0.5 }] };
+  const w = S.worstCase(j, '5', []);
+  assert.ok(Math.abs(w.value - 0.075) < 1e-12);
+  assert.ok(Math.abs(w.pct - 3.75) < 1e-9);
+});
+
+test('the sensitivity setup with its shown step is runnable', async () => {
+  const F = await import('../src/panels/analysis/fields.ts');
+  const C = await import('../src/panels/analysis/setup-check.ts');
+  const p = { ...F.defaults('sens'), output: 'V(OUT)' };
+  assert.equal(C.setupProblem('sens', p), null);
+  assert.equal(C.setupProblem('sens', { ...p, scope: 'pick', param: '' }), 'Picked parts: Name the parts.');
+});
+
+test('the change columns read to three figures, as the approved screen', () => {
+  const j = { output: 'V(OUT)', output_unit: 'V', output_value: 0.04925, rows: [{ name: 'RC1.r', part: 'RC1', kind: 'res', param: 'r', value: 34.8, unit: 'ohm', sensitivity: 7.3921e-4, normalized_relative: 0.025724 }] };
+  const r = S.sensRows(j)[0];
+  assert.match(r.perUnit, /^739\sµV per Ω$/);
+  assert.match(r.perPct, /^[+]257\sµV$/);
+});

@@ -1,5 +1,6 @@
 // Adapter between the shell and the editor / engine modules (AG4: '@/state/circuit', '@/state/sim', '@/editor').
 // Panels import from here only, so engine or API changes stay a one-file change.
+import { sensFilter } from '@/panels/analysis/sensResult';
 import type { ViewPiece } from '@/state/trace-record';
 import { signal, computed, effect, type Signal } from '@preact/signals';
 import * as C from '@/state/circuit';
@@ -368,7 +369,7 @@ async function sensitivity(p: Params, d: Doc): Promise<AnalysisResult> {
   const t0 = performance.now();
   const output = (p.output ?? '').trim();
   if (!output) throw new Error('The sensitivity analysis needs an output net. Name it in Setup (F6).');
-  const filter = (p.param ?? '').split(',').map(x => x.trim()).filter(Boolean);
+  const filter = sensFilter(p, d.parts);
   const json = JSON.stringify(d);
   const words = (ds: { message: string; fix?: string; severity?: string }[]) => { const x = leadDiag(ds); return x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : 'The engine failed.'; };
   try {

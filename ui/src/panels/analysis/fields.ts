@@ -8,6 +8,8 @@ export interface Field {
   /** suggestions from the circuit: its sources, named nets, probes, or part.key values; 'break': a loop break point */ pick?: 'source' | 'node' | 'probe' | 'param' | 'measure' | 'break';
   /** shown only when this holds for the setup (the parameter step's fields for a part value, a temperature step or corners) */
   when?: (p: Params) => boolean;
+  /** a list to choose from: the circuit's nets as V(NET), with part currents I(PART) for 'vi', or its sources */ choose?: 'v' | 'vi' | 'source';
+  /** a value the engine sets: shown, not edited */ fixed?: string;
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
@@ -28,7 +30,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   fft: 'Turns a transient result into a spectrum.',
   tol: 'Monte Carlo or worst case over the part tolerances. Shows how a measurement spreads and how many runs meet its limits.',
   noise: 'Noise at an output over frequency: the density, each part\'s share, the input-referred noise and the total over a band.',
-  tf: 'DC gain from an input source to an output net, with the input and output resistance.',
+  tf: 'Gain and resistances at the operating point.',
   sens: 'Ranks the parts by how much they move the output.',
   pz: 'Finds the poles and zeros of the transfer function from an input source to an output node at the operating point: their frequency, damping and Q, on the s-plane and in a table.',
   loop: 'Loop gain of a feedback loop and its stability: crossover, phase margin and gain margin. Opened at a point you mark, the circuit stays as it is.',
@@ -90,13 +92,15 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'ppd', label: 'Points per decade', def: '20', help: 'Frequencies plotted per factor of ten. Margins are solved exactly between points.' },
   ],
   tf: [
-    { key: 'out', label: 'Output net', def: '', pick: 'node', ph: 'for example OUT', help: 'The output: OUT, or V(OUT,REF) for a difference.' },
-    { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'A voltage source gives a voltage gain, a current source a transresistance.' },
+    { key: 'out', label: 'Output', def: '', choose: 'v', help: 'The net to measure.' },
+    { key: 'source', label: 'Input source', def: 'V1', choose: 'source', help: 'The source the gain starts from.' },
   ],
   sens: [
-    { key: 'output', label: 'Output', def: '', pick: 'node', ph: 'OUT', help: 'The signal to follow.' },
-    { key: 'param', label: 'Parts', def: '', ph: 'All parts', help: 'Moved one at a time.' },
-    { key: 'wtol', label: 'Tolerance for worst case', def: 'parts', options: ['parts', '1'], labels: { parts: 'From the parts', '1': '1 %' }, help: 'For the worst case.' },
+    { key: 'output', label: 'Output', def: '', choose: 'vi', help: 'The signal to follow.' },
+    { key: 'scope', label: 'Parts', def: 'all', options: ['all', 'r', 'c', 'pick'], labels: { all: 'All parts', r: 'Resistors only', c: 'Capacitors only', pick: 'Parts I pick' }, help: 'Moved one at a time.' },
+    { key: 'param', label: 'Picked parts', def: '', ph: 'R1, R2', help: 'Part names, commas between.', when: p => p.scope === 'pick' },
+    { key: 'step', label: 'Step', def: '', fixed: '0.02', unit: '%', help: 'How far each value moves.' },
+    { key: 'wtol', label: 'Tolerance for worst case', def: 'parts', options: ['parts', '1', '5'], labels: { parts: 'From the parts', '1': '1 %', '5': '5 %' }, help: 'For the worst case.' },
   ],
   pz: [
     { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The output of the transfer function: OUT, or V(OUT,REF) for a difference.' },

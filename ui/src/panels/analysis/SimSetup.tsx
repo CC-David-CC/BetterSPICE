@@ -42,6 +42,18 @@ function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param' | 'measu
     param: d.parts.flatMap(q => Object.entries(q.p ?? {}).filter(([k, v]) => !TEXT_KEYS.has(k) && (typeof v === 'number' || (typeof v === 'string' && isFinite(parseEng(v))))).map(([k]) => `${q.id}.${k}`)),
   };
 }
+/** The list of a choose field: the circuit's nets as V(NET), part currents as I(PART), or its sources. */
+const CURRENT = /^(res|cap|ind|vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery|diode)$/;
+export function choices(c: 'v' | 'vi' | 'source', d: BscDoc, nets: string[], sources: string[]): string[] {
+  if (c === 'source') return sources;
+  const v = nets.map(n => `V(${n})`);
+  return c === 'v' ? v : [...v, ...d.parts.filter(x => CURRENT.test(x.type)).map(x => `I(${x.id})`)];
+}
+/** The entry of `list` a saved value names: OUT names V(OUT). */
+export function chosen(v: string, list: string[]): string {
+  const t = v.trim();
+  return list.find(o => o.toLowerCase() === t.toLowerCase()) ?? list.find(o => o.toLowerCase() === `v(${t.toLowerCase()})`) ?? t;
+}
 const PICK_WORD = { source: 'source', probe: 'probe', param: 'part value', measure: 'measurement' } as const;
 
 export function SimSetup() {
@@ -81,7 +93,7 @@ export function SimSetup() {
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg setup" role="dialog" aria-label="Simulation setup"
         onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON' && !blocked) { e.preventDefault(); run(); } }}>
-        <div class="dlg-h"><h2>Simulation setup</h2><span class="x">{key && kind !== 'op' ? `${key} runs it from now on · ${hotkeyOf('sim.setup') ? `${hotkeyOf('sim.setup')} opens this setup · ` : ''}` : ''}Esc to close · Enter runs</span></div>
+        <div class="dlg-h"><h2>Simulation setup</h2><span class="x">{key && kind !== 'op' ? `${key} runs it from now on · ` : ''}{hotkeyOf('sim.setup') ? `${hotkeyOf('sim.setup')} opens this setup · ` : ''}Esc to close · Enter runs</span></div>
         <div class="tabs" role="tablist">
           {KINDS.map(k => <button key={k} role="tab" aria-selected={k === kind} class={k === kind ? 'on' : ''} onClick={() => { analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
         </div>
@@ -98,7 +110,12 @@ export function SimSetup() {
               <div key={f.key} class="setup-row">
                 <label for={`s-${f.key}`} class="setup-lab">{f.label}</label>
                 <div class="setup-in">
-                  {f.options ? (
+                  {f.fixed ? <input id={`s-${f.key}`} class="input" readOnly value={f.fixed} /> : f.choose ? (() => {
+                    const list = choices(f.choose, d, opts.node, opts.source), cur = chosen(v, list);
+                    return <select id={`s-${f.key}`} class="input" value={cur} onChange={e => setParam(kind, f.key, (e.currentTarget as HTMLSelectElement).value)}>
+                      {(list.includes(cur) ? list : [cur, ...list]).map(o => <option key={o} value={o}>{o}</option>)}
+                    </select>;
+                  })() : f.options ? (
                     <select id={`s-${f.key}`} class="input" value={v} onChange={e => setParam(kind, f.key, (e.currentTarget as HTMLSelectElement).value)}>
                       {f.options.map(o => <option key={o} value={o}>{f.labels?.[o] ?? o}</option>)}
                     </select>

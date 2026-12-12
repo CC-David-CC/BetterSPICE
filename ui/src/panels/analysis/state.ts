@@ -74,7 +74,7 @@ function setupWords(kind: AnalysisKind, p: Params): string {
   if (kind === 'fft') return p.signal || 'first probe';
   if (kind === 'noise') return `${p.out} · ${p.source} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   if (kind === 'pz' || kind === 'tf') return `${p.out} / ${p.source}`;
-  if (kind === 'sens') return `${p.output}${p.param?.trim() ? ` · ${p.param.trim()}` : ''}`;
+  if (kind === 'sens') return `${p.output}${p.scope === 'r' ? ' · resistors' : p.scope === 'c' ? ' · capacitors' : p.scope === 'pick' && p.param?.trim() ? ` · ${p.param.trim()}` : ''}`;
   if (kind === 'loop') return `at ${p.at} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   return '';
 }
