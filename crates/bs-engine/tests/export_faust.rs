@@ -280,3 +280,36 @@ fn a_huge_sample_rate_is_refused_quickly() {
         assert!(d.iter().any(|d| d.fix.contains("1 kHz")), "sr = {sr} Hz: no fix gives the range from 1 kHz: {d:?}");
     }
 }
+
+/// The app version in `src-tauri/tauri.conf.json`, the one the About box and the installers show.
+fn app_version() -> String {
+    let p = format!("{}/../../src-tauri/tauri.conf.json", env!("CARGO_MANIFEST_DIR"));
+    let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    j["version"].as_str().unwrap().to_string()
+}
+
+/// Every method writes the app's version in the header and in `declare bspice_version`, never a fixed number: the
+/// version comes from the workspace, which the release sweep moves with tauri.conf.json and ui/package.json.
+#[test]
+fn every_method_writes_the_app_version() {
+    let v = app_version();
+    assert_eq!(env!("CARGO_PKG_VERSION"), v, "the workspace version and tauri.conf.json differ");
+    let ui: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/../../ui/package.json", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap();
+    assert_eq!(ui["version"].as_str().unwrap(), v, "ui/package.json and tauri.conf.json differ");
+    let runs = [
+        (bs_engine::load(RC).unwrap(), Method::Sos, "sos"),
+        (example("audio/overdrive-diode-clipping-stage.bsc"), Method::Dk, "dk"),
+        (example("filters/rc-high-pass.bsc"), Method::Wdf, "wdf"),
+    ];
+    for (c, method, name) in runs {
+        let x = to_faust(&c, &FaustOpts { method, ..Default::default() }).unwrap();
+        assert!(x.text.contains(&format!("// Faust model written by BetterSPICE {v} (bspice export-faust, method {name}).")), "{name}: {}", &x.text[..300.min(x.text.len())]);
+        assert!(x.text.contains(&format!("declare bspice_version \"{v}\";")), "{name}");
+        // no other version-like number in the header lines
+        for l in x.text.lines().filter(|l| l.contains("BetterSPICE") || l.contains("bspice_version")) {
+            for w in l.split(|ch: char| !(ch.is_ascii_digit() || ch == '.')).filter(|w| w.matches('.').count() == 2 && !w.starts_with('.')) {
+                assert_eq!(w.trim_end_matches('.'), v, "{name}: {l}");
+            }
+        }
+    }
+}
