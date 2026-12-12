@@ -62,11 +62,10 @@ export function show(r: ToolResult) {
   status.value = 'ready';
 }
 
-/** Open the circuit on the canvas without its notes: a chat card shows the parts and wires. */
+/** Open the circuit on the canvas, notes and all, as the approved card shows it. */
 function openCircuit(d: BscDoc) {
-  const bare = { ...d, graphics: (d.graphics ?? []).filter(g => !('text' in (g as object))) };
-  C.openDoc(bare, null);
-  const fit = () => fitParts(bare);
+  C.openDoc(d, null);
+  const fit = () => fitParts(d);
   requestAnimationFrame(() => requestAnimationFrame(fit));
   setTimeout(fit, 300);
 }
@@ -86,7 +85,7 @@ function paintNets(p: ViewPayload) {
   setTimeout(set, 320);
 }
 
-/** A chat card is small: open on the parts and wires, not on the whole sheet. */
+/** A chat card is small: open on the parts and wires (the notes beside them show), not on the whole sheet. */
 function fitParts(d: BscDoc) {
   const vp = viewport.peek();
   const xs: number[] = [], ys: number[] = [];
