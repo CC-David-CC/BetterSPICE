@@ -22,3 +22,12 @@ test('a long name is cut at whole words to 24 characters', () => {
 test('one long word is cut to 24 characters', () => {
   assert.equal(shortName('abcdefghijklmnopqrstuvwxyz0123', day), 'abcdefghijklmnopqrstuvwx_2026-12-10');
 });
+
+test('a typed extension is not doubled, a path separator is not passed on', async () => {
+  const { offeredName } = await import('../src/panels/export/schName.ts');
+  assert.equal(offeredName('board.epro2', '.epro2'), 'board.epro2');
+  assert.equal(offeredName('Board.KICAD_SCH', '.kicad_sch'), 'Board.kicad_sch');
+  assert.equal(offeredName('sub/board', '.epro2'), 'sub_board.epro2');
+  assert.equal(offeredName('a\\b','.kicad_sch'), 'a_b.kicad_sch');
+  assert.equal(offeredName('rev 2.1', '.kicad_sch'), 'rev 2.1.kicad_sch');
+});

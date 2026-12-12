@@ -6,7 +6,7 @@ import { closeDialog, showToast, logActivity } from '@/state/ui';
 import * as C from '@/state/circuit';
 import { tauriInvoke } from '@/agent/desktop';
 import { bomError } from './bom';
-import { shortName } from './schName';
+import { shortName, offeredName } from './schName';
 
 const T = {
   easyeda: { title: 'EasyEDA Pro project', ext: '.epro2' },
@@ -31,7 +31,7 @@ export function ExportSchematic({ target }: { target: 'easyeda' | 'kicad' }) {
       .then(r => { if (live) setRes(r); }, e => { if (live) setErr(bomError(e)); });
     return () => { live = false; };
   }, [target]);
-  const name = (stem.trim() || shortName(C.exportBase())) + t.ext;
+  const name = offeredName(stem.trim() || shortName(C.exportBase()), t.ext);
   const out = res?.leftOut ?? [];
   const save = async () => {
     if (!res || busy) return;

@@ -7,3 +7,9 @@ export function shortName(base: string, d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${(out || base).slice(0, 24)}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+/** The file name the Save dialog is given: the typed name without the extension typed again, path separators as _ */
+export function offeredName(stem: string, ext: string): string {
+  let s = stem.trim().replace(/[\\/]+/g, '_');
+  if (s.toLowerCase().endsWith(ext.toLowerCase())) s = s.slice(0, -ext.length);
+  return (s || 'schematic') + ext;
+}

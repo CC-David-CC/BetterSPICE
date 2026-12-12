@@ -1774,7 +1774,7 @@ edits the same document you see, with the same operations as your own clicks.
   vendor model is refused with `--hier`, because the accurate deck it needs is flat.
 - **Export EasyEDA Pro** and **Export KiCad schematic** (File menu, desktop app only) write the circuit for
   board layout: an EasyEDA Pro `.epro2` project, or a KiCad `.kicad_sch` with its `.kicad_pro` next to it (same base
-  name, the pair KiCad opens). The same code runs `bspice export-easyeda` and `bspice export-kicad`. The dialog offers a
+  name, the pair KiCad opens). An existing `.kicad_pro` is kept. The same code runs `bspice export-easyeda` and `bspice export-kicad`. The dialog offers a
   short file name, the circuit name cut at whole words to 24 characters plus the date (`rectifier_and_ldo_2026-12-11`);
   type any name, the extension stays fixed, Enter or **Save** opens the Save dialog in the circuit's folder. **Parts**
   is the count the export draws. **Left out** says what is not written; click it for the list. KiCad lists each part it
