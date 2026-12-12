@@ -169,7 +169,7 @@ pub fn symbol_from_asy(bytes: &[u8], model_pins: &[String], id_hint: &str, name:
         }
     }
     if on_edge > 0 {
-        warnings.push(format!("{on_edge} pins sit on the body box edge; the LTspice drawing has the leads there."));
+        warnings.push(format!("{on_edge} pins sit on the body box edge. The LTspice drawing has the leads there."));
     }
     if let Some(o) = symbol.as_object_mut() {
         // the package numbers stay on the leads (LTspice hides them; a library part shows which pin is which)

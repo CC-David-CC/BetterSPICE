@@ -150,7 +150,7 @@ pub fn tolerance(doc: &Value, path: Option<&Path>, a: &Value, accurate: bool) ->
             if let Some(n) = need {
                 if stop + 1e-12 * n.min_stop < n.min_stop {
                     return Err(err(format!(
-                        "The THD measurement's Fourier window needs a transient that runs to at least {} s; the stop time is {} s. Run the transient to at least {} s, or leave the stop out and it is sized from the measurements.",
+                        "The THD measurement's Fourier window needs a transient that runs to at least {} s. The stop time is {} s. Run the transient to at least {} s, or leave the stop out and it is sized from the measurements.",
                         n.min_stop, stop, n.min_stop
                     )));
                 }

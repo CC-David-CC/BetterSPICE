@@ -488,7 +488,7 @@ The result is JSON:
 ```json
 {"file": "examples/op-amp-circuits/inverting-amplifier.bsc", "out": "board.epro2", "format": "easyeda-v3",
  "pages": 1, "components": 5, "wires": 15, "labels": 3, "texts": 3, "probes": 3, "bytes": 18721,
- "notes": ["3 probes are measurement markers with no EasyEDA counterpart; they are not written (the nets they measure are).",
+ "notes": ["3 probes are measurement markers with no EasyEDA counterpart. They are not written, but the nets they measure are.",
            "4 nets are named in the circuit, 3 labels drawn; the other nets keep an automatic name."]}
 ```
 
@@ -902,7 +902,7 @@ bspice four verification/circuits/rc_sine.bsc --freq 1k --harmonics 3 --stop 5m 
 Harmonic n reads `mag·sin(2π·n·f0·(t − from) + phase_deg)`: the phase is relative to the window start, as ngspice's.
 `norm_mag` is `mag/mag(1)`, `norm_phase_deg` is `phase(n) − phase(1)` and `thd` is `sqrt(Σ_{n≥2} mag²)/mag(1)`; `mag`
 is the peak amplitude, not RMS. `dc` and `rms` are the mean and the total RMS of the uniform-grid window samples the
-harmonics are summed from, so `sqrt(rms² − dc² − mag(1)²/2)` is the window's non-fundamental AC content — the quantity a
+harmonics are summed from, so `sqrt(rms² − dc² − mag(1)²/2)` is the window's non-fundamental AC content, the quantity a
 `thdn` measurement reports. There is no harmonic 0 (ngspice prints the window's DC, which is not in the THD; it is `dc`).
 The MCP summary has the table and `thd` plus `unit`; it does not carry `dc` and `rms`. A circuit with vendor models
 runs its transient in ngspice and the harmonics
@@ -913,7 +913,7 @@ ngspice pass `--reltol 1e-6`: the CLI default 1e-3 reads the fundamental about 7
 ### The `.four` settings
 
 `"sim": {"four": {"freq": 1000, "node": "OUT", "harmonics": 9, "grid": 200, "periods": 1, "settle": 0,
-"stop": 0.004, "maxStep": 1.25e-6}}` — every key optional. The call's `freq`/`f0`, `out`/`node`/`signal`,
+"stop": 0.004, "maxStep": 1.25e-6}}`, every key optional. The call's `freq`/`f0`, `out`/`node`/`signal`,
 `harmonics`, `grid`, `periods`, `settle`, `stop` and `maxStep` win, then `sim.four` (the same keys; the signal may be
 `node`, `output` or `signal`, the step also `max_step`/`tstep`), then:
 
@@ -960,7 +960,7 @@ so JS truncates a non-integer before the core can refuse it (9.5 becomes 9): a c
 ### The UI part
 
 The app's THD tab (`ui/src/panels/scope/spectrum.ts` today) must call `fourier(t, y, f0, harmonics, grid, periods,
-settle)` above with the samples it plots and the fundamental it shows — not its own TypeScript spectrum maths. Then
+settle)` above with the samples it plots and the fundamental it shows, not its own TypeScript spectrum maths. Then
 the tab, the `.four` result, the report and `bspice four` show the numbers of one core. The TypeScript copy stays
 until the tab is pointed at the export; the results pages for `.tf` and `.four` come after that.
 
@@ -972,7 +972,7 @@ A part has a tolerance in `p.tol` (percent, a number or text such as `"5 %"`) an
 
 `mode: "mc"` draws `runs` runs. The same `seed` gives the same runs. `mode: "worst"` puts every toleranced part at its low or high end. Up to 8 parts all 2^n corners run. With more parts the corners are ordered by how much each part moves the measurement named in `metric` (default the first), which needs 4n runs. A run that fails (no convergence) is counted in `failedRuns` and fails every limit. If the nominal run fails, the call fails.
 
-A `thd` or `thdn` measurement changes what a transient runs: with no `stop` or `maxStep` (in the call, `sim.simulate`, or the analysis) they are sized from the definitions — `settle + (periods + 3)/f0` and `min(1/(4*f0*grid), the guard's bound)` — and a step that is present but coarser than the guard's bound adds one `W_FOUR_STEP` warning with `apply.maxStep` to the answer's `diags` (the runs proceed; their values are biased). A `stop` that is present but shorter than `settle + periods/f0` is refused before any run with one tool error naming the stop to use (RPC code -32010, `bspice app` exit 1): the tool knows the stop before a run, so this is one message and not a `diags` entry. The statistics keep `unit: "%"`, and a `max`/`min` on the measurement gives the yield. See [The Fourier guards](#the-fourier-guards).
+A `thd` or `thdn` measurement changes what a transient runs: with no `stop` or `maxStep` (in the call, `sim.simulate`, or the analysis) they are sized from the definitions: `settle + (periods + 3)/f0` and `min(1/(4*f0*grid), the guard's bound)`, and a step that is present but coarser than the guard's bound adds one `W_FOUR_STEP` warning with `apply.maxStep` to the answer's `diags` (the runs proceed; their values are biased). A `stop` that is present but shorter than `settle + periods/f0` is refused before any run with one tool error naming the stop to use (RPC code -32010, `bspice app` exit 1): the tool knows the stop before a run, so this is one message and not a `diags` entry. The statistics keep `unit: "%"`, and a `max`/`min` on the measurement gives the yield. See [The Fourier guards](#the-fourier-guards).
 
 `sensitivity` lists for each measurement how much each part matters. `share` is a percentage that sums to 100. Monte Carlo gives `corr` (correlation of the part value with the measurement) and worst case gives `effect` (the measurement at the part's high end minus its low end).
 
@@ -1008,7 +1008,7 @@ After the first faulted run, the runner derates that same circuit with `bs_engin
 - Each row's `cascade` array is always present and empty when nothing was destroyed. One entry per destroyed part: `{step, part, kind, rating, value, ratingValue, pct, mode}`. `step` counts from 1 (the first wave of destroyed parts). `rating` is the rating key the derating report measured (`prated`, `vwork`, `vmax`, `iwork`, ...), `value` the figure reached in that key's unit (W, V or A), `ratingValue` the rating itself, `pct` the value as a percent of the rating, and `mode` the failure mode applied (`open`, `short` or `pin_short`). Entries are grouped by increasing `step`; within a step the parts follow the derating report's order (worst percent first, then part and key).
 - **Judged on the last circuit.** The row's `measurements`, `pass`, `deltaPct` and new warnings come from the last circuit of the chain, after every cascade failure, judged against the same nominal values; the first faulted run only seeds the chain. A row is severity 3 when at least one more part was destroyed and that last run was judged, and 3 overrides 0, 1 and 2: a chain whose last circuit passes every measurement is still destructive. Severity 4 stays "could not be judged": a first fault or a cascade step that does not load or solve keeps its diagnostic, a failed step's diagnostic starts `cascade step N:`, the failures applied before it stay in `cascade`, and the measurements have no values.
 - **`W_CASCADE_DEPTH`.** A chain cut at `maxDepth` while the last run still pushes a part over its rating is severity 3 and gets one warning naming the next part and the argument to raise: `"W_CASCADE_DEPTH R4 is still over its rating when the chain stopped at maxDepth 1; raise \`maxDepth\` to 2"`, in the row's `warnings` and in JSON. The applied failures stay in `cascade`; the part named is the worst-rated one that would have been destroyed next.
-- **The overstress table.** `crates/bs-engine/data/failure-modes.json` carries a top-level `"overstress"` map beside the mode table: per part kind (and `kind:variant`, such as `diode:zener`) and per rating key, the failure mode a destroyed part takes, with a source. `failure_modes.rs` embeds and validates it; only the kinds the derating report can give a rating to appear (resistor and potentiometer `prated`; inductor `iwork`; capacitor `vwork` and a polarised capacitor's derived `vreverse`; diode `ifmax`/`vrmax`; zener `prated`/`ifmax`; LED `ifmax`; BJT, MOSFET, JFET and IGBT `vmax`/`imax`/`pmax`). A part can override its entry with the top-level part note `overstress`, the same shape and the same rule as `fm`: `"overstress": {"prated": {"mode": "short"}}` wins over the table for that part and key; a `pin_short` entry names its two pins (`{"mode": "pin_short", "pins": ["c", "e"]}`) and `short` needs a two-pin part. A part's own note needs no source; a broken note refuses the request with the part named, never silently falling back to the table. Every built-in entry is an own estimate and says so ("Own estimate: ... published distribution not yet checked"); a published source is quoted only when a worker has read the page and names the table and page. The table is a guide, not a standard and not a certification.
+- **The overstress table.** `crates/bs-engine/data/failure-modes.json` carries a top-level `"overstress"` map beside the mode table: per part kind (and `kind:variant`, such as `diode:zener`) and per rating key, the failure mode a destroyed part takes, with a source. `failure_modes.rs` embeds and validates it; only the kinds the derating report can give a rating to appear (resistor and potentiometer `prated`; inductor `iwork`; capacitor `vwork` and a polarised capacitor's derived `vreverse`; diode `ifmax`/`vrmax`; zener `prated`/`ifmax`; LED `ifmax`; BJT, MOSFET, JFET and IGBT `vmax`/`imax`/`pmax`). A part can override its entry with the top-level part note `overstress`, the same shape and the same rule as `fm`: `"overstress": {"prated": {"mode": "short"}}` wins over the table for that part and key; a `pin_short` entry names its two pins (`{"mode": "pin_short", "pins": ["c", "e"]}`) and `short` needs a two-pin part. A part's own note needs no source; a broken note refuses the request with the part named, never silently falling back to the table. Every built-in entry is an own estimate and is labelled ("Own estimate: ... published distribution not yet checked"); a published source is quoted only when a worker has read the page and names the table and page. The table is a guide, not a standard and not a certification.
 - **A cascade needs a rating.** A destroyed part must carry a rating its kind can use, and a part whose kind has no rating limit (fuse, regulator, op-amp, comparator, connector, switch, relay, opto and the like) can never smoke, so a cascade can never start from one. `noRating` lists the parts with no rating note at all (E2's count); the result `notes` also gives the derating report's NO_RATING count, which is the parts with no rating their kind can use. A green result on an unrated circuit is not "no risk".
 - **Not checked.** A circuit the derating report refuses (a vendor-model or `subckt` deck, the `E_MODEL` refusal: the accurate deck has no derating figures) gets no cascade. Every row then carries `cascadeNote` saying `"cascade not checked: ..."` with the refusal's message, which names the part, and no row can be severity 3. The AC base has no operating point and no waveform to derate, so an AC analysis gets no cascade either: `cascadeNote` is `"cascade not checked: the AC analysis has no rating figures"`. `cascade` is empty on those rows and the note says why; an empty `cascade` with no note means the cascade ran and nothing burned.
 - **Cost.** A fault costs one analysis, plus one more per cascade step, so a call of n faults at `maxDepth` can run at most `1 + n × (1 + maxDepth)` analyses (n is what the call will run: the plan, or its first `maxFaults`). The 2000-analysis limit uses that upper bound unless `force` is set. The refusal keeps the stage-1 count in its old words and quotes the upper bound beside it: "The failure analysis would run 2101 analyses (1 nominal and 2100 faults), and up to 8401 with the cascade (maxDepth 3), over the limit of 2000." A fault that destroys nothing pays only the derating call on its own result. The call echoes `maxDepth` and `cascadeRuns` (the cascade analyses it actually ran; 0 for stage 1, a not-checked cascade, or a run where nothing burned).
@@ -1027,13 +1027,13 @@ After the first faulted run, the runner derates that same circuit with `bs_engin
 
 **Structure.** `structure` (CLI `--structure`, JSON `{groups: [{parts, k?}]}`) declares the failure logic: one level of groups, `k` how many of a group's parts must fail for the group to fail (`k` omitted = parallel = every part must fail; `k: 2` of three = at least two; `k: 1` = the first), the groups in series with each other and with every part no group names. `P_group` is the product for parallel and the Poisson-binomial tail for k-of-n; `P = 1 − product over blocks (1 − P_block)`. `pFail` and `system.pFail` become the structure's figure, `pFailSeries` is the every-part-in-series figure for comparison, and `structure` echoes the groups (`parts`, `k`, `pFail`) and the unnamed `series` parts. The parts not named stay in series, in circuit order. A structure may name a part of the circuit with failure modes and a rate, once, and not a drawing aid; otherwise it is refused (below). `lambdaFit` stays the sum of the part rates, which in a parallel or k-of-n structure is not an equivalent system rate: the report labels it as the rate sum. The structure is your statement of how the circuit fails; give each redundant leg a measurement of its own, or one leg's failure will be counted as a circuit failure. A `fit: 0` part in a parallel group makes the group's figure 0 (it cannot fail).
 
-**Input bracket.** `rateSpread` (CLI `--rate-spread`) is a declared factor from 1 up; 1 (the default) is off. Over 1, every part's rate is recomputed at `lambda / spread` and `lambda × spread`, through the same structure and temperature, and the block gains `rateSpread`, `lambdaFitLow/High` and `pFailLow/High`. It is an input bracket, never a confidence interval, a percentile or a guarantee, and the notes and the report say so.
+**Input bracket.** `rateSpread` (CLI `--rate-spread`) is a declared factor from 1 up; 1 (the default) is off. Over 1, every part's rate is recomputed at `lambda / spread` and `lambda × spread`, through the same structure and temperature, and the block gains `rateSpread`, `lambdaFitLow/High` and `pFailLow/High`. It is an input bracket, never a confidence interval, or a percentile, and the notes and the report name it an input bracket.
 
 **Importance.** `importance` lists every part ranked by Birnbaum importance `dP(system)/dp(part)` (descending, ties by part id) with `rank` (1-based), `birnbaum` and `rateShare` (`lambdaFit / sum(lambdaFit)`). The closed forms: series `product over the other parts (1 − p)`, parallel `product over the other parts of p`, k-of-n `P(exactly k − 1 of the other parts fail)`, each block's derivative times the other blocks' reliabilities. It is a local sensitivity at the computed point, not a share of the system figure; `rateShare` is context. The CSV carries each row's part `birnbaum` and `importanceRank` before the last `pFail`; do not sum either.
 
 `probability.missionHours` echoes T; `referenceC` is the table's 40 C. `part` lists every part with failure modes and a known rate in circuit order (`lambdaFitRef`, `lambdaFit`, `pFail`, `temperature`, `accelerationFactor`), `lambdaFit` and `pFail` are the system figures, `system` repeats them with the number of parts in the sum, and `noRate` names the parts with modes but no rate. Numbers are fractions, not percent: print `100 × pFail` with a `%` sign. `sum(part.lambdaFit) = lambdaFit` still holds; a part appears once, and only the `noRate` parts are missing from `part`. The JSON has no separate counted/not-counted ledger; `summary.severity` already counts the rows per level.
 
-Refusals (all `E_PARAM`): a mission time that is not a finite number of hours from 0 up; `missionHours` with `maxFaults`; with `estimate`; a circuit with no measurement at all; a circuit with no part that has failure data; a `temperature` that is not finite or outside −273..1000 C; a `rateSpread` that is not finite or below 1; a structure that names a part twice, has `k = 0`, `k` over the group's parts or an empty group, or names a part that is not in the circuit, a drawing aid, or a part with no failure data or no rate. Each names the argument or the part and gives the fix. `modes` is allowed: the block covers those modes only and the notes say so. The structure refusals are the engine's, so the CLI, the MCP tool and the report refuse the same declaration the same way.
+Refusals (all `E_PARAM`): a mission time that is not a finite number of hours from 0 up; `missionHours` with `maxFaults`; with `estimate`; a circuit with no measurement at all; a circuit with no part that has failure data; a `temperature` that is not finite or outside −273..1000 C; a `rateSpread` that is not finite or below 1; a structure that names a part twice, has `k = 0`, `k` over the group's parts or an empty group, or names a part that is not in the circuit, a drawing aid, or a part with no failure data or no rate. Each names the argument or the part and gives the fix. `modes` is allowed: the block covers those modes only and the notes name them. The structure refusals are the engine's, so the CLI, the MCP tool and the report refuse the same declaration the same way.
 
 The estimate has no repair, no wear-out and no confidence interval. The rates are our rounded class values at 40 C, not a standard or a vendor figure, and the figure is not a certification. `exp` goes through `math::exp`, so the same circuit, mission time, arguments and seed give the same bits on one thread and six.
 
@@ -1061,7 +1061,7 @@ The report's `failure` section ("Failure estimate") runs the FMEA when the circu
 | `rateSpread` | the declared input bracket factor, a number from 1 up; 1 (the default) is off. Over 1 every part's rate is recomputed at `lambda / spread` and `lambda x spread` and the block gains `lambdaFitLow/High` and `pFailLow/High`: an input bracket, never a confidence interval |
 | `structure` | the declared reliability structure: `{groups: [{parts: [ids], k?}]}`; `k` is how many of a group's parts must fail for the group to fail (`k` omitted = parallel), the groups stand in series with each other and with the parts no group names. A part once, one level, no nested groups |
 | `force` | allow a plan over 2000 analyses (the nominal run and the cascade's upper bound count) |
-| `estimate` | run only the nominal analysis to time it: the count, the time estimate and the parts with/without failure data, no fault. `runs` counts the cascade as an upper bound and `cascadeUpperBound` says so |
+| `estimate` | run only the nominal analysis to time it: the count, the time estimate and the parts with/without failure data, no fault. `runs` counts the cascade as an upper bound and `cascadeUpperBound` is true |
 | `csv` | also return the rows as CSV text in `csv`, one line per fault and measurement, with the row's cascade chain in its own `cascade` column (`R2:open`, `R2:open;R3:open`) and the row's `pFail` after it; on an unsupported row the severity column is empty, and `pFail` is empty on an uncounted row or without a mission time |
 | `json` | accepted so `--json` works; JSON is the default |
 | `measurements` | the measurement definitions to judge; default the circuit's saved ones |
@@ -1158,7 +1158,7 @@ An unsupported row (here the follower's generic op-amp, which sets no `vos` to d
 
 A `W_BYPASSED` note created by the fault itself is expected and is not a severity-1 warning. Severity 3 is a destruction finding, not a spec finding: read its `cascade` and the last circuit's measurements together.
 
-**The summary.** `faultsPlanned` is the full plan (before `maxFaults`), `faultsRun` what this call attempted (unsupported rows included), `failedRuns` the rows that could not be judged (severity 4) and `unsupported` the rows whose mode does not apply to the part (severity null). `partsTotal` and `partsWithData` count the circuit's parts that can fail (ground symbols, probes, labels and net ties are drawing aids, not parts); `noFailureData` names the parts with no rows, in circuit order. `defaults` counts where the rows came from (`part`, `family`, `kind`, `none`). `noRating` lists the parts with no top-level rating note (`prated`, `vmax`, ...): the overstress half of severity 1 cannot fire for them, and a part cannot enter a cascade without one, so a green result on an unrated circuit is not "no risk". `summary.severity` counts the rows at each level, `"0"` to `"4"` (the engine's `FmeaSummary` keeps them as `level_0` ... `level_4`); `"3"` is the destructive cascade. `notes` repeats the generic-rates line, the "no measurements" or "no limits" line, "N of M parts have no failure data", the no-rating line ("... so an overstress warning cannot fire for them and no cascade can start from them (a cascade needs a rating)"), the unsupported line when `unsupported` is above 0, the cascade notes (with `maxDepth` 0 "Stage 2 is off (`maxDepth` 0): the single-fault rows only, no derating and no cascade"; with a refusal or an AC base "Cascade not checked: ..."; otherwise "N of M fault rows destroy at least one further part (severity 3) ..." and "N chain(s) stopped at `maxDepth` while a part was still over its rating (W_CASCADE_DEPTH); raise `maxDepth` to follow the damage further."), and the shipped-example line "No shipped example part carries a rating (0 of 14,707), so the overstress half of severity 1 needs a rating you set. Generic rates are not a certification." (that line is a fixed text of the tool: its count is from before the rated shunt worked example above, which is the first shipped example that sets ratings, so read it as "the catalog carries almost no ratings") `estimate` holds `parts`, `faults`, `maxDepth` and `runs` (1 + `faults` × (1 + `maxDepth`): the nominal run, every planned fault and up to `maxDepth` cascade analyses each, an upper bound), `cascadeUpperBound: true` saying so, the measured `nominalRunSec`, `totalSec` (the nominal time times the runs, over at most 6 lanes) and `maxParallelRuns` 6.
+**The summary.** `faultsPlanned` is the full plan (before `maxFaults`), `faultsRun` what this call attempted (unsupported rows included), `failedRuns` the rows that could not be judged (severity 4) and `unsupported` the rows whose mode does not apply to the part (severity null). `partsTotal` and `partsWithData` count the circuit's parts that can fail (ground symbols, probes, labels and net ties are drawing aids, not parts); `noFailureData` names the parts with no rows, in circuit order. `defaults` counts where the rows came from (`part`, `family`, `kind`, `none`). `noRating` lists the parts with no top-level rating note (`prated`, `vmax`, ...): the overstress half of severity 1 cannot fire for them, and a part cannot enter a cascade without one, so a green result on an unrated circuit is not "no risk". `summary.severity` counts the rows at each level, `"0"` to `"4"` (the engine's `FmeaSummary` keeps them as `level_0` ... `level_4`); `"3"` is the destructive cascade. `notes` repeats the generic-rates line, the "no measurements" or "no limits" line, "N of M parts have no failure data", the no-rating line ("... so an overstress warning cannot fire for them and no cascade can start from them (a cascade needs a rating)"), the unsupported line when `unsupported` is above 0, the cascade notes (with `maxDepth` 0 "Stage 2 is off (`maxDepth` 0): the single-fault rows only, no derating and no cascade"; with a refusal or an AC base "Cascade not checked: ..."; otherwise "N of M fault rows destroy at least one further part (severity 3) ..." and "N chain(s) stopped at `maxDepth` while a part was still over its rating (W_CASCADE_DEPTH); raise `maxDepth` to follow the damage further."), and the shipped-example line "No shipped example part carries a rating (0 of 14,707), so the overstress half of severity 1 needs a rating you set. Generic rates are not a certification." (that line is a fixed text of the tool: its count is from before the rated shunt worked example above, which is the first shipped example that sets ratings, so read it as "the catalog carries almost no ratings") `estimate` holds `parts`, `faults`, `maxDepth` and `runs` (1 + `faults` × (1 + `maxDepth`): the nominal run, every planned fault and up to `maxDepth` cascade analyses each, an upper bound), `cascadeUpperBound: true` marking it, the measured `nominalRunSec`, `totalSec` (the nominal time times the runs, over at most 6 lanes) and `maxParallelRuns` 6.
 
 **The mission-time notes.** With a mission time the result `notes` adds the figure line ("Mission time 100000 h: P(failure) = 1.6752 % from 498.6773 FIT over 3 parts (first-order estimate)."), the counted rule line ("Counted failures: severity 2 (fails spec) and 3 (destructive); a destroyed part's own rate is not added again ..."), the lower-bound line ("N parts have no failure data and N parts have no rate; N fault rows could not be judged and N do not apply to their part. They are not in the sum, so the figure is a lower bound."), a `No rate, left out: ...` line when some part has modes but no rate, and the no-confidence-interval line ("No confidence interval: the rates are generic class values at 40 C, not a standard or a vendor figure."). With a temperature it adds the factor line (the mission temperature, the reference and the factor range), with a structure the group and series line (the groups with their k and figure, the unnamed parts, and the every-part-in-series comparison), with a `rateSpread` the bracket line ("Input bracket: with a rate factor 2 the figure lies between 0.8345 % and 3.3733 % (an input bracket, not a confidence interval ...)"), and always the top-contributor line (the first part by Birnbaum importance). With `modes` it adds "Modes limited to open, short: the probability covers those modes only."
 
@@ -1322,7 +1322,7 @@ The `harmonics` field does not change the `thdn` value. It does tighten the `thd
 `1/(max(20*harmonics, 4*200)*f0)`, so a larger `harmonics` needs a finer step for `thdn` too.
 
 **`unit`: percent or dB.** The value is a percentage and `unit` is `"%"` by default (`{"kind": "thd", "max": 1}` fails
-above 1 %). With `"unit": "dB"` the value is `20*log10(fraction)` — 0.42 % is -47.5351 dB, 10 % is -20 dB — and `min`
+above 1 %). With `"unit": "dB"` the value is `20*log10(fraction)`: 0.42 % is -47.5351 dB, 10 % is -20 dB, and `min`
 and `max` are read in dB too (`{"unit": "dB", "max": -40}` fails a distortion over -40 dB). A THD at or below the core's
 floor (an exactly 0 one included) reads the documented floor **-200 dB** instead of minus infinity, so a `max` in dB
 still passes a distortion too low to read. The Fourier guards' messages and bounds do not depend on the unit.
@@ -1340,7 +1340,7 @@ fallback. A fresh run still needs `f0` (or a numeric `fund`): the frequency does
 `bspice test`/`tolerance` refuse a definition with neither, with a note asking for `f0` in hertz.
 
 **`bw` and `high_pass`: the THD+N band.** `thdn` counts every non-fundamental component of the analysed window by
-default — the Fourier band, so a definition written before the band existed reads exactly the number it read before. `bw` (hertz) and
+default: the Fourier band, so a definition written before the band existed reads exactly the number it read before. `bw` (hertz) and
 `high_pass` (hertz, default 0; the DC bin is never counted) bound the noise part instead: the window's mean square in
 that band is a **brickwall bin sum**, the direct trapezoid Fourier integral of the raw samples over the core's own
 window (bins `1/span` hertz apart, no window function), and the fundamental's own bin is removed. The result is the
@@ -1352,7 +1352,7 @@ window's sample count); a `bw` above that covers the whole record.
 **Grade and harmonic table.** A `thd`/`thdn` answer also carries, for a report or an editor that shows it, a one-line
 grade and the harmonic table (`bs_engine::measure::eval_with_detail`): `Good` (at least 5 whole periods analysed after
 at least 5 periods of settling, a step fine enough and the first and last half of the window agreeing within 5 %), `Step
-too coarse` (the `W_FOUR_STEP` bound or the decimation floor — the THD of every second sample differs by more than 1 dB),
+too coarse` (the `W_FOUR_STEP` bound or the decimation floor: the THD of every second sample differs by more than 1 dB),
 `Not settled` (the first and last halves differ by more than 5 % of the larger), or `Too few periods`. With the default
 `periods` 1 the grade is `Too few periods`: the number is right, the record is short for a "Good". The report prints
 the grade and the harmonics 1..N table; the tool answers (`measure`, `test`, tolerance) keep their documented fields.
@@ -1399,7 +1399,7 @@ against the odd series up to harmonic 19, **45.686027527 %**. On a pure sine the
 transient points (`stop / max_step`; `bs_engine::four::MAX_POINTS`): the message names the point count and the fix gives
 the maximum step that fits (`stop / 5e6`), or says to shorten the settling time. The default sizing is far below the
 cap (3,200 points at the defaults), so only a long `settle` or a caller's very fine `stop`/`maxStep` reach it. The cap
-is told, never applied silently: no value is quietly made coarser.
+is told, never applied silently: no value is made coarser without a note.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -1426,7 +1426,7 @@ is null and a limit makes `pass` false. The texts, as returned:
 - `f0` absent and no tone to take it from: `The run has no dominant tone to use as the fundamental. Give f0 in hertz.` (or `The run holds 2.5 period(s) at its dominant tone (1000 Hz), fewer than the 3 a fundamental needs. Give f0 in hertz.`)
 - `fund` unusable: `The fundamental "fast" is not a frequency in hertz, "auto", or a signal of this run.`; `auto` or a signal name with no repeating edges: `The fundamental is set to auto, but the signal has no repeating edges to find it.` and `The signal "V(OUT)" named as the fundamental has no repeating edges to measure.`; a `fund` of zero or less: `The fundamental "0" is not a positive frequency in hertz.`
 - `f0` 0 or negative: `The Fourier frequency f0 = 0 Hz is not a positive number. Give the fundamental frequency in hertz, for example 1k.`
-- `harmonics` 51: `The Fourier analysis computes 1 to 50 harmonics; 51 were asked for. Ask for up to 50 harmonics; the default is 9.` (0 says the same with 0 asked for)
+- `harmonics` 51: `The Fourier analysis computes 1 to 50 harmonics; 51 were asked for. Ask for up to 50 harmonics. The default is 9.` (0 says the same with 0 asked for)
 - `periods` 0: `The Fourier window needs at least one whole period. Ask for one period or more.`
 - `settle` -1: `The settling time before the Fourier window must be zero or more seconds, not -1. Leave the settling time out, or give the time after which the signal is steady.`
 - `unit` other than `%` or `dB`: `The unit "volts" is not one of % or dB.`
@@ -1760,7 +1760,7 @@ MCP elicitation ([spec 2026-07-28](https://modelcontextprotocol.io/specification
 answer. `bspice mcp` asks only for input a tool cannot proceed without, never for a secret, and only when the client
 declared that it can.
 
-**Two deliveries, chosen by the request's era.** The old eras keep the delivery they always had: one server → client
+**Two deliveries, chosen by the request's era.** The old eras keep the delivery they always had: one server to client
 `elicitation/create` request, answered by its JSON-RPC id, with a timeout. A request that names `2026-07-28` in `_meta`
 gets that revision's delivery: the `tools/call` **reply** is an `InputRequiredResult` and the client **retries** with
 the answers, so the server sends no request and never waits. The 2026-07-28 members quoted from the specification are
@@ -1776,11 +1776,11 @@ marked *(spec)*, the ones this server chooses are marked *(choice)*.
 
 A bare `{}` is the legacy form declaration. If the client splits the modes (`{"elicitation": {"form": {}, "url": {}}}`),
 `form` must be present. A 2026-07-28 request reads only its own declaration, never an earlier `initialize` or request
-*(spec: capabilities are for that request)*. A client that declared nothing — or only `url` — is never asked. The
+*(spec: capabilities are for that request)*. A client that declared nothing, or only `url`, is never asked. The
 server's own `initialize` / `server/discover` capabilities do not grow an `elicitation` member: asking is the client's
 choice, and `capabilities.tasks.requests` stays exactly `tools.call`.
 
-**Old eras: the question (server → client, form mode only).**
+**Old eras: the question (server to client, form mode only).**
 
 ```json
 {"jsonrpc":"2.0","id":11,"method":"elicitation/create","params":{
@@ -1834,7 +1834,7 @@ circuit is, for example:
   here are `path` (the circuit, or a missing `path` argument), `overwrite` (a file the call would replace) and `edit`
   (permission for an edit of the window's circuit) *(choice)*. They are stable across rounds and requests, never the
   JSON-RPC id: the retry has a new id and nothing is keyed on it.
-- Each value *(spec)* is the `elicitation/create` request with `mode: "form"`, `message` and `requestedSchema` — exactly
+- Each value *(spec)* is the `elicitation/create` request with `mode: "form"`, `message` and `requestedSchema`, exactly
   the old era's message and schema. No `url` mode.
 - `_meta.serverInfo` *(choice)* is every modern result's server block. No `requestState` is sent: the server keeps no
   state between requests, which the revision allows (at least one of `inputRequests` and `requestState`).
@@ -1852,7 +1852,7 @@ The retry is the same call with a **new** JSON-RPC id and the answers in `params
 
 A call can need two answers (the circuit, then the overwrite): each `InputRequiredResult` carries only the question
 that stopped that attempt, the retry carries every answer the client holds, and a retry that answers only a later
-question is asked for the earlier one again — an answer can never act on a question the attempt did not ask. The
+question is asked for the earlier one again: an answer can never act on a question the attempt did not ask. The
 answers are validated exactly as the old era's: an accepted `path` is trimmed and checked, `confirm` must be exactly
 `true`, and decline, cancel, an unusable answer or a client error give the same refusals. This path has no timeout and
 no wait.

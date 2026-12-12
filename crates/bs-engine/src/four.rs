@@ -120,24 +120,24 @@ fn check_options(o: &FourOptions) -> Result<(), Vec<Diag>> {
     if o.harmonics == 0 || o.harmonics > fourier::MAX_HARMONICS {
         return Err(bad(
             format!("The Fourier analysis computes 1 to {} harmonics; {} were asked for.", fourier::MAX_HARMONICS, o.harmonics),
-            "Ask for up to 50 harmonics; the default is 9.",
+            "Ask for up to 50 harmonics. The default is 9.",
         ));
     }
     if o.grid < fourier::MIN_GRID {
         return Err(bad(
-            format!("The Fourier grid has {} points per period; at least {} are needed.", o.grid, fourier::MIN_GRID),
+            format!("The Fourier grid has {} points per period. At least {} are needed.", o.grid, fourier::MIN_GRID),
             "Use the default of 200 points per period, or a larger number.",
         ));
     }
     if o.grid > fourier::MAX_GRID_POINTS {
         return Err(bad(
-            format!("The Fourier grid has {} points per period; at most {} are taken.", o.grid, fourier::MAX_GRID_POINTS),
+            format!("The Fourier grid has {} points per period. At most {} are taken.", o.grid, fourier::MAX_GRID_POINTS),
             "Use the default of 200 points per period, or a smaller number.",
         ));
     }
     if 2 * o.harmonics >= o.grid {
         return Err(bad(
-            format!("Harmonic {} is the highest asked for, and it needs more than {} grid points per period; the grid has {}.", o.harmonics, 2 * o.harmonics, o.grid),
+            format!("Harmonic {} is the highest asked for, and it needs more than {} grid points per period. The grid has {}.", o.harmonics, 2 * o.harmonics, o.grid),
             &format!("Raise the grid to at least {} points per period, or ask for fewer harmonics.", 2 * o.harmonics + 1),
         ));
     }
@@ -152,7 +152,7 @@ fn check_options(o: &FourOptions) -> Result<(), Vec<Diag>> {
     if o.grid.checked_mul(o.periods).is_none_or(|n| n > fourier::MAX_GRID_POINTS) {
         return Err(bad(
             format!(
-                "A Fourier window of {} period(s) on {} grid points per period needs {} points; at most {} are taken.",
+                "A Fourier window of {} period(s) on {} grid points per period needs {} points. At most {} are taken.",
                 o.periods,
                 o.grid,
                 o.grid.saturating_mul(o.periods),
@@ -258,7 +258,7 @@ fn run_value(given: f64, planned: f64, what: &str, fix: &str) -> Result<f64, Vec
     }
     Err(vec![Diag::error(
         codes::E_PARAM,
-        format!("The Fourier analysis' transient {what} is {given} s; it must be a positive number of seconds."),
+        format!("The Fourier analysis' transient {what} is {given} s. It must be a positive number of seconds."),
         format!("{fix} The default is {} s.", crate::diag::eng(planned, "s")),
     )])
 }

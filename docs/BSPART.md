@@ -358,7 +358,7 @@ Every message names the JSON path, the value and what is allowed. Examples (exac
 - `curves.psrr.points[0]: x 0 Hz is not above zero, and the x axis is logarithmic`
 - warning `curves.psrr: uses x_scale, y_scale, digitized or note, which are new in bspart 1.1, and the file says 1.0 (kept)`
 - `model.spice.file: empty. Give the model file path relative to the .bspart file, or model.spice.text with the model text` (only when both are empty)
-- warning `electrical.hfe: missing. The vendor model runs in Simulate; the live view uses the engine's default hFE. Add the datasheet value to show the maker's figure` (a part with `model.spice`, bspart 1.2; a part without one keeps the error)
+- warning `electrical.hfe: missing. The vendor model runs in Simulate. The live view uses the engine's default hFE. Add the datasheet value to show the maker's figure` (a part with `model.spice`, bspart 1.2; a part without one keeps the error)
 - `package.pins[3].number: "4" is used twice`
 - `model.live.pins.out: package pin "6" does not exist. Package pins are 1, 2, 3, 4, 5`
 - `provenance.datasheet.sha256: "abc" is not 64 lowercase hex characters`
