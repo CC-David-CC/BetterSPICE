@@ -28,3 +28,8 @@ example_failures: none
 
 note: the JSON lists 463 result entries for verification/circuits; one, vendor/lm358_equiv.bsc, has no analyses and is not counted in the 462.
 note: the 1.1.0 figures were 455 circuits, 858 analyses, 5,767 signals (4,647 against ngspice); 1.2.0 adds 7 circuits, 7 analyses and 51 signals (all against ngspice).
+
+command: node tools/qa/live/suite.mjs --tier prerelease (the full weekly test run of 12 December 2026 on 9dfaf5c5f; the engine and wasm sources are identical at the freeze)
+live_examples_identical_to_simulate: 994/1002
+live_examples_named_skips: 8 (7 use the Gear method, which the live view runs as trapezoidal; one Simulate result is too big to compare)
+live_checks: 8597 pass, 0 fail, 107 skip

@@ -198,14 +198,14 @@ When a run does not converge, the engine retries with other settings (a patient 
 
 `bspice verify` runs the same circuits through the BetterSPICE engine and ngspice and compares them point by point. A part that ngspice has no element or model for, such as the microcontroller, a control script or a behavioural block, cannot be compared with it. Such a circuit is checked against a closed form or a datasheet window instead and is counted apart, never as an ngspice pass.
 
-| Result of the 1.2.0 run, 12 December 2026 (`verification/runs/1.2.0.txt`); the live-view row is from the 28 November 1.0.0 run | |
+| Result of the 1.2.0 run, 12 December 2026 (`verification/runs/1.2.0.txt`); the live-view row is from the full test run of the same day | |
 |---|---|
 | Circuits (`verification/circuits`) | **462 of 462** pass |
 | Analyses | **865 of 865** pass |
 | Signals | **5,818 of 5,818** pass: 4,698 against ngspice, 1,120 against a closed form or a datasheet window |
 | Part parameters (`verification/params`) | **74 of 74** circuits, **117 of 117** analyses, **417 of 417** signals pass |
 | Examples (`bspice verify examples --all`) | **239 of 239** examples compared point by point, **4,224 of 4,224** signals in 566 analyses pass. The other 763 of the 1,002 hold approximate-class or vendor parts and are skipped, with the parts named |
-| Live view (`tools/qa/live`) | **992 of 1,000** examples: the live view equals Simulate at every step, to the last digit. The other 8 are named in the test: 7 use the Gear method, which the live view runs as trapezoidal, and one result is too big to compare. In all, **8,573** checks of the live view against Simulate and of the native engine against WebAssembly pass, 0 fail, 115 are named skips |
+| Live view (`tools/qa/live`) | **994 of 1,002** examples: the live view equals Simulate at every step, to the last digit. The other 8 are named in the test: 7 use the Gear method, which the live view runs as trapezoidal, and one result is too big to compare. In all, **8,597** checks of the live view against Simulate and of the native engine against WebAssembly pass, 0 fail, 107 are named skips |
 
 | Analysis | Tolerance |
 |---|---|
