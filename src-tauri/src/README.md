@@ -9,6 +9,7 @@
 | `accurate.rs` | Simulate with vendor models: runs the accurate ngspice deck and returns the result in the native engine's shape. |
 | `agent_api.rs` | The agent control API on 127.0.0.1:47800: forwards requests to the window as events and takes the answers back (`agent_reply`, `agent_emit`, `agent_info`). |
 | `browser.rs` | Browser mode (`--browser`): a loopback HTTP server that hands the page's calls to a hidden host webview. |
+| `browser_trust_tests.rs` | Browser mode checks: the token goes only to a server that proved it holds it and never on a command line, a request without the token is answered before its body, a chunk size that overflows, a token file of another account. |
 | `bom.rs` | `bom_build`: the bill of materials of the open circuit (`bs_cli::bom`): the table as JSON and the CSV `bspice bom` writes. |
 | `bugreport.rs` | `send_report`: posts the Report a problem dialog's text through `bs_update::bugreport`. |
 | `commands.rs` | Core commands: open, save and read files, `simulate` with progress and cancel, `set_threads`, `validate`, examples, manual, user parts folder, `verify_circuit`. |
