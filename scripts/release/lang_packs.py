@@ -246,7 +246,7 @@ STYLE = '''<style>
 .lp-cmd{margin:0 0 14px;padding:10px 12px;background:#0D0D0D;border:1px solid var(--rule);overflow-x:auto}
 .lp-cmd code{font-family:var(--mono);font-size:13px;color:var(--text);white-space:pre}
 .lp-phone{display:none;color:var(--muted);margin:8px 0 12px}
-@media (max-width:640px){.lp-install,.lp-table th:nth-child(6),.lp-table td:nth-child(6){display:none}.lp-phone{display:block}.lp-table th:nth-child(3),.lp-table td:nth-child(3),.lp-table th:nth-child(4),.lp-table td:nth-child(4),.lp-table th:nth-child(5),.lp-table td:nth-child(5){display:none}.lp-table th,.lp-table td{padding:10px 8px}}
+@media (max-width:640px){.lp-install{display:none}.lp-phone{display:block}.lp-table th:nth-child(3),.lp-table td:nth-child(3),.lp-table th:nth-child(4),.lp-table td:nth-child(4),.lp-table th:nth-child(5),.lp-table td:nth-child(5){display:none}.lp-table th,.lp-table td{padding:10px 8px}}
 </style>
 <!-- lang-packs:generated -->'''
 
