@@ -8,7 +8,8 @@
 #   prev-1, prev-2   the /assets of the last two deploys. They are merged into the upload (hashed names never collide), so a
 #                    tab opened before a deploy still finds the chunks it loads later. Rotated after a successful preview/live.
 # Switches (environment): BUILD_CMD (default "npm run build:web", run in ui/), SKIP_BUILD=1 (use the ui/dist-web that is
-# there), NOTES_URL (a bspicesim.com page, default none).
+# there), NOTES_URL (a bspicesim.com page, default none), KEEP_ASSETS=1 (leave prev-1/prev-2 as they are: deploy-packs.sh,
+# which deploys the live build again with new language packs).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)" || exit 1
 repo="$(cd "$here/../.." && pwd)" || exit 1
@@ -91,7 +92,7 @@ case "$mode" in
 esac
 
 # 5. after a real upload, this build's /assets become the newest kept copy
-if [ "$mode" != check ]; then
+if [ "$mode" != check ] && [ "${KEEP_ASSETS:-0}" != 1 ]; then
   case "$root" in D:/BetterSPICE-temp/web-deploy) ;; *) exit 1 ;; esac
   rm -rf "$root/prev-2" && { [ ! -d "$root/prev-1" ] || mv "$root/prev-1" "$root/prev-2"; } || exit 1
   mkdir -p "$root/prev-1" && ( cd "$repo/ui/dist-web/assets" || exit 1; tar -cf - . ) | ( cd "$root/prev-1" || exit 1; tar -xf - ) || exit 1
