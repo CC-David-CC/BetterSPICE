@@ -78,12 +78,16 @@ goes to stdout as a JSON line and the command exits with 1. `bspice verify-faust
   puts the text on the clipboard. Compile compiles the program in the app with the Faust compiler (libfaust 2.95.5
   from faustwasm 0.24.1, `-double`, in a worker that loads on the first compile) and shows the compile time, the
   program's inputs, outputs and sliders, or the compiler's error with its line. Listen hands the program to the
-  **Faust** tab of the bottom dock, which plays it with a test signal (a sine, a sweep, noise or impulses) at a
-  level in volts. The tab sets which inputs get it and which outputs go left and right, the monitor level in dB
+  **Faust** tab of the bottom dock, which plays it with a test signal (a sine, a sweep, noise or impulses) or an
+  audio file, at a level in volts. The tab sets which inputs get it and which outputs go left and right, the monitor level in dB
   per volt (−20 dB to start) and the program's sliders, and shows the outputs' peak in volts. Before it plays,
   the program runs offline for one second on that input and is refused if it gives a value that is not a number
   or goes beyond 1 kV. The speakers are clamped at full scale, and a `dk` program is exported again at the audio
-  device's rate. Sheets are flattened first, as for the SPICE netlist. The desktop app and the
+  device's rate. While it plays, the schematic stays in the loop: a pot or slider resistor moved in the circuit moves
+  the program's slider, a slider moved in the tab moves the part, and any other change of the circuit (or Listen
+  again with other options) exports, compiles and checks the program again and swaps it in with a 20 ms crossfade.
+  A circuit that no longer exports leaves the last program playing, with a note. Sheets are flattened first, as for
+  the SPICE netlist. The desktop app and the
   browser both run the export in the WASM engine (`exportFaust`, `faustInterface`).
 - The MCP tool **`export_faust`** takes the options of the command as JSON (`source`, `outputs` and `controls` as
   lists (`outputs` is the command's `--output`), `method`, `sr`, `iters`, `controls`, `oversample`, `opamps`, `solver`, `fmax`) and returns `{text, method, notes, controls}`; `out` also writes the file.
@@ -500,6 +504,6 @@ circuit's setting, and noise sources are dropped.
 | `crates/bs-cli/src/mcp.rs` | The MCP tool `export_faust` (`faust_doc`) |
 | `crates/bs-wasm/src/lib.rs` | `exportFaust` and `faustInterface` for the UI; the options are read by `FaustOpts::from_json` |
 | `ui/src/panels/export/ExportFaust.tsx`, `ui/src/engine/wasm.ts` | The File > Export Faust program dialog and its WASM calls |
-| `ui/src/faust/` | The Faust compiler of the dialog's Compile button (libfaust from faustwasm in a worker) and the player of the Faust tab (`ui/tests/faust-compile.test.mjs`, `ui/tests/faust-play.test.mjs`) |
+| `ui/src/faust/` | The Faust compiler of the dialog's Compile button (libfaust from faustwasm in a worker), the player of the Faust tab and its link to the circuit (`ui/tests/faust-compile.test.mjs`, `ui/tests/faust-play.test.mjs`, `ui/tests/faust-link.test.mjs`) |
 | `ui/src/panels/faust/`, `ui/src/state/faust.ts` | The Faust tab of the dock: Listen's program, test signal, levels, sliders, meters |
 | `tools/faust/verify.py` | The `sos` faustprobe rows of the table above: each program rendered and compared with its coefficients and with the analog cascade |

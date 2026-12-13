@@ -67,7 +67,8 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `export-bom.test.mjs` | The bill of materials dialog turns the desktop BOM answer into shown columns, left-out counts and one warning line. |
 | `export-schematic.test.mjs` | The file name the EasyEDA Pro and KiCad export offers. |
 | `failure-setup.test.mjs` | The Failure estimate tab reads and writes sim.failure, and Reset tab gives the defaults. |
-| `faust-play.test.mjs` | The Faust tab's audio: the test signals, the safety render that refuses a value that is not a number or beyond 1 kV, and in Chrome the player's AudioWorklet matching `FaustOfflineProcessor` and the clamp at ±1 (skipped without Chrome, `CHROME`). |
+| `faust-link.test.mjs` | The Faust tab's link to the circuit: a slider follows its part and no other change, `circuitKey` sees every other change, and the Baxandall with P1 at 0.25 renders as `faustprobe --set P1=0.25` does (skipped without the WASM package or faustprobe, `FAUSTPROBE`). |
+| `faust-play.test.mjs` | The Faust tab's audio: the test signals and a file's loop, the safety render that refuses a value that is not a number or beyond 1 kV, and in Chrome the player's AudioWorklet matching `FaustOfflineProcessor`, the clamp at ±1, the swap of a program in place and a file source (skipped without Chrome, `CHROME`). |
 | `faust-compile.test.mjs` | The page's Faust compiler (`src/faust`) is the version the export is tested with, compiles every golden export with `-double` with the inputs and outputs its header announces, gives the export's live controls as sliders, and names the line of a compile error. |
 | `live-fault.test.mjs` | Fail this part in the live view: the modes a part offers and the circuit the live engine runs. |
 | `fail-rates.test.mjs` | The failure estimate's rates table: groups, share and rate edits, CSV import, Property, Fails at and hours. |

@@ -671,6 +671,7 @@ table.meas.spec td.m-id { white-space: nowrap; overflow-wrap: normal; width: 1%;
 .fxp-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fxp-val { min-width: 72px; font-variant-numeric: tabular-nums; }
 .fxp-meter { color: var(--muted); font-variant-numeric: tabular-nums; }
+.fxp-file { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fxp-ctls { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 18px; }
 .fxp-ctl { display: grid; grid-template-columns: 56px minmax(0, 1fr) 80px; align-items: center; gap: 8px; }
 .fxp-name { font-weight: 600; }

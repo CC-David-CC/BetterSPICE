@@ -1,18 +1,22 @@
-// The Faust tab of the bottom dock: plays the program of File > Export Faust (Listen) with a test signal, its levels
-// in volts, the output routing, the monitor level, the program's sliders and the output meters. The state and the
-// audio are state/faust.ts; this is only the view.
+// The Faust tab of the bottom dock: plays the program of File > Export Faust (Listen) with a test signal or an audio
+// file, its levels in volts, the output routing, the monitor level, the program's sliders and the output meters. A
+// slider of a part on the open sheet writes the part too, through the inspector's live path (one undo step per drag).
+// The state and the audio are state/faust.ts; this is only the view.
+import { useRef } from 'preact/hooks';
 import {
-  faustSession, faustPhase, faustMessage, faustSettings, faustControls, faustValues, faustMeter, faustPlaying,
-  playFaust, stopFaust, setFaustSettings, setFaustControl, closeFaust,
+  faustSession, faustPhase, faustMessage, faustSettings, faustControls, faustValues, faustMeter, faustPlaying, faustUpdating, faustFile,
+  playFaust, stopFaust, setFaustSettings, setFaustControl, closeFaust, faustLinkedPart, loadFaustFile,
 } from '@/state/faust';
 import type { SignalKind } from '@/faust/signals';
 import type { FaustControl } from '@/faust/compile';
 import { dockExtra } from '@/panels/dock-state';
+import { activeDoc } from '@/state/circuit';
+import { liveStart, livePush, liveEnd } from '@/panels/inspector/ParamSlider';
 
 const PHASE: Record<string, string> = {
   idle: 'Stopped', loading: 'Loading the Faust compiler…', compiling: 'Compiling…', checking: 'Checking the program offline…', playing: 'Playing', error: 'Stopped',
 };
-const KINDS: [SignalKind, string][] = [['sine', 'Sine'], ['sweep', 'Sweep'], ['noise', 'Noise'], ['impulse', 'Impulses']];
+const KINDS: [SignalKind, string][] = [['sine', 'Sine'], ['sweep', 'Sweep'], ['noise', 'Noise'], ['impulse', 'Impulses'], ['file', 'File']];
 
 function fmtV(v: number): string {
   if (v >= 1) return `${v.toFixed(2)} V`;
@@ -27,17 +31,24 @@ function ControlRow({ c }: { c: FaustControl }) {
   const toPos = (x: number) => (log ? Math.log(x / c.min) / Math.log(c.max / c.min) : (x - c.min) / (c.max - c.min));
   const fromPos = (t: number) => (log ? c.min * (c.max / c.min) ** t : c.min + t * (c.max - c.min));
   const shown = Math.abs(v) >= 1000 ? v.toPrecision(4) : Number(v.toPrecision(3)).toString();
+  const part = faustLinkedPart(c.label);
+  // the part follows the slider: one write per frame, the drag one undo step
+  const set = (x: number) => { setFaustControl(c, x); if (part) livePush(part.part, part.key, x); };
   return (
-    <label class="fxp-ctl">
+    <label class="fxp-ctl" title={part ? `Moves ${part.part} in the circuit too` : `Only the program: ${c.label} is not on the open sheet of the circuit this program follows`}>
       <span class="fxp-name">{c.label}</span>
       <input type="range" min={0} max={1} step={0.001} value={toPos(v)} aria-label={`${c.label} slider`}
-        onInput={e => setFaustControl(c, fromPos(Number((e.currentTarget as HTMLInputElement).value)))} />
+        onPointerDown={() => { if (part) liveStart(`faust:${part.part}.${part.key}`); }}
+        onPointerUp={() => { if (part) liveEnd(); }}
+        onKeyUp={() => { if (part) liveEnd(); }}
+        onInput={e => set(fromPos(Number((e.currentTarget as HTMLInputElement).value)))} />
       <span class="fxp-val">{shown}{c.unit ? ` ${c.unit}` : ''}</span>
     </label>
   );
 }
 
 export function FaustPanel() {
+  const picker = useRef<HTMLInputElement>(null);
   const s = faustSession.value;
   if (!s) {
     return <div class="fxp"><p class="muted">File &gt; Export Faust, then Listen, plays the circuit's Faust program here.</p></div>;
@@ -52,23 +63,30 @@ export function FaustPanel() {
         onChange={e => { const v = Number((e.currentTarget as HTMLInputElement).value); if (Number.isFinite(v) && v >= min && v <= max) on(v); }} />{unit}
     </label>
   );
-  const sliders = faustControls.value.filter(c => c.kind === 'hslider' || c.kind === 'vslider' || c.kind === 'nentry');
+  const sliders = (faustControls.value ?? []).filter(c => c.kind === 'hslider' || c.kind === 'vslider' || c.kind === 'nentry');
+  const away = activeDoc.value !== s.tab;
+  const file = faustFile.value;
+  const pickKind = (k: SignalKind) => { if (k === 'file' && !file) picker.current?.click(); else setSig({ kind: k }); };
   return (
     <div class="fxp" aria-label="Faust program">
       <div class="fxp-bar">
         <button class={'btn2 sm' + (playing || busy ? '' : ' pri')} onClick={() => void (playing || busy ? stopFaust() : playFaust())}>{playing || busy ? 'Stop' : 'Play'}</button>
         <b class="fxp-title" title={s.text.split('\n')[0]}>{s.base}.dsp</b>
         <span class="muted">({s.method})</span>
-        <span class={phase === 'error' ? 'badtxt' : 'muted'} role="status" title={pl?.reexported ? 'A dk program holds its matrices per sample rate: it was exported again at the rate of the audio device.' : undefined}>{PHASE[phase]}{pl && playing ? ` at ${pl.sr} Hz` : ''}</span>
+        <span class={phase === 'error' ? 'badtxt' : 'muted'} role="status" title={pl?.reexported ? 'A dk program holds its matrices per sample rate: it was exported again at the rate of the audio device.' : undefined}>{PHASE[phase]}{pl && playing ? ` at ${pl.sr} Hz` : ''}{playing && faustUpdating.value ? ', updating the program…' : ''}{playing && away ? ', not following: another circuit is open' : ''}</span>
         <span class="grow" />
         <button class="btn2 sm fxp-close" title="Close the Faust tab and release the audio device" onClick={() => { void closeFaust(); dockExtra.value = 'none'; }}>Close</button>
       </div>
       {faustMessage.value && <p class={phase === 'error' ? 'badtxt fxp-msg' : 'muted fxp-msg'}>{faustMessage.value}</p>}
       <div class="fxp-grid">
         <div class="fxp-row"><span class="fxp-k">Signal</span>
-          <div class="seg" role="group" aria-label="Signal">{KINDS.map(([k, l]) => <button key={k} aria-pressed={sig.kind === k} onClick={() => setSig({ kind: k })}>{l}</button>)}</div>
+          <div class="seg" role="group" aria-label="Signal">{KINDS.map(([k, l]) => <button key={k} aria-pressed={sig.kind === k} onClick={() => pickKind(k)}>{l}</button>)}</div>
           {sig.kind === 'sine' && numIn('Frequency', sig.freq, 1, 20000, v => setSig({ freq: v }), 'Hz')}
-          {numIn('Level (peak)', sig.volts, 0.0001, 100, v => setSig({ volts: v }), 'V')}
+          {sig.kind === 'file' && file && <span class="fxp-file" title={`${file.name}: ${(file.buffer.length / file.buffer.sampleRate).toFixed(1)} s, played in a loop, channels mixed to one`}>{file.name}</span>}
+          {sig.kind === 'file' && <button class="btn2 sm" onClick={() => picker.current?.click()}>{file ? 'Other file…' : 'Choose a file…'}</button>}
+          <input ref={picker} type="file" accept="audio/*,.wav,.flac,.mp3,.ogg,.m4a,.aac" hidden aria-label="Audio file"
+            onChange={e => { const el = e.currentTarget as HTMLInputElement; const f = el.files?.[0]; el.value = ''; if (f) void loadFaustFile(f); }} />
+          {numIn(sig.kind === 'file' ? 'Full scale' : 'Level (peak)', sig.volts, 0.0001, 100, v => setSig({ volts: v }), 'V')}
         </div>
         {s.inputNames.length > 1 && (
           <div class="fxp-row"><span class="fxp-k">Inputs</span>
@@ -96,7 +114,7 @@ export function FaustPanel() {
         </div>
       </div>
       {sliders.length > 0 && <div class="fxp-ctls" aria-label="Program sliders">{sliders.map(c => <ControlRow key={c.path} c={c} />)}</div>}
-      {!sliders.length && !faustControls.value.length && phase === 'idle' && <p class="muted fxp-msg">The program's sliders show here after the first Play.</p>}
+      {!faustControls.value && phase === 'idle' && s.method !== 'sos' && <p class="muted fxp-msg">The program's sliders show here after the first Play.</p>}
     </div>
   );
 }

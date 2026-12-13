@@ -1,8 +1,8 @@
 // The test signals of the Faust panel, as samples of peak 1: a sine, a logarithmic sweep, white noise and an impulse
-// train. The player (player.ts) plays them in loops and the safety render (render.ts) feeds the same samples to the
-// program offline before it may play. Pure, so the node tests run it.
+// train, and an audio file the user gives. The player (player.ts) plays them in loops and the safety render
+// (render.ts) feeds the same samples to the program offline before it may play. Pure, so the node tests run it.
 
-export type SignalKind = 'sine' | 'sweep' | 'noise' | 'impulse';
+export type SignalKind = 'sine' | 'sweep' | 'noise' | 'impulse' | 'file';
 
 export interface SignalSpec {
   kind: SignalKind;
@@ -20,7 +20,7 @@ export const IMPULSE_RATE = 2;
 export const NOISE_SECONDS = 2;
 
 /** The frames of one loop of a looped signal at `sr` (the sine is played by an oscillator, not a loop). */
-export function loopFrames(kind: Exclude<SignalKind, 'sine'>, sr: number): number {
+export function loopFrames(kind: Exclude<SignalKind, 'sine' | 'file'>, sr: number): number {
   return Math.round(sr * (kind === 'sweep' ? SWEEP_SECONDS : kind === 'noise' ? NOISE_SECONDS : 1 / IMPULSE_RATE));
 }
 
@@ -38,7 +38,7 @@ function rng(seed: number): () => number {
 
 /** `frames` samples of the signal at `sr`, peak 1 (the volts are applied by the caller). Looped kinds repeat their
  *  loop, so the first `loopFrames` samples are the loop the player plays. */
-export function signalSamples(kind: SignalKind, sr: number, frames: number, freq = 1000): Float32Array<ArrayBuffer> {
+export function signalSamples(kind: Exclude<SignalKind, 'file'>, sr: number, frames: number, freq = 1000): Float32Array<ArrayBuffer> {
   const out = new Float32Array(frames);
   if (kind === 'sine') {
     const w = 2 * Math.PI * freq / sr;
@@ -63,5 +63,20 @@ export function signalSamples(kind: SignalKind, sr: number, frames: number, freq
     }
   }
   for (let n = 0; n < frames; n++) out[n] = one[n % loop];
+  return out;
+}
+
+/** `frames` samples of a file's samples played in a loop, as the player loops it. */
+export function fileSamples(data: Float32Array, frames: number): Float32Array<ArrayBuffer> {
+  const out = new Float32Array(frames);
+  if (!data.length) return out;
+  for (let n = 0; n < frames; n += data.length) out.set(data.subarray(0, Math.min(data.length, frames - n)), n);
+  return out;
+}
+
+/** One channel from a file's channels: their mean. */
+export function monoMix(channels: Float32Array[]): Float32Array<ArrayBuffer> {
+  const n = channels[0]?.length ?? 0, out = new Float32Array(n);
+  for (const c of channels) for (let i = 0; i < n; i++) out[i] += c[i] / channels.length;
   return out;
 }

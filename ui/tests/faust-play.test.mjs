@@ -1,8 +1,9 @@
-// The Faust tab's audio (src/faust: signals.ts, render.ts, player.ts; proposals/faust-web/PROPOSAL.md, phase 1).
-// In Node: the test signals, and the safety render that runs before a program may play, which refuses a program that
-// gives a value that is not a number or goes beyond 1 kV. In Chrome (puppeteer-core, an OfflineAudioContext, the
+// The Faust tab's audio (src/faust: signals.ts, render.ts, player.ts; proposals/faust-web/PROPOSAL.md, phases 1 and 2).
+// In Node: the test signals and the file loop, and the safety render that runs before a program may play, which
+// refuses a program that gives a value that is not a number or goes beyond 1 kV. In Chrome (puppeteer-core, an OfflineAudioContext, the
 // modules served by Vite): the overdrive golden rendered through faustwasm's AudioWorklet in the player's graph
-// matches FaustOfflineProcessor on the same input within float32 rounding, and the clamp holds a 13 V output at ±1.
+// matches FaustOfflineProcessor on the same input within float32 rounding, the clamp holds a 13 V output at ±1, a
+// swap replaces the program in place with its crossfade, and a file signal plays the file in a loop.
 // Run: node --test ui/tests/faust-play.test.mjs   (the Chrome cases need Chrome: CHROME=/path/to/chrome, else the
 // usual install places; they are skipped without it)
 import { test, after } from 'node:test';
@@ -21,6 +22,12 @@ const R = await import('../src/faust/render.ts');
 const { C, compiler } = await faustCompiler();
 const golden = n => fs.readFileSync(path.join(repo, 'crates', 'bs-engine', 'tests', 'data', 'faust', n), 'utf8');
 const peakOf = a => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+
+test('a file loops as the player loops it, its channels mixed to one', () => {
+  assert.deepEqual([...S.fileSamples(new Float32Array([1, 2, 3]), 7)], [1, 2, 3, 1, 2, 3, 1]);
+  assert.deepEqual([...S.fileSamples(new Float32Array(0), 3)], [0, 0, 0]);
+  assert.deepEqual([...S.monoMix([new Float32Array([1, 0]), new Float32Array([0, 1])])], [0.5, 0.5]);
+});
 
 test('the test signals have peak 1, and the looped ones repeat their loop', () => {
   const sr = 48000;
@@ -162,4 +169,52 @@ test('in Chrome, the clamp holds a 13 V output at ±1 on the speakers', browserC
   assert.equal(r.left, 1);
   assert.equal(r.right, 1);
   assert.ok(r.head < 0.2, `the fade-in starts low: ${r.head} in the first millisecond`);
+});
+
+test('in Chrome, a swap replaces the program in place with a 20 ms crossfade', browserCase, async () => {
+  const { pg, errors } = await getPage();
+  const r = await pg.evaluate(async () => {
+    const { compiler, C, P } = window.__f;
+    const sr = 48000, frames = sr / 2, at = 0.25;
+    const a = await C.compileProgram(compiler, 'a', 'process = *(1);');
+    const b = await C.compileProgram(compiler, 'b', 'process = *(3);');
+    const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: frames, sampleRate: sr });
+    const g = await P.FaustGraph.create(ctx, a, 'a');
+    g.setMonitor(0);
+    g.setSignal({ kind: 'sine', freq: 1000, volts: 0.1 });
+    g.start(0);
+    const first = g.node;
+    ctx.suspend(at).then(async () => { await g.swap(b, 'b', {}, at); ctx.resume(); });
+    const out = (await ctx.startRendering()).getChannelData(0);
+    const peak = (t0, t1) => { let m = 0; for (let n = Math.round(t0 * sr); n < Math.round(t1 * sr); n++) m = Math.max(m, Math.abs(out[n])); return m; };
+    return { before: peak(0.1, at), after: peak(at + 0.03, 0.45), fade: peak(at, at + 0.02), fits: g.fits(b), swapped: g.node !== first };
+  });
+  assert.deepEqual(errors, []);
+  assert.ok(r.swapped && r.fits);
+  assert.ok(Math.abs(r.before - 0.1) < 1e-3, `before the swap: ${r.before}`);
+  assert.ok(Math.abs(r.after - 0.3) < 1e-3, `after the swap: ${r.after}`);
+  assert.ok(r.fade <= 0.3 + 1e-3, `the crossfade stays between the two: ${r.fade}`);
+});
+
+test('in Chrome, a file signal plays the file in a loop at its full scale in volts', browserCase, async () => {
+  const { pg, errors } = await getPage();
+  const r = await pg.evaluate(async () => {
+    const { compiler, C, P } = window.__f;
+    const sr = 48000, frames = sr / 2;
+    const p = await C.compileProgram(compiler, 'id', 'process = _;');
+    const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: frames, sampleRate: sr });
+    const file = ctx.createBuffer(1, sr / 10, sr); // 0.1 s: plays five times
+    const d = file.getChannelData(0);
+    for (let n = 0; n < d.length; n++) d[n] = 0.5 * Math.sin(2 * Math.PI * 440 * n / sr);
+    const g = await P.FaustGraph.create(ctx, p, 'id');
+    g.setMonitor(0);
+    g.setSignal({ kind: 'file', freq: 1000, volts: 1.5 }, file);
+    g.start(0);
+    const out = (await ctx.startRendering()).getChannelData(0);
+    let err = 0;
+    for (let n = Math.round(0.06 * sr); n < frames; n++) err = Math.max(err, Math.abs(out[n] - 1.5 * d[n % d.length]));
+    return { err };
+  });
+  assert.deepEqual(errors, []);
+  assert.ok(r.err < 1e-5, `largest difference from the looped file: ${r.err}`);
 });

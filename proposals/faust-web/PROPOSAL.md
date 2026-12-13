@@ -57,6 +57,35 @@ the bottom dock, which plays it.
   runs in the compile worker, not in the page. Sliders set in the tab are kept by label, so a new export with the
   same controls keeps them.
 
+**Phase 2** is done on the same branch: the schematic is in the loop while the tab follows the circuit tab Listen
+came from.
+
+- `ui/src/faust/links.ts`: each slider is linked to the part its label names and the key the export made live
+  (`pos` of a pot, `r` of a slider resistor). A part moved in the circuit (inspector, canvas, agent) becomes a
+  `setParamValue` on the node at once. A slider moved in the tab writes the part through the inspector's live path
+  (`livePush`), one write per frame and one undo step per drag, so the live simulation follows. A value is sent
+  only when it changed, so the tab's own value coming back from the circuit is not sent twice.
+- Any other change of the circuit changes `circuitKey` (the document less the linked values). 400 ms after the
+  circuit settles, the program is exported, compiled and checked again. `FaustGraph.swap` then starts the new node
+  beside the old one and crosses their gains over 20 ms. A program with other inputs or outputs gets a new graph
+  after a 50 ms fade instead. Listen again while a program of the same circuit plays does the same with the new
+  options. A circuit that no longer exports, a compile error or a refused check leaves the last program playing,
+  with a note that goes when the circuit is back to the one that plays.
+- Input from an audio file: decoded at the device's rate, its channels mixed to one, played in a loop with its
+  full scale at the level in volts. The safety render takes its first second.
+- Tests: `ui/tests/faust-link.test.mjs` (the links on the Baxandall: P1 moved in the document sends `/…/P1` once;
+  `circuitKey` sees a resistor and ignores a turned pot; the Baxandall `dk` export at 48 kHz with P1 at 0.25,
+  rendered from an impulse, matches faust-rs's `faustprobe --set P1=0.25` to within 1e-6 of its peak). In Chrome
+  (`ui/tests/faust-play.test.mjs`): the swap from `*(1)` to `*(3)` in the middle of a render, and a file source
+  against the looped file.
+- Checked in a browser on 13 December 2026, the web build under the headers of `web/_headers`, with the
+  Baxandall: P2 set in the circuit moves the tab's slider and the sound, with no new export; the tab's P1 slider
+  writes P1, and one Undo puts it back; R1 doubled swaps in the new program about 100 ms after the 400 ms wait;
+  R1 at 0 leaves the last program playing with the export's message, and Undo clears it; a WAV file plays; Listen
+  with the linear method swaps an `sos` program in while the file plays; another circuit tab stops the following.
+- Differences from the plan: circuit changes other than the sliders also swap the program, not only the dialog's
+  options. A slider of a part inside a sheet changes only the sound: the tab writes parts of the open sheet.
+
 ## The idea
 
 Today the Export Faust dialog shows the program and saves it as a `.dsp` file. To hear it, the user has to
@@ -324,7 +353,7 @@ Each phase ends with its tests and can be merged on its own.
   clamp holds a 13 V output at ±1, and a program that gives NaN is refused before it plays.
 - Manual check on Windows, macOS and one Linux build (point 7).
 
-### Phase 2: the schematic in the loop (2 days)
+### Phase 2: the schematic in the loop (2 days, done)
 
 - Sliders linked both ways with the pots and slider resistors (point 5).
 - The node swap when the dialog's options change, with its crossfade.

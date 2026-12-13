@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { closeDialog, showToast, logActivity } from '@/state/ui';
 import { downloadText } from '@/shell/files';
-import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
+import { faustExportDoc } from '@/state/faust';
 import * as C from '@/state/circuit';
 import * as D from '@/agent/desktop';
-import type { BscDoc } from '@/engine/types';
 import type { FaustInterface, FaustOptions, FaustProgram } from '@/engine/wasm';
 import type { FaustCompiled } from '@/faust/compile';
 
@@ -44,17 +43,10 @@ function checkLine(r: FaustCompiled): string {
   return `Compiles with Faust ${r.version} in ${Math.round(r.ms)} ms: ${n(s.inputs, 'input')}, ${n(s.outputs, 'output')}${sliders.length ? `, sliders ${sliders.join(', ')}` : ''}.`;
 }
 
-/** The circuit the export reads: sheets flattened, like the SPICE netlist export. */
-function exportDoc(): { doc: BscDoc; missing: string[] } {
-  const r = C.root.peek();
-  const fl = hasSheets(r) ? flatten(r) : null;
-  return { doc: fl ? fl.doc : withAuxLabels(r), missing: fl?.missing ?? [] };
-}
-
 const same = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
 
 export function ExportFaust() {
-  const [{ doc, missing }] = useState(exportDoc);
+  const [{ doc, missing }] = useState(faustExportDoc);
   const [iface, setIface] = useState<FaustInterface | null>(null);
   const [method, setMethod] = useState<Method>('auto');
   const [inputs, setInputs] = useState<string[]>([]);

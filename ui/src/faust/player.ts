@@ -1,7 +1,7 @@
 // The Web Audio graph that plays a compiled Faust program (proposals/faust-web/PROPOSAL.md, point 3):
 //
-//   source -> input gain (volts) -> per-input switch -> merger -> Faust node -> splitter -> left/right -> meters (V)
-//                                                                                      \-> monitor gain -> clamp ±1 -> out
+//   source -> input gain (volts) -> per-input switch -> merger -> Faust node -> node gain -> splitter -> left/right
+//        -> meters (V), and -> monitor gain -> clamp ±1 -> out
 //
 // Sample value 1.0 is 1 V in an exported program, and an op-amp at its rails gives 13 V, so nothing reaches the
 // speakers without the monitor gain (full scale per volt, low by default, faded in) and the clamp at ±1 (a
@@ -9,13 +9,16 @@
 // before the monitor gain, and see values that are not numbers. The graph runs on any BaseAudioContext: the page's
 // AudioContext, and an OfflineAudioContext in the tests. The Faust node is faustwasm's AudioWorkletNode
 // (FaustMonoDspGenerator.createNode), which loads its processor from a blob: URL: the CSP allows blob: in script-src
-// for it (web/_headers, src-tauri/tauri.conf.json).
+// for it (web/_headers, src-tauri/tauri.conf.json). A new program of the same inputs and outputs replaces the node in
+// place (swap): the two nodes run side by side for SWAP_SECONDS while their node gains cross, then the old one goes.
 import { FaustMonoDspGenerator } from '@grame/faustwasm/dist/esm/index.js';
 import type { FaustCompiled } from './compile';
 import { loopFrames, signalSamples, type SignalSpec } from './signals';
 
 /** Fade of the monitor gain when the program starts, stops or the level changes. */
 export const FADE_SECONDS = 0.05;
+/** Crossfade between the old and the new node of a swap. */
+export const SWAP_SECONDS = 0.02;
 
 export interface Peaks { left: number; right: number; nonFinite: boolean }
 
@@ -23,11 +26,14 @@ export const dbToGain = (db: number) => (db <= -120 ? 0 : 10 ** (db / 20));
 
 export class FaustGraph {
   readonly ctx: BaseAudioContext;
-  readonly node: AudioWorkletNode;
   readonly inputs: number;
   readonly outputs: number;
+  private current: AudioWorkletNode;
+  private nodeGain: GainNode;
   private source: AudioScheduledSourceNode | null = null;
+  private file: AudioBuffer | null = null;
   private readonly inputGain: GainNode;
+  private readonly inMerger: ChannelMergerNode;
   private readonly switches: GainNode[];
   private readonly splitter: ChannelSplitterNode;
   private readonly merger: ChannelMergerNode;
@@ -42,14 +48,15 @@ export class FaustGraph {
   private running = false;
 
   private constructor(ctx: BaseAudioContext, node: AudioWorkletNode, inputs: number, outputs: number) {
-    this.ctx = ctx; this.node = node; this.inputs = inputs; this.outputs = outputs;
+    this.ctx = ctx; this.current = node; this.inputs = inputs; this.outputs = outputs;
     this.inputGain = ctx.createGain();
     this.switches = Array.from({ length: inputs }, () => ctx.createGain());
-    const inMerger = ctx.createChannelMerger(Math.max(1, inputs));
-    this.switches.forEach((g, i) => { this.inputGain.connect(g); g.connect(inMerger, 0, i); });
-    if (inputs > 0) inMerger.connect(node);
+    this.inMerger = ctx.createChannelMerger(Math.max(1, inputs));
+    this.switches.forEach((g, i) => { this.inputGain.connect(g); g.connect(this.inMerger, 0, i); });
+    if (inputs > 0) this.inMerger.connect(node);
     this.splitter = ctx.createChannelSplitter(Math.max(1, outputs));
-    node.connect(this.splitter);
+    this.nodeGain = ctx.createGain();
+    node.connect(this.nodeGain).connect(this.splitter);
     this.merger = ctx.createChannelMerger(2);
     this.meters = [ctx.createAnalyser(), ctx.createAnalyser()];
     for (const m of this.meters) m.fftSize = 2048;
@@ -65,10 +72,37 @@ export class FaustGraph {
 
   /** Builds the graph of a compiled program on `ctx`. The node starts with the program's initial control values. */
   static async create(ctx: BaseAudioContext, p: FaustCompiled, name: string): Promise<FaustGraph> {
-    const gen = new FaustMonoDspGenerator();
-    const node = await gen.createNode(ctx, name, { module: p.module, json: p.json, shaKey: p.shaKey, soundfiles: {} } as never);
-    if (!node) throw new Error('faustwasm could not start the program in the audio device.');
-    return new FaustGraph(ctx, node as unknown as AudioWorkletNode, p.summary.inputs, p.summary.outputs);
+    return new FaustGraph(ctx, await makeNode(ctx, p, name), p.summary.inputs, p.summary.outputs);
+  }
+
+  /** The program's node as it plays now (a swap replaces it). */
+  get node(): AudioWorkletNode { return this.current; }
+
+  /** Whether `p` can replace the program in place: the same numbers of inputs and outputs. */
+  fits(p: FaustCompiled) { return p.summary.inputs === this.inputs && p.summary.outputs === this.outputs; }
+
+  /** Replaces the program by `p` (which `fits`), its sliders at `values` (path to value): the new node starts at
+   *  `when`, the two cross over SWAP_SECONDS, then the old node is disconnected. Resolves once the new node runs. */
+  async swap(p: FaustCompiled, name: string, values: Record<string, number> = {}, when?: number): Promise<void> {
+    if (!this.fits(p)) throw new Error('the new program has other inputs or outputs');
+    const node = await makeNode(this.ctx, p, name);
+    for (const [path, v] of Object.entries(values)) setParamOf(node, path, v);
+    const t = Math.max(when ?? 0, this.ctx.currentTime);
+    const old = this.current, oldGain = this.nodeGain, ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0, t);
+    ng.gain.linearRampToValueAtTime(1, t + SWAP_SECONDS);
+    oldGain.gain.setValueAtTime(1, t);
+    oldGain.gain.linearRampToValueAtTime(0, t + SWAP_SECONDS);
+    if (this.inputs > 0) this.inMerger.connect(node);
+    node.connect(ng).connect(this.splitter);
+    this.current = node; this.nodeGain = ng;
+    // the old node goes once the audio clock is past the crossfade (a silent source ends there)
+    const tick = this.ctx.createConstantSource();
+    tick.offset.value = 0;
+    tick.connect(oldGain);
+    tick.onended = () => { tick.disconnect(); old.disconnect(); oldGain.disconnect(); (old as unknown as { destroy?: () => void }).destroy?.(); };
+    tick.start(t);
+    tick.stop(t + SWAP_SECONDS + 0.01);
   }
 
   /** Which inputs get the signal (the others get silence). */
@@ -85,18 +119,24 @@ export class FaustGraph {
     this.splitter.connect(this.meters[1], this.route[1]);
   }
 
-  setParam(path: string, value: number) { (this.node as unknown as { setParamValue(p: string, v: number): void }).setParamValue(path, value); }
+  setParam(path: string, value: number) { setParamOf(this.current, path, value); }
 
-  /** The input signal: replaces the source, at `when` (context time). */
-  setSignal(spec: SignalSpec, when = this.ctx.currentTime) {
+  /** The input signal: replaces the source, at `when` (context time). A `file` signal plays `file` in a loop, its full
+   *  scale at the level in volts (the last file given, if none). */
+  setSignal(spec: SignalSpec, file?: AudioBuffer | null, when = this.ctx.currentTime) {
     const old = this.source;
     this.spec = spec;
+    if (file !== undefined) this.file = file;
     this.inputGain.gain.setValueAtTime(spec.volts, when);
     let src: AudioScheduledSourceNode;
     if (spec.kind === 'sine') {
       const o = this.ctx.createOscillator();
       o.type = 'sine'; o.frequency.value = spec.freq;
       src = o;
+    } else if (spec.kind === 'file') {
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.file; s.loop = true;
+      src = s;
     } else {
       const sr = this.ctx.sampleRate, n = loopFrames(spec.kind, sr);
       const b = this.ctx.createBuffer(1, n, sr);
@@ -175,7 +215,16 @@ export class FaustGraph {
   /** Disconnects everything; the graph cannot be used again. */
   dispose() {
     this.mute();
-    for (const n of [this.source, this.inputGain, ...this.switches, this.node, this.splitter, this.merger, ...this.meters, this.monitor, this.clamp]) n?.disconnect();
-    (this.node as unknown as { destroy?: () => void }).destroy?.();
+    for (const n of [this.source, this.inputGain, ...this.switches, this.inMerger, this.current, this.nodeGain, this.splitter, this.merger, ...this.meters, this.monitor, this.clamp]) n?.disconnect();
+    (this.current as unknown as { destroy?: () => void }).destroy?.();
   }
 }
+
+async function makeNode(ctx: BaseAudioContext, p: FaustCompiled, name: string): Promise<AudioWorkletNode> {
+  const gen = new FaustMonoDspGenerator();
+  const node = await gen.createNode(ctx, name, { module: p.module, json: p.json, shaKey: p.shaKey, soundfiles: {} } as never);
+  if (!node) throw new Error('faustwasm could not start the program in the audio device.');
+  return node as unknown as AudioWorkletNode;
+}
+
+const setParamOf = (node: AudioWorkletNode, path: string, value: number) => (node as unknown as { setParamValue(p: string, v: number): void }).setParamValue(path, value);
