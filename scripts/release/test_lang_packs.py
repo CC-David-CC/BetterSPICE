@@ -100,6 +100,22 @@ def test_publish_dry(out):
           rc == 0 and 'gh release upload language-packs' in txt and '--clobber' in txt and 'xt.json' in txt and 'packs.json' in txt and 'install-pack.sh' in txt, txt[-300:])
 
 
+def test_site(out):
+    src = os.path.join(ROOT, 'ui-mockups', 'website-v4', 'contact.html')
+    if not os.path.isfile(src):
+        print('skip site test (site source not in this checkout)')
+        return
+    d = os.path.join(W, 'site')
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    shutil.copyfile(src, os.path.join(d, 'contact.html'))
+    rc = lp.site(d, out)
+    t = open(os.path.join(d, 'languages.html'), encoding='utf-8').read()
+    check('site: languages.html lists each pack with its download link and the install lines',
+          rc == 0 and 'Testlang' in t and f'{lp.BASE_URL}/xt.json' in t and 'install-pack.ps1' in t and 'install-pack.sh' in t)
+    check('site: the footer links the page', 'href="languages.html"' in open(os.path.join(d, 'contact.html'), encoding='utf-8').read())
+
+
 # ---- Windows ----------------------------------------------------------------------------------------------------
 
 def test_windows(out):
@@ -232,6 +248,7 @@ def main():
     out = test_build(a.scripts)
     if out:
         test_publish_dry(out)
+        test_site(out)
         test_windows(out)
         if not a.no_wsl:
             test_linux(out)

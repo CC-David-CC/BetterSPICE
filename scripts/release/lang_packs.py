@@ -186,7 +186,7 @@ def page_main(index):
         rows.append(
             '<tr>'
             f'<td><strong>{html.escape(p["native"])}</strong><br><span class="lp-en">{html.escape(p["english"])}</span></td>'
-            f'<td>{p["coverage"]:g}%</td>'
+            f'<td>{p["coverage"]:g} %</td>'
             f'<td>{html.escape(p["author"] or "-")}</td>'
             f'<td>{html.escape(p["version"] or "-")}</td>'
             f'<td>{size_text(p["size"])}</td>'
@@ -241,9 +241,11 @@ STYLE = '''<style>
 .lp-table th{text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 14px;border-bottom:1px solid var(--rule)}
 .lp-table td{padding:12px 14px;border-bottom:1px solid var(--rule);vertical-align:middle}
 .lp-en{color:var(--muted);font-size:14px}
-.lp-install{margin-top:20px}
+.lp-install{margin-top:20px;grid-template-columns:minmax(0,1fr)}
+.lp-install .ct{min-width:0}
 .lp-cmd{margin:0 0 14px;padding:10px 12px;background:#0D0D0D;border:1px solid var(--rule);overflow-x:auto}
 .lp-cmd code{font-family:var(--mono);font-size:13px;color:var(--text);white-space:pre}
+@media (max-width:640px){.lp-table th:nth-child(4),.lp-table td:nth-child(4),.lp-table th:nth-child(5),.lp-table td:nth-child(5){display:none}.lp-table th,.lp-table td{padding:10px 8px}}
 </style>
 <!-- lang-packs:generated -->'''
 
@@ -262,7 +264,7 @@ def site(site_dir, out):
     head = re.sub(r'(twitter:description" content=")[^"]*', r'\g<1>' + desc, head)
     head = head.replace('https://bspicesim.com/contact', 'https://bspicesim.com/languages')
     head = re.sub(r'<script type="application/ld\+json">.*?</script>\n?', '', head, flags=re.S)
-    head = re.sub(r'<style>\.ct-grid.*?</style>', lambda m: m.group(0) + '\n' + STYLE, head, count=1, flags=re.S)
+    head = re.sub(r'<style>\s*\.ct-grid.*?</style>', lambda m: m.group(0) + '\n' + STYLE, head, count=1, flags=re.S)
     tail = re.sub(r'<script>document\.querySelectorAll\(\'\.ct \.cp\'\).*?</script>\n?', '', tail, flags=re.S)
     page = head + page_main(index) + tail
     with open(os.path.join(site_dir, 'languages.html'), 'w', encoding='utf-8', newline='\n') as f:
@@ -273,6 +275,18 @@ def site(site_dir, out):
         if 'bspicesim.com/languages' not in s:
             s = s.replace('</urlset>', '  <url><loc>https://bspicesim.com/languages</loc></url>\n</urlset>')
             open(sm, 'w', encoding='utf-8', newline='\n').write(s)
+    n = 0
+    for name in os.listdir(site_dir):
+        if not name.endswith('.html'):
+            continue
+        fp = os.path.join(site_dir, name)
+        t = open(fp, encoding='utf-8').read()
+        m = re.search(r'(<h5>Get it</h5>.*?)(<a href="https://github\.com/arwidcool/BetterSPICE" rel="noopener">)', t, flags=re.S)
+        if m and 'href="languages.html"' not in t:
+            t = t[:m.end(1)] + '<a class="lp-new" href="languages.html">Language packs</a>' + t[m.end(1):]
+            open(fp, 'w', encoding='utf-8', newline='\n').write(t)
+            n += 1
+    print(f'site: footer link added to {n} page(s)')
     print('site: wrote', os.path.join(site_dir, 'languages.html'), f'({len(index["packs"])} pack(s))')
     return 0
 
