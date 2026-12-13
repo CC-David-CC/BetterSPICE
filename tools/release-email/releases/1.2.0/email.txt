@@ -1,0 +1,144 @@
+BetterSPICE 1.2.0 is out
+
+Waveform math, THD, failure estimates and live values pinned to the schematic.
+
+Hi,
+
+Pin live values to the schematic. Press O over a part. Its live values sit in a card beside it while the circuit runs. Drag it, fold it, and it is saved with the circuit.
+
+- Waveform math: d/dt, integral, RMS, power, dB, XY and more, in the plot and the live scope.
+- THD and THD+N: Distortion as a measurement with limits, in percent or dB.
+- Failure estimate: The chance a circuit fails over its mission time, from part failure modes.
+- LTspice projects: Open a .zip of an LTspice project. Hierarchical blocks become sub-sheets.
+
+Download 1.2.0: https://bspicesim.com/#download
+Installed apps offer the update. Help > Check for updates gets it now.
+Browser app: https://app.bspicesim.com. Vendor models need the desktop app.
+
+
+EVERYTHING IN 1.2.0
+
+ANALYSIS AND MEASUREMENTS
+
+Waveform math
+Click Math in the Transient plot or the live scope. Templates: A − B, power, d/dt, integral, RMS, average, low-pass, dB, XY and FFT, or type your own. Each math trace gets its own pane and is saved with the circuit.
+
+THD and THD+N
+Two new measurement kinds with min and max limits. They lock to the fundamental and read harmonics 2 to 9, up to 50, in percent or dB. THD+N takes a band. They run in the report, tolerance runs, bspice test and over MCP.
+
+Failure estimate
+Every failure mode of every part runs as a fault, overstress cascades are followed, and the rates are scaled to your temperature and mission time. Declare redundant parts as a group. In the report and over MCP. New example: High-side shunt monitor.
+
+Derating and smoke
+bspice derate checks every rated part over the run: PASS, DERATE over your limit, SMOKE over 100 %. The limit is 80 % by default. Also a report section and an MCP tool.
+
+.tf, .four and .sens
+bspice tf gives DC gain and input and output resistance. bspice four gives the harmonics and THD. bspice sens gives the sensitivity of an output to every part value. bspice verify compares all three with ngspice.
+
+Design checks in CI
+bspice test runs the checks saved in your circuits and writes JUnit XML.
+
+EDITOR AND WORKFLOW
+
+The mouse wheel changes any number
+Over a field, a slider or the timebase: Wheel steps, Shift is fine, Alt is x10. Alt+Wheel over a part steps its value through E12, E24 or E96, picked from its tolerance.
+
+Close tabs like in a browser
+Right-click a tab: Close other tabs, Close tabs to the right, Close all tabs. One question covers every unsaved tab. File > Close tabs without asking to save skips it.
+
+Interface size
+View > Interface size scales every panel, menu and dialog from 90 % to 150 %. The schematic and plots keep their own zoom.
+
+One way to make a pane
+Drag a trace onto Drop here for a new pane. The same in the live scope, the Analysis plot and Split view.
+
+Real part symbols
+A library part with an LTspice symbol is placed with that symbol, also through Assign model and the MCP add_part tool. Other parts get a generated symbol: supply on top, ground at the bottom, inputs on the left. Desktop app.
+
+Help > Contact
+The addresses for questions, bugs, press and working together, with Copy.
+
+IMPORT AND EXPORT
+
+LTspice projects
+Import a .zip of an LTspice project. Hierarchical blocks become real sub-sheets. The .lib and .inc files come into the circuit, so Simulate finds them wherever the file is. The browser app takes several files or a folder at once.
+
+Open in BetterSPICE, for KiCad
+A plugin for KiCad 9 and 10: one button opens the project's schematic in BetterSPICE.
+
+Hierarchical SPICE netlist
+File > Export SPICE netlist with sheets as subcircuits, or bspice export-spice --hier. One .subckt per sheet, one X line per placed sheet.
+
+    XS1 VIN DP1 DN1 THP VCC VEE THN VRP VRN RES1 Stage_1
+    XS2 RES1 THP DP2 VCC VEE THN DN2 VRP VRN RES2 Stage_2
+    XS3 RES2 THP DP3 VCC VEE THN DN3 VRP VRN RES3 Stage_3
+    .subckt Stage_1 VIN DP1 DN1 THP VCC VEE THN VRP VRN RES1
+
+Faust export
+File > Export Faust turns an audio circuit into a Faust program for plugins and DSP boards. Linear, nonlinear or wave digital. Pots become live sliders. Oversampling up to 8x.
+
+EasyEDA Pro and KiCad export, bill of materials
+bspice export-easyeda writes an EasyEDA Pro project. bspice export-kicad writes a KiCad 9 or 10 schematic. File > Export bill of materials in the desktop app, bspice bom on the command line.
+
+Vendor model import
+bspice models import takes a maker's .lib, .zip or folder with its symbol file and makes a part ready to place. Also the MCP tool import_model.
+
+AGENTS AND MCP
+
+Long runs as MCP tasks
+Transients, tolerance, Monte Carlo, validate and failure estimate runs return at once. The agent picks up the result when it is done.
+
+File uploads
+An agent can hand bspice mcp the circuit or import file itself, not a path.
+
+It asks first
+bspice mcp asks you before it overwrites a file or changes the circuit open in your window.
+
+Schematic and plot inside Claude
+An MCP App shows the BetterSPICE schematic or plot in the chat.
+
+Python API
+import betterspice: open a circuit, run op, tran, ac or dc, read signals as numpy arrays, measure and edit.
+
+LANGUAGES
+
+Language packs
+Every app text is in one editable language file. Simplified Chinese is the first pack. Switch in the Languages menu.
+
+SPEED AND ACCURACY
+
+Big boards with vendor models
+bspice op on a 2,000-part board with one shared vendor model: 0.8 s, was 7.7 s. Results are byte for byte the same.
+
+Big linear circuits
+Operating point of a 20,000-resistor chain: about 170 ms, was up to 530 ms.
+
+Crystal oscillators
+A 16 MHz Pierce oscillator ran about 200 ppm low at every step size. The step is now 1/300 of the crystal's period, and a digital edge no longer damps an analog oscillator.
+
+FIXES
+
+- The browser engine matches the desktop engine again on a lead-acid battery, the UC3843 and five more circuits.
+- Stepper and DC motors start without stale momentum after a warm operating point.
+- Seven catalog parts were filed under the wrong kind: six Vishay MOSFETs and the LT1797.
+- A voltage probe keeps its name in step with its net label.
+- Edit a copy of this model works on a circuit that cannot run yet.
+- Connect Claude signs in again in the browser app.
+- Shift+O places an optocoupler again.
+- KiCad import: NTC thermistors come in as thermistors with R25 and B.
+- Place menu: Power flag (Shift+G) is the one power entry. Every rail is still in the library.
+- Security: update checks, a private control token, sheet files kept inside the circuit's folder.
+- Shorter, plainer text across the app.
+
+Get 1.2.0: https://bspicesim.com/#download
+Windows, macOS on Apple Silicon, Ubuntu, Arch, AppImage and NixOS. Free and open source.
+Browser app: https://app.bspicesim.com. Vendor models need the desktop app.
+
+Full notes: {{RELEASE_URL}}
+Found a bug? Help > Report a problem in the app, or reply to this e-mail.
+
+Arwid
+
+--
+You get this because you asked for release e-mails on bspicesim.com. One e-mail per release.
+Unsubscribe: {{UNSUB_URL}}

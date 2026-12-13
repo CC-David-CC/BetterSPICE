@@ -4,10 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseNotes, stripMarkdown, shorten } from './notes.mjs';
-import { render, renderText } from './send.mjs';
+import * as S from './send.mjs';
+const { render, renderText } = S;
 const here = path.dirname(fileURLToPath(import.meta.url));
 const rels = JSON.parse(fs.readFileSync(path.join(here, 'fixtures-releases.json'), 'utf8'));   // the last 3 real releases
-let n = 0; const t = (name, f) => { f(); n++; console.log('ok  ' + name); };
+let n = 0, failed = 0;
+const t = (name, f) => { try { f(); n++; console.log('ok  ' + name); } catch (e) { failed++; console.log('FAIL ' + name + ': ' + String(e.message).split('\n')[0]); } };
 
 for (const r of rels) t(`real body ${r.tag_name}`, () => {
   const items = parseNotes(r.body);
@@ -32,4 +34,61 @@ t('render fills every placeholder and escapes', () => {
   assert.ok(!/\{\{[A-Z_]+\}\}/.test(h)); assert.ok(h.includes('a &lt;b&gt; &amp; &quot;c&quot;')); assert.ok(h.includes('unsubscribe?t=ABC'));
   assert.ok(renderText(v).includes('Unsubscribe: https://s/api/unsubscribe?t=ABC'));
 });
-console.log(`${n} tests passed`);
+
+// The 1.2.0 release mail is the designed one in releases/1.2.0: its images go in the mail (cid:), each person gets their own unsubscribe link.
+const IMAGES_120 = ['wordmark-on-dark.png', 'hero-pinned-values.jpg', 'waveform-math.jpg', 'thd-measurement.jpg', 'failure-estimate.jpg', 'derating-report.jpg',
+  'wheel-standard-values.jpg', 'tab-menu.jpg', 'interface-size.jpg', 'faust-export.jpg', 'mcp-app-in-claude.jpg', 'mcp-background-run-in-claude.jpg',
+  'mcp-upload-in-claude.jpg', 'mcp-ask-in-claude.jpg'];
+const v120 = { version: '1.2.0', items: ['x'], releaseUrl: 'https://github.com/arwidcool/BetterSPICE/releases/tag/betterspice-v1.2.0', unsubUrl: 'https://signup.bspicesim.com/api/unsubscribe?t=PERSON1' };
+const srcs = h => [...h.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/g)].map(m => m[1]);
+const imgDir = path.join(here, 'releases', '1.2.0', 'img');
+t('1.2.0 uses releases/1.2.0/email.html and email.txt, not template.html', () => {
+  const d = S.designFor('1.2.0');
+  assert.equal(d.source, 'releases/1.2.0/email.html'); assert.ok(d.text && d.text.startsWith('BetterSPICE 1.2.0 is out'));
+});
+t('1.2.0 mail: every image is embedded (cid:), one inline attachment per image, bytes from releases/1.2.0/img', () => {
+  const m = S.renderMail(S.designFor('1.2.0'), v120);
+  assert.deepEqual(srcs(m.html), IMAGES_120.map(f => 'cid:' + f));
+  assert.deepEqual(m.attachments.map(a => a.cid), IMAGES_120);
+  for (const a of m.attachments) {
+    assert.equal(a.filename, a.cid); assert.equal(a.contentDisposition, 'inline'); assert.ok(Buffer.isBuffer(a.content)); assert.ok(!('path' in a) && !('href' in a));
+    assert.ok(a.content.equals(fs.readFileSync(path.join(imgDir, a.cid))), a.cid);
+    assert.equal(a.contentType, a.cid.endsWith('.png') ? 'image/png' : 'image/jpeg');
+  }
+});
+t("1.2.0 mail: the person's own unsubscribe link, the release link, nothing left to fill", () => {
+  const m = S.renderMail(S.designFor('1.2.0'), v120);
+  assert.ok(m.html.includes('<a href="https://signup.bspicesim.com/api/unsubscribe?t=PERSON1" style="color:#888888;text-decoration:underline;">Unsubscribe</a>'));
+  assert.ok(m.html.includes(`href="${v120.releaseUrl}"`)); assert.ok(!/\{\{/.test(m.html) && !/\{\{/.test(m.text));
+  assert.ok(m.text.includes('Unsubscribe: https://signup.bspicesim.com/api/unsubscribe?t=PERSON1') && m.text.includes('Full notes: ' + v120.releaseUrl));
+  assert.deepEqual(S.checkMail(m, v120.unsubUrl), []);
+});
+t('a version with no design folder uses template.html, which passes the guard', () => {
+  const d = S.designFor('9.9.9'); assert.equal(d.source, 'template.html'); assert.equal(d.text, null);
+  const v = { ...v120, version: '9.9.9' }, m = S.renderMail(d, v);
+  assert.ok(m.html.includes('BetterSPICE 9.9.9 is out')); assert.deepEqual(m.attachments, []); assert.deepEqual(S.checkMail(m, v.unsubUrl), []);
+});
+t('guard refuses a relative or hosted image, a cid with no file, a placeholder, a script, no unsubscribe link', () => {
+  const u = 'https://s/api/unsubscribe?t=Q', ok = `<a href="${u}">Unsubscribe</a>`, text = 'Unsubscribe: ' + u;
+  const att = [{ cid: 'a.png', filename: 'a.png', content: Buffer.from('x') }];
+  const mail = (html, extra = {}) => ({ html, text, attachments: att, embed: true, ...extra });
+  assert.deepEqual(S.checkMail(mail(`<img src="cid:a.png">${ok}`), u), []);
+  for (const [html, why] of [
+    [`<img src="img/hero.jpg">${ok}`, /relative/], [`<img src='hero.jpg'>${ok}`, /relative/], [`<a href="/x">x</a>${ok}`, /relative/],
+    [`<td style="background:url(img/a.png)">${ok}`, /relative/], [`<img src="//cdn/a.png">${ok}`, /relative/],
+    [`<img src="https://bspicesim.com/assets/email/wordmark-on-dark.png">${ok}`, /not embedded/],
+    [`<img src="cid:missing.jpg">${ok}`, /no image file/],
+    [`<a href="{{unsubscribe_url}}">Unsubscribe</a>`, /placeholder/], [`{{ITEMS}}${ok}`, /placeholder/],
+    [`<script>x()</script>${ok}`, /script/], ['<p>Unsubscribe</p>', /unsubscribe/],
+  ]) { const p = S.checkMail(mail(html), u); assert.ok(p.some(x => why.test(x)), `${html} -> ${JSON.stringify(p)}`); }
+  assert.ok(S.checkMail(mail(ok, { text: 'no link here' }), u).some(x => /unsubscribe/.test(x)));
+  assert.ok(S.checkMail(mail(ok, { text: text + ' {{UNSUB_URL}}' }), u).some(x => /placeholder/.test(x)));
+});
+t('guard refuses the design as drawn (img/ sources, plain {{unsubscribe_url}})', () => {
+  const d = S.designFor('1.2.0');
+  const raw = { ...d, html: d.html.replace(/src="cid:/g, 'src="img/').replace('{{UNSUB_URL}}', '{{unsubscribe_url}}') };
+  const p = S.checkMail(S.renderMail(raw, v120), v120.unsubUrl);
+  assert.ok(p.some(x => /relative/.test(x)) && p.some(x => /placeholder/.test(x)) && p.some(x => /unsubscribe/.test(x)), JSON.stringify(p));
+});
+console.log(failed ? `${failed} failed, ${n} passed` : `${n} tests passed`);
+if (failed) process.exit(1);

@@ -2,7 +2,10 @@
 //   node send.mjs [--version 1.0.1]      (or VERSION env, or the release event payload in GITHUB_EVENT_PATH)
 // Env: SIGNUP_ADMIN_TOKEN, SMTP_HOST (mailserver.purelymail.com), SMTP_PORT (465), SMTP_USER, SMTP_PASS,
 //      FROM, DRY_RUN=1 (render, write the first mail to OUT_FILE, send nothing), TEST_TO=<one address> (send only there, record nothing)
-//      Optional: GITHUB_TOKEN, REPO, GITHUB_API, SIGNUP_BASE, ASSET_BASE, WAIT_MIN (20), RETRY_SEC (60), SEND_DELAY_MS (1000), OUT_FILE
+//      Optional: GITHUB_TOKEN, REPO, GITHUB_API, SIGNUP_BASE, ASSET_BASE, WAIT_MIN (20), RETRY_SEC (60), SEND_DELAY_MS (1000), OUT_FILE,
+//      RELEASES_DIR (releases)
+// The mail is releases/<version>/email.html (+ email.txt, img/ embedded as cid:) when that folder exists, else template.html.
+// DRY_RUN and TEST_TO with a design folder do not need the release yet: no release found, no wait.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +21,7 @@ const FROM = E.FROM || 'Arwid at BetterSPICE <arwid@bspicesim.com>';
 const DRY = /^(1|true|yes)$/i.test(E.DRY_RUN || '');
 const TEST_TO = (E.TEST_TO || '').trim();
 const WAIT_MIN = Number(E.WAIT_MIN ?? 20), RETRY_SEC = Number(E.RETRY_SEC ?? 60), DELAY = Number(E.SEND_DELAY_MS ?? 1000);
+const RELEASES = path.resolve(E.RELEASES_DIR || path.join(here, 'releases'));
 const TAG_PREFIX = 'betterspice-v';
 const PREHEADER = 'Fixes and a few new things. Your app will offer the update.';
 const INTRO = 'A new version is out. If you have the app installed, it will offer the update the next time you open it. Help > Check for updates gets it right away. The update only downloads what changed, and your circuits and settings stay as they are.';
@@ -42,6 +46,51 @@ export function render(template, v) {
   const items = v.items.map(t => `        <li style="margin:0 0 6px 0;">${esc(t)}</li>`).join('\n');
   const map = { VERSION: esc(v.version), PREHEADER: esc(PREHEADER), INTRO: esc(INTRO), ITEMS: items, ASSET_BASE, RELEASE_URL: esc(v.releaseUrl), UNSUB_URL: esc(v.unsubUrl) };
   return template.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k in map ? map[k] : m));
+}
+// The text part of a design (email.txt): the same placeholders, nothing escaped.
+export function renderTextFrom(template, v) {
+  const map = { VERSION: v.version, PREHEADER, INTRO, ITEMS: v.items.map(t => '- ' + t).join('\n'), ASSET_BASE, RELEASE_URL: v.releaseUrl, UNSUB_URL: v.unsubUrl };
+  return template.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k in map ? map[k] : m));
+}
+
+// The version's own design, or template.html. A design's images are read from its img/ folder only.
+const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif' };
+export function designFor(version, dir = RELEASES) {
+  const d = path.join(dir, version), html = path.join(d, 'email.html');
+  if (!fs.existsSync(html)) return { source: 'template.html', html: fs.readFileSync(path.join(here, 'template.html'), 'utf8'), text: null, images: {}, embed: false };
+  const txt = path.join(d, 'email.txt'), img = path.join(d, 'img'), images = {};
+  if (fs.existsSync(img)) for (const f of fs.readdirSync(img)) {
+    const p = path.join(img, f);
+    if (IMAGE_TYPES[path.extname(f).toLowerCase()] && fs.statSync(p).isFile()) images[f] = fs.readFileSync(p);
+  }
+  return { source: `releases/${version}/email.html`, html: fs.readFileSync(html, 'utf8'), text: fs.existsSync(txt) ? fs.readFileSync(txt, 'utf8') : null, images, embed: true };
+}
+// html, text and the inline attachments for every cid: the html names (once each, in order). A cid with no file gets none: the guard refuses it.
+export function renderMail(design, v) {
+  const html = render(design.html, v), attachments = [], seen = new Set();
+  for (const [, cid] of html.matchAll(/["'(]cid:([^"')\s]+)/g)) {
+    if (seen.has(cid) || !Object.hasOwn(design.images, cid)) continue;
+    seen.add(cid);
+    attachments.push({ filename: cid, content: design.images[cid], cid, contentType: IMAGE_TYPES[path.extname(cid).toLowerCase()], contentDisposition: 'inline' });
+  }
+  return { html, text: design.text == null ? renderText(v) : renderTextFrom(design.text, v), attachments, embed: design.embed };
+}
+
+// Problems that stop the send. A design (embed) carries all its images; template.html may load hosted ones.
+export function checkMail(mail, unsubUrl) {
+  const p = [], { html, text } = mail, cids = new Set((mail.attachments || []).map(a => a.cid));
+  for (const m of new Set([...`${html}\n${text}`.matchAll(/\{\{[^{}]*\}\}/g)].map(m => m[0]))) p.push(`placeholder left: ${m}`);
+  if (/<script\b|javascript:/i.test(html)) p.push('script in the mail');
+  const refs = [...html.matchAll(/\b(src|href|background|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)].map(m => [m[1].toLowerCase(), (m[2] ?? m[3] ?? m[4]).trim()]);
+  for (const m of html.matchAll(/url\(\s*['"]?([^'")]*)['"]?\s*\)/gi)) refs.push(['url', m[1].trim()]);
+  for (const [attr, u] of refs) {
+    if (/^cid:/i.test(u)) { if (!cids.has(u.slice(4))) p.push(`no image file for ${u}`); continue; }
+    if (!/^(https?:\/\/[^/]|mailto:)/i.test(u)) { p.push(`relative URL: ${u}`); continue; }
+    if (mail.embed && /^https?:/i.test(u) && (attr === 'src' || attr === 'background' || attr === 'poster')) p.push(`image not embedded: ${u}`);
+  }
+  if (!html.includes(`href="${esc(unsubUrl)}"`)) p.push('no unsubscribe link in the html');
+  if (!text.includes(unsubUrl)) p.push('no unsubscribe link in the text');
+  return p;
 }
 export function renderText(v) {
   return [`BetterSPICE ${v.version} is out`, '', 'Hi,', '', INTRO, '', "What's new", ...v.items.map(t => '- ' + t), '',
@@ -96,19 +145,35 @@ async function getRelease(version) {
   }
 }
 
+// One look, no wait: the published release with app.json, or null.
+async function findRelease(version) {
+  try {
+    const r = await gh(`${GITHUB_API}/repos/${REPO}/releases/tags/${TAG_PREFIX + version}`);
+    if (r.status !== 200) return null;
+    const rel = await r.json(), names = new Set((rel.assets || []).map(a => a.name));
+    return !rel.draft && !rel.prerelease && names.has('app.json') && names.has('app.json.sig') ? rel : null;
+  } catch { return null; }
+}
+
 async function main() {
   const version = versionFromInputs();
   if (!E.SIGNUP_ADMIN_TOKEN) fail('SIGNUP_ADMIN_TOKEN is not set');
-  const rel = await getRelease(version);
-  log(`release ${rel.tag_name}: published, app.json present`);
+  const design = designFor(version);
+  log(`mail: ${design.source}`);
+  // A test or dry run of a designed mail may come before the release: then no wait, and the release link is built from the version.
+  let rel;
+  if ((TEST_TO || DRY) && design.embed) {
+    rel = await findRelease(version);
+    if (!rel) log(`no complete release ${TAG_PREFIX + version} yet: test or dry run from ${design.source}`);
+  } else rel = await getRelease(version);
+  if (rel) log(`release ${rel.tag_name}: published, app.json present`);
 
   if (!TEST_TO && !DRY) {
     const s = await admin('GET', '/api/admin/sent?version=' + encodeURIComponent(version));
     if (s.sent) { log(`${version} was already mailed (${s.count} messages). Nothing to do.`); return; }
   }
-  const items = parseNotes(rel.body);
-  const template = fs.readFileSync(path.join(here, 'template.html'), 'utf8');
-  const releaseUrl = rel.html_url || `https://github.com/${REPO}/releases/tag/${rel.tag_name}`;
+  const items = parseNotes(rel ? rel.body : '');
+  const releaseUrl = (rel && rel.html_url) || `https://github.com/${REPO}/releases/tag/${TAG_PREFIX + version}`;
 
   let subs;
   if (TEST_TO) subs = [{ email: TEST_TO, token: 'T'.repeat(32) }];
@@ -116,18 +181,27 @@ async function main() {
   log(`${subs.length} recipient(s)${TEST_TO ? ' (test: one address, nothing recorded)' : ''}${DRY ? ' (dry run: nothing sent)' : ''}`);
   if (!subs.length) { log('The list is empty: nothing to send, nothing recorded.'); return; }
 
+  const unsubFor = s => `${SIGNUP}/api/unsubscribe?t=${encodeURIComponent(s.token)}`;
   const build = s => {
-    const unsubUrl = `${SIGNUP}/api/unsubscribe?t=${encodeURIComponent(s.token)}`;
-    const v = { version, items, releaseUrl, unsubUrl };
-    return { to: s.email, from: FROM, subject: `BetterSPICE ${version} is out`, html: render(template, v), text: renderText(v),
+    const unsubUrl = unsubFor(s), { html, text, attachments } = renderMail(design, { version, items, releaseUrl, unsubUrl });
+    return { to: s.email, from: FROM, subject: `BetterSPICE ${version} is out`, html, text, attachments,
       headers: { 'List-Unsubscribe': `<${unsubUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } };
   };
+
+  // Every mail is checked before the first one goes.
+  for (const s of subs) {
+    const m = build(s), p = checkMail({ ...m, embed: design.embed }, unsubFor(s));
+    if (p.length) fail(`${design.source} can not be sent: ${p.join('; ')}. Nothing was sent.`);
+  }
 
   if (DRY) {
     const m = build(subs[0]), out = E.OUT_FILE || path.join(process.cwd(), `release-email-${version}.html`);
     fs.writeFileSync(out, m.html);
     fs.writeFileSync(out.replace(/\.html$/, '') + '.txt', m.text);
+    const kb = n => Math.round(n / 1024);
+    const bytes = Buffer.byteLength(m.html) + Buffer.byteLength(m.text) + m.attachments.reduce((a, x) => a + Math.ceil(x.content.length / 3) * 4 * 78 / 76, 0);
     log(`items: ${JSON.stringify(items)}`);
+    log(`${m.attachments.length} images embedded; mail about ${kb(bytes)} KB`);
     log(`dry run: first mail rendered to ${out} (and .txt). Headers: ${JSON.stringify(m.headers).replace(/t=[^>"]+/, 't=...')}`);
     return;
   }
