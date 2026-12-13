@@ -104,7 +104,11 @@ def main():
         for ver, name in set(LINK.findall(s)):
             if ver != a.version:
                 problems.append(f'{os.path.relpath(f, site)}: links version {ver}: {name}')
-            if name in ('SHA256SUMS.txt', 'app.json', 'app.json.sig'):
+            if name in ('app.json', 'app.json.sig'):
+                continue
+            if re.fullmatch(r'SHA256SUMS[\w.-]*\.txt', name):  # a checksum file is not listed in one: it only has to exist
+                if name not in files and name != 'SHA256SUMS.txt':
+                    problems.append(f'{os.path.relpath(f, site)}: {name} is not in {a.dir}')
                 continue
             if name not in files:
                 problems.append(f'{os.path.relpath(f, site)}: {name} is not in {a.dir}')
