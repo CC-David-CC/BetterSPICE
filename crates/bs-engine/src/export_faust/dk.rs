@@ -1653,21 +1653,29 @@ fn s_exprs(r: usize, wc: &dyn Fn(usize, usize) -> Option<f64>) -> Vec<E> {
 /// The test input [`choose_iters`] runs: each input source's own waveform over the circuit's simulation time (at
 /// least 10 ms, at most 50 ms), less its DC value; a source that does not move gets a 1 V sine at 1 kHz.
 pub fn test_input(c: &Circuit, m: &DkModel, sr: f64) -> Vec<Vec<f64>> {
+    own_input(c, &m.inputs, &m.u_op, sr).0
+}
+
+/// The input sources `inputs` sampled at `sr` over the circuit's simulation time (10 to 50 ms), less their
+/// operating-point values `u_op`; a source that holds still becomes a 1 kHz sine of 1 V (flagged true). The input of
+/// [`choose_iters`] ([`test_input`]) and of the app's Faust tab (`faustDrive`).
+pub fn own_input(c: &Circuit, inputs: &[String], u_op: &[f64], sr: f64) -> (Vec<Vec<f64>>, Vec<bool>) {
     let stop = c.file.sim.simulate.as_ref().and_then(|s| s.stop).unwrap_or(0.01).clamp(0.01, 0.05);
     let n = (stop * sr) as usize;
-    m.inputs
+    inputs
         .iter()
         .enumerate()
         .map(|(j, id)| {
             let w = crate::devices::sources::Wave::from_part(c.part(id).unwrap());
-            let u: Vec<f64> = (0..n).map(|k| w.value(k as f64 / sr) - m.u_op[j]).collect();
+            let op = u_op.get(j).copied().unwrap_or(0.0);
+            let u: Vec<f64> = (0..n).map(|k| w.value(k as f64 / sr) - op).collect();
             if u.iter().all(|x| x.abs() < 1e-9) {
-                (0..n).map(|k| (2.0 * std::f64::consts::PI * 1000.0 * k as f64 / sr).cr_sin()).collect()
+                ((0..n).map(|k| (2.0 * std::f64::consts::PI * 1000.0 * k as f64 / sr).cr_sin()).collect(), true)
             } else {
-                u
+                (u, false)
             }
         })
-        .collect()
+        .unzip()
 }
 
 /// The fewest Newton iterations per sample (at most [`MAX_ITERS`]) with which the program, run on [`test_input`] at

@@ -3,7 +3,8 @@
 // refuses a program that gives a value that is not a number or goes beyond 1 kV. In Chrome (puppeteer-core, an OfflineAudioContext, the
 // modules served by Vite): the overdrive golden rendered through faustwasm's AudioWorklet in the player's graph
 // matches FaustOfflineProcessor on the same input within float32 rounding, the clamp holds a 13 V output at ±1, a
-// swap replaces the program in place with its crossfade, and a file signal plays the file in a loop.
+// swap replaces the program in place with its crossfade, a file signal plays the file in a loop, and the circuit's
+// own sources go one channel to each input, in volts.
 // Run: node --test ui/tests/faust-play.test.mjs   (the Chrome cases need Chrome: CHROME=/path/to/chrome, else the
 // usual install places; they are skipped without it)
 import { test, after } from 'node:test';
@@ -217,4 +218,33 @@ test('in Chrome, a file signal plays the file in a loop at its full scale in vol
   });
   assert.deepEqual(errors, []);
   assert.ok(r.err < 1e-5, `largest difference from the looped file: ${r.err}`);
+});
+
+test('in Chrome, the circuit signal gives each input its own channel of the drive, in volts', browserCase, async () => {
+  const { pg, errors } = await getPage();
+  const r = await pg.evaluate(async () => {
+    const { compiler, C, P } = window.__f;
+    const sr = 48000, frames = sr / 4;
+    const p = await C.compileProgram(compiler, 'two', 'process(a, b) = a, 2 * b;');
+    const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: frames, sampleRate: sr });
+    const drive = ctx.createBuffer(2, sr / 50, sr); // 20 ms, as a circuit's simulation time
+    const a = drive.getChannelData(0), b = drive.getChannelData(1);
+    for (let n = 0; n < a.length; n++) { a[n] = 0.3 * Math.sin(2 * Math.PI * 1000 * n / sr); b[n] = n / a.length - 0.5; }
+    const g = await P.FaustGraph.create(ctx, p, 'two');
+    g.setMonitor(0);
+    g.setOutputs(0, 1);
+    g.setDrive(drive);
+    g.setSignal({ kind: 'circuit', freq: 1000, volts: 7 }); // the level does not apply: the drive is in volts
+    g.start(0);
+    const rendered = await ctx.startRendering();
+    const l = rendered.getChannelData(0), rt = rendered.getChannelData(1);
+    let errA = 0, errB = 0;
+    for (let n = Math.round(0.06 * sr); n < frames; n++) {
+      errA = Math.max(errA, Math.abs(l[n] - a[n % a.length]));
+      errB = Math.max(errB, Math.abs(rt[n] - 2 * b[n % b.length]));
+    }
+    return { errA, errB };
+  });
+  assert.deepEqual(errors, []);
+  assert.ok(r.errA < 1e-5 && r.errB < 1e-5, `largest differences from the drive's channels: ${r.errA}, ${r.errB}`);
 });

@@ -21,7 +21,7 @@ The Analysis view runs and shows the offline analyses: transient (Simulate), AC,
 | `ThdView.tsx` | Result of a THD analysis: spectrum, harmonics, THD and THD+N, and the sweeps against amplitude and frequency. |
 | `TolView.tsx` | Result of a tolerance analysis: overlaid runs, histogram with yield, sensitivity. |
 | `WaveView.tsx` | The waveform viewer: decimated drawing, box zoom, wheel zoom, pan, cursors, panes, log x for Bode and FFT. |
-| `analysis.worker.ts` | Worker that runs one offline transient or one WASM engine analysis per message. |
+| `analysis.worker.ts` | Worker that runs one offline transient or one WASM engine analysis per message (also the Faust tab's `faustDrive`). |
 | `autoStep.ts` | The rule for the transient maximum step when the setup says Auto, with the reason in words. |
 | `autoStepDoc.ts` | The Auto step of a circuit document and the transient setup with it filled in. |
 | `autostep.css` | Styles of the Auto step in the setup dialog and the toolbar. |

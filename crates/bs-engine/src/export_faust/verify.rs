@@ -280,13 +280,52 @@ type Runner<'a> = dyn Fn(&[Vec<f64>]) -> Vec<Vec<f64>> + 'a;
 /// A model, run by `run` on the circuit's own input sources at `sr` (oversampled by `os`), against the transient
 /// analysis.
 fn tran_compare(c: &Circuit, m: &Io, sr: f64, os: usize, stop: f64, run: &Runner<'_>) -> Result<Vec<(String, f64, String)>, Vec<Diag>> {
+    let r = tran_reference(c, m.inputs, m.outputs, m.y_op, sr, os, stop)?;
+    let n = (r.stop * sr) as usize;
+    let u: Vec<Vec<f64>> = m
+        .inputs
+        .iter()
+        .enumerate()
+        .map(|(j, id)| {
+            let w = crate::devices::sources::Wave::from_part(c.part(id).unwrap());
+            (0..n).map(|k| w.value(k as f64 / sr) - m.u_op[j]).collect()
+        })
+        .collect();
+    let y = run(&u);
+    let osd = if os > 1 { format!(", oversampled by {os} (reference decimated by the same filter)") } else { String::new() };
+    Ok(m.outputs
+        .iter()
+        .enumerate()
+        .map(|(o, name)| (format!("V({name})"), rel_rms(&y[o], &r.y[o], r.lag, r.from), format!("against tran, {} ms at {} Hz{osd}, relative RMS difference", (r.stop * 1e3).round(), sr)))
+        .collect())
+}
+
+/// The transient analysis as a model's reference ([`tran_reference`]).
+#[derive(Clone, Debug)]
+pub struct TranRef {
+    /// Per output, one value per sample of the model's rate: the output less its operating-point value.
+    pub y: Vec<Vec<f64>>,
+    /// The model's output lags `y` by this many samples (half the latency of the oversampling filter).
+    pub lag: usize,
+    /// The first sample compared (the oversampling filters fill before it).
+    pub from: usize,
+    /// The length of the analysis (s).
+    pub stop: f64,
+}
+
+/// The transient analysis of `c` sampled for a model that takes the sources `inputs` and gives `outputs` (less
+/// `y_op`) at `sr`, oversampled by `os`. Its maximum step is a sixteenth of the sample period; `stop` 0 takes the
+/// circuit's simulation time, from 10 to 50 ms. With oversampling the reference is sampled at the high rate and goes
+/// through the program's decimator. A source that moves during the analysis and is not an input is an error: the
+/// program holds it at its operating point.
+pub fn tran_reference(c: &Circuit, inputs: &[String], outputs: &[String], y_op: &[f64], sr: f64, os: usize, stop: f64) -> Result<TranRef, Vec<Diag>> {
     let stop = if stop > 0.0 { stop } else { c.file.sim.simulate.as_ref().and_then(|s| s.stop).unwrap_or(0.01).clamp(0.01, 0.05) };
     let n = (stop * sr) as usize;
     // a source that moves during the comparison must be an input, or the program holds it at its DC value
     let moving: Vec<String> = c
         .parts
         .iter()
-        .filter(|p| super::INPUT_KINDS.contains(&p.kind.as_str()) && !m.inputs.contains(&p.id))
+        .filter(|p| super::INPUT_KINDS.contains(&p.kind.as_str()) && !inputs.contains(&p.id))
         .filter(|p| {
             let w = crate::devices::sources::Wave::from_part(p);
             let v0 = w.value(0.0);
@@ -302,19 +341,9 @@ fn tran_compare(c: &Circuit, m: &Io, sr: f64, os: usize, stop: f64, run: &Runner
         )
         .with_parts(moving)]);
     }
-    let u: Vec<Vec<f64>> = m
-        .inputs
-        .iter()
-        .enumerate()
-        .map(|(j, id)| {
-            let w = crate::devices::sources::Wave::from_part(c.part(id).unwrap());
-            (0..n).map(|k| w.value(k as f64 / sr) - m.u_op[j]).collect()
-        })
-        .collect();
-    let y = run(&u);
     let w = analysis::tran(c, stop, 1.0 / (sr * 16.0))?;
-    let mut out = Vec::new();
-    for (o, name) in m.outputs.iter().enumerate() {
+    let mut y = Vec::new();
+    for (o, name) in outputs.iter().enumerate() {
         let (on, oref) = crate::noise::split_output_in(c, name);
         let series = |net: &str| w.get(&format!("V({net})")).map(|s| s.values.clone());
         let Some(a) = series(&on) else {
@@ -324,23 +353,32 @@ fn tran_compare(c: &Circuit, m: &Io, sr: f64, os: usize, stop: f64, run: &Runner
             Some(r) => series(r).ok_or_else(|| vec![Diag::error(codes::E_PARAM, format!("The transient analysis has no V({r})."), "Probe the reference net.")])?,
             None => vec![0.0; a.len()],
         };
-        let at = |tm: f64| interp(&w.t, &a, tm) - interp(&w.t, &b, tm) - m.y_op[o];
+        let at = |tm: f64| interp(&w.t, &a, tm) - interp(&w.t, &b, tm) - y_op[o];
         // with oversampling: the reference at the high rate through the program's decimator, which delays it by half
         // the program's latency; the first latency's samples (the filters filling) are left out
-        let (refv, lag, from) = if os == 1 {
-            ((0..n).map(|k| at(k as f64 / sr)).collect::<Vec<f64>>(), 0, 0)
+        y.push(if os == 1 {
+            (0..n).map(|k| at(k as f64 / sr)).collect::<Vec<f64>>()
         } else {
             let hi: Vec<f64> = (0..n * os).map(|s| at(s as f64 / (sr * os as f64))).collect();
-            (os_decimate(&hi, os), dk::OS_TAPS / 2, dk::OS_TAPS)
-        };
-        let ks = from..n - lag;
-        let e2: f64 = ks.clone().map(|k| (y[o][k + lag] - refv[k]) * (y[o][k + lag] - refv[k])).sum::<f64>();
-        let r2: f64 = ks.map(|k| refv[k] * refv[k]).sum::<f64>();
-        let rel = if r2 > 0.0 { (e2 / r2).sqrt() } else { e2.sqrt() };
-        let osd = if os > 1 { format!(", oversampled by {os} (reference decimated by the same filter)") } else { String::new() };
-        out.push((format!("V({name})"), rel, format!("against tran, {} ms at {} Hz{osd}, relative RMS difference", (stop * 1e3).round(), sr)));
+            os_decimate(&hi, os)
+        });
     }
-    Ok(out)
+    let (lag, from) = if os == 1 { (0, 0) } else { (dk::OS_TAPS / 2, dk::OS_TAPS) };
+    Ok(TranRef { y, lag, from, stop })
+}
+
+/// Relative RMS difference of a model's output `y` against a reference `r` that it lags by `lag` samples, from sample
+/// `from` on (the absolute RMS difference when the reference is zero).
+pub fn rel_rms(y: &[f64], r: &[f64], lag: usize, from: usize) -> f64 {
+    let n = r.len().min(y.len().saturating_sub(lag));
+    let ks = from.min(n)..n;
+    let e2: f64 = ks.clone().map(|k| (y[k + lag] - r[k]) * (y[k + lag] - r[k])).sum();
+    let r2: f64 = ks.map(|k| r[k] * r[k]).sum();
+    if r2 > 0.0 {
+        (e2 / r2).sqrt()
+    } else {
+        e2.sqrt()
+    }
 }
 
 /// `hi` (at K times the rate) through the decimator of the K-times oversampled program: one sample in K, the sum of

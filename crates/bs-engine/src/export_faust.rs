@@ -34,6 +34,7 @@ macro_rules! wln {
 }
 
 pub mod dk;
+pub mod drive;
 pub mod verify;
 pub mod wdf;
 
@@ -346,9 +347,57 @@ impl Sos {
         }
         h
     }
+
+    /// The cascade run on the samples `x` at the rate `sr`, as the program runs it: each section through the
+    /// arithmetic of `fi.tf2s` or `fi.tf1s` on the coefficients [`section_text`] writes, then the gain.
+    pub fn run(&self, sr: f64, x: &[f64]) -> Vec<f64> {
+        let mut y = x.to_vec();
+        for sec in &self.sections {
+            sec.run(sr, &mut y);
+        }
+        for v in &mut y {
+            *v *= self.gain;
+        }
+        y
+    }
 }
 
 impl Section {
+    /// The section run in place on `x` at the rate `sr`: `fi.tf2s` (trapezoidal integrators of s/w prewarped at `wn`,
+    /// faustlibraries' filters.lib) or `fi.tf1s`, in the order of their Faust definitions.
+    pub fn run(&self, sr: f64, x: &mut [f64]) {
+        let w1 = self.wn;
+        let tanhalf = (w1 * 0.5 / sr).clamp(0.0, 0.499 * std::f64::consts::PI).cr_tan();
+        if self.order == 2 {
+            let (b2, b1, b0, a1, a0) = (self.num[0], self.num[1] / self.wn, self.num[2] / (self.wn * self.wn), self.den[1] / self.wn, self.den[2] / (self.wn * self.wn));
+            let w = a1.abs().max(a0.abs().sqrt());
+            let w2 = w * w;
+            let g = w * tanhalf;
+            let k = (1.0 / (1.0 + g * (a1 / w + g * a0 / w2))).min(f64::MAX);
+            let (mut s1, mut s0) = (0.0, 0.0);
+            for v in x.iter_mut() {
+                let u = (*v - a1 / w * s1 - a0 / w2 * (g * s1 + s0)) * k;
+                let v1 = g * u + s1;
+                let v0 = g * v1 + s0;
+                *v = b2 * u + b1 / w * v1 + b0 / w2 * v0;
+                s1 = 2.0 * v1 - s1;
+                s0 = 2.0 * v0 - s0;
+            }
+        } else {
+            let (b1, b0, a0) = (self.num[1], self.num[2] / self.wn, self.den[2] / self.wn);
+            let w = a0.abs() + if a0 == 0.0 { 1.0 } else { 0.0 };
+            let g = w * tanhalf;
+            let k = (1.0 / (1.0 + g * a0 / w)).min(f64::MAX);
+            let mut s0 = 0.0;
+            for v in x.iter_mut() {
+                let u = (*v - a0 / w * s0) * k;
+                let v0 = g * u + s0;
+                *v = b1 * u + b0 / w * v0;
+                s0 = v0 + g * u;
+            }
+        }
+    }
+
     pub fn eval(&self, s: C64) -> C64 {
         let poly = |c: &[f64; 3]| C64::new(c[2], 0.0) + C64::new(c[1], 0.0) * s + C64::new(c[0], 0.0) * s * s;
         poly(&self.num) / poly(&self.den)

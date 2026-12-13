@@ -1,10 +1,10 @@
 // The page side of the Faust worker (compiler.worker.ts): compileFaust sends a program and resolves with the compiled
-// module, checkFaust runs the safety render of a compiled program, cancelFaust stops what is in flight by terminating
-// the worker. The worker starts on the first call and
+// module, checkFaust runs the safety render of a compiled program, renderFaust an offline render (Render, Save WAV),
+// cancelFaust stops what is in flight by terminating the worker. The worker starts on the first call and
 // stops after a minute without work, which frees libfaust's memory.
 import type { FaustCompiled } from './compile';
-import type { SafetyResult } from './render';
-import type { CheckRequest, FaustReply, FaustRequest, FaustStage } from './protocol';
+import type { Rendered, SafetyResult } from './render';
+import type { CheckRequest, FaustReply, FaustRequest, FaustStage, RenderRequest } from './protocol';
 
 const IDLE_MS = 60_000;
 
@@ -40,6 +40,7 @@ function start(): Worker {
     pending.delete(m.id);
     if ('result' in m) p.res(m.result);
     else if ('checked' in m) p.res(m.checked);
+    else if ('rendered' in m) p.res({ rendered: m.rendered, wav: m.wav });
     else p.rej(new FaustError(m.error, m.compile, m.line));
     if (!pending.size) armIdle();
   };
@@ -80,6 +81,12 @@ export function compileFaust(text: string, name = 'dsp', opts: { args?: string; 
 /** The safety render (render.ts safetyCheck) of a compiled program in the worker: one second on these inputs. */
 export function checkFaust(p: FaustCompiled, sr: number, inputs: Float32Array[], controls: Record<string, number>, outputNames: string[]): Promise<SafetyResult> {
   return send(id => ({ id, kind: 'check', module: p.module, json: p.json, sr, inputs, controls, outputNames } satisfies CheckRequest));
+}
+
+/** An offline render of a compiled program in the worker: `frames` frames on these inputs (volts), from its initial
+ *  state. With `wav`, the outputs come back as a 32-bit float WAV file instead (none if an output is not a number). */
+export function renderFaust(p: FaustCompiled, sr: number, inputs: Float32Array[], frames: number, controls: Record<string, number>, wav = false): Promise<{ rendered: Rendered; wav?: ArrayBuffer }> {
+  return send(id => ({ id, kind: 'render', module: p.module, json: p.json, sr, inputs, frames, controls, wav } satisfies RenderRequest));
 }
 
 /** Stops every compile in flight; they reject with a cancelled FaustError. False when nothing was running. */

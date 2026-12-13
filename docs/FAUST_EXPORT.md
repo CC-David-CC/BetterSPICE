@@ -79,16 +79,21 @@ goes to stdout as a JSON line and the command exits with 1. `bspice verify-faust
   from faustwasm 0.24.1, `-double`, in a worker that loads on the first compile) and shows the compile time, the
   program's inputs, outputs and sliders, or the compiler's error with its line. Listen hands the program to the
   **Faust** tab of the bottom dock, which plays it with a test signal (a sine, a sweep, noise or impulses) or an
-  audio file, at a level in volts. The tab sets which inputs get it and which outputs go left and right, the monitor level in dB
+  audio file, at a level in volts, or with the circuit's own input sources (the input the export chooses its Newton
+  iterations on), in a loop. The tab sets which inputs get it and which outputs go left and right, the monitor level in dB
   per volt (−20 dB to start) and the program's sliders, and shows the outputs' peak in volts. Before it plays,
   the program runs offline for one second on that input and is refused if it gives a value that is not a number
   or goes beyond 1 kV. The speakers are clamped at full scale, and a `dk` program is exported again at the audio
   device's rate. While it plays, the schematic stays in the loop: a pot or slider resistor moved in the circuit moves
   the program's slider, a slider moved in the tab moves the part, and any other change of the circuit (or Listen
   again with other options) exports, compiles and checks the program again and swaps it in with a 20 ms crossfade.
-  A circuit that no longer exports leaves the last program playing, with a note. Sheets are flattened first, as for
-  the SPICE netlist. The desktop app and the
-  browser both run the export in the WASM engine (`exportFaust`, `faustInterface`).
+  A circuit that no longer exports leaves the last program playing, with a note. **Render** runs the program offline
+  on the circuit's own sources and draws it in the tab against the export's model run in Rust and the transient
+  analysis, with the relative RMS differences `verify-faust` measures: `verify-faust` as a picture, on the program
+  the Faust compiler built. **Save WAV** renders the program offline on the tab's input (5 s, or a whole file) and
+  saves every output as a channel of a 32-bit float WAV file at the device's rate, 1.0 = 1 V. Sheets are flattened
+  first, as for the SPICE netlist. The desktop app and the browser both run the export in the WASM engine
+  (`exportFaust`, `faustInterface`, `faustDrive`).
 - The MCP tool **`export_faust`** takes the options of the command as JSON (`source`, `outputs` and `controls` as
   lists (`outputs` is the command's `--output`), `method`, `sr`, `iters`, `controls`, `oversample`, `opamps`, `solver`, `fmax`) and returns `{text, method, notes, controls}`; `out` also writes the file.
   `bspice mcp` computes it itself, on the window's document when the app runs (`get_engine_input`), else on the

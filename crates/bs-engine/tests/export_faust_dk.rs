@@ -7,8 +7,9 @@
 mod faust_tools;
 
 use bs_engine::devices::sources::Wave;
+use bs_engine::export_faust::drive::{drive, sos_run};
 use bs_engine::export_faust::verify::{against_ac_controls, against_tran, verify, Spec};
-use bs_engine::export_faust::{to_faust, FaustOpts, Method};
+use bs_engine::export_faust::{dk, to_faust, FaustOpts, Method};
 
 fn example(rel: &str) -> bs_engine::Circuit {
     let p = format!("{}/../../examples/{rel}", env!("CARGO_MANIFEST_DIR"));
@@ -221,6 +222,83 @@ fn the_faust_program_computes_what_the_model_computes() {
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The Faust tab's drive (bs-wasm `faustDrive`) of each audio example exported by the dk method at 48 kHz: its input is
+/// the one `choose_iters` runs, and its model's difference from the transient analysis is what `bspice verify-faust`
+/// measures.
+#[test]
+fn the_drive_is_the_input_of_choose_iters_and_matches_verify_faust() {
+    let (mut dks, mut trans) = (0, 0);
+    for f in example_files() {
+        let name = f.file_name().unwrap().to_string_lossy().into_owned();
+        if f.with_extension("faust.json").exists() {
+            continue;
+        }
+        let c = bs_engine::load(&std::fs::read_to_string(&f).unwrap()).unwrap();
+        let o = FaustOpts { srs: vec![48_000.0], ..Default::default() };
+        let x = to_faust(&c, &o).unwrap_or_else(|d| panic!("{name}: {d:?}"));
+        let Some(m) = &x.dk else { continue };
+        let d = drive(&c, &o, 48_000.0, true).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert_eq!(d.method, "dk", "{name}");
+        assert_eq!(d.u, dk::test_input(&c, m, 48_000.0), "{name}: the drive is not the input of choose_iters");
+        assert_eq!(d.model, m.run(0, &d.u), "{name}");
+        dks += 1;
+        if d.no_tran.is_none() {
+            for (o, (what, rel, _)) in against_tran(&c, m, 0, 0.0).unwrap().iter().enumerate() {
+                assert_eq!(d.model_vs_tran[o], *rel, "{name} {what}");
+                assert_eq!(d.tran[o].len(), d.model[o].len(), "{name} {what}");
+            }
+            trans += 1;
+        }
+    }
+    assert!(dks >= 10 && trans >= 10, "only {dks} dk drives, {trans} with the transient");
+}
+
+/// The sos cascades run in Rust (the Faust tab's model of an `sos` program) compute what the program computes,
+/// rendered by `faustprobe --double` on the drive of each audio example the export writes by the sos method.
+#[test]
+fn the_sos_program_computes_what_its_rust_cascades_compute() {
+    let _probe = require_faustprobe!();
+    let dir = std::env::temp_dir().join(format!("bs-faust-sos-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let sr = 48_000.0;
+    let mut runs = 0;
+    for f in example_files() {
+        let name = f.file_stem().unwrap().to_string_lossy().into_owned();
+        let c = bs_engine::load(&std::fs::read_to_string(&f).unwrap()).unwrap();
+        let o = FaustOpts { method: Method::Sos, ..Default::default() };
+        let Ok(x) = to_faust(&c, &o) else { continue };
+        let d = drive(&c, &o, sr, false).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert_eq!(d.method, "sos", "{name}");
+        // the input as the WAV file carries it (32-bit float)
+        let u: Vec<Vec<f64>> = d.u.iter().map(|ch| ch.iter().map(|&v| v as f32 as f64).collect()).collect();
+        let y = sos_run(&x.sos, &d.inputs, &d.outputs, sr, &u);
+        let n = u[0].len();
+        let (dsp, wav, npy) = (dir.join(format!("{name}.dsp")), dir.join(format!("{name}.wav")), dir.join(format!("{name}.npy")));
+        std::fs::write(&dsp, &x.text).unwrap();
+        write_wav(&wav, sr, &u);
+        let out = std::process::Command::new(faust_tools::faustprobe().unwrap())
+            .args(["--double", "--sr", "48000", "-n", &n.to_string(), "--in"])
+            .arg(format!("file:{}", wav.display()))
+            .arg("--out")
+            .arg(&npy)
+            .arg(&dsp)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{name}: {}", String::from_utf8_lossy(&out.stderr));
+        let rows = read_npy(&npy);
+        for (o, out) in d.outputs.iter().enumerate() {
+            let r2: f64 = y[o].iter().map(|v| v * v).sum();
+            let e2: f64 = (0..n).map(|k| (rows[k][o] - y[o][k]).powi(2)).sum();
+            let rel = (e2 / r2.max(1e-300)).sqrt();
+            eprintln!("{name} V({out}): faust vs rust {rel:.2e}");
+            assert!(rel < 1e-12, "{name} V({out}): the program differs from the Rust cascades by {rel:.2e}");
+        }
+        runs += 1;
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(runs >= 10, "only {runs} sos programs");
 }
 
 /// Oversampled programs (the sub-steps, the interpolator and the decimator) against the model run in Rust through

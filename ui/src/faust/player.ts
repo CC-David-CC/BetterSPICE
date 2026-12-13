@@ -11,6 +11,8 @@
 // (FaustMonoDspGenerator.createNode), which loads its processor from a blob: URL: the CSP allows blob: in script-src
 // for it (web/_headers, src-tauri/tauri.conf.json). A new program of the same inputs and outputs replaces the node in
 // place (swap): the two nodes run side by side for SWAP_SECONDS while their node gains cross, then the old one goes.
+// The `circuit` signal is a buffer of one channel per program input (the circuit's own sources, in volts): a splitter
+// takes it past the input gain, each channel to its input's switch.
 import { FaustMonoDspGenerator } from '@grame/faustwasm/dist/esm/index.js';
 import type { FaustCompiled } from './compile';
 import { loopFrames, signalSamples, type SignalSpec } from './signals';
@@ -32,6 +34,8 @@ export class FaustGraph {
   private nodeGain: GainNode;
   private source: AudioScheduledSourceNode | null = null;
   private file: AudioBuffer | null = null;
+  private drive: AudioBuffer | null = null;
+  private split: ChannelSplitterNode | null = null;
   private readonly inputGain: GainNode;
   private readonly inMerger: ChannelMergerNode;
   private readonly switches: GainNode[];
@@ -121,10 +125,14 @@ export class FaustGraph {
 
   setParam(path: string, value: number) { setParamOf(this.current, path, value); }
 
+  /** The buffer of the `circuit` signal: one channel per program input, in volts. Takes effect at the next setSignal. */
+  setDrive(b: AudioBuffer | null) { this.drive = b; }
+
   /** The input signal: replaces the source, at `when` (context time). A `file` signal plays `file` in a loop, its full
-   *  scale at the level in volts (the last file given, if none). */
+   *  scale at the level in volts (the last file given, if none); `circuit` plays the drive (setDrive) in a loop. */
   setSignal(spec: SignalSpec, file?: AudioBuffer | null, when = this.ctx.currentTime) {
-    const old = this.source;
+    const old = this.source, oldSplit = this.split;
+    this.split = null;
     this.spec = spec;
     if (file !== undefined) this.file = file;
     this.inputGain.gain.setValueAtTime(spec.volts, when);
@@ -137,6 +145,10 @@ export class FaustGraph {
       const s = this.ctx.createBufferSource();
       s.buffer = this.file; s.loop = true;
       src = s;
+    } else if (spec.kind === 'circuit') {
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.drive; s.loop = true;
+      src = s;
     } else {
       const sr = this.ctx.sampleRate, n = loopFrames(spec.kind, sr);
       const b = this.ctx.createBuffer(1, n, sr);
@@ -145,10 +157,15 @@ export class FaustGraph {
       s.buffer = b; s.loop = true;
       src = s;
     }
-    src.connect(this.inputGain);
+    if (spec.kind === 'circuit') {
+      const sp = this.ctx.createChannelSplitter(Math.max(1, this.inputs));
+      src.connect(sp);
+      this.switches.forEach((g, i) => sp.connect(g, i));
+      this.split = sp;
+    } else src.connect(this.inputGain);
     if (this.running) src.start(when);
     this.source = src;
-    if (old) { try { old.stop(when); } catch { /* not started */ } old.onended = () => old.disconnect(); }
+    if (old) { try { old.stop(when); } catch { /* not started */ } old.onended = () => { old.disconnect(); oldSplit?.disconnect(); }; }
   }
 
   /** The input level alone, in volts peak. */
@@ -215,7 +232,7 @@ export class FaustGraph {
   /** Disconnects everything; the graph cannot be used again. */
   dispose() {
     this.mute();
-    for (const n of [this.source, this.inputGain, ...this.switches, this.inMerger, this.current, this.nodeGain, this.splitter, this.merger, ...this.meters, this.monitor, this.clamp]) n?.disconnect();
+    for (const n of [this.source, this.split, this.inputGain, ...this.switches, this.inMerger, this.current, this.nodeGain, this.splitter, this.merger, ...this.meters, this.monitor, this.clamp]) n?.disconnect();
     (this.current as unknown as { destroy?: () => void }).destroy?.();
   }
 }

@@ -1,5 +1,6 @@
 // The Faust tab's state (panels/faust/FaustPanel.tsx): the program the Export Faust dialog handed over with Listen,
-// the test signal and levels, the program's sliders, and what plays (proposals/faust-web/PROPOSAL.md, phases 1-2).
+// the test signal and levels, the program's sliders, what plays, and the Render and Save WAV buttons
+// (proposals/faust-web/PROPOSAL.md, phases 1-3).
 //
 // Play exports the circuit as it is now with the dialog's options (a dk program at the audio device's rate: it holds
 // matrices per rate and runs the nearest one, which would detune the circuit), compiles it in the Faust worker,
@@ -11,6 +12,11 @@
 // simulation follows. Any other change of the circuit, or Listen again with other options, exports and compiles the
 // program again, checks it, and swaps the node with a short crossfade; a circuit that no longer exports, or a program
 // the check refuses, leaves the last program playing with a note.
+//
+// The `circuit` signal plays the circuit's own input sources (bs-wasm faustDrive, run in an analysis worker): the
+// input the export chooses its Newton iterations on. Render runs the program offline on it and draws the result
+// against the export's model run in Rust and the transient analysis (faust/drive.ts). Save WAV renders the program
+// offline on the tab's input and saves every output as a 32-bit float WAV file.
 import { effect, signal } from '@preact/signals';
 import type { BscDoc } from '@/engine/types';
 import type { FaustInterface, FaustOptions } from '@/engine/wasm';
@@ -18,6 +24,7 @@ import type { FaustCompiled, FaustControl } from '@/faust/compile';
 import type { FaustGraph, Peaks } from '@/faust/player';
 import { fileSamples, monoMix, signalSamples, type SignalSpec } from '@/faust/signals';
 import { circuitKey, LinkSync, makeLinks, type FaustLink } from '@/faust/links';
+import { driveInputs, renderFigures, sameInput, type FaustDrive, type RenderFigures } from '@/faust/drive';
 import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
 import * as C from '@/state/circuit';
 
@@ -67,6 +74,34 @@ export const faustPlaying = signal<{ compiled: FaustCompiled; sr: number; reexpo
 export const faustUpdating = signal(false);
 /** The audio file of the `file` signal, mixed to one channel at the device's rate. */
 export const faustFile = signal<{ name: string; buffer: AudioBuffer } | null>(null);
+/** The circuit's own sources the `circuit` signal plays, as last sampled: per input, whether it holds still (then a
+ *  1 kHz sine of 1 V plays), and the length of the loop. */
+export const faustDriveInfo = signal<{ inputs: string[]; sine: boolean[]; seconds: number } | null>(null);
+
+/** The last Render: the program offline on the circuit's own sources, the export's model run in Rust on them, and the
+ *  transient analysis (`tran` empty and `noTran` saying why when there is none), per output. */
+export interface FaustRenderResult {
+  sr: number;
+  method: string;
+  inputs: string[];
+  outputs: string[];
+  sine: boolean[];
+  program: Float32Array[];
+  model: number[][];
+  tran: number[][];
+  lag: number;
+  from: number;
+  figures: RenderFigures;
+  noTran: string | null;
+  ms: number;
+}
+export const faustRender = signal<FaustRenderResult | null>(null);
+/** Render or Save WAV in progress. */
+export const faustBusy = signal<'' | 'render' | 'wav'>('');
+
+/** Length of a Save WAV of a test signal or of the circuit's sources (looped); a file is saved whole, up to WAV_MAX_SECONDS. */
+export const WAV_SECONDS = 5;
+export const WAV_MAX_SECONDS = 300;
 
 let audio: AudioContext | null = null;
 let graph: FaustGraph | null = null;
@@ -83,6 +118,9 @@ let updating: Promise<void> | null = null;
 let again = false;
 /** faustMessage holds a note of an update that failed (the last program keeps playing). */
 let updateNote = false;
+/** The drive the `circuit` signal plays, and the key of the circuit, options and rate it was sampled for. */
+let drive: FaustDrive | null = null;
+let driveKey = '';
 
 /** How long the circuit must stay unchanged before a new program is exported. */
 const SETTLE_MS = 400;
@@ -124,6 +162,9 @@ export async function listenTo(s: Omit<FaustSession, 'tab'>) {
       inputsOn: next.inputNames.map(() => true),
       left: 0, right: Math.min(1, next.outputNames.length - 1), monitorDb: set.monitorDb,
     };
+    drive = null; driveKey = '';
+    faustDriveInfo.value = null;
+    faustRender.value = null;
     faustControls.value = null;
     faustValues.value = {};
     faustPhase.value = 'idle';
@@ -145,8 +186,12 @@ function fitSettings(s: FaustSession) {
   };
 }
 
-function inputSamples(set: FaustSettings, n: number, sr: number): Float32Array[] {
-  const frames = Math.round(sr), f = faustFile.peek();
+/** `frames` frames of the tab's input for a program of `n` inputs (one second by default: the safety render). */
+function inputSamples(set: FaustSettings, n: number, sr: number, frames = Math.round(sr)): Float32Array[] {
+  if (set.signal.kind === 'circuit') {
+    return Array.from({ length: n }, (_, i) => (set.inputsOn[i] && drive?.u[i] ? fileSamples(drive.u[i], frames) : new Float32Array(frames)));
+  }
+  const f = faustFile.peek();
   const one = set.signal.kind === 'file' ? fileSamples(f ? f.buffer.getChannelData(0) : new Float32Array(0), frames) : signalSamples(set.signal.kind, sr, frames, set.signal.freq);
   for (let i = 0; i < one.length; i++) one[i] *= set.signal.volts;
   return Array.from({ length: n }, (_, i) => (set.inputsOn[i] ? one : new Float32Array(frames)));
@@ -216,6 +261,37 @@ function valuesFor(cs: FaustControl[], values: Record<string, number>): Record<s
   return out;
 }
 
+/** The options of the session's program at `sr`. */
+const optsAt = (s: FaustSession, sr: number): FaustOptions => (s.method === 'dk' ? { ...s.opts, sr: [sr] } : s.opts);
+
+/** The circuit's drive of the session's program for `doc` at `sr` (bs-wasm faustDrive in an analysis worker). With
+ *  the transient analysis it can take a second. */
+async function fetchDrive(s: FaustSession, doc: BscDoc, sr: number, withTran: boolean): Promise<FaustDrive> {
+  const { runCall } = await import('@/panels/analysis/pool');
+  return runCall<FaustDrive>('faustDrive', [JSON.stringify(doc), JSON.stringify(optsAt(s, sr)), sr, withTran]);
+}
+
+/** The drive the `circuit` signal plays for `doc` at `sr`: sampled again only when the circuit, the options or the
+ *  rate changed. */
+async function circuitDrive(s: FaustSession, doc: BscDoc, sr: number): Promise<FaustDrive> {
+  const key = JSON.stringify([doc, optsAt(s, sr), sr]);
+  if (drive && driveKey === key) return drive;
+  const d = await fetchDrive(s, doc, sr, false);
+  drive = d; driveKey = key;
+  faustDriveInfo.value = { inputs: d.inputs, sine: d.sine, seconds: (d.u[0]?.length ?? 0) / d.sr };
+  return d;
+}
+
+/** The drive as the player's buffer: one channel per input. */
+function driveBuffer(ctx: BaseAudioContext, d: FaustDrive): AudioBuffer {
+  const n = Math.max(1, d.u[0]?.length ?? 1);
+  const b = ctx.createBuffer(Math.max(1, d.u.length), n, d.sr);
+  driveInputs(d).forEach((ch, i) => b.copyToChannel(ch, i));
+  return b;
+}
+
+const errText = (e: unknown) => String((e as { message?: string })?.message ?? e);
+
 function ensureAudio(): AudioContext {
   // made in a click, so the browser lets it play
   audio ??= new AudioContext({ latencyHint: 'playback' });
@@ -247,6 +323,7 @@ export async function playFaust() {
     const controls = valuesFor(compiled.summary.controls, linked.values);
     const set = faustSettings.peek();
     faustPhase.value = 'checking';
+    if (set.signal.kind === 'circuit') { await circuitDrive(s, ex.doc, sr); if (!live()) return; }
     const F = await import('@/faust/client');
     const chk = await F.checkFaust(compiled, sr, inputSamples(set, compiled.summary.inputs, sr), controls, s.outputNames);
     if (!live()) return;
@@ -258,6 +335,7 @@ export async function playFaust() {
     g.setOutputs(set.left, set.right);
     g.setMonitor(set.monitorDb);
     for (const [p, v] of Object.entries(controls)) g.setParam(p, v);
+    if (drive) g.setDrive(driveBuffer(ctx, drive));
     g.setSignal(set.signal, faustFile.peek()?.buffer ?? null);
     g.start();
     graph = g;
@@ -315,6 +393,12 @@ async function update(force: boolean) {
   const controls = valuesFor(compiled.summary.controls, linked.values);
   const set0 = faustSettings.peek(), sr = g0.ctx.sampleRate;
   const set = { ...set0, inputsOn: s.inputNames.map((_, i) => set0.inputsOn[i] ?? true) };
+  const before = drive;
+  if (set.signal.kind === 'circuit') {
+    try { await circuitDrive(s, ex.doc, sr); }
+    catch (e) { fail(`The circuit's sources could not be sampled: ${errText(e)}`); return; }
+    if (!live()) return;
+  }
   const F = await import('@/faust/client');
   const chk = await F.checkFaust(compiled, sr, inputSamples(set, compiled.summary.inputs, sr), controls, s.outputNames);
   if (!live()) return;
@@ -324,10 +408,13 @@ async function update(force: boolean) {
   faustSession.value = s;
   fitSettings(s);
   const fitted = faustSettings.peek();
+  const newDrive = fitted.signal.kind === 'circuit' && drive && !sameInput(before, drive) ? drive : null;
   if (g0.fits(compiled)) {
     await g0.swap(compiled, s.base, controls);
     g0.setInputs(fitted.inputsOn);
     g0.setOutputs(fitted.left, fitted.right);
+    // the circuit's sources changed with it: the loop starts again with the new ones
+    if (newDrive) { g0.setDrive(driveBuffer(g0.ctx, newDrive)); g0.setSignal(fitted.signal); }
   } else {
     // other inputs or outputs: a new graph, after the old one fades out
     const { FaustGraph } = await import('@/faust/player');
@@ -340,6 +427,7 @@ async function update(force: boolean) {
     g.setOutputs(fitted.left, fitted.right);
     g.setMonitor(fitted.monitorDb);
     for (const [p, v] of Object.entries(controls)) g.setParam(p, v);
+    if (drive) g.setDrive(driveBuffer(g.ctx, drive));
     g.setSignal(fitted.signal, faustFile.peek()?.buffer ?? null);
     g.start();
   }
@@ -425,6 +513,7 @@ export function setFaustSettings(patch: Partial<FaustSettings>) {
   const next = { ...prev, ...patch };
   faustSettings.value = next;
   const g = graph;
+  if (patch.signal && next.signal.kind === 'circuit' && prev.signal.kind !== 'circuit') { void startCircuit(g); return; }
   if (!g) return;
   if (patch.signal) {
     if (next.signal.kind !== prev.signal.kind || next.signal.freq !== prev.signal.freq) g.setSignal(next.signal, faustFile.peek()?.buffer ?? null);
@@ -433,6 +522,93 @@ export function setFaustSettings(patch: Partial<FaustSettings>) {
   if (patch.inputsOn) g.setInputs(next.inputsOn);
   if (patch.left !== undefined || patch.right !== undefined) g.setOutputs(next.left, next.right);
   if (patch.monitorDb !== undefined) g.setMonitor(next.monitorDb);
+}
+
+/** The `circuit` signal chosen: samples the circuit's sources (for the program that plays, else for the circuit as it
+ *  is now, to show what will play) and starts them on the graph. */
+async function startCircuit(g: FaustGraph | null) {
+  const s = faustSession.peek();
+  if (!s) return;
+  try {
+    const d = g ? await circuitDrive(s, s.doc, g.ctx.sampleRate) : await circuitDrive(s, following(s) ? faustExportDoc().doc : s.doc, audio?.sampleRate ?? 48_000);
+    if (!g || graph !== g || faustSettings.peek().signal.kind !== 'circuit') return;
+    g.setDrive(driveBuffer(g.ctx, d));
+    g.setSignal(faustSettings.peek().signal);
+  } catch (e) {
+    faustMessage.value = `The circuit's sources could not be sampled: ${errText(e)}`;
+  }
+}
+
+/** The session's program for the circuit as it is now (the one that plays, unless the tab no longer follows the
+ *  circuit), compiled at `sr`, with its sliders at the circuit's values. */
+async function programNow(sr: number) {
+  const s0 = faustSession.peek();
+  if (!s0) throw new Error('No Faust program: press Listen in File > Export Faust.');
+  const ex = await exportAt(s0, following(s0) ? faustExportDoc().doc : s0.doc, sr);
+  const s = sessionAfter(s0, ex);
+  const compiled = await compileCached(ex.text, s.base);
+  return { s, ex, compiled, controls: valuesFor(compiled.summary.controls, linksOf(compiled, ex).values) };
+}
+
+/** Render: the program offline on the circuit's own sources, against the export's model run in Rust and the transient
+ *  analysis, at the device's rate. */
+export async function renderFaustToScope() {
+  if (faustBusy.peek() || !faustSession.peek()) return;
+  faustBusy.value = 'render';
+  const t0 = performance.now();
+  try {
+    const sr = (graph?.ctx ?? ensureAudio()).sampleRate;
+    const { s, ex, compiled, controls } = await programNow(sr);
+    const d = await fetchDrive(s, ex.doc, sr, true);
+    const F = await import('@/faust/client');
+    const ins = driveInputs(d);
+    const r = await F.renderFaust(compiled, sr, ins, ins[0]?.length ?? 0, controls);
+    const program = r.rendered.outputs;
+    faustRender.value = {
+      sr, method: d.method, inputs: d.inputs, outputs: s.outputNames, sine: d.sine, program, model: d.model, tran: d.tran,
+      lag: d.lag, from: d.from, figures: renderFigures(program, d), noTran: d.noTran, ms: Math.round(performance.now() - t0),
+    };
+    if (r.rendered.nonFinite) faustMessage.value = `${s.outputNames[r.rendered.nonFinite.output] ?? 'An output'} gives a value that is not a number after ${(r.rendered.nonFinite.frame / sr * 1000).toFixed(1)} ms of the render.`;
+  } catch (e) {
+    faustMessage.value = `Render failed: ${errText(e)}`;
+  } finally {
+    faustBusy.value = '';
+  }
+}
+
+/** Save WAV: the program offline on the tab's input (WAV_SECONDS of a test signal or of the circuit's sources, a file
+ *  whole), its sliders as the tab sets them, every output as a channel of a 32-bit float WAV file at the device's
+ *  rate (1.0 is 1 V). */
+export async function saveFaustWav() {
+  if (faustBusy.peek() || !faustSession.peek()) return;
+  faustBusy.value = 'wav';
+  try {
+    const sr = (graph?.ctx ?? ensureAudio()).sampleRate;
+    const { s, ex, compiled } = await programNow(sr);
+    const set = { ...faustSettings.peek(), inputsOn: s.inputNames.map((_, i) => faustSettings.peek().inputsOn[i] ?? true) };
+    if (set.signal.kind === 'circuit') await circuitDrive(s, ex.doc, sr);
+    const file = faustFile.peek();
+    const seconds = set.signal.kind === 'file' && file ? Math.min(WAV_MAX_SECONDS, file.buffer.length / file.buffer.sampleRate) : WAV_SECONDS;
+    const frames = Math.max(1, Math.round(seconds * sr));
+    const F = await import('@/faust/client');
+    const controls = valuesFor(compiled.summary.controls, faustValues.peek());
+    const r = await F.renderFaust(compiled, sr, inputSamples(set, compiled.summary.inputs, sr, frames), frames, controls, true);
+    if (!r.wav) {
+      const nf = r.rendered.nonFinite;
+      faustMessage.value = `Not saved: ${nf ? `${s.outputNames[nf.output] ?? 'an output'} gives a value that is not a number after ${(nf.frame / sr * 1000).toFixed(1)} ms` : 'the render gave no samples'}. Lower the input level.`;
+      return;
+    }
+    const { saveUserFile } = await import('@/shell/files');
+    const saved = await saveUserFile(`${s.base}.wav`, new Blob([r.wav], { type: 'audio/wav' }), { name: 'WAV audio', extensions: ['wav'] });
+    if (saved) {
+      const { showToast } = await import('@/state/ui');
+      showToast(`Saved "${saved.split(/[\\/]/).pop()}": ${seconds.toFixed(seconds < 10 ? 1 : 0)} s at ${sr} Hz, one channel per output, 1.0 = 1 V.`);
+    }
+  } catch (e) {
+    faustMessage.value = `Save WAV failed: ${errText(e)}`;
+  } finally {
+    faustBusy.value = '';
+  }
 }
 
 /** The circuit part a slider writes, when the tab follows the circuit and the part is on the open sheet. */
@@ -474,5 +650,8 @@ export async function closeFaust() {
   await stopFaust();
   faustSession.value = null;
   links = []; sync = null;
+  drive = null; driveKey = '';
+  faustDriveInfo.value = null;
+  faustRender.value = null;
   if (audio) { const a = audio; audio = null; void a.close(); }
 }

@@ -86,6 +86,38 @@ came from.
 - Differences from the plan: circuit changes other than the sliders also swap the program, not only the dialog's
   options. A slider of a part inside a sheet changes only the sound: the tab writes parts of the open sheet.
 
+**Phase 3** is done on the same branch: the circuit's own sources, Render and Save WAV.
+
+- `crates/bs-engine/src/export_faust/drive.rs` and bs-wasm `faustDrive(doc, opts, sr, withTran)`: the circuit's own
+  input sources at the program's rate over its simulation time, less their operating-point values (`dk::own_input`,
+  which `choose_iters` now runs too: a source that holds still becomes a 1 kHz sine of 1 V, flagged). The export's model
+  run in Rust on them: `DkModel::run` at the set of that rate, `WdfModel::run`, or for `sos` the new `Sos::run`, each
+  section through the arithmetic of `fi.tf2s` and `fi.tf1s`. With `withTran`, the transient analysis at the same
+  instants and the model's difference from it. That comparison is `verify-faust`'s own (`verify::tran_reference` and
+  `verify::rel_rms`, split out of `tran_compare`). The page calls it in an analysis worker.
+- The tab's **Circuit** signal plays the drive in a loop, one channel per input, in volts (the level does not apply).
+- **Render** runs the program offline in the Faust worker on the drive and draws the program, the Rust model and the
+  transient on one time axis (`ui/src/panels/faust/FaustScope.tsx`), with the relative RMS differences.
+- **Save WAV** renders the program offline on the tab's input: 5 s of a test signal or of the circuit's sources, or a
+  whole file up to 5 min. It writes every output as a channel of a 32-bit float WAV file at the device's rate
+  (faustwasm's `WavEncoder`, in the worker). It goes through the Save dialog in the desktop app and is a download in
+  the browser.
+- Tests: in Rust (`crates/bs-engine/tests/export_faust_dk.rs`), the drive of the 11 dk audio examples is exactly the
+  input of `choose_iters`, and its model's difference from the transient is exactly `against_tran`'s. The `sos`
+  cascades run in Rust match the 27 sos programs rendered by `faustprobe --double` within 4.3e-14. In the page
+  (`ui/tests/faust-render.test.mjs`), the 47 outputs of the 28 audio examples `verify-faust` checks with its defaults
+  are within 4.6e-8 of the Rust model. Only the float32 Web Audio buffers separate them; the test holds them to 1e-6.
+  With the transient, the program's difference equals the model's (Baxandall 3.6e-4, overdrive 5.3e-3). In Chrome
+  (`ui/tests/faust-play.test.mjs`), the drive's channels reach their inputs.
+- Checked in a browser on 13 December 2026, the web build under the headers of `web/_headers`. The Baxandall's
+  Circuit signal (V1, 10 ms in a loop) plays at a peak of 100.1 mV. Render took 32 ms: the program is 3.3e-8 from the
+  model, and both are 3.6e-4 from the transient. Save WAV gave a 5 s float WAV with a peak of 0.1 V. On the overdrive,
+  Render shows the clipping (5.3e-3 from the transient). Circuit chosen while a sine plays takes over, and a resistor
+  doubled and undone swaps the program while it plays.
+- Differences from the plan: the scope is drawn in the Faust tab, not in the Analysis view, whose results, probes
+  and captions belong to the engine's analyses. Save WAV renders the tab's input rather than the circuit's 10 to
+  50 ms.
+
 ## The idea
 
 Today the Export Faust dialog shows the program and saves it as a `.dsp` file. To hear it, the user has to
@@ -361,7 +393,7 @@ Each phase ends with its tests and can be merged on its own.
 - Test: moving P1 of the Baxandall in the document moves `/…/P1` on the node, and the render with P1 at 0.25
   matches `faustprobe --set P1=0.25` on the same program.
 
-### Phase 3: the circuit's own source, Render and WAV (3 days)
+### Phase 3: the circuit's own source, Render and WAV (3 days, done)
 
 - `faustDrive` in `bs-engine` and `bs-wasm`, with a Rust test that its samples are those `choose_iters`
   uses.

@@ -1,7 +1,7 @@
 // Offline render of a compiled Faust program with faustwasm's FaustOfflineProcessor, and the safety check the Faust
 // panel runs before a program may reach the speakers. Pure (no Vite import, no DOM): the Faust worker and the node
 // tests share it.
-import { FaustMonoWebAudioDsp, FaustOfflineProcessor, FaustWasmInstantiator } from '@grame/faustwasm/dist/esm/index.js';
+import { FaustMonoWebAudioDsp, FaustOfflineProcessor, FaustWasmInstantiator, WavEncoder } from '@grame/faustwasm/dist/esm/index.js';
 
 /** What faustwasm needs to run a compiled program (compile.ts FaustCompiled carries it). */
 export interface RunnableProgram { module: WebAssembly.Module; json: string; shaKey?: string }
@@ -47,6 +47,12 @@ export async function renderOffline(p: RunnableProgram, sr: number, inputs: Floa
     peak[k] = m;
   });
   return { outputs, peak, nonFinite };
+}
+
+/** The outputs as a WAV file of 32-bit floats at `sr`, one channel per output, sample value 1.0 = 1 V (faustwasm's
+ *  WavEncoder). */
+export function encodeWav(outputs: Float32Array[], sr: number): ArrayBuffer {
+  return WavEncoder.encode(outputs, { sampleRate: sr, float: true }) as ArrayBuffer;
 }
 
 /** An output beyond this many volts is refused before it plays (as `faustprobe --fail-above`): a circuit's signal
