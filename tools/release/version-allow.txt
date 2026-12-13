@@ -78,6 +78,6 @@ docs/manual/manual.html ||| catalog of {V} ||| the catalog figure of that releas
 docs/manual/manual.html ||| catalog \({V}, \d ||| the catalog figure of that release, dated (built from part5.mjs)
 
 # ---- release history and test fixtures (1.2.0 sweep) --------------------------------------------------------------
-staging/changelog.html ||| class="chg-ver" id="v[\d-]+"><h2>{V} <span class="chg-date"> ||| the changelog page lists every past version with its date
+*changelog.html ||| class="chg-ver" id="v[\d-]+"><h2>{V} <span class="chg-date"> ||| the changelog page lists every past version with its date
 src-tauri/src/lib.rs ||| "--from", "{V}" ||| a unit test of the --apply-patch argument parser: any version string works
 tools/release/site/stage_site.py ||| ap\.add_argument\('--from', dest='frm', default='{V}'\) ||| the default old version of the staging script; every release passes --from
