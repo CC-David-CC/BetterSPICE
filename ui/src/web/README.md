@@ -16,13 +16,13 @@ Code for the hosted web app, the browser build made with `npm run build:web` in 
 | `shortLink.ts` | Makes short share links through the worker (`POST /api/s`) and reads them back. |
 | `support.ts` | What the web app can do with files in this browser, with no imports beyond `mode.ts`. |
 | `tabHandles.ts` | Which open tab is bound to which file handle. |
-| `updateNotice.ts` | Tells an open tab when a newer build is published. |
+| `updateNotice.ts` | Tells an open tab when a newer build is published or a file of its build is gone. |
 | `userModelCards.ts` | Turns a "My models" entry into a part on the sheet and says what the web app can support. |
 | `userModels.css` | Styles of "My models". |
 | `userModels.ts` | Stores the user's model files in this browser (IndexedDB), nothing uploaded. |
 | `userModelsStart.ts` | Start-up of "My models": reads stored files, checks model folders, adds menu commands. |
 | `vendorModels.ts` | Handles a circuit that names a vendor model the web app does not ship. |
-| `versionCheck.ts` | Plain functions for the update check against the deployed `version.json`. |
+| `versionCheck.ts` | Plain functions for the update check: the deployed `version.json`, and `isLoadFailure`, which tells a file that did not load from an error of the code. |
 
 ## Folders
 

@@ -6,6 +6,7 @@ import { downloadText } from '@/shell/files';
 import { faustExportDoc } from '@/state/faust';
 import * as C from '@/state/circuit';
 import * as D from '@/agent/desktop';
+import type { BscDoc } from '@/engine/types';
 import type { FaustInterface, FaustOptions, FaustProgram } from '@/engine/wasm';
 import type { FaustCompiled } from '@/faust/compile';
 
@@ -45,6 +46,17 @@ function checkLine(r: FaustCompiled): string {
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
 
+// The engine is called after its import, not in the import's .then: Vite runs the callback of
+// `import(x).then(m => m.f())` inside its preload helper, which reports an error of f as a file that did not load.
+async function engineInterface(doc: BscDoc): Promise<FaustInterface> {
+  const m = await import('@/engine/wasm');
+  return m.faustInterface(doc);
+}
+async function engineProgram(doc: BscDoc, opts: FaustOptions): Promise<FaustProgram> {
+  const m = await import('@/engine/wasm');
+  return m.exportFaustProgram(doc, opts);
+}
+
 export function ExportFaust() {
   const [{ doc, missing }] = useState(faustExportDoc);
   const [iface, setIface] = useState<FaustInterface | null>(null);
@@ -62,7 +74,7 @@ export function ExportFaust() {
   const base = C.exportBase();
 
   useEffect(() => {
-    void import('@/engine/wasm').then(m => m.faustInterface(doc)).then(i => {
+    void engineInterface(doc).then(i => {
       setIface(i);
       setInputs(i.inputs.filter(p => p.default).map(p => p.name));
       setOutputs(i.outputs.filter(p => p.default).map(p => p.name));
@@ -92,7 +104,7 @@ export function ExportFaust() {
   useEffect(() => {
     if (!iface) return;
     let gone = false;
-    void import('@/engine/wasm').then(m => m.exportFaustProgram(doc, opts())).then(
+    void engineProgram(doc, opts()).then(
       p => { if (!gone) { setProg(p); setErr(''); setCheck(null); } },
       e => { if (!gone) { setProg(null); setErr((e as Error).message); } });
     return () => { gone = true; };

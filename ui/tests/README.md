@@ -285,7 +285,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `web-catalog.test.mjs` | The web build's catalog filter keeps allowed sources only and drops encrypted models. |
 | `web-claude.test.mjs` | Connect Claude: pairing codes and relay logic of the Worker side, and the tab side's result shaping. |
 | `web-files.test.mjs` | The web app's file handle store and its rules: recent list, tab handles and reload. |
-| `web-links.test.mjs` | The web app's update check and short share links: version reading and the What's new link restriction. |
+| `web-links.test.mjs` | The web app's update check and short share links: version reading, the What's new link restriction, and which `vite:preloadError` payloads are a file that did not load. |
 | `web-models-cards.test.mjs` | My models: which `.MODEL` cards become engine parts, with which parameters, and which are refused. |
 | `web-models-parse.test.mjs` | The reader of the user's own model files: continuation lines, comments, encrypted blocks and a very long line. |
 | `web-report-worker.test.mjs` | The bug report Worker run offline against a real SQLite database: what is stored and what is left out. |
