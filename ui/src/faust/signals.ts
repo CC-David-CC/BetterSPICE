@@ -1,9 +1,10 @@
 // The test signals of the Faust panel, as samples of peak 1: a sine, a logarithmic sweep, white noise and an impulse
-// train, an audio file the user gives, and the circuit's own sources (bs-wasm faustDrive, in volts, one channel per
-// input). The player (player.ts) plays them in loops and the safety render (render.ts) feeds the same samples to the
-// program offline before it may play. Pure, so the node tests run it.
+// train, an audio file the user gives, the circuit's own sources (bs-wasm faustDrive, in volts, one channel per
+// input), and a live input (live.ts). The player (player.ts) plays them in loops and the safety render (render.ts)
+// feeds the same samples to the program offline before it may play (white noise at full scale for a live input,
+// whose samples are not known). Pure, so the node tests run it.
 
-export type SignalKind = 'sine' | 'sweep' | 'noise' | 'impulse' | 'file' | 'circuit';
+export type SignalKind = 'sine' | 'sweep' | 'noise' | 'impulse' | 'file' | 'circuit' | 'live';
 
 export interface SignalSpec {
   kind: SignalKind;
@@ -22,7 +23,7 @@ export const IMPULSE_RATE = 2;
 export const NOISE_SECONDS = 2;
 
 /** The frames of one loop of a looped signal at `sr` (the sine is played by an oscillator, not a loop). */
-export function loopFrames(kind: Exclude<SignalKind, 'sine' | 'file' | 'circuit'>, sr: number): number {
+export function loopFrames(kind: Exclude<SignalKind, 'sine' | 'file' | 'circuit' | 'live'>, sr: number): number {
   return Math.round(sr * (kind === 'sweep' ? SWEEP_SECONDS : kind === 'noise' ? NOISE_SECONDS : 1 / IMPULSE_RATE));
 }
 
@@ -40,7 +41,7 @@ function rng(seed: number): () => number {
 
 /** `frames` samples of the signal at `sr`, peak 1 (the volts are applied by the caller). Looped kinds repeat their
  *  loop, so the first `loopFrames` samples are the loop the player plays. */
-export function signalSamples(kind: Exclude<SignalKind, 'file' | 'circuit'>, sr: number, frames: number, freq = 1000): Float32Array<ArrayBuffer> {
+export function signalSamples(kind: Exclude<SignalKind, 'file' | 'circuit' | 'live'>, sr: number, frames: number, freq = 1000): Float32Array<ArrayBuffer> {
   const out = new Float32Array(frames);
   if (kind === 'sine') {
     const w = 2 * Math.PI * freq / sr;

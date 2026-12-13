@@ -3,8 +3,9 @@
 // refuses a program that gives a value that is not a number or goes beyond 1 kV. In Chrome (puppeteer-core, an OfflineAudioContext, the
 // modules served by Vite): the overdrive golden rendered through faustwasm's AudioWorklet in the player's graph
 // matches FaustOfflineProcessor on the same input within float32 rounding, the clamp holds a 13 V output at ±1, a
-// swap replaces the program in place with its crossfade, a file signal plays the file in a loop, and the circuit's
-// own sources go one channel to each input, in volts.
+// swap replaces the program in place with its crossfade, a file signal plays the file in a loop, the circuit's own
+// sources go one channel to each input, in volts, and a live input (an AudioContext, Chrome's fake microphone) is opened
+// without the browser's voice processing and reaches the program at its full scale, one channel or their mean.
 // Run: node --test ui/tests/faust-play.test.mjs   (the Chrome cases need Chrome: CHROME=/path/to/chrome, else the
 // usual install places; they are skipped without it)
 import { test, after } from 'node:test';
@@ -99,7 +100,7 @@ async function page() {
   await vite.listen();
   cleanup.push(() => vite.close());
   const { default: puppeteer } = await import('puppeteer-core');
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-first-run', '--autoplay-policy=no-user-gesture-required'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-first-run', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   cleanup.push(() => browser.close());
   const pg = await browser.newPage();
   const errors = [];
@@ -107,8 +108,8 @@ async function page() {
   await pg.goto(`http://127.0.0.1:${vite.httpServer.address().port}/__faust-play`);
   // the page's own compiler: libfaust in the page (the worker is not needed here)
   await pg.evaluate(async () => {
-    const [L, C, R, P, S] = await Promise.all(['/src/faust/libfaust.ts', '/src/faust/compile.ts', '/src/faust/render.ts', '/src/faust/player.ts', '/src/faust/signals.ts'].map(m => import(m)));
-    window.__f = { compiler: await L.loadCompiler(), C, R, P, S };
+    const [L, C, R, P, S, Li] = await Promise.all(['/src/faust/libfaust.ts', '/src/faust/compile.ts', '/src/faust/render.ts', '/src/faust/player.ts', '/src/faust/signals.ts', '/src/faust/live.ts'].map(m => import(m)));
+    window.__f = { compiler: await L.loadCompiler(), C, R, P, S, Li };
   });
   return { pg, errors };
 }
@@ -247,4 +248,65 @@ test('in Chrome, the circuit signal gives each input its own channel of the driv
   });
   assert.deepEqual(errors, []);
   assert.ok(r.errA < 1e-5 && r.errB < 1e-5, `largest differences from the drive's channels: ${r.errA}, ${r.errB}`);
+});
+
+test('a live input failure says what to do', async () => {
+  const Li = await import('../src/faust/live.ts');
+  assert.match(Li.liveErrorText({ name: 'NotAllowedError' }), /^The audio input was refused\. Allow the microphone/);
+  assert.match(Li.liveErrorText({ name: 'NotFoundError' }), /^No audio input was found/);
+  assert.match(Li.liveErrorText({ name: 'NotSupportedError' }), /different sample rates/);
+  assert.deepEqual(Li.liveProcessing({ settings: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }), []);
+  assert.deepEqual(Li.liveProcessing({ settings: { echoCancellation: 'remote-only', noiseSuppression: true } }), ['echo cancellation', 'noise suppression']);
+});
+
+test('in Chrome, the live input opens without echo cancellation, noise suppression or automatic gain', browserCase, async () => {
+  const { pg, errors } = await getPage();
+  const r = await pg.evaluate(async () => {
+    const { Li } = window.__f;
+    const l = await Li.openLiveInput('', 48000);
+    const out = { why: Li.liveUnavailable(), channels: l.channels, settings: l.settings, kept: Li.liveProcessing(l), live: l.stream.getAudioTracks()[0].readyState };
+    Li.closeLiveInput(l);
+    return { ...out, after: l.stream.getAudioTracks()[0].readyState };
+  });
+  assert.deepEqual(errors, []);
+  assert.equal(r.why, null);
+  assert.deepEqual(r.kept, [], `processing the browser kept on: ${JSON.stringify(r.settings)}`);
+  assert.ok(r.channels === 1 || r.channels === 2, `channels ${r.channels}`);
+  assert.deepEqual([r.live, r.after], ['live', 'ended'], 'closing the input ends its track (the recording indicator goes off)');
+});
+
+test('in Chrome, a live input reaches the program at its full scale in volts, one channel or their mean', browserCase, async () => {
+  const { pg, errors } = await getPage();
+  const r = await pg.evaluate(async () => {
+    const { compiler, C, P } = window.__f;
+    const ctx = new AudioContext();
+    await ctx.resume();
+    // a two-channel stream of known levels: 0.2 on the first channel, 0.6 on the second
+    const m = ctx.createChannelMerger(2), dst = ctx.createMediaStreamDestination();
+    dst.channelCount = 2;
+    [0.2, 0.6].forEach((v, i) => { const c = ctx.createConstantSource(); c.offset.value = v; c.connect(m, 0, i); c.start(); });
+    m.connect(dst);
+    const p = await C.compileProgram(compiler, 'id', 'process = _;');
+    const g = await P.FaustGraph.create(ctx, p, 'id');
+    g.setMonitor(-120);
+    g.start();
+    const wait = ms => new Promise(res => setTimeout(res, ms));
+    const out = {};
+    for (const ch of ['mix', 0, 1]) {
+      g.setLive(dst.stream, ch);
+      g.setSignal({ kind: 'live', freq: 1000, volts: 2 });
+      await wait(300);
+      out[ch] = g.peaks();
+    }
+    g.dispose();
+    await ctx.close();
+    return out;
+  });
+  assert.deepEqual(errors, []);
+  for (const [ch, want] of [['0', 0.4], ['1', 1.2], ['mix', 0.8]]) {
+    const pk = r[ch];
+    assert.ok(Math.abs(pk.left - want) < 1e-3, `channel ${ch}: output ${pk.left} V, not ${want} V`);
+    assert.ok(Math.abs(pk.input - want) < 1e-3, `channel ${ch}: input meter ${pk.input} V, not ${want} V`);
+    assert.equal(pk.nonFinite, false);
+  }
 });

@@ -2,7 +2,7 @@
 
 The Faust programs that File > Export Faust writes are compiled here, in the app, by libfaust compiled to WebAssembly
 ([faustwasm](https://github.com/grame-cncm/faustwasm), pinned in `ui/package.json`), and played. These are phases 0
-to 3 of [proposals/faust-web/PROPOSAL.md](../../../proposals/faust-web/PROPOSAL.md). The dialog's Compile button
+to 4 of [proposals/faust-web/PROPOSAL.md](../../../proposals/faust-web/PROPOSAL.md). The dialog's Compile button
 (`panels/export/ExportFaust.tsx`) compiles. Its Listen button hands the program to the Faust tab of the dock
 (`panels/faust/FaustPanel.tsx`, state in `state/faust.ts`), which plays it with a test signal.
 
@@ -35,11 +35,22 @@ them and draws it against the export's model run in Rust and the transient analy
 the program offline on the tab's input and writes every output as a channel of a 32-bit float WAV file (faustwasm's
 `WavEncoder`, 1.0 = 1 V).
 
+The input can also be live (`live.ts`): a microphone or an audio interface from `getUserMedia`, with the browser's echo
+cancellation, noise suppression and automatic gain off, so the program gets the signal as it is. The player takes the
+stream through a `MediaStreamAudioSourceNode` on the page's AudioContext: its first channel, its second, or their mean,
+the full scale at the level in volts, with a meter of the input's peak. The input is open only while a program plays.
+A live program plays on a context made for low latency (`latencyHint: 'interactive'`), and the tab shows the latency
+the browser reports. The offline check runs on white noise at the input's full scale. The hosted web app allows the
+microphone for its own pages (`microphone=(self)` in `web/_headers`); the desktop app answers the webview's request
+(`src-tauri/src/lib.rs` `permission_for`), and the Mac app declares why it asks (`src-tauri/Info.plist`) and holds the
+audio-input entitlement.
+
 Programs compile with `-double`, as the export asks. `compile.ts` holds what does not depend on Vite or the DOM, so
 `ui/tests/faust-compile.test.mjs` runs it in node: every golden export of `crates/bs-engine/tests/data/faust`
 compiles with the inputs and outputs its header announces, and the live controls of an export are the program's
 sliders. `ui/tests/faust-play.test.mjs` runs the test signals and the safety render in node, and the player's graph
-(the swap, a file source and the circuit's sources too) in Chrome on an `OfflineAudioContext`.
+(the swap, a file source and the circuit's sources too) in Chrome on an `OfflineAudioContext`, and a live input on an
+`AudioContext` with Chrome's fake microphone.
 `ui/tests/faust-link.test.mjs` runs the links, and compares a render with a slider set against faust-rs's
 `faustprobe --set`. `ui/tests/faust-render.test.mjs` renders every audio example `verify-faust` checks on its drive
 and compares it with the Rust model.
@@ -54,7 +65,8 @@ and compares it with the Rust model.
 | `drive.ts` | The circuit's own drive of a program (bs-wasm `faustDrive`), and the Render's figures: `relRms` (as `verify-faust`), `renderFigures`. |
 | `links.ts` | The link between a program's sliders and the circuit's parts: `makeLinks`, `LinkSync`, and `circuitKey`, the circuit less the linked values. |
 | `libfaust.ts` | Loads libfaust's script, `.wasm` and `.data` through Vite, without a `blob:` URL. |
-| `player.ts` | `FaustGraph`: the Web Audio graph that plays a compiled program: input in volts (a test signal, a file, or the circuit's sources one channel per input), output routing, monitor gain, clamp, meters, and `swap`, a new program in place. |
+| `live.ts` | The live input: `openLiveInput` (`getUserMedia` without the browser's voice processing), `closeLiveInput`, `audioInputs`, `liveUnavailable`, `liveProcessing`, and `liveErrorText`, what a refused or missing input means. |
+| `player.ts` | `FaustGraph`: the Web Audio graph that plays a compiled program: input in volts (a test signal, a file, the circuit's sources one channel per input, or a live input's stream), output routing, monitor gain, clamp, meters of the outputs and of the input, and `swap`, a new program in place. |
 | `protocol.ts` | Messages between the page and the Faust worker. |
 | `render.ts` | `renderOffline` with faustwasm's `FaustOfflineProcessor`, `safetyCheck`, the one-second render before a program plays, and `encodeWav`. |
-| `signals.ts` | The test signals: sine, logarithmic sweep, noise and impulses, as samples of peak 1, and a file's samples in a loop. |
+| `signals.ts` | The test signals: sine, logarithmic sweep, noise and impulses, as samples of peak 1, and a file's samples in a loop. The kinds include `circuit` and `live`, which have no samples here. |

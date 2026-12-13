@@ -16,5 +16,5 @@ Save WAV saves the program's outputs on the tab's input. Close stops the sound a
 
 | File | What it does |
 |---|---|
-| `FaustPanel.tsx` | The Faust tab: Play and Stop, signal, audio file or the circuit's sources, levels, routing, monitor, sliders linked to the circuit, meters, Render and Save WAV. |
+| `FaustPanel.tsx` | The Faust tab: Play and Stop, signal, audio file, the circuit's sources or a live input (its input and channel, the latency, a warning about feedback, the input's peak), levels, routing, monitor, sliders linked to the circuit, meters, Render and Save WAV. |
 | `FaustScope.tsx` | The Render: the program, the export's Rust model and the transient analysis on one time axis, and their relative RMS differences. |

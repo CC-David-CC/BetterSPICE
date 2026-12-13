@@ -7,7 +7,8 @@ The Tauri 2 shell of BetterSPICE. The Rust crate `betterspice` (library `betters
 | File | What it does |
 |---|---|
 | `.gitignore` | Ignores the `target/` build folder and the generated `gen/schemas/`. |
-| `Cargo.toml` | Crate manifest: Tauri 2, the dialog and single-instance plugins, and the workspace crates the commands call. Features `custom-protocol` and `test-dialogs`. |
+| `Cargo.toml` | Crate manifest: Tauri 2, the dialog and single-instance plugins, the workspace crates the commands call, and on Linux `webkit2gtk` for the window's media-stream setting. Features `custom-protocol` and `test-dialogs`. |
+| `Info.plist` | Merged into the Mac app's Info.plist by Tauri: `NSMicrophoneUsageDescription`, why the Faust tab's live input asks for the microphone. |
 | `build.rs` | Runs `tauri-build` and embeds `windows-app-manifest.xml` into every Windows artifact so test binaries load. |
 | `tauri.bundle.json` | Config overlay for a bundled build: runs `scripts/prepare-bundle.mjs`, adds the `bspice` sidecar, the examples, the part library and ngspice as resources. |
 | `tauri.conf.json` | Main Tauri config: product name, window, dev and build commands, the NSIS target, file associations. |
@@ -15,7 +16,7 @@ The Tauri 2 shell of BetterSPICE. The Rust crate `betterspice` (library `betters
 | `tauri.full.linux.json` | Overlay that adds the unpacked model library folder as a resource on Linux. |
 | `tauri.linux.conf.json` | Linux bundle config: deb and AppImage targets, MIME type and icon files. |
 | `tauri.macos.conf.json` | macOS bundle config: app and dmg targets, minimum system version, ad-hoc signing with the hardened runtime and `macos.entitlements`. |
-| `macos.entitlements` | The Mac app's one entitlement, `disable-library-validation`: an ad-hoc signature has no Team ID, so without it the hardened runtime refuses the bundled ngspice. |
+| `macos.entitlements` | The Mac app's entitlements: `disable-library-validation` (an ad-hoc signature has no Team ID, so without it the hardened runtime refuses the bundled ngspice) and `device.audio-input` (the Faust tab's live input: the hardened runtime refuses the microphone without it). |
 | `tauri.prereq.json` | Overlay that adds the staged prerequisite installers as resources. |
 | `tauri.ti-offline.json` | Overlay that adds the offline TI PSpice model library zip as a resource. |
 | `tauri.ti.json` | Overlay that adds the TI PSpice setup program as a resource. |

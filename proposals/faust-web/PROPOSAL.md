@@ -118,6 +118,42 @@ came from.
   and captions belong to the engine's analyses. Save WAV renders the tab's input rather than the circuit's 10 to
   50 ms.
 
+**Phase 4** is done on the same branch: the live input.
+
+- The tab's **Live** signal (`ui/src/faust/live.ts`): a microphone or an audio interface from `getUserMedia`, with
+  echo cancellation, noise suppression and automatic gain off, two channels when the device has them, at the context's
+  rate when it can. The player takes the stream through a `MediaStreamAudioSourceNode`: the first channel, the second
+  or their mean, its full scale at the level in volts. A meter reads the input's peak against that full scale and says
+  when the input clips. The tab names the input and the latency the browser reports, and warns about feedback through
+  the speakers. It also says when the browser keeps a processing on that it was asked to turn off.
+- The input is open only while a program plays, so the browser's recording indicator says the truth. Choosing Live
+  while nothing plays asks for the permission and names the inputs, then closes it. Stop releases it.
+- A live program plays on an AudioContext made with `latencyHint: 'interactive'`; the other signals keep `playback`.
+  Play makes the context again when the kind changes, and Live chosen while a program plays starts it again on the
+  low-latency context. In headless Chrome that is 42 ms from input to output (5.3 ms of buffer, 27 ms of output and
+  10 ms of input, as Chrome reports them) instead of 74 ms on the `playback` context.
+- The offline check runs on white noise at the input's full scale, since the input is not known in advance. Save WAV
+  is off for a live input.
+- Permissions: `microphone=(self)` in `web/_headers`. The desktop app answers the webview's request for the
+  microphone with Allow for the main window and leaves every other request to the webview
+  (`src-tauri/src/lib.rs` `permission_for`, through Tauri's `on_permission_request`). Without it WebKitGTK refuses and
+  WebView2 shows a prompt of its own; the system still asks once for the app. On Linux the main window turns on
+  WebKitGTK's `enable-media-stream`, off by default, without which the page has no `navigator.mediaDevices`. The Mac
+  app has `NSMicrophoneUsageDescription` (`src-tauri/Info.plist`, which Tauri merges) and the
+  `com.apple.security.device.audio-input` entitlement, without which the hardened runtime refuses the input.
+- Tests: in Chrome with its fake microphone (`ui/tests/faust-play.test.mjs`), the input opens with none of the voice
+  processing kept and closing it ends its track. A two-channel stream of 0.2 and 0.6 at a full scale of 2 V reaches
+  the program as 0.4 V, 1.2 V and 0.8 V (first, second, mean), and the input meter reads the same. In Rust
+  (`src-tauri/src/tests.rs`), only the main window gets the microphone, and the usage string, the entitlement and the
+  web policy are pinned. `scripts/installer/mac-sign.test.mjs` allows the audio-input entitlement and still nothing
+  else.
+- Checked on 13 December 2026, the web build under the headers of `web/_headers` in headless Chrome with its fake
+  microphone: the overdrive's Live input lists the three fake inputs and plays at 48 kHz; the input meter shows the
+  fake beep and its clipping warning; Live chosen while a sine plays starts again on the low-latency context; another
+  channel and another input take over while it plays.
+- Not checked here: the desktop app on a real microphone (macOS asks once, with the usage string), and the Linux
+  build, whose `enable_media_stream` is compiled only on Linux. Windows and Linux were not run.
+
 ## The idea
 
 Today the Export Faust dialog shows the program and saves it as a `.dsp` file. To hear it, the user has to
@@ -151,7 +187,7 @@ the sound.
   is allowed, so compiled Faust programs can run. Scripts from `blob:` URLs are not allowed, and faustwasm
   uses two of them (below).
 - **Permissions-Policy** of the web app: `microphone=()`. A live input from the microphone or an audio
-  interface is blocked until this header changes.
+  interface is blocked until this header changes (phase 4 makes it `microphone=(self)`).
 - No COOP/COEP headers: the page is not cross-origin isolated and has no `SharedArrayBuffer`. faustwasm
   does not need either.
 - The app has four builds from one tree (desktop, browser, hosted web app, viewer/single file). The Faust
@@ -353,7 +389,7 @@ Audio graph.
 | `ui/src/panels/faust/FaustPanel.tsx` | The panel. |
 | `ui/src/panels/export/ExportFaust.tsx` | The Listen button. |
 | `crates/bs-wasm/src/lib.rs`, `crates/bs-engine/src/export_faust.rs` | `faustDrive(doc, opts, sr)`: the circuit's own source samples over its simulation time, and the Rust model's output on them (`DkModel::run`, `WdfModel::run`, the `sos` cascade), so the page can show the program against the model and the transient. |
-| `web/_headers`, `src-tauri/tauri.conf.json` | `blob:` in `script-src` (point 1), later `microphone=(self)`. |
+| `web/_headers`, `src-tauri/tauri.conf.json` | `blob:` in `script-src` (point 1), and `microphone=(self)` in `web/_headers` (phase 4). |
 | `THIRD-PARTY-NOTICES.md`, `ui/vite-web.ts` | faustwasm and libfaust. |
 | `docs/FAUST_EXPORT.md`, `docs/USER_GUIDE.md` | "In the app" gets Listen, Render and Save WAV. |
 
@@ -404,7 +440,7 @@ Each phase ends with its tests and can be merged on its own.
   within the tolerance of `export_faust_dk.rs` (3e-14 relative RMS against `faustprobe --double`, so a
   little more for the float32 input).
 
-### Phase 4: live input (2 days, separate)
+### Phase 4: live input (2 days, done)
 
 - `microphone=(self)`, the macOS usage string, the Windows and Linux permissions; the input from
   `getUserMedia` with echo cancellation, noise suppression and automatic gain off, so the signal stays

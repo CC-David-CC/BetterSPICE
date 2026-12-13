@@ -60,6 +60,32 @@ fn new_window_url_allowed(url: &str) -> bool {
     url == "about:blank"
 }
 
+/// The answer to a page of the app that asks for a device. The main window may use the microphone: the Faust tab's live
+/// input (ui/src/faust/live.ts) asks only when the user picks it, and the system still asks once for the app (macOS:
+/// `NSMicrophoneUsageDescription` in Info.plist, Windows: Settings > Privacy > Microphone). Without this answer
+/// WebKitGTK refuses and WebView2 shows a prompt of its own. Anything else: the webview's own default.
+fn permission_for(label: &str, kind: tauri::webview::PermissionKind) -> tauri::webview::PermissionResponse {
+    use tauri::webview::{PermissionKind, PermissionResponse};
+    if kind == PermissionKind::Microphone && label == "main" {
+        PermissionResponse::Allow
+    } else {
+        PermissionResponse::Default
+    }
+}
+
+/// WebKitGTK gives a page no `navigator.mediaDevices` unless its media-stream setting is on (it is off by default;
+/// WebView2 and WKWebView have it on), so the Faust tab's live input needs it. Set on the main window as soon as it is
+/// built, before its page runs. The permission itself is [`permission_for`].
+#[cfg(target_os = "linux")]
+fn enable_media_stream(w: &tauri::WebviewWindow) {
+    let _ = w.with_webview(|pw| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        if let Some(s) = pw.inner().settings() {
+            s.set_enable_media_stream(true);
+        }
+    });
+}
+
 /// The main window is built here (not from tauri.conf.json, where it has `create: false`) so it can allow
 /// `window.open("about:blank")` (see [`new_window_url_allowed`]).
 fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
@@ -68,7 +94,7 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     let cfg = app.config().app.windows.iter().find(|w| w.label == "main").cloned().ok_or_else(|| tauri::Error::WindowNotFound)?;
     let app_ = app.clone();
     let next = AtomicU32::new(1);
-    tauri::WebviewWindowBuilder::from_config(app, &cfg)?
+    let _main = tauri::WebviewWindowBuilder::from_config(app, &cfg)?
         .visible(false)
         // the page sets document.title to "<file> • - BetterSPICE": the taskbar tells windows and unsaved work apart
         .on_document_title_changed(|w, title| {
@@ -97,6 +123,8 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
             }
         })
         .build()?;
+    #[cfg(target_os = "linux")]
+    enable_media_stream(&_main);
     Ok(())
 }
 
@@ -185,6 +213,7 @@ pub fn run() {
     }
     builder
         .plugin(tauri_plugin_dialog::init())
+        .on_permission_request(|w, kind| permission_for(w.label(), kind))
         .manage(watcher::WatchState::default())
         .manage(desktop::DesktopState::default())
         .manage(update::UpdateState::default())

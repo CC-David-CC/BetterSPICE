@@ -1,6 +1,6 @@
 // The Faust tab's state (panels/faust/FaustPanel.tsx): the program the Export Faust dialog handed over with Listen,
-// the test signal and levels, the program's sliders, what plays, and the Render and Save WAV buttons
-// (proposals/faust-web/PROPOSAL.md, phases 1-3).
+// the test signal and levels, the program's sliders, what plays, the Render and Save WAV buttons, and the live input
+// (proposals/faust-web/PROPOSAL.md, phases 1-4).
 //
 // Play exports the circuit as it is now with the dialog's options (a dk program at the audio device's rate: it holds
 // matrices per rate and runs the nearest one, which would detune the circuit), compiles it in the Faust worker,
@@ -17,11 +17,19 @@
 // input the export chooses its Newton iterations on. Render runs the program offline on it and draws the result
 // against the export's model run in Rust and the transient analysis (faust/drive.ts). Save WAV renders the program
 // offline on the tab's input and saves every output as a 32-bit float WAV file.
+//
+// The `live` signal is a microphone or an audio interface (faust/live.ts), without the browser's voice processing.
+// The input stays open only while the program plays (the browser shows that it records); choosing it while nothing
+// plays asks for the permission and names the inputs, then closes it. A live program plays on an AudioContext made
+// for low latency, the others on one made for steady playback: Play makes the context again when the kind changes
+// (and switching to the live input while a program plays starts it again). The offline check runs on white noise at
+// the input's full scale.
 import { effect, signal } from '@preact/signals';
 import type { BscDoc } from '@/engine/types';
 import type { FaustInterface, FaustOptions } from '@/engine/wasm';
 import type { FaustCompiled, FaustControl } from '@/faust/compile';
-import type { FaustGraph, Peaks } from '@/faust/player';
+import type { FaustGraph, LiveChannel, Peaks } from '@/faust/player';
+import { audioInputs, closeLiveInput, liveErrorText, liveProcessing, liveUnavailable, openLiveInput, type LiveInput } from '@/faust/live';
 import { fileSamples, monoMix, signalSamples, type SignalSpec } from '@/faust/signals';
 import { circuitKey, LinkSync, makeLinks, type FaustLink } from '@/faust/links';
 import { driveInputs, renderFigures, sameInput, type FaustDrive, type RenderFigures } from '@/faust/drive';
@@ -56,13 +64,16 @@ export interface FaustSettings {
   right: number;
   /** Monitor level, dB of full scale per volt. */
   monitorDb: number;
+  /** The audio input of the `live` signal (empty: the system's default) and the channel it gives. */
+  liveDevice: string;
+  liveChannel: LiveChannel;
 }
 
 export const faustSession = signal<FaustSession | null>(null);
 export const faustPhase = signal<FaustPhase>('idle');
 /** The error of the last Play, or a note on what plays. */
 export const faustMessage = signal('');
-export const faustSettings = signal<FaustSettings>({ signal: { kind: 'sine', freq: 1000, volts: 0.1 }, inputsOn: [true], left: 0, right: 0, monitorDb: -20 });
+export const faustSettings = signal<FaustSettings>({ signal: { kind: 'sine', freq: 1000, volts: 0.1 }, inputsOn: [true], left: 0, right: 0, monitorDb: -20, liveDevice: '', liveChannel: 'mix' });
 /** The program's controls, from the last compile (null before the first). */
 export const faustControls = signal<FaustControl[] | null>(null);
 /** Slider values by label (the part id): the circuit's while the tab follows it, else the tab's own. */
@@ -77,6 +88,9 @@ export const faustFile = signal<{ name: string; buffer: AudioBuffer } | null>(nu
 /** The circuit's own sources the `circuit` signal plays, as last sampled: per input, whether it holds still (then a
  *  1 kHz sine of 1 V plays), and the length of the loop. */
 export const faustDriveInfo = signal<{ inputs: string[]; sine: boolean[]; seconds: number } | null>(null);
+/** The live input as last opened: its name and channels, the latency from input to output in seconds (0 until a
+ *  program plays on it), the voice processing the browser kept on, and the audio inputs to choose from. */
+export const faustLive = signal<{ label: string; channels: number; latency: number; processing: string[]; devices: { id: string; label: string }[] } | null>(null);
 
 /** The last Render: the program offline on the circuit's own sources, the export's model run in Rust on them, and the
  *  transient analysis (`tran` empty and `noTran` saying why when there is none), per output. */
@@ -121,6 +135,11 @@ let updateNote = false;
 /** The drive the `circuit` signal plays, and the key of the circuit, options and rate it was sampled for. */
 let drive: FaustDrive | null = null;
 let driveKey = '';
+/** The open live input, and a counter that drops an open that a newer one replaced. */
+let liveIn: LiveInput | null = null;
+let liveSeq = 0;
+/** The latency category the AudioContext was made with. */
+let audioHint: AudioContextLatencyCategory = 'playback';
 
 /** How long the circuit must stay unchanged before a new program is exported. */
 const SETTLE_MS = 400;
@@ -161,6 +180,7 @@ export async function listenTo(s: Omit<FaustSession, 'tab'>) {
       signal: { ...set.signal, volts: d.volts, freq: d.freq, ...(set.signal.kind === 'file' && !faustFile.peek() ? { kind: 'sine' as const } : {}) },
       inputsOn: next.inputNames.map(() => true),
       left: 0, right: Math.min(1, next.outputNames.length - 1), monitorDb: set.monitorDb,
+      liveDevice: set.liveDevice, liveChannel: set.liveChannel,
     };
     drive = null; driveKey = '';
     faustDriveInfo.value = null;
@@ -191,8 +211,9 @@ function inputSamples(set: FaustSettings, n: number, sr: number, frames = Math.r
   if (set.signal.kind === 'circuit') {
     return Array.from({ length: n }, (_, i) => (set.inputsOn[i] && drive?.u[i] ? fileSamples(drive.u[i], frames) : new Float32Array(frames)));
   }
-  const f = faustFile.peek();
-  const one = set.signal.kind === 'file' ? fileSamples(f ? f.buffer.getChannelData(0) : new Float32Array(0), frames) : signalSamples(set.signal.kind, sr, frames, set.signal.freq);
+  const f = faustFile.peek(), k = set.signal.kind;
+  // a live input is not known in advance: the check runs on white noise at its full scale
+  const one = k === 'file' ? fileSamples(f ? f.buffer.getChannelData(0) : new Float32Array(0), frames) : signalSamples(k === 'live' ? 'noise' : k, sr, frames, set.signal.freq);
   for (let i = 0; i < one.length; i++) one[i] *= set.signal.volts;
   return Array.from({ length: n }, (_, i) => (set.inputsOn[i] ? one : new Float32Array(frames)));
 }
@@ -292,10 +313,57 @@ function driveBuffer(ctx: BaseAudioContext, d: FaustDrive): AudioBuffer {
 
 const errText = (e: unknown) => String((e as { message?: string })?.message ?? e);
 
-function ensureAudio(): AudioContext {
-  // made in a click, so the browser lets it play
-  audio ??= new AudioContext({ latencyHint: 'playback' });
+/** The page's AudioContext, made in a click so the browser lets it play. `hint`: made again for this latency category
+ *  when it was made for another and nothing plays on it. */
+function ensureAudio(hint?: AudioContextLatencyCategory): AudioContext {
+  if (audio && hint && hint !== audioHint && !graph) { const a = audio; audio = null; void a.close(); }
+  if (!audio) { audioHint = hint ?? audioHint; audio = new AudioContext({ latencyHint: audioHint }); }
   return audio;
+}
+
+const hintFor = (set: FaustSettings): AudioContextLatencyCategory => (set.signal.kind === 'live' ? 'interactive' : 'playback');
+
+/** The sources of the tab's signal on a graph, then the signal itself. */
+function feed(g: FaustGraph, set: FaustSettings) {
+  if (drive) g.setDrive(driveBuffer(g.ctx, drive));
+  // the second channel of a one-channel input would be silence
+  g.setLive(liveIn?.stream ?? null, liveIn && liveIn.channels < 2 ? 'mix' : set.liveChannel);
+  g.setSignal(set.signal, faustFile.peek()?.buffer ?? null);
+}
+
+/** Opens the live input the settings name at `sr`, unless it is open; shows it, and the inputs to choose from. */
+async function openLive(sr: number): Promise<LiveInput> {
+  const why = liveUnavailable();
+  if (why) throw Object.assign(new Error(why), { name: 'Unavailable' });
+  const want = faustSettings.peek().liveDevice;
+  if (liveIn && (!want || liveIn.deviceId === want)) return liveIn;
+  const my = ++liveSeq;
+  const l = await openLiveInput(want, sr);
+  if (my !== liveSeq) { closeLiveInput(l); throw Object.assign(new Error('replaced'), { name: 'Replaced' }); }
+  closeLiveInput(liveIn);
+  liveIn = l;
+  const devices = await audioInputs().catch(() => []);
+  faustLive.value = { label: l.label, channels: l.channels, latency: 0, processing: liveProcessing(l), devices };
+  return l;
+}
+
+/** Releases the live input (the browser's recording indicator goes off); the tab keeps showing its name. */
+function closeLive() {
+  liveSeq++;
+  closeLiveInput(liveIn);
+  liveIn = null;
+}
+
+const liveMessage = (e: unknown) => ((e as { name?: string })?.name === 'Unavailable' ? errText(e) : liveErrorText(e));
+
+/** The latency from the live input to the output, as the browser reports it. The meters call it again: the output's
+ *  share is 0 for a moment after the context starts. */
+function showLatency(ctx: AudioContext) {
+  const l = faustLive.peek();
+  if (!l || !liveIn) return;
+  const c = ctx as AudioContext & { outputLatency?: number };
+  const latency = (c.baseLatency || 0) + (c.outputLatency || 0) + liveIn.latency;
+  if (Math.abs(latency - l.latency) > 5e-4) faustLive.value = { ...l, latency };
 }
 
 export async function playFaust() {
@@ -303,13 +371,18 @@ export async function playFaust() {
   if (!s0 || faustPhase.value === 'playing') return;
   const my = ++seq;
   const live = () => my === seq;
-  const ctx = ensureAudio();
+  const ctx = ensureAudio(hintFor(faustSettings.peek()));
   void ctx.resume();
   const sr = ctx.sampleRate;
   try {
     faustMessage.value = '';
     updateNote = false;
     faustPhase.value = 'compiling';
+    if (faustSettings.peek().signal.kind === 'live') {
+      try { await openLive(sr); }
+      catch (e) { if (live()) { faustPhase.value = 'error'; faustMessage.value = liveMessage(e); } return; }
+      if (!live()) return;
+    }
     const ex = await exportAt(s0, following(s0) ? faustExportDoc().doc : s0.doc, sr);
     if (!live()) return;
     const s = sessionAfter(s0, ex);
@@ -335,10 +408,11 @@ export async function playFaust() {
     g.setOutputs(set.left, set.right);
     g.setMonitor(set.monitorDb);
     for (const [p, v] of Object.entries(controls)) g.setParam(p, v);
-    if (drive) g.setDrive(driveBuffer(ctx, drive));
-    g.setSignal(set.signal, faustFile.peek()?.buffer ?? null);
+    try { feed(g, faustSettings.peek()); }
+    catch (e) { g.dispose(); faustPhase.value = 'error'; faustMessage.value = liveMessage(e); closeLive(); return; }
     g.start();
     graph = g;
+    showLatency(ctx);
     faustPlaying.value = { compiled, sr, reexported: s.method === 'dk' };
     faustPhase.value = 'playing';
     meterLoop();
@@ -427,8 +501,7 @@ async function update(force: boolean) {
     g.setOutputs(fitted.left, fitted.right);
     g.setMonitor(fitted.monitorDb);
     for (const [p, v] of Object.entries(controls)) g.setParam(p, v);
-    if (drive) g.setDrive(driveBuffer(g.ctx, drive));
-    g.setSignal(fitted.signal, faustFile.peek()?.buffer ?? null);
+    feed(g, fitted);
     g.start();
   }
   faustControls.value = compiled.summary.controls;
@@ -476,6 +549,7 @@ function meterLoop() {
       last = t;
       const p = graph.peaks();
       faustMeter.value = p;
+      if (liveIn) showLatency(graph.ctx as AudioContext);
       if (p.nonFinite) {
         graph.mute();
         faustPhase.value = 'error';
@@ -489,9 +563,9 @@ function meterLoop() {
   raf = requestAnimationFrame(tick);
 }
 
-/** Stops what plays (with a short fade) or what is being prepared. `idle`: back to the idle state (not after an
- *  error, whose message stays). */
-export async function stopFaust(idle = true) {
+/** Stops what plays (with a short fade) or what is being prepared, and releases the live input. `idle`: back to the
+ *  idle state (not after an error, whose message stays). `keepLive`: the live input stays open (Play follows). */
+export async function stopFaust(idle = true, keepLive = false) {
   const my = ++seq;
   cancelAnimationFrame(raf);
   const g = graph;
@@ -502,6 +576,7 @@ export async function stopFaust(idle = true) {
   clearNote(); // "the last program keeps playing" is over
   if (idle && faustPhase.value !== 'error') faustPhase.value = 'idle';
   if (g) { await g.stop(); g.dispose(); }
+  if (!keepLive && my === seq) closeLive();
   // the device sleeps until the next Play (unless one started meanwhile)
   if (audio && my === seq) void audio.suspend();
 }
@@ -514,14 +589,42 @@ export function setFaustSettings(patch: Partial<FaustSettings>) {
   faustSettings.value = next;
   const g = graph;
   if (patch.signal && next.signal.kind === 'circuit' && prev.signal.kind !== 'circuit') { void startCircuit(g); return; }
+  const isLive = next.signal.kind === 'live', wasLive = prev.signal.kind === 'live';
+  if (isLive && (!wasLive || (patch.liveDevice !== undefined && patch.liveDevice !== prev.liveDevice))) { void startLive(g, !wasLive); return; }
   if (!g) return;
   if (patch.signal) {
     if (next.signal.kind !== prev.signal.kind || next.signal.freq !== prev.signal.freq) g.setSignal(next.signal, faustFile.peek()?.buffer ?? null);
     else if (next.signal.volts !== prev.signal.volts) g.setVolts(next.signal.volts);
   }
+  if (wasLive && !isLive) closeLive();
+  if (isLive && patch.liveChannel !== undefined && patch.liveChannel !== prev.liveChannel) feed(g, next);
   if (patch.inputsOn) g.setInputs(next.inputsOn);
   if (patch.left !== undefined || patch.right !== undefined) g.setOutputs(next.left, next.right);
   if (patch.monitorDb !== undefined) g.setMonitor(next.monitorDb);
+}
+
+/** The `live` signal chosen, or another input: opens it. While a program plays it takes the input at once, after
+ *  starting again on a low-latency context if it played on another (`restart`); else the permission is asked and the
+ *  inputs named, and the input closes until Play. */
+async function startLive(g: FaustGraph | null, restart: boolean) {
+  const ctx = g?.ctx as AudioContext | undefined;
+  try {
+    if (g) closeLive(); // another device: the old one goes first
+    await openLive(ctx?.sampleRate ?? audio?.sampleRate ?? 48_000);
+  } catch (e) {
+    if ((e as { name?: string }).name !== 'Replaced') faustMessage.value = liveMessage(e);
+    return;
+  }
+  // not playing (and no Play under way, which takes the input): the input closes until Play
+  const idle = () => !graph && !['loading', 'compiling', 'checking'].includes(faustPhase.peek());
+  if (faustSettings.peek().signal.kind !== 'live' || !g || graph !== g) { if (idle()) closeLive(); return; }
+  if (restart && audioHint !== 'interactive') {
+    await stopFaust(true, true);
+    await playFaust();
+    return;
+  }
+  try { feed(g, faustSettings.peek()); showLatency(g.ctx as AudioContext); }
+  catch (e) { faustMessage.value = liveMessage(e); }
 }
 
 /** The `circuit` signal chosen: samples the circuit's sources (for the program that plays, else for the circuit as it
@@ -580,7 +683,7 @@ export async function renderFaustToScope() {
  *  whole), its sliders as the tab sets them, every output as a channel of a 32-bit float WAV file at the device's
  *  rate (1.0 is 1 V). */
 export async function saveFaustWav() {
-  if (faustBusy.peek() || !faustSession.peek()) return;
+  if (faustBusy.peek() || !faustSession.peek() || faustSettings.peek().signal.kind === 'live') return;
   faustBusy.value = 'wav';
   try {
     const sr = (graph?.ctx ?? ensureAudio()).sampleRate;
@@ -653,5 +756,7 @@ export async function closeFaust() {
   drive = null; driveKey = '';
   faustDriveInfo.value = null;
   faustRender.value = null;
+  closeLive();
+  faustLive.value = null;
   if (audio) { const a = audio; audio = null; void a.close(); }
 }

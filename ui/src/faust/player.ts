@@ -2,6 +2,7 @@
 //
 //   source -> input gain (volts) -> per-input switch -> merger -> Faust node -> node gain -> splitter -> left/right
 //        -> meters (V), and -> monitor gain -> clamp ±1 -> out
+//   input gain -> input meter (V)
 //
 // Sample value 1.0 is 1 V in an exported program, and an op-amp at its rails gives 13 V, so nothing reaches the
 // speakers without the monitor gain (full scale per volt, low by default, faded in) and the clamp at ±1 (a
@@ -12,7 +13,8 @@
 // for it (web/_headers, src-tauri/tauri.conf.json). A new program of the same inputs and outputs replaces the node in
 // place (swap): the two nodes run side by side for SWAP_SECONDS while their node gains cross, then the old one goes.
 // The `circuit` signal is a buffer of one channel per program input (the circuit's own sources, in volts): a splitter
-// takes it past the input gain, each channel to its input's switch.
+// takes it past the input gain, each channel to its input's switch. The `live` signal is a MediaStream (live.ts) on the
+// page's AudioContext: one of its channels, or their mean, goes through the input gain like a file.
 import { FaustMonoDspGenerator } from '@grame/faustwasm/dist/esm/index.js';
 import type { FaustCompiled } from './compile';
 import { loopFrames, signalSamples, type SignalSpec } from './signals';
@@ -22,7 +24,12 @@ export const FADE_SECONDS = 0.05;
 /** Crossfade between the old and the new node of a swap. */
 export const SWAP_SECONDS = 0.02;
 
-export interface Peaks { left: number; right: number; nonFinite: boolean }
+/** The peak voltages of the left and right outputs and of the input (after the input gain: 0 for the `circuit`
+ *  signal, which bypasses it), and whether an output was not a number. */
+export interface Peaks { left: number; right: number; input: number; nonFinite: boolean }
+
+/** Which channel of a live input feeds the program: the first, the second, or their mean. */
+export type LiveChannel = 'mix' | 0 | 1;
 
 export const dbToGain = (db: number) => (db <= -120 ? 0 : 10 ** (db / 20));
 
@@ -33,15 +40,19 @@ export class FaustGraph {
   private current: AudioWorkletNode;
   private nodeGain: GainNode;
   private source: AudioScheduledSourceNode | null = null;
+  /** Nodes that go with the source when it is replaced: a splitter, a live input's node. */
+  private extra: AudioNode[] = [];
+  private live: MediaStream | null = null;
+  private liveChannel: LiveChannel = 'mix';
   private file: AudioBuffer | null = null;
   private drive: AudioBuffer | null = null;
-  private split: ChannelSplitterNode | null = null;
   private readonly inputGain: GainNode;
   private readonly inMerger: ChannelMergerNode;
   private readonly switches: GainNode[];
   private readonly splitter: ChannelSplitterNode;
   private readonly merger: ChannelMergerNode;
   private readonly meters: [AnalyserNode, AnalyserNode];
+  private readonly inMeter: AnalyserNode;
   private readonly monitor: GainNode;
   private readonly clamp: WaveShaperNode;
   private readonly buf: Float32Array<ArrayBuffer>;
@@ -63,7 +74,9 @@ export class FaustGraph {
     node.connect(this.nodeGain).connect(this.splitter);
     this.merger = ctx.createChannelMerger(2);
     this.meters = [ctx.createAnalyser(), ctx.createAnalyser()];
-    for (const m of this.meters) m.fftSize = 2048;
+    this.inMeter = ctx.createAnalyser();
+    for (const m of [...this.meters, this.inMeter]) m.fftSize = 2048;
+    this.inputGain.connect(this.inMeter);
     this.buf = new Float32Array(2048);
     this.monitor = ctx.createGain();
     this.monitor.gain.value = 0;
@@ -128,26 +141,39 @@ export class FaustGraph {
   /** The buffer of the `circuit` signal: one channel per program input, in volts. Takes effect at the next setSignal. */
   setDrive(b: AudioBuffer | null) { this.drive = b; }
 
+  /** The stream of the `live` signal and the channel taken from it. Takes effect at the next setSignal. */
+  setLive(stream: MediaStream | null, channel: LiveChannel = 'mix') { this.live = stream; this.liveChannel = channel; }
+
   /** The input signal: replaces the source, at `when` (context time). A `file` signal plays `file` in a loop, its full
-   *  scale at the level in volts (the last file given, if none); `circuit` plays the drive (setDrive) in a loop. */
+   *  scale at the level in volts (the last file given, if none); `circuit` plays the drive (setDrive) in a loop; `live`
+   *  takes the stream (setLive), its full scale at the level in volts, and starts at once. */
   setSignal(spec: SignalSpec, file?: AudioBuffer | null, when = this.ctx.currentTime) {
-    const old = this.source, oldSplit = this.split;
-    this.split = null;
+    const old = this.source, oldExtra = this.extra;
+    this.source = null;
+    this.extra = [];
     this.spec = spec;
     if (file !== undefined) this.file = file;
     this.inputGain.gain.setValueAtTime(spec.volts, when);
-    let src: AudioScheduledSourceNode;
-    if (spec.kind === 'sine') {
+    let src: AudioScheduledSourceNode | null = null;
+    if (spec.kind === 'live') {
+      if (this.live) {
+        const m = (this.ctx as AudioContext).createMediaStreamSource(this.live);
+        this.extra.push(m);
+        if (this.liveChannel === 'mix') m.connect(this.inputGain); // a merger input takes the mean of the channels
+        else {
+          const sp = this.ctx.createChannelSplitter(2);
+          m.connect(sp);
+          sp.connect(this.inputGain, this.liveChannel);
+          this.extra.push(sp);
+        }
+      }
+    } else if (spec.kind === 'sine') {
       const o = this.ctx.createOscillator();
       o.type = 'sine'; o.frequency.value = spec.freq;
       src = o;
-    } else if (spec.kind === 'file') {
+    } else if (spec.kind === 'file' || spec.kind === 'circuit') {
       const s = this.ctx.createBufferSource();
-      s.buffer = this.file; s.loop = true;
-      src = s;
-    } else if (spec.kind === 'circuit') {
-      const s = this.ctx.createBufferSource();
-      s.buffer = this.drive; s.loop = true;
+      s.buffer = spec.kind === 'file' ? this.file : this.drive; s.loop = true;
       src = s;
     } else {
       const sr = this.ctx.sampleRate, n = loopFrames(spec.kind, sr);
@@ -157,15 +183,17 @@ export class FaustGraph {
       s.buffer = b; s.loop = true;
       src = s;
     }
-    if (spec.kind === 'circuit') {
+    if (src && spec.kind === 'circuit') {
       const sp = this.ctx.createChannelSplitter(Math.max(1, this.inputs));
       src.connect(sp);
       this.switches.forEach((g, i) => sp.connect(g, i));
-      this.split = sp;
-    } else src.connect(this.inputGain);
-    if (this.running) src.start(when);
+      this.extra.push(sp);
+    } else if (src) src.connect(this.inputGain);
+    if (src && this.running) src.start(when);
     this.source = src;
-    if (old) { try { old.stop(when); } catch { /* not started */ } old.onended = () => { old.disconnect(); oldSplit?.disconnect(); }; }
+    const drop = () => { old?.disconnect(); oldExtra.forEach(n => n.disconnect()); };
+    if (old) { try { old.stop(when); } catch { /* not started */ } old.onended = drop; }
+    else if (oldExtra.length) setTimeout(drop, Math.max(0, when - this.ctx.currentTime) * 1000);
   }
 
   /** The input level alone, in volts peak. */
@@ -211,28 +239,28 @@ export class FaustGraph {
     try { this.source?.stop(); } catch { /* not started */ }
   }
 
-  /** The peak voltage of the left and right outputs over the meters' last 2048 samples. */
+  /** The peak voltages of the left and right outputs and of the input over the meters' last 2048 samples. */
   peaks(): Peaks {
     let nonFinite = false;
-    const peak = (m: AnalyserNode) => {
+    const peak = (m: AnalyserNode, out = true) => {
       m.getFloatTimeDomainData(this.buf);
       let p = 0;
       for (let i = 0; i < this.buf.length; i++) {
         const v = this.buf[i];
-        if (!Number.isFinite(v)) { nonFinite = true; continue; }
+        if (!Number.isFinite(v)) { if (out) nonFinite = true; continue; }
         const a = v < 0 ? -v : v;
         if (a > p) p = a;
       }
       return p;
     };
     const left = peak(this.meters[0]), right = this.route[1] === this.route[0] ? left : peak(this.meters[1]);
-    return { left, right, nonFinite };
+    return { left, right, input: peak(this.inMeter, false), nonFinite };
   }
 
   /** Disconnects everything; the graph cannot be used again. */
   dispose() {
     this.mute();
-    for (const n of [this.source, this.split, this.inputGain, ...this.switches, this.inMerger, this.current, this.nodeGain, this.splitter, this.merger, ...this.meters, this.monitor, this.clamp]) n?.disconnect();
+    for (const n of [this.source, ...this.extra, this.inputGain, ...this.switches, this.inMerger, this.current, this.nodeGain, this.splitter, this.merger, ...this.meters, this.inMeter, this.monitor, this.clamp]) n?.disconnect();
     (this.current as unknown as { destroy?: () => void }).destroy?.();
   }
 }
