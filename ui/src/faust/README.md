@@ -13,7 +13,7 @@ takes libfaust's ES module form (`libfaust-wasm.mjs`), which Vite bundles, and i
 assets.
 
 Play (`player.ts`) runs the program in faustwasm's AudioWorklet node, in faustwasm's shared processor module
-(`dist/worklet/faust-processor.js`), which the app serves as a hashed asset (`createNode`'s `workletURL`). Nothing loads
+(`dist/worklet/faust-processor.js`), a hashed asset of the app (`createNode`'s `workletURL`). Nothing loads
 from a `blob:` URL, so the app's Content Security Policy keeps `script-src 'self' 'wasm-unsafe-eval'` (`web/_headers`,
 `src-tauri/tauri.conf.json`). The node has no AudioParams: its sliders are written by message. In
 an exported program sample value 1.0 is 1 V, and an op-amp at its rails gives 13 V, so the graph keeps the speakers
@@ -43,7 +43,7 @@ stream through a `MediaStreamAudioSourceNode` on the page's AudioContext: its fi
 the full scale at the level in volts, with a meter of the input's peak. The input is open only while a program plays.
 A live program plays on a context made for low latency (`latencyHint: 'interactive'`), and the tab shows the latency
 the browser reports. The offline check runs on white noise at the input's full scale. The hosted web app allows the
-microphone for its own pages (`microphone=(self)` in `web/_headers`); the desktop app answers the webview's request
+microphone for its own pages (`microphone=(self)` in `web/_headers`). The desktop app answers the webview's request
 (`src-tauri/src/lib.rs` `permission_for`), and the Mac app declares why it asks (`src-tauri/Info.plist`) and holds the
 audio-input entitlement.
 
