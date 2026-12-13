@@ -20,7 +20,7 @@
     "prebuild:web": "node ../scripts/ensure-wasm.mjs"
   },
   "dependencies": {
-    "@grame/faustwasm": "0.25.0",
+    "@grame/faustwasm": "0.25.1",
     "@preact/signals": "^2.11.3",
     "@tauri-apps/api": "^2.13.0",
     "preact": "^11.0.1"

@@ -154,16 +154,15 @@ came from.
 - Not checked here: the desktop app on a real microphone (macOS asks once, with the usage string), and the Linux
   build, whose `enable_media_stream` is compiled only on Linux. Windows and Linux were not run.
 
-**faustwasm 0.25.0** is adopted on the same branch. It carries proposals A and B below, so the CSP is back to what
+**faustwasm 0.25.1** is used on the same branch. 0.25.0 carries proposals A and B below, so the CSP is back to what
 it was before this work: `script-src 'self' 'wasm-unsafe-eval'`, no `blob:`, in `web/_headers` and
 `src-tauri/tauri.conf.json`.
 
 - libfaust: `ui/src/faust/libfaust.ts` imports libfaust's ES module form (`libfaust-wasm/libfaust-wasm.mjs`) and
   calls `instantiateFaustModule(FaustModule, { wasm, data })`. The plugin `libfaustEsm` of `ui/vite.config.ts` and
-  `instantiateLibfaust` of `compile.ts` are gone. A small plugin is left: `faustwasmNodeStub` gives the `fs` and
-  `url` that faustwasm's `instantiateFaustModuleFromFile` imports on node an empty module, so the build prints no
-  warning for them. faustwasm could reach them through `process.getBuiltinModule`, as its `libfaust-wasm.mjs`
-  does, and the plugin would go.
+  `instantiateLibfaust` of `compile.ts` are gone. 0.25.1 reaches the `fs` and `url` of its node-only
+  `instantiateFaustModuleFromFile` through `process.getBuiltinModule`, so Vite has no import to resolve: the build
+  prints no warning without a plugin, and `ui/vite.config.ts` has none for faustwasm.
 - The player: `createNode(ctx, { name, factory, workletURL })`, with `workletURL` faustwasm's shared processor module
   (`dist/worklet/faust-processor.js`), which Vite serves as a hashed asset. One module serves every program, added
   to a context once. Its nodes have no AudioParams: sliders go by message (`setParamValue`).
@@ -477,7 +476,7 @@ Each phase ends with its tests and can be merged on its own.
 
 ## Proposals for faustwasm
 
-Both are small and would let the app keep its CSP as it is. Both are in faustwasm 0.25.0, which the branch now uses:
+Both are small and would let the app keep its CSP as it is. Both are in faustwasm 0.25.0; the branch uses 0.25.1:
 
 - **A.** Export a loader that takes the libfaust files as data or URLs and imports the emscripten module the
   normal way (`instantiateFaustModule(FaustModule, { wasm, data })`), next to

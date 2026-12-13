@@ -24,23 +24,6 @@ function dropPipelineData(): Plugin {
 }
 
 
-// faustwasm's dist/esm/index.js imports fs and url on node only (instantiateFaustModuleFromFile, which the app does not
-// use: src/faust/libfaust.ts calls instantiateFaustModule). They become an empty module instead of a
-// browser-compatibility warning per build. faustwasm could reach them through process.getBuiltinModule, as its
-// libfaust-wasm.mjs does, and this plugin would go.
-const FAUSTWASM = /[\\/]@grame[\\/]faustwasm[\\/]/;
-const NODE_STUB = '\0bs-faustwasm-node-stub';
-function faustwasmNodeStub(): Plugin {
-  return {
-    name: 'betterspice-faustwasm-node-stub',
-    enforce: 'pre',
-    resolveId(source, importer) {
-      return importer && FAUSTWASM.test(importer) && /^(node:)?(fs|url)$/.test(source) ? NODE_STUB : null;
-    },
-    load(id) { return id === NODE_STUB ? 'export default {};' : null; },
-  };
-}
-
 // The main build carries the single-file viewer template (dist-viewer/viewer-single.html, made by `npm run build:viewer`)
 // as dist/viewer/single.html when it exists: File > Export > Interactive HTML fills it with a circuit. Without the file the
 // main build is exactly what it was, and the export says the template is missing.
@@ -227,16 +210,16 @@ export default defineConfig(({ mode }) => {
   if (mode === 'web') {
     return {
       define: { __BS_COMMIT__: JSON.stringify(COMMIT), __BS_VERSION__: JSON.stringify(VERSION) },
-    plugins: [preact(), carryViewerTemplate(), faustwasmNodeStub(), webBuild(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version)],
+    plugins: [preact(), carryViewerTemplate(), webBuild(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version)],
       resolve: { alias },
       clearScreen: false,
       build: { target: 'es2022', outDir: 'dist-web', chunkSizeWarningLimit: 1000 },
-      worker: { format: 'es', plugins: () => [faustwasmNodeStub()] },
+      worker: { format: 'es' },
     };
   }
   return {
     define: { __BS_COMMIT__: JSON.stringify(COMMIT), __BS_VERSION__: JSON.stringify(VERSION) },
-    plugins: [preact(), dropPipelineData(), carryViewerTemplate(), faustwasmNodeStub()],
+    plugins: [preact(), dropPipelineData(), carryViewerTemplate()],
     resolve: { alias },
     server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },
     // faustwasm is pre-bundled at start-up: found only when the Faust worker first loads, it would reload the page
@@ -247,6 +230,6 @@ export default defineConfig(({ mode }) => {
     build: { target: 'es2022', outDir: 'dist', chunkSizeWarningLimit: 1000 },
     // the live engine worker (src/engine/live/live.worker.ts) is an ES module worker: it code-splits and loads the
     // WASM package the same way as the page, and so does the Faust worker (src/faust/compiler.worker.ts)
-    worker: { format: 'es', plugins: () => [faustwasmNodeStub()] },
+    worker: { format: 'es' },
   };
 });
