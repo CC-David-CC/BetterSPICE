@@ -75,7 +75,9 @@ goes to stdout as a JSON line and the command exits with 1. `bspice verify-faust
   (Auto names the one it takes), the inputs and outputs (ticked: the defaults), the op-amps (Linear or Clip at the
   rails) when the circuit has some, for `dk` and `wdf` the live sliders, and for `dk` the sample rates, the port solver and the
   oversampling. Its notes show under the program. Export .dsp saves `<name>.dsp` (a download in the browser), Copy
-  puts the text on the clipboard. Sheets are flattened first, as for the SPICE netlist. The desktop app and the
+  puts the text on the clipboard. Compile compiles the program in the app with the Faust compiler (libfaust 2.95.5
+  from faustwasm 0.24.1, `-double`, in a worker that loads on the first compile) and shows the compile time, the
+  program's inputs, outputs and sliders, or the compiler's error with its line. Sheets are flattened first, as for the SPICE netlist. The desktop app and the
   browser both run the export in the WASM engine (`exportFaust`, `faustInterface`).
 - The MCP tool **`export_faust`** takes the options of the command as JSON (`source`, `outputs` and `controls` as
   lists (`outputs` is the command's `--output`), `method`, `sr`, `iters`, `controls`, `oversample`, `opamps`, `solver`, `fmax`) and returns `{text, method, notes, controls}`; `out` also writes the file.
@@ -492,4 +494,5 @@ circuit's setting, and noise sources are dropped.
 | `crates/bs-cli/src/mcp.rs` | The MCP tool `export_faust` (`faust_doc`) |
 | `crates/bs-wasm/src/lib.rs` | `exportFaust` and `faustInterface` for the UI; the options are read by `FaustOpts::from_json` |
 | `ui/src/panels/export/ExportFaust.tsx`, `ui/src/engine/wasm.ts` | The File > Export Faust program dialog and its WASM calls |
+| `ui/src/faust/` | The Faust compiler of the dialog's Compile button: libfaust from faustwasm in a worker (`ui/tests/faust-compile.test.mjs`) |
 | `tools/faust/verify.py` | The `sos` faustprobe rows of the table above: each program rendered and compared with its coefficients and with the analog cascade |

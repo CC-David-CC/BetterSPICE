@@ -8,6 +8,7 @@ import * as C from '@/state/circuit';
 import * as D from '@/agent/desktop';
 import type { BscDoc } from '@/engine/types';
 import type { FaustInterface, FaustOptions, FaustProgram } from '@/engine/wasm';
+import type { FaustCompiled } from '@/faust/compile';
 
 type Method = 'auto' | 'sos' | 'dk' | 'wdf';
 const RATES = [44_100, 48_000, 88_200, 96_000, 192_000];
@@ -34,6 +35,15 @@ function Checks({ label, names, on, set, title }: { label: string; names: string
   );
 }
 
+/** What Compile found: the program compiled by libfaust (src/faust, in a worker), or its error. */
+type Check = { state: 'busy'; stage: string } | { state: 'ok'; r: FaustCompiled } | { state: 'err'; message: string };
+
+function checkLine(r: FaustCompiled): string {
+  const s = r.summary, n = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  const sliders = s.controls.filter(c => c.kind === 'hslider' || c.kind === 'vslider' || c.kind === 'nentry').map(c => c.label);
+  return `Compiles with Faust ${r.version} in ${Math.round(r.ms)} ms: ${n(s.inputs, 'input')}, ${n(s.outputs, 'output')}${sliders.length ? `, sliders ${sliders.join(', ')}` : ''}.`;
+}
+
 /** The circuit the export reads: sheets flattened, like the SPICE netlist export. */
 function exportDoc(): { doc: BscDoc; missing: string[] } {
   const r = C.root.peek();
@@ -56,6 +66,7 @@ export function ExportFaust() {
   const [solver, setSolver] = useState<'newton' | 'table' | 'omega'>('newton');
   const [prog, setProg] = useState<FaustProgram | null>(null);
   const [err, setErr] = useState('');
+  const [check, setCheck] = useState<Check | null>(null);
   const base = C.exportBase();
 
   useEffect(() => {
@@ -90,10 +101,29 @@ export function ExportFaust() {
     if (!iface) return;
     let gone = false;
     void import('@/engine/wasm').then(m => m.exportFaustProgram(doc, opts())).then(
-      p => { if (!gone) { setProg(p); setErr(''); } },
+      p => { if (!gone) { setProg(p); setErr(''); setCheck(null); } },
       e => { if (!gone) { setProg(null); setErr((e as Error).message); } });
     return () => { gone = true; };
   }, [iface, method, inputs.join(), outputs.join(), live.join(), rates.join(), os, opamps, solver]);
+
+  // closing the dialog stops a compile in flight (only this dialog compiles)
+  useEffect(() => () => { void import('@/faust/client').then(F => F.cancelFaust()); }, []);
+
+  // Compile: the program through libfaust in the Faust worker, loaded on the first click (proposals/faust-web)
+  const compile = async () => {
+    const F = await import('@/faust/client');
+    if (check?.state === 'busy') { F.cancelFaust(); return; }
+    if (!prog) return;
+    const text = prog.text;
+    setCheck({ state: 'busy', stage: 'Loading the Faust compiler…' });
+    try {
+      const r = await F.compileFaust(text, base, { onStage: s => setCheck({ state: 'busy', stage: s === 'loading' ? 'Loading the Faust compiler…' : 'Compiling…' }) });
+      setCheck(c => (c?.state === 'busy' ? { state: 'ok', r } : c));
+    } catch (e) {
+      const fe = e as { message: string; line?: number | null; cancelled?: boolean };
+      setCheck(fe.cancelled ? null : { state: 'err', message: fe.line ? `Faust compile error at line ${fe.line}: ${fe.message}` : fe.message });
+    }
+  };
 
   const save = async () => {
     if (!prog) return;
@@ -139,9 +169,10 @@ export function ExportFaust() {
           <div class="exp-prev fx-prev">
             {err ? <p class="badtxt">{err}</p> : prog ? <pre aria-label="Faust program">{prog.text}</pre> : <p class="muted">Exporting…</p>}
             {prog && prog.notes.length > 0 && <ul class="fx-notes">{prog.notes.map((d, i) => <li key={i}>{d.message}{d.fix ? ` ${d.fix}` : ''}</li>)}</ul>}
+            {check && <p class={check.state === 'err' ? 'badtxt fx-check' : 'muted fx-check'} role="status">{check.state === 'busy' ? check.stage : check.state === 'ok' ? checkLine(check.r) : check.message}</p>}
           </div>
         </div>
-        <div class="dlg-f"><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2" disabled={!prog} onClick={copy}>Copy</button><button class="btn2 pri" disabled={!prog} onClick={save}>Export .dsp</button></div>
+        <div class="dlg-f"><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2" disabled={!prog} onClick={() => void compile()} title="Compile the program with the Faust compiler, in the app">{check?.state === 'busy' ? 'Stop' : 'Compile'}</button><button class="btn2" disabled={!prog} onClick={copy}>Copy</button><button class="btn2 pri" disabled={!prog} onClick={save}>Export .dsp</button></div>
       </div>
     </div>
   );

@@ -1,8 +1,28 @@
 # Proposal: render the Faust export in the browser with faustwasm
 
-Status on 13 December 2026. This is an analysis and a plan; nothing of it is built yet. It describes
-`arwidcool/BetterSPICE` at 1.2 (commit `0a4543a7`), where File > Export Faust writes a circuit as a Faust
-program (`docs/FAUST_EXPORT.md`). Paths in `code` are relative to the root of the repository.
+Status on 13 December 2026. This is an analysis and a plan. It describes `arwidcool/BetterSPICE` at 1.2
+(commit `0a4543a7`), where File > Export Faust writes a circuit as a Faust program (`docs/FAUST_EXPORT.md`).
+Paths in `code` are relative to the root of the repository.
+
+**Progress.** Phase 0 is done on the `faust-web-render` branch: the Faust compiler runs in a worker of the page
+(`ui/src/faust/`), with no change to the CSP.
+
+- libfaust loads without a `blob:` URL. Vite bundles its script, and a plugin of `ui/vite.config.ts`
+  (`libfaustEsm`) appends the export that faustwasm appends at run time. The `.wasm` and `.data` files are
+  hashed assets. The plugin also drops the script's CommonJS/AMD tail and gives the node-only imports of
+  faustwasm and libfaust an empty module, so the build prints no warning for them.
+- Checked in a browser on 13 December 2026: the web build served with the headers of `web/_headers`, the same
+  build with the CSP of `src-tauri/tauri.conf.json`, and the dev server. The overdrive stage compiles in 95 ms,
+  the Baxandall in 105 ms with its sliders P1 and P2, with no CSP violation. The worker and libfaust load on the
+  first compile only. The desktop app itself was not run: its webview gets the same files under the same CSP.
+- Phase 0 differs from the plan in one way: the Export Faust dialog has a **Compile** button. It compiles the
+  program shown and prints libfaust's version, the compile time, the inputs, outputs and sliders, or the
+  compiler's error with its line. The production builds needed a caller to be tested at all, and the button
+  is useful on its own: a program that does not compile is a bug of the export.
+- `ui/tests/faust-compile.test.mjs`: libfaust is the version `docs/FAUST_EXPORT.md` names (2.95.5). The 12
+  golden exports compile with `-double`, with the inputs, outputs and name their text announces. The live
+  controls of three `dk` and `wdf` exports are the program's sliders, each with its default inside its range.
+  A compile error names its line.
 
 ## The idea
 
@@ -98,10 +118,12 @@ faustwasm loads two scripts from `blob:` URLs:
 
 Both are blocked by the current policy. The options:
 
-- **Loading libfaust without a blob** (no CSP change): import `libfaust-wasm.js` as a module through Vite
-  (it ends with a CommonJS export, which Vite's CommonJS conversion should handle: phase 0 checks it), import the `.wasm` and the
-  `.data` with `?url`, and call `FaustModule({ wasmBinary, getPreloadedPackage })` as faustwasm does. That
-  is about ten lines copied from faustwasm. The better fix is in faustwasm (proposal A below).
+- **Loading libfaust without a blob** (no CSP change, done in phase 0): import `libfaust-wasm.js` as a
+  module through Vite, import the `.wasm` and the `.data` with `?url`, and call
+  `FaustModule({ wasmBinary, getPreloadedPackage })` as faustwasm does. The script cannot be imported as it
+  is. faustwasm's package is `"type": "module"`, so the script is read as an ES module that exports nothing,
+  and its CommonJS tail never runs. A small Vite plugin appends `export default FaustModule` at build time.
+  The better fix is in faustwasm (proposal A below).
 - **The worklet**: add `blob:` to `script-src` in `web/_headers` and in `tauri.conf.json`. This is the
   smallest change. It is a real loosening: any script running in the page could then run code it writes
   into a blob, so it should come with a comment in both files. The clean fix is in faustwasm (proposal B):
@@ -248,7 +270,7 @@ export's 508 programs compile with it.
 
 Each phase ends with its tests and can be merged on its own.
 
-### Phase 0: the compiler in the page (1 to 2 days)
+### Phase 0: the compiler in the page (1 to 2 days, done)
 
 - `@grame/faustwasm` 0.24.1 in `ui/package.json`; `libfaust.ts` and `compiler.worker.ts` with `compile`
   only.
