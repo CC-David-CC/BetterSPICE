@@ -31,8 +31,8 @@ class WheelInstallTest(unittest.TestCase):
         self.assertNotEqual(bs.__version__, "")
 
     def test_the_stub_is_next_to_the_module(self):
-        module = Path(bs.__file__).with_suffix(".pyi")
-        self.assertTrue(module.is_file(), f"{module} is not packed next to the .pyd")
+        module = Path(bs.__file__).parent / "betterspice.pyi"  # PEP 561: named after the module, not betterspice.abi3.so
+        self.assertTrue(module.is_file(), f"{module} is not packed next to the module")
         text = module.read_text(encoding="utf-8")
         self.assertIn("class Circuit", text)
         self.assertIn("class Result", text)
