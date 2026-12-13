@@ -240,6 +240,7 @@ STYLE = '''<style>
 .lp-table{width:100%;border-collapse:collapse;font-size:16px}
 .lp-table th{text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 14px;border-bottom:1px solid var(--rule)}
 .lp-table td{padding:12px 14px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.lp-table td:nth-child(2){white-space:nowrap}
 .lp-en{color:var(--muted);font-size:14px}
 .lp-install{margin-top:20px;grid-template-columns:minmax(0,1fr)}
 .lp-install .ct{min-width:0}
@@ -283,7 +284,7 @@ def site(site_dir, out):
         t = open(fp, encoding='utf-8').read()
         m = re.search(r'(<h5>Get it</h5>.*?)(<a href="https://github\.com/arwidcool/BetterSPICE" rel="noopener">)', t, flags=re.S)
         if m and 'href="languages.html"' not in t:
-            t = t[:m.end(1)] + '<a class="lp-new" href="languages.html">Language packs</a>' + t[m.end(1):]
+            t = t[:m.end(1)] + '<a href="languages.html">Language packs</a>' + t[m.end(1):]
             open(fp, 'w', encoding='utf-8', newline='\n').write(t)
             n += 1
     print(f'site: footer link added to {n} page(s)')
