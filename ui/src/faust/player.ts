@@ -9,13 +9,17 @@
 // WaveShaperNode, which also gives 0 for a value that is not a number). The meters read the chosen outputs in volts,
 // before the monitor gain, and see values that are not numbers. The graph runs on any BaseAudioContext: the page's
 // AudioContext, and an OfflineAudioContext in the tests. The Faust node is faustwasm's AudioWorkletNode
-// (FaustMonoDspGenerator.createNode), which loads its processor from a blob: URL: the CSP allows blob: in script-src
-// for it (web/_headers, src-tauri/tauri.conf.json). A new program of the same inputs and outputs replaces the node in
-// place (swap): the two nodes run side by side for SWAP_SECONDS while their node gains cross, then the old one goes.
+// (FaustMonoDspGenerator.createNode) in faustwasm's shared processor module (dist/worklet/faust-processor.js), which
+// the app serves as a hashed asset (`workletURL`): one module for every program, added to a context once, and no
+// blob: URL, so the CSP's script-src stays 'self' (web/_headers, src-tauri/tauri.conf.json). Its nodes have no
+// AudioParams: setParamValue writes a slider by message. A new program of the same inputs and outputs replaces the
+// node in place (swap): the two nodes run side by side for SWAP_SECONDS while their node gains cross, then the old
+// one goes.
 // The `circuit` signal is a buffer of one channel per program input (the circuit's own sources, in volts): a splitter
 // takes it past the input gain, each channel to its input's switch. The `live` signal is a MediaStream (live.ts) on the
 // page's AudioContext: one of its channels, or their mean, goes through the input gain like a file.
 import { FaustMonoDspGenerator } from '@grame/faustwasm/dist/esm/index.js';
+import workletURL from '@grame/faustwasm/dist/worklet/faust-processor.js?url';
 import type { FaustCompiled } from './compile';
 import { loopFrames, signalSamples, type SignalSpec } from './signals';
 
@@ -267,7 +271,7 @@ export class FaustGraph {
 
 async function makeNode(ctx: BaseAudioContext, p: FaustCompiled, name: string): Promise<AudioWorkletNode> {
   const gen = new FaustMonoDspGenerator();
-  const node = await gen.createNode(ctx, name, { module: p.module, json: p.json, shaKey: p.shaKey, soundfiles: {} } as never);
+  const node = await gen.createNode(ctx, { name, factory: { module: p.module, json: p.json, shaKey: p.shaKey, soundfiles: {} }, workletURL });
   if (!node) throw new Error('faustwasm could not start the program in the audio device.');
   return node as unknown as AudioWorkletNode;
 }

@@ -8,12 +8,14 @@ to 4 of [proposals/faust-web/PROPOSAL.md](../../../proposals/faust-web/PROPOSAL.
 
 libfaust runs in a Web Worker (`compiler.worker.ts`), so a long compile never freezes the page and Stop can end it.
 The worker and its 7 MB of libfaust load on the first compile, never at start-up, and the worker stops after a minute
-without work. `client.ts` is the page side. libfaust loads without a `blob:` URL: Vite bundles libfaust's emscripten
-script, with the export the plugin `libfaustEsm` of `ui/vite.config.ts` appends, and its `.wasm` and `.data` files are
-hashed assets.
+without work. `client.ts` is the page side. libfaust loads without a `blob:` URL: faustwasm's `instantiateFaustModule`
+takes libfaust's ES module form (`libfaust-wasm.mjs`), which Vite bundles, and its `.wasm` and `.data` files, hashed
+assets.
 
-Play (`player.ts`) runs the program in faustwasm's AudioWorklet node, which faustwasm loads from a `blob:` URL: the
-app's Content Security Policy allows `blob:` in `script-src` for it (`web/_headers`, `src-tauri/tauri.conf.json`). In
+Play (`player.ts`) runs the program in faustwasm's AudioWorklet node, in faustwasm's shared processor module
+(`dist/worklet/faust-processor.js`), which the app serves as a hashed asset (`createNode`'s `workletURL`). Nothing loads
+from a `blob:` URL, so the app's Content Security Policy keeps `script-src 'self' 'wasm-unsafe-eval'` (`web/_headers`,
+`src-tauri/tauri.conf.json`). The node has no AudioParams: its sliders are written by message. In
 an exported program sample value 1.0 is 1 V, and an op-amp at its rails gives 13 V, so the graph keeps the speakers
 safe. The input is set in volts. The monitor gain starts at −20 dB per volt and fades in over 50 ms. A clamp holds the
 speakers at full scale, and the meters read the outputs in volts and mute a value that is not a number. Before a
@@ -60,11 +62,11 @@ and compares it with the Rust model.
 | File | What it does |
 |---|---|
 | `client.ts` | Page side of the Faust worker: `compileFaust`, `checkFaust` (the safety render), `renderFaust` (Render, Save WAV), `cancelFaust`, the worker's start and idle stop, `FaustError`. |
-| `compile.ts` | `instantiateLibfaust`, `makeCompiler`, `compileProgram` (`-double`) and `summarize`: the inputs, outputs and controls of a compiled program. |
+| `compile.ts` | `makeCompiler`, `compileProgram` (`-double`) and `summarize`: the inputs, outputs and controls of a compiled program. |
 | `compiler.worker.ts` | Web Worker entry: loads libfaust and compiles one program per message, or runs the safety render or an offline render (and its WAV file) of a compiled one. |
 | `drive.ts` | The circuit's own drive of a program (bs-wasm `faustDrive`), and the Render's figures: `relRms` (as `verify-faust`), `renderFigures`. |
 | `links.ts` | The link between a program's sliders and the circuit's parts: `makeLinks`, `LinkSync`, and `circuitKey`, the circuit less the linked values. |
-| `libfaust.ts` | Loads libfaust's script, `.wasm` and `.data` through Vite, without a `blob:` URL. |
+| `libfaust.ts` | Loads libfaust with faustwasm's `instantiateFaustModule`: its ES module form, `.wasm` and `.data`, without a `blob:` URL. |
 | `live.ts` | The live input: `openLiveInput` (`getUserMedia` without the browser's voice processing), `closeLiveInput`, `audioInputs`, `liveUnavailable`, `liveProcessing`, and `liveErrorText`, what a refused or missing input means. |
 | `player.ts` | `FaustGraph`: the Web Audio graph that plays a compiled program: input in volts (a test signal, a file, the circuit's sources one channel per input, or a live input's stream), output routing, monitor gain, clamp, meters of the outputs and of the input, and `swap`, a new program in place. |
 | `protocol.ts` | Messages between the page and the Faust worker. |

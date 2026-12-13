@@ -154,6 +154,27 @@ came from.
 - Not checked here: the desktop app on a real microphone (macOS asks once, with the usage string), and the Linux
   build, whose `enable_media_stream` is compiled only on Linux. Windows and Linux were not run.
 
+**faustwasm 0.25.0** is adopted on the same branch. It carries proposals A and B below, so the CSP is back to what
+it was before this work: `script-src 'self' 'wasm-unsafe-eval'`, no `blob:`, in `web/_headers` and
+`src-tauri/tauri.conf.json`.
+
+- libfaust: `ui/src/faust/libfaust.ts` imports libfaust's ES module form (`libfaust-wasm/libfaust-wasm.mjs`) and
+  calls `instantiateFaustModule(FaustModule, { wasm, data })`. The plugin `libfaustEsm` of `ui/vite.config.ts` and
+  `instantiateLibfaust` of `compile.ts` are gone. A small plugin is left: `faustwasmNodeStub` gives the `fs` and
+  `url` that faustwasm's `instantiateFaustModuleFromFile` imports on node an empty module, so the build prints no
+  warning for them. faustwasm could reach them through `process.getBuiltinModule`, as its `libfaust-wasm.mjs`
+  does, and the plugin would go.
+- The player: `createNode(ctx, { name, factory, workletURL })`, with `workletURL` faustwasm's shared processor module
+  (`dist/worklet/faust-processor.js`), which Vite serves as a hashed asset. One module serves every program, added
+  to a context once. Its nodes have no AudioParams: sliders go by message (`setParamValue`).
+- Tests: the Chrome page of `ui/tests/faust-play.test.mjs` runs under `script-src 'self' 'wasm-unsafe-eval'`. It
+  checks that the page refuses a `blob:` module, so that a return to `blob:` fails every player case. A swap now
+  sets the new program's slider by message before the node runs, and the output follows it from the start. The 39
+  Faust UI tests pass, and `src-tauri/src/tests.rs` pins both script policies without `blob:`.
+- Checked in headless Chrome under `web/_headers` and under the CSP of `src-tauri/tauri.conf.json`: Compile, Play
+  of a sine and of the live input on the overdrive, with no violation of the policy (except the existing
+  `ws://127.0.0.1:47800` one of the web build).
+
 ## The idea
 
 Today the Export Faust dialog shows the program and saves it as a `.dsp` file. To hear it, the user has to
@@ -456,7 +477,7 @@ Each phase ends with its tests and can be merged on its own.
 
 ## Proposals for faustwasm
 
-Both are small and would let the app keep its CSP as it is:
+Both are small and would let the app keep its CSP as it is. Both are in faustwasm 0.25.0, which the branch now uses:
 
 - **A.** Export a loader that takes the libfaust files as data or URLs and imports the emscripten module the
   normal way (`instantiateFaustModule(FaustModule, { wasm, data })`), next to
@@ -473,4 +494,4 @@ Both are small and would let the app keep its CSP as it is:
   the slowest example exports in the worker during phase 0, and decide whether the panel suggests `sos`
   above a size, as the export's `W_FAUST` note already does for older compilers.
 - `blob:` in `script-src` is a security trade-off. The maintainer has to accept it, or wait for proposal
-  B.
+  B. Resolved: faustwasm 0.25.0 has proposal B, and `blob:` is out of `script-src` again.

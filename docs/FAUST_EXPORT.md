@@ -76,7 +76,7 @@ goes to stdout as a JSON line and the command exits with 1. `bspice verify-faust
   rails) when the circuit has some, for `dk` and `wdf` the live sliders, and for `dk` the sample rates, the port solver and the
   oversampling. Its notes show under the program. Export .dsp saves `<name>.dsp` (a download in the browser), Copy
   puts the text on the clipboard. Compile compiles the program in the app with the Faust compiler (libfaust 2.95.5
-  from faustwasm 0.24.1, `-double`, in a worker that loads on the first compile) and shows the compile time, the
+  from faustwasm 0.25.0, `-double`, in a worker that loads on the first compile) and shows the compile time, the
   program's inputs, outputs and sliders, or the compiler's error with its line. Listen hands the program to the
   **Faust** tab of the bottom dock, which plays it with a test signal (a sine, a sweep, noise or impulses) or an
   audio file, at a level in volts, or with the circuit's own input sources (the input the export chooses its Newton

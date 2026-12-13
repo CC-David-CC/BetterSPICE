@@ -23,33 +23,23 @@ function dropPipelineData(): Plugin {
   };
 }
 
-// libfaust's emscripten script (faustwasm's libfaust-wasm/libfaust-wasm.js) defines `var FaustModule` and exports
-// nothing an ES module can import. faustwasm's own loader appends `export default FaustModule` at run time and imports
-// the result from a blob: URL, which the app's CSP refuses. This appends the same line at build time, so the Faust
-// worker (src/faust/libfaust.ts) imports the script like any module, and drops the script's CommonJS/AMD tail, which
-// an ES module never runs. The node modules that faustwasm and libfaust import only on node (fs, url, crypto...)
-// become an empty module instead of a browser-compatibility warning per build. The script is left out of the dev
-// server's dependency pre-bundling, which would skip this transform.
-const LIBFAUST_JS = /[\\/]@grame[\\/]faustwasm[\\/]libfaust-wasm[\\/]libfaust-wasm\.js$/;
+
+// faustwasm's dist/esm/index.js imports fs and url on node only (instantiateFaustModuleFromFile, which the app does not
+// use: src/faust/libfaust.ts calls instantiateFaustModule). They become an empty module instead of a
+// browser-compatibility warning per build. faustwasm could reach them through process.getBuiltinModule, as its
+// libfaust-wasm.mjs does, and this plugin would go.
 const FAUSTWASM = /[\\/]@grame[\\/]faustwasm[\\/]/;
-const UMD_TAIL = /if\(typeof exports==="object"&&typeof module==="object"\)\{[^}]*\}else if\(typeof define==="function"&&define\["amd"\]\)define\(\[\],\(\)=>FaustModule\);?/;
 const NODE_STUB = '\0bs-faustwasm-node-stub';
-function libfaustEsm(): Plugin {
+function faustwasmNodeStub(): Plugin {
   return {
-    name: 'betterspice-libfaust-esm',
+    name: 'betterspice-faustwasm-node-stub',
     enforce: 'pre',
     resolveId(source, importer) {
-      return importer && FAUSTWASM.test(importer) && /^(node:)?(fs|url|crypto|path|module|process)$/.test(source) ? NODE_STUB : null;
+      return importer && FAUSTWASM.test(importer) && /^(node:)?(fs|url)$/.test(source) ? NODE_STUB : null;
     },
     load(id) { return id === NODE_STUB ? 'export default {};' : null; },
-    transform(code, id) {
-      if (!LIBFAUST_JS.test(id.split('?')[0])) return null;
-      if (!/^var FaustModule\s*=/.test(code)) this.error('libfaust-wasm.js no longer starts with `var FaustModule =`: check src/faust/libfaust.ts against the new faustwasm');
-      return { code: `${code.replace(UMD_TAIL, '')}\nexport default FaustModule;\n`, map: null };
-    },
   };
 }
-const LIBFAUST_DEP = '@grame/faustwasm/libfaust-wasm/libfaust-wasm.js';
 
 // The main build carries the single-file viewer template (dist-viewer/viewer-single.html, made by `npm run build:viewer`)
 // as dist/viewer/single.html when it exists: File > Export > Interactive HTML fills it with a circuit. Without the file the
@@ -237,25 +227,26 @@ export default defineConfig(({ mode }) => {
   if (mode === 'web') {
     return {
       define: { __BS_COMMIT__: JSON.stringify(COMMIT), __BS_VERSION__: JSON.stringify(VERSION) },
-    plugins: [preact(), carryViewerTemplate(), libfaustEsm(), webBuild(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version)],
+    plugins: [preact(), carryViewerTemplate(), faustwasmNodeStub(), webBuild(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version)],
       resolve: { alias },
       clearScreen: false,
       build: { target: 'es2022', outDir: 'dist-web', chunkSizeWarningLimit: 1000 },
-      worker: { format: 'es', plugins: () => [libfaustEsm()] },
+      worker: { format: 'es', plugins: () => [faustwasmNodeStub()] },
     };
   }
   return {
     define: { __BS_COMMIT__: JSON.stringify(COMMIT), __BS_VERSION__: JSON.stringify(VERSION) },
-    plugins: [preact(), dropPipelineData(), carryViewerTemplate(), libfaustEsm()],
+    plugins: [preact(), dropPipelineData(), carryViewerTemplate(), faustwasmNodeStub()],
     resolve: { alias },
     server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },
     // faustwasm is pre-bundled at start-up: found only when the Faust worker first loads, it would reload the page
-    optimizeDeps: { include: ['@grame/faustwasm/dist/esm/index.js'], exclude: [LIBFAUST_DEP] },
+    // libfaust's ES module form imports nothing, so it is served as it is (src/faust/libfaust.ts)
+    optimizeDeps: { include: ['@grame/faustwasm/dist/esm/index.js'], exclude: ['@grame/faustwasm/libfaust-wasm/libfaust-wasm.mjs'] },
     clearScreen: false,
     // the app shell is one 725 kB chunk, loaded from disk by the desktop app: the 500 kB default is meant for web pages
     build: { target: 'es2022', outDir: 'dist', chunkSizeWarningLimit: 1000 },
     // the live engine worker (src/engine/live/live.worker.ts) is an ES module worker: it code-splits and loads the
-    // WASM package the same way as the page; the Faust worker (src/faust/compiler.worker.ts) needs libfaustEsm
-    worker: { format: 'es', plugins: () => [libfaustEsm()] },
+    // WASM package the same way as the page, and so does the Faust worker (src/faust/compiler.worker.ts)
+    worker: { format: 'es', plugins: () => [faustwasmNodeStub()] },
   };
 });

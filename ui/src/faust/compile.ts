@@ -1,31 +1,12 @@
 // Compiling a Faust program with libfaust (faustwasm), and what the compiled program says about itself: its inputs,
 // outputs and controls. Pure: no Vite import and no DOM, so the worker (compiler.worker.ts) and the node tests share
-// it. How libfaust itself is loaded is libfaust.ts (the page and the worker) or the test's own loader.
+// it. How libfaust itself is loaded is libfaust.ts (the worker) or the tests' loader (ui/tests/faust-node.mjs).
 // (the ESM build by its path: node resolves the bare name to the CommonJS build, which this package's "type": "module"
 // breaks; Vite would take the ESM build either way)
 import { FaustCompiler, LibFaust } from '@grame/faustwasm/dist/esm/index.js';
 
 /** libfaust's emscripten module, as LibFaust takes it. */
 export type FaustModule = ConstructorParameters<typeof LibFaust>[0];
-
-/** The emscripten factory of libfaust-wasm.js, with the two options faustwasm passes (libfaust's build takes no
- *  `print` or `printErr`: compile errors come from getErrorMessage). */
-export type FaustModuleFactory = (options: {
-  wasmBinary: ArrayBuffer;
-  getPreloadedPackage: (name: string, size: number) => ArrayBuffer;
-}) => Promise<FaustModule>;
-
-/** The name of the file system package libfaust-wasm.js asks for (faustwasm's instantiateFaustModuleFromFile). */
-const DATA_PACKAGE = 'libfaust-wasm.data';
-
-/** Makes libfaust's module from the factory and the bytes of the .wasm and .data files, as faustwasm's
- *  instantiateFaustModuleFromFile does once it has them, but without importing the script from a blob: URL. */
-export async function instantiateLibfaust(factory: FaustModuleFactory, wasm: ArrayBuffer, data: ArrayBuffer): Promise<FaustModule> {
-  return factory({
-    wasmBinary: wasm,
-    getPreloadedPackage: name => (name === DATA_PACKAGE ? data : new ArrayBuffer(0)),
-  });
-}
 
 export function makeCompiler(module: FaustModule): FaustCompiler {
   return new FaustCompiler(new LibFaust(module));

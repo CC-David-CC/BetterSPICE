@@ -985,10 +985,14 @@ fn the_webview_security_settings_are_pinned() {
         assert!(csp.contains(needed), "the page policy lost {needed}: {csp}");
     }
     assert!(!csp.contains("'unsafe-eval'") && !csp.contains("connect-src *"), "the page policy allows inline script or any address: {csp}");
-    // blob: scripts only for the Faust tab: faustwasm hands its AudioWorklet processor to addModule as a blob: URL
-    // (ui/src/faust/player.ts). Drop it once faustwasm loads the module from a fixed URL (proposals/faust-web, B).
+    // no blob: scripts, in the app or the web app: the Faust tab loads libfaust and faustwasm's AudioWorklet module from
+    // the app's own files (ui/src/faust/libfaust.ts, player.ts), not from blob: URLs
     let script = csp.split(';').map(str::trim).find(|d| d.starts_with("script-src")).unwrap_or("");
-    assert_eq!(script, "script-src 'self' 'wasm-unsafe-eval' blob:", "the script policy changed: {csp}");
+    assert_eq!(script, "script-src 'self' 'wasm-unsafe-eval'", "the script policy changed: {csp}");
+    let web = std::fs::read_to_string(root.join("../web/_headers")).unwrap();
+    let web_csp = web.lines().map(str::trim).find(|l| l.starts_with("Content-Security-Policy:")).expect("a web page policy");
+    let web_script = web_csp.trim_start_matches("Content-Security-Policy:").split(';').map(str::trim).find(|d| d.starts_with("script-src")).unwrap_or("");
+    assert_eq!(web_script, "script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com", "the web script policy changed: {web_csp}");
 }
 
 /// The Faust tab's live input (ui/src/faust/live.ts): the main window may use the microphone and nothing else is

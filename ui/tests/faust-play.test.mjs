@@ -1,11 +1,12 @@
 // The Faust tab's audio (src/faust: signals.ts, render.ts, player.ts; proposals/faust-web/PROPOSAL.md, phases 1 and 2).
 // In Node: the test signals and the file loop, and the safety render that runs before a program may play, which
-// refuses a program that gives a value that is not a number or goes beyond 1 kV. In Chrome (puppeteer-core, an OfflineAudioContext, the
-// modules served by Vite): the overdrive golden rendered through faustwasm's AudioWorklet in the player's graph
-// matches FaustOfflineProcessor on the same input within float32 rounding, the clamp holds a 13 V output at ±1, a
-// swap replaces the program in place with its crossfade, a file signal plays the file in a loop, the circuit's own
-// sources go one channel to each input, in volts, and a live input (an AudioContext, Chrome's fake microphone) is opened
-// without the browser's voice processing and reaches the program at its full scale, one channel or their mean.
+// refuses a program that gives a value that is not a number or goes beyond 1 kV. In Chrome (puppeteer-core, an
+// OfflineAudioContext, the modules served by Vite, a page whose script policy refuses blob: modules): the overdrive
+// golden rendered through faustwasm's shared AudioWorklet module in the player's graph matches FaustOfflineProcessor
+// on the same input within float32 rounding, the clamp holds a 13 V output at ±1, a swap replaces the program in place
+// with its crossfade, a file signal plays the file in a loop, the circuit's own sources go one channel to each input,
+// in volts, and a live input (an AudioContext, Chrome's fake microphone) is opened without the browser's voice
+// processing and reaches the program at its full scale, one channel or their mean.
 // Run: node --test ui/tests/faust-play.test.mjs   (the Chrome cases need Chrome: CHROME=/path/to/chrome, else the
 // usual install places; they are skipped without it)
 import { test, after } from 'node:test';
@@ -89,13 +90,18 @@ function findChrome() {
 }
 const chrome = findChrome();
 
-/** A page of the Vite dev server (the app's own config: libfaust, the @ alias), blank, that imports src/faust. */
+/** The app's script policy (web/_headers, src-tauri/tauri.conf.json) without blob:: libfaust and faustwasm's shared
+ *  AudioWorklet module load from the page's own origin, so the player works without it. */
+const PAGE_CSP = "script-src 'self' 'wasm-unsafe-eval'";
+
+/** A page of the Vite dev server (the app's own config: libfaust, the @ alias), blank, under PAGE_CSP, that imports
+ *  src/faust. */
 async function page() {
   const { createServer } = await import('vite');
   const vite = await createServer({
     root: path.join(here, '..'), configFile: path.join(here, '..', 'vite.config.ts'), logLevel: 'silent',
     server: { port: 0, host: '127.0.0.1', hmr: false },
-    plugins: [{ name: 'faust-play-test', configureServer(s) { s.middlewares.use('/__faust-play', (_q, res) => { res.setHeader('content-type', 'text/html'); res.end('<!doctype html><title>faust-play</title>'); }); } }],
+    plugins: [{ name: 'faust-play-test', configureServer(s) { s.middlewares.use('/__faust-play', (_q, res) => { res.setHeader('content-type', 'text/html'); res.end(`<!doctype html><meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}"><title>faust-play</title>`); }); } }],
   });
   await vite.listen();
   cleanup.push(() => vite.close());
@@ -121,6 +127,24 @@ after(async () => { for (const f of cleanup.reverse()) await f(); });
 const browserCase = { skip: chrome ? false : 'no Chrome (set CHROME)', timeout: 120_000 };
 let shared;
 const getPage = async () => (shared ??= page());
+
+test('in Chrome, the page refuses a blob: worklet module, and the player\'s node has the shared module\'s message controls', browserCase, async () => {
+  const { pg, errors } = await getPage();
+  const r = await pg.evaluate(async () => {
+    const { compiler, C, P } = window.__f;
+    const ctx = new OfflineAudioContext({ numberOfChannels: 1, length: 128, sampleRate: 48000 });
+    const src = 'registerProcessor("bs-probe", class extends AudioWorkletProcessor { process() { return true; } });';
+    let refused = false;
+    try { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); }
+    catch { refused = true; }
+    const p = await C.compileProgram(compiler, 'gain', 'process = *(hslider("P1", 1, 0, 2, 0.01));');
+    const g = await P.FaustGraph.create(ctx, p, 'gain');
+    return { refused, params: g.node.parameters.size };
+  });
+  assert.deepEqual(errors, []);
+  assert.equal(r.refused, true, 'the page policy let a blob: module in: the test would not see a return to blob:');
+  assert.equal(r.params, 0, 'a node of the shared module has no AudioParams (its sliders go by message)');
+});
 
 test('in Chrome, the overdrive golden through the player\'s AudioWorklet matches FaustOfflineProcessor', browserCase, async () => {
   const { pg, errors } = await getPage();
@@ -173,20 +197,21 @@ test('in Chrome, the clamp holds a 13 V output at ±1 on the speakers', browserC
   assert.ok(r.head < 0.2, `the fade-in starts low: ${r.head} in the first millisecond`);
 });
 
-test('in Chrome, a swap replaces the program in place with a 20 ms crossfade', browserCase, async () => {
+test('in Chrome, a swap replaces the program in place with a 20 ms crossfade, its sliders set from the start', browserCase, async () => {
   const { pg, errors } = await getPage();
   const r = await pg.evaluate(async () => {
     const { compiler, C, P } = window.__f;
     const sr = 48000, frames = sr / 2, at = 0.25;
     const a = await C.compileProgram(compiler, 'a', 'process = *(1);');
-    const b = await C.compileProgram(compiler, 'b', 'process = *(3);');
+    // the new program's slider is 1 by default: the swap sets it to 3 by message before the node runs
+    const b = await C.compileProgram(compiler, 'b', 'process = *(hslider("P1", 1, 0, 4, 0.01));');
     const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: frames, sampleRate: sr });
     const g = await P.FaustGraph.create(ctx, a, 'a');
     g.setMonitor(0);
     g.setSignal({ kind: 'sine', freq: 1000, volts: 0.1 });
     g.start(0);
     const first = g.node;
-    ctx.suspend(at).then(async () => { await g.swap(b, 'b', {}, at); ctx.resume(); });
+    ctx.suspend(at).then(async () => { await g.swap(b, 'b', { '/b/P1': 3 }, at); ctx.resume(); });
     const out = (await ctx.startRendering()).getChannelData(0);
     const peak = (t0, t1) => { let m = 0; for (let n = Math.round(t0 * sr); n < Math.round(t1 * sr); n++) m = Math.max(m, Math.abs(out[n])); return m; };
     return { before: peak(0.1, at), after: peak(at + 0.03, 0.45), fade: peak(at, at + 0.02), fits: g.fits(b), swapped: g.node !== first };
