@@ -7,10 +7,9 @@ Paths in `code` are relative to the root of the repository.
 **Progress.** Phase 0 is done on the `faust-web-render` branch: the Faust compiler runs in a worker of the page
 (`ui/src/faust/`), with no change to the CSP.
 
-- libfaust loads without a `blob:` URL. Vite bundles its script, and a plugin of `ui/vite.config.ts`
-  (`libfaustEsm`) appends the export that faustwasm appends at run time. The `.wasm` and `.data` files are
-  hashed assets. The plugin also drops the script's CommonJS/AMD tail and gives the node-only imports of
-  faustwasm and libfaust an empty module, so the build prints no warning for them.
+- libfaust loads without a `blob:` URL, and its `.wasm` and `.data` files are hashed assets. On faustwasm
+  0.24.1 this took a plugin of `ui/vite.config.ts` (`libfaustEsm`), which made libfaust's script an ES module.
+  faustwasm 0.25 made the plugin useless, and it is gone (below).
 - Checked in a browser on 13 December 2026: the web build served with the headers of `web/_headers`, the same
   build with the CSP of `src-tauri/tauri.conf.json`, and the dev server. The overdrive stage compiles in 95 ms,
   the Baxandall in 105 ms with its sliders P1 and P2, with no CSP violation. The worker and libfaust load on the
@@ -38,16 +37,16 @@ the bottom dock, which plays it.
   input gain in volts, per-input switch, the Faust node, splitter to the two channels, meters, monitor gain
   faded in over 50 ms, WaveShaper clamp at ±1. The meters mute the output if a value that is not a number
   shows up while it plays.
-- `blob:` is in `script-src` in `web/_headers` and `src-tauri/tauri.conf.json`, with a comment in the first
-  and in the test that pins the second (`src-tauri/src/tests.rs`).
+- Phase 1 put `blob:` in `script-src` in `web/_headers` and `src-tauri/tauri.conf.json`, for faustwasm 0.24.1's
+  worklet. faustwasm 0.25.0 took it out again (below).
 - `ui/tests/faust-play.test.mjs`: the test signals and the safety render in Node (NaN refused, 3 kV refused,
   sliders applied). In Chrome with puppeteer-core, on an `OfflineAudioContext`: the overdrive golden through
   the player's AudioWorklet matches `FaustOfflineProcessor` to within 1e-6 of its peak, and the clamp holds a
   13 V output at ±1 with the fade-in. The Chrome cases are skipped when no Chrome is found (`CHROME`).
 - Checked in a browser on 13 December 2026, the web build under the headers of `web/_headers` and under the CSP
   of `src-tauri/tauri.conf.json`: the overdrive stage and the Baxandall play at 48 kHz within 2 s of Play,
-  compile included, the sliders change the sound as it plays, and the console shows no CSP violation. Not
-  checked yet: the desktop app on Windows, macOS and Linux (point 7), and listening on real speakers.
+  compile included, the sliders change the sound as it plays, and the console shows no CSP violation. The macOS
+  desktop app was checked later, on faustwasm 0.25.1 (below). Not checked yet: Windows and Linux (point 7).
 - The viewer builds (`--mode viewer`, `single`, `mcp`) leave the Faust tab, player and worker out through
   `VIEWER_STUBS` of `ui/vite.config.ts`. That plugin took only relative and `@/` imports, but Vite 8 hands it
   `@/` imports with the alias already applied, so the existing stubs (the AI bridge, the symbol editor) let
@@ -151,7 +150,7 @@ came from.
   microphone: the overdrive's Live input lists the three fake inputs and plays at 48 kHz; the input meter shows the
   fake beep and its clipping warning; Live chosen while a sine plays starts again on the low-latency context; another
   channel and another input take over while it plays.
-- Not checked here: the desktop app on a real microphone (macOS asks once, with the usage string), and the Linux
+- The macOS desktop app on a real microphone was checked later, on faustwasm 0.25.1 (below). Not checked: the Linux
   build, whose `enable_media_stream` is compiled only on Linux. Windows and Linux were not run.
 
 **faustwasm 0.25.1** is used on the same branch. 0.25.0 carries proposals A and B below, so the CSP is back to what
@@ -173,6 +172,11 @@ it was before this work: `script-src 'self' 'wasm-unsafe-eval'`, no `blob:`, in 
 - Checked in headless Chrome under `web/_headers` and under the CSP of `src-tauri/tauri.conf.json`: Compile, Play
   of a sine and of the live input on the overdrive, with no violation of the policy (except the existing
   `ws://127.0.0.1:47800` one of the web build).
+- Checked on 13 December 2026 in the macOS desktop app (WKWebView, macOS 26), a debug bundle built by
+  `tauri build --debug --bundles app`. The bundle is signed ad hoc with the hardened runtime, the `audio-input`
+  entitlement and the microphone usage string. The overdrive compiles with Faust 2.95.5 in 173 ms, and its sine
+  plays at 48 kHz with a peak of 539.4 mV, as in Chrome. The Live input opens the MacBook Pro microphone, with a
+  latency of about 18 ms, and the output follows it with the stage's gain of about 46.
 
 ## The idea
 
@@ -192,9 +196,9 @@ What the user hears is the `.dsp` file itself: the same text, compiled by the sa
 is tested with. That is the reason to use faustwasm rather than run the Rust model (`DkModel::run`) for
 the sound.
 
-## What is there today
+## What was there before this work
 
-### In BetterSPICE
+### In BetterSPICE 1.2
 
 - The export runs in the WASM engine, in the browser and on the desktop: `exportFaust` and `faustInterface`
   in `crates/bs-wasm/src/lib.rs`, wrapped by `exportFaustProgram` and `faustInterface` in
@@ -205,7 +209,7 @@ the sound.
 - **Content Security Policy.** The hosted web app (`web/_headers`) and the desktop app
   (`src-tauri/tauri.conf.json`) both allow `script-src 'self' 'wasm-unsafe-eval'`. WebAssembly compilation
   is allowed, so compiled Faust programs can run. Scripts from `blob:` URLs are not allowed, and faustwasm
-  uses two of them (below).
+  0.24.1 used two of them (point 1).
 - **Permissions-Policy** of the web app: `microphone=()`. A live input from the microphone or an audio
   interface is blocked until this header changes (phase 4 makes it `microphone=(self)`).
 - No COOP/COEP headers: the page is not cross-origin isolated and has no `SharedArrayBuffer`. faustwasm
@@ -214,18 +218,22 @@ the sound.
   features belong in the desktop, browser and web builds, not in the read-only viewer or the single-file
   build.
 
-### In faustwasm 0.24.1
+### In faustwasm
 
-- `@grame/faustwasm` 0.24.1, LGPL-2.1, ships libfaust **2.95.5**, the version `docs/FAUST_EXPORT.md` names
+- `@grame/faustwasm` 0.25.1 (0.24.1 when this proposal was written), LGPL-2.1, ships libfaust **2.95.5**,
+  the version `docs/FAUST_EXPORT.md` names
   as the one every exported program is tested with (all 508 example exports compile there). The standard
   libraries are in `libfaust-wasm.data`, `wdmodels.lib` included, so `sos`, `dk` and `wdf` programs all
   compile with no extra files.
 - `FaustCompiler` + `LibFaust` compile a text to a factory: a `WebAssembly.Module` and the program's JSON
   (controls, inputs, outputs). `-double` is supported end to end: the processors read the precision from the
   JSON (`sampleSize` 8).
-- `FaustMonoDspGenerator.createNode(context, name, factory)` gives an `AudioWorkletNode` whose controls are
-  reachable by path (`setParamValue`, `getParams`, `getUI`). With `sp = true` it gives a
-  `ScriptProcessorNode` instead, for a webview without AudioWorklet.
+- `instantiateFaustModule(FaustModule, { wasm, data })` (0.25.0) loads libfaust from its ES module form,
+  `libfaust-wasm.mjs`, with no `blob:`.
+- `FaustMonoDspGenerator.createNode` gives an `AudioWorkletNode` whose controls are reachable by path
+  (`setParamValue`, `getParams`, `getUI`). With `workletURL` (0.25.0) the node runs in faustwasm's shared
+  processor module, at a URL the app serves. With `sp: true` it gives a `ScriptProcessorNode` instead, for a
+  webview without AudioWorklet.
 - `FaustOfflineProcessor` renders a program offline, block by block, without an `AudioContext`; faustprobe
   (`@grame/faustprobe`) uses it and measures through it.
 - `WavEncoder` and `WavDecoder` write and read WAV files.
@@ -235,7 +243,8 @@ the sound.
 faustprobe 0.2.0 on faustwasm 0.24.1 (libfaust 2.95.5 in WebAssembly, Node 22 on an Apple Silicon Mac),
 `--double`, 10 s of a 440 Hz sine at 48 kHz in blocks of 128 frames (one Web Audio render quantum). The
 programs are the export's goldens (`crates/bs-engine/tests/data/faust/`) and three examples exported by
-`bspice export-faust` with the default options.
+`bspice export-faust` with the default options. faustwasm 0.25 ships the same libfaust: its `.wasm` and `.data`
+are byte for byte those of 0.24.1, so the figures hold.
 
 | Program | Size | Compile | Render speed | Slowest block |
 |---|---|---|---|---|
@@ -246,10 +255,10 @@ programs are the export's goldens (`crates/bs-engine/tests/data/faust/`) and thr
 | `class-ab-complementary-emitter-follower-diode-bias` (`dk`, 4 ports, 5 states) | 48 kB | 271 ms | 66× | 132 % (the first) |
 
 - **Loading libfaust**: 31 ms from disk in Node. In a browser, the time is the download: 3.8 MB of `.wasm`,
-  3.0 MB of `.data` and 157 kB of `.js`, about 1.1 MB with brotli. It only has to load when the user asks
+  3.0 MB of `.data` and 157 kB of JavaScript, about 1.1 MB with brotli. It only has to load when the user asks
   for a Faust feature, and then it stays in the browser cache.
 - **Compiling**: well under a second for these programs. The export's documentation names `dk` programs
-  that took 34 s in the native 2.95.5 compiler: compile in a worker, show progress, and let the user cancel.
+  that took 34 s in the native 2.95.5 compiler: the app compiles in a worker, which the user can cancel.
 - **Running**: in WebAssembly, the programs run 50 to 570 times faster than real time, the same order as the
   native JIT figures of `docs/FAUST_EXPORT.md` (28× to 4600×). Only the first block runs over its
   budget, while the engine warms up. Render a few blocks before connecting the node to the speakers, or open
@@ -257,33 +266,29 @@ programs are the export's goldens (`crates/bs-engine/tests/data/faust/`) and thr
 
 ## Points to settle
 
-### 1. `blob:` scripts and the CSP
+### 1. `blob:` scripts and the CSP (settled)
 
-faustwasm loads two scripts from `blob:` URLs:
+faustwasm 0.24.1 loaded two scripts from `blob:` URLs, and the policy blocked both:
 
-- `instantiateFaustModuleFromFile` fetches `libfaust-wasm.js`, appends an `export`, and imports it from a
+- `instantiateFaustModuleFromFile` fetched `libfaust-wasm.js`, appended an `export`, and imported it from a
   `blob:` URL;
-- `createNode` writes the AudioWorklet processor (the processor source and the program's JSON) into a
-  `blob:` and calls `audioWorklet.addModule` on it. `addModule` is governed by `script-src`.
+- `createNode` wrote the AudioWorklet processor (its source and the program's JSON) into a `blob:` and called
+  `audioWorklet.addModule` on it, which `script-src` governs.
 
-Both are blocked by the current policy. The options:
+The branch first worked around both. In phase 0 a Vite plugin made libfaust's script an ES module, with no
+change to the policy. In phase 1 `blob:` went into `script-src`, behind a comment in both files. That was a
+real loosening: any script running in the page could then run code it writes into a blob.
 
-- **Loading libfaust without a blob** (no CSP change, done in phase 0): import `libfaust-wasm.js` as a
-  module through Vite, import the `.wasm` and the `.data` with `?url`, and call
-  `FaustModule({ wasmBinary, getPreloadedPackage })` as faustwasm does. The script cannot be imported as it
-  is. faustwasm's package is `"type": "module"`, so the script is read as an ES module that exports nothing,
-  and its CommonJS tail never runs. A small Vite plugin appends `export default FaustModule` at build time.
-  The better fix is in faustwasm (proposal A below).
-- **The worklet**: add `blob:` to `script-src` in `web/_headers` and in `tauri.conf.json`. This is the
-  smallest change. It is a real loosening: any script running in the page could then run code it writes
-  into a blob, so it should come with a comment in both files. The clean fix is in faustwasm (proposal B):
-  a worklet module at a fixed URL, served by the app, that takes the program's data through
-  `processorOptions`. faustwasm already exports `getFaustAudioWorkletProcessor` and its dependencies, so the
-  app could build such a module itself today. But the processor registers its AudioParams from the
-  program's JSON when the module loads, so one fixed module needs a change in faustwasm to do it properly.
+faustwasm 0.25.0 fixed both, with proposals A and B below:
 
-Recommendation: start with `blob:` in `script-src` behind a comment, send proposal B to faustwasm, and
-take `blob:` out again when faustwasm releases it.
+- `instantiateFaustModule(FaustModule, { wasm, data })` takes libfaust's ES module form
+  (`libfaust-wasm.mjs`), which Vite bundles like any module. The plugin is gone.
+- `createNode`'s `workletURL` runs every program in one shared processor module, a hashed asset of the app,
+  with the program's data passed when the node is made. Its nodes have no AudioParams: controls go by
+  message.
+
+The policy is back to `script-src 'self' 'wasm-unsafe-eval'`, as before this work. The Chrome page of
+`ui/tests/faust-play.test.mjs` runs under it, and `src-tauri/src/tests.rs` pins it for both builds.
 
 ### 2. The sample rate of `dk` programs
 
@@ -354,7 +359,7 @@ that worker.
 - Windows (WebView2, Chromium) and macOS (WKWebView, AudioWorklet since Safari 14.1 / macOS 11.3): the same
   code as the browser.
 - Linux (WebKitGTK): whether AudioWorklet is available depends on the WebKitGTK version. This has to be
-  checked on the Ubuntu, Arch, AppImage and NixOS builds. Without it, use `createNode(..., sp = true)`
+  checked on the Ubuntu, Arch, AppImage and NixOS builds. Without it, use `createNode` with `sp: true`
   (ScriptProcessor, on the main thread, with larger buffers).
 - Autoplay rules: the `AudioContext` is created or resumed in the click on Listen.
 
@@ -401,7 +406,7 @@ Audio graph.
 
 | File | What it holds |
 |---|---|
-| `ui/src/faust/libfaust.ts` | Loads libfaust without a `blob:` (point 1) and makes the `FaustCompiler`. |
+| `ui/src/faust/libfaust.ts` | Loads libfaust with `instantiateFaustModule`, without a `blob:` (point 1), and makes the `FaustCompiler`. |
 | `ui/src/faust/compiler.worker.ts` | The worker: `compile(text, name, ['-double'])`, `render(factory, inputs, frames, sr, controls)` on `FaustOfflineProcessor`, the finite/limit check, `wav(…)` with `WavEncoder`. |
 | `ui/src/faust/client.ts` | The page side of the worker: one request at a time per kind, cancel, errors as `Diag`s. |
 | `ui/src/faust/player.ts` | The Web Audio graph of point 3: sources, gains, Faust node, clamp, meter, the node swap, the slider and schematic link. |
@@ -409,7 +414,8 @@ Audio graph.
 | `ui/src/panels/faust/FaustPanel.tsx` | The panel. |
 | `ui/src/panels/export/ExportFaust.tsx` | The Listen button. |
 | `crates/bs-wasm/src/lib.rs`, `crates/bs-engine/src/export_faust.rs` | `faustDrive(doc, opts, sr)`: the circuit's own source samples over its simulation time, and the Rust model's output on them (`DkModel::run`, `WdfModel::run`, the `sos` cascade), so the page can show the program against the model and the transient. |
-| `web/_headers`, `src-tauri/tauri.conf.json` | `blob:` in `script-src` (point 1), and `microphone=(self)` in `web/_headers` (phase 4). |
+| `web/_headers` | `microphone=(self)` (phase 4). The `script-src` of both policies is as before this work (point 1). |
+| `src-tauri/src/lib.rs`, `src-tauri/Info.plist`, `src-tauri/macos.entitlements` | The microphone for the main window, the macOS usage string and entitlement (phase 4). |
 | `THIRD-PARTY-NOTICES.md`, `ui/vite-web.ts` | faustwasm and libfaust. |
 | `docs/FAUST_EXPORT.md`, `docs/USER_GUIDE.md` | "In the app" gets Listen, Render and Save WAV. |
 
@@ -422,8 +428,8 @@ Each phase ends with its tests and can be merged on its own.
 
 ### Phase 0: the compiler in the page (1 to 2 days, done)
 
-- `@grame/faustwasm` 0.24.1 in `ui/package.json`; `libfaust.ts` and `compiler.worker.ts` with `compile`
-  only.
+- `@grame/faustwasm` 0.24.1 in `ui/package.json` (0.25.1 now); `libfaust.ts` and `compiler.worker.ts` with
+  `compile` only.
 - Check: in the dev server, the web build and the desktop app, the three goldens compile in the worker
   under the production CSP, which has not changed yet. This settles whether the Vite import of libfaust
   works (point 1).
@@ -434,7 +440,7 @@ Each phase ends with its tests and can be merged on its own.
 
 - `player.ts` with a sine, noise, sweep and impulse input, the gains, the clamp, the meter and the safety
   render; the export again at `context.sampleRate` for `dk`.
-- `blob:` in `script-src` (web and desktop), with the comment.
+- `blob:` in `script-src` (web and desktop), with the comment; taken out again with faustwasm 0.25.0.
 - The Faust panel: Play / Stop, levels, outputs, sliders in the panel only.
 - Tests: an `OfflineAudioContext` (puppeteer-core, already a dev dependency) renders the overdrive golden
   through the real worklet. It matches `FaustOfflineProcessor` on the same input within float32 rounding, the
@@ -480,7 +486,7 @@ Both are small and would let the app keep its CSP as it is. Both are in faustwas
 
 - **A.** Export a loader that takes the libfaust files as data or URLs and imports the emscripten module the
   normal way (`instantiateFaustModule(FaustModule, { wasm, data })`), next to
-  `instantiateFaustModuleFromFile`, which needs a `blob:` import.
+  `instantiateFaustModuleFromFile`, which needed a `blob:` import.
 - **B.** Let `createNode` use a worklet module at a URL the application gives (one fixed file the app
   serves), with the program's name and JSON passed in `processorOptions` instead of written into the module.
   This removes the `blob:` from `audioWorklet.addModule` and lets one module serve every program.
