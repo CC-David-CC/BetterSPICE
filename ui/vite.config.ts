@@ -79,20 +79,22 @@ const VERSION = String(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8
 const SINGLE_FONT_FACES = ['barlow-latin-400', 'barlow-latin-500', 'barlow-latin-600', 'barlow-latin-700', 'jetbrains-mono-latin-400', 'jetbrains-mono-latin-500'];
 
 /** Parts of the app the viewer never runs but the editor imports for test and desktop hooks (the AI bridge, the symbol
- *  editor, the updater). They become empty modules so their code, and what only they pull in (the 644 example circuits
- *  behind the bridge), stays out of the viewer. */
-const VIEWER_STUBS = /[\/]src[\/](agent[\/]bridge|symbol-editor[\/]index|shell[\/]Updates)\.(ts|tsx)$/;
+ *  editor, the updater), and the Faust tab of the dock with the Faust player and worker (only Export Faust > Listen,
+ *  which the viewer has not, opens it). They become empty modules so their code, and what only they pull in (the 644
+ *  example circuits behind the bridge, faustwasm), stays out of the viewer. */
+const VIEWER_STUBS = /[\/]src[\/](agent[\/]bridge|symbol-editor[\/]index|shell[\/]Updates|panels[\/]faust[\/]FaustPanel|faust[\/](client|player))\.(ts|tsx)$/;
 const STUB_ID = '\0bs-stub';
 function viewerStubs(): Plugin {
   return {
     name: 'betterspice-viewer-stubs',
     enforce: 'pre',
     async resolveId(source, importer, opts) {
-      if (!importer || !/^(\.|@\/)/.test(source)) return null;
+      // relative, `@/` or absolute: Vite 8 hands the plugin `@/` imports with the alias already applied
+      if (!importer || !/^(\.|@\/|\/|[A-Za-z]:[\\/])/.test(source)) return null;
       const r = await this.resolve(source, importer, { ...opts, skipSelf: true });
       return r && VIEWER_STUBS.test(r.id) ? STUB_ID : null;
     },
-    load(id) { return id === STUB_ID ? 'export {}; export const Updates = () => null; export const UpdateDialog = () => null;' : null; },
+    load(id) { return id === STUB_ID ? 'export {}; export const Updates = () => null; export const UpdateDialog = () => null; export const FaustPanel = () => null;' : null; },
   };
 }
 

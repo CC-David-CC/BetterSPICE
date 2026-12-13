@@ -6,7 +6,7 @@ The docked tools and dialogs of the app, one subfolder each. `shell/App.tsx` mou
 
 | File | What it does |
 |---|---|
-| `dock-state.ts` | `dockExtra`: which extra tab of the bottom dock is shown instead of the scope. |
+| `dock-state.ts` | `dockExtra`: which extra tab of the bottom dock (Faust included) is shown instead of the scope. |
 
 ## Folders
 
@@ -17,7 +17,8 @@ The docked tools and dialogs of the app, one subfolder each. `shell/App.tsx` mou
 | `console/` | The Console panel. |
 | `diagnostics/` | The Diagnostics panel. |
 | `examples/` | The Examples menu and dialog. |
-| `export/` | File > Export image. |
+| `export/` | File > Export image, File > Export Faust program. |
+| `faust/` | The Faust tab of the bottom dock: plays an exported Faust program. |
 | `import/` | File > Import and the import report. |
 | `inspector/` | The Inspector: part, wire and probe fields, curve and code editors. |
 | `library/` | The parts library: catalog, search, symbols, datasheet checks, My parts. |

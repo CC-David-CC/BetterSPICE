@@ -985,6 +985,10 @@ fn the_webview_security_settings_are_pinned() {
         assert!(csp.contains(needed), "the page policy lost {needed}: {csp}");
     }
     assert!(!csp.contains("'unsafe-eval'") && !csp.contains("connect-src *"), "the page policy allows inline script or any address: {csp}");
+    // blob: scripts only for the Faust tab: faustwasm hands its AudioWorklet processor to addModule as a blob: URL
+    // (ui/src/faust/player.ts). Drop it once faustwasm loads the module from a fixed URL (proposals/faust-web, B).
+    let script = csp.split(';').map(str::trim).find(|d| d.starts_with("script-src")).unwrap_or("");
+    assert_eq!(script, "script-src 'self' 'wasm-unsafe-eval' blob:", "the script policy changed: {csp}");
 }
 
 /// P28: the `import_model` command reads a maker's model and its .asy (the bs-cli fixtures) into the card's JSON,

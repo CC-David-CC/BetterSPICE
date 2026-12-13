@@ -1,0 +1,102 @@
+// The Faust tab of the bottom dock: plays the program of File > Export Faust (Listen) with a test signal, its levels
+// in volts, the output routing, the monitor level, the program's sliders and the output meters. The state and the
+// audio are state/faust.ts; this is only the view.
+import {
+  faustSession, faustPhase, faustMessage, faustSettings, faustControls, faustValues, faustMeter, faustPlaying,
+  playFaust, stopFaust, setFaustSettings, setFaustControl, closeFaust,
+} from '@/state/faust';
+import type { SignalKind } from '@/faust/signals';
+import type { FaustControl } from '@/faust/compile';
+import { dockExtra } from '@/panels/dock-state';
+
+const PHASE: Record<string, string> = {
+  idle: 'Stopped', loading: 'Loading the Faust compiler…', compiling: 'Compiling…', checking: 'Checking the program offline…', playing: 'Playing', error: 'Stopped',
+};
+const KINDS: [SignalKind, string][] = [['sine', 'Sine'], ['sweep', 'Sweep'], ['noise', 'Noise'], ['impulse', 'Impulses']];
+
+function fmtV(v: number): string {
+  if (v >= 1) return `${v.toFixed(2)} V`;
+  if (v >= 1e-3) return `${(v * 1e3).toFixed(1)} mV`;
+  return v > 0 ? `${(v * 1e6).toFixed(0)} µV` : '0 V';
+}
+
+/** A slider of the program, on a log track when the program marks it so (`[scale:log]`). */
+function ControlRow({ c }: { c: FaustControl }) {
+  const v = Math.min(c.max, Math.max(c.min, faustValues.value[c.label] ?? c.init));
+  const log = c.scale === 'log' && c.min > 0;
+  const toPos = (x: number) => (log ? Math.log(x / c.min) / Math.log(c.max / c.min) : (x - c.min) / (c.max - c.min));
+  const fromPos = (t: number) => (log ? c.min * (c.max / c.min) ** t : c.min + t * (c.max - c.min));
+  const shown = Math.abs(v) >= 1000 ? v.toPrecision(4) : Number(v.toPrecision(3)).toString();
+  return (
+    <label class="fxp-ctl">
+      <span class="fxp-name">{c.label}</span>
+      <input type="range" min={0} max={1} step={0.001} value={toPos(v)} aria-label={`${c.label} slider`}
+        onInput={e => setFaustControl(c, fromPos(Number((e.currentTarget as HTMLInputElement).value)))} />
+      <span class="fxp-val">{shown}{c.unit ? ` ${c.unit}` : ''}</span>
+    </label>
+  );
+}
+
+export function FaustPanel() {
+  const s = faustSession.value;
+  if (!s) {
+    return <div class="fxp"><p class="muted">File &gt; Export Faust, then Listen, plays the circuit's Faust program here.</p></div>;
+  }
+  const set = faustSettings.value, phase = faustPhase.value, busy = phase === 'loading' || phase === 'compiling' || phase === 'checking';
+  const playing = phase === 'playing', meter = faustMeter.value, pl = faustPlaying.value;
+  const sig = set.signal;
+  const setSig = (patch: Partial<typeof sig>) => setFaustSettings({ signal: { ...sig, ...patch } });
+  const numIn = (label: string, value: number, min: number, max: number, on: (v: number) => void, unit: string) => (
+    <label class="fxp-num"><span>{label}</span>
+      <input class="input" type="number" value={value} min={min} max={max} step="any" aria-label={label}
+        onChange={e => { const v = Number((e.currentTarget as HTMLInputElement).value); if (Number.isFinite(v) && v >= min && v <= max) on(v); }} />{unit}
+    </label>
+  );
+  const sliders = faustControls.value.filter(c => c.kind === 'hslider' || c.kind === 'vslider' || c.kind === 'nentry');
+  return (
+    <div class="fxp" aria-label="Faust program">
+      <div class="fxp-bar">
+        <button class={'btn2 sm' + (playing || busy ? '' : ' pri')} onClick={() => void (playing || busy ? stopFaust() : playFaust())}>{playing || busy ? 'Stop' : 'Play'}</button>
+        <b class="fxp-title" title={s.text.split('\n')[0]}>{s.base}.dsp</b>
+        <span class="muted">({s.method})</span>
+        <span class={phase === 'error' ? 'badtxt' : 'muted'} role="status" title={pl?.reexported ? 'A dk program holds its matrices per sample rate: it was exported again at the rate of the audio device.' : undefined}>{PHASE[phase]}{pl && playing ? ` at ${pl.sr} Hz` : ''}</span>
+        <span class="grow" />
+        <button class="btn2 sm fxp-close" title="Close the Faust tab and release the audio device" onClick={() => { void closeFaust(); dockExtra.value = 'none'; }}>Close</button>
+      </div>
+      {faustMessage.value && <p class={phase === 'error' ? 'badtxt fxp-msg' : 'muted fxp-msg'}>{faustMessage.value}</p>}
+      <div class="fxp-grid">
+        <div class="fxp-row"><span class="fxp-k">Signal</span>
+          <div class="seg" role="group" aria-label="Signal">{KINDS.map(([k, l]) => <button key={k} aria-pressed={sig.kind === k} onClick={() => setSig({ kind: k })}>{l}</button>)}</div>
+          {sig.kind === 'sine' && numIn('Frequency', sig.freq, 1, 20000, v => setSig({ freq: v }), 'Hz')}
+          {numIn('Level (peak)', sig.volts, 0.0001, 100, v => setSig({ volts: v }), 'V')}
+        </div>
+        {s.inputNames.length > 1 && (
+          <div class="fxp-row"><span class="fxp-k">Inputs</span>
+            <div class="fx-checks" role="group" aria-label="Inputs that get the signal">
+              {s.inputNames.map((n, i) => (
+                <label key={n}><input type="checkbox" checked={set.inputsOn[i] ?? true} onChange={e => { const on = [...set.inputsOn]; on[i] = (e.currentTarget as HTMLInputElement).checked; setFaustSettings({ inputsOn: on }); }} />{n}</label>
+              ))}
+            </div>
+          </div>
+        )}
+        <div class="fxp-row"><span class="fxp-k">Outputs</span>
+          {(['left', 'right'] as const).map(side => (
+            <label key={side} class="fxp-num"><span>{side === 'left' ? 'Left' : 'Right'}</span>
+              <select class="input" value={set[side]} aria-label={`${side} channel`} onChange={e => setFaustSettings({ [side]: Number((e.currentTarget as HTMLSelectElement).value) })}>
+                {s.outputNames.map((n, k) => <option key={k} value={k}>{n}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+        <div class="fxp-row"><span class="fxp-k">Monitor</span>
+          <input type="range" min={-60} max={0} step={1} value={set.monitorDb} aria-label="Monitor level"
+            onInput={e => setFaustSettings({ monitorDb: Number((e.currentTarget as HTMLInputElement).value) })} />
+          <span class="fxp-val" title="Full scale of the speakers per volt of the program's output. The output is clamped at full scale.">{set.monitorDb} dB per V</span>
+          <span class="fxp-meter" aria-label="Output peak">{meter ? `Peak: left ${fmtV(meter.left)}, right ${fmtV(meter.right)}` : ''}</span>
+        </div>
+      </div>
+      {sliders.length > 0 && <div class="fxp-ctls" aria-label="Program sliders">{sliders.map(c => <ControlRow key={c.path} c={c} />)}</div>}
+      {!sliders.length && !faustControls.value.length && phase === 'idle' && <p class="muted fxp-msg">The program's sliders show here after the first Play.</p>}
+    </div>
+  );
+}

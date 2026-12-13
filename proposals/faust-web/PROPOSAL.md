@@ -24,6 +24,39 @@ Paths in `code` are relative to the root of the repository.
   controls of three `dk` and `wdf` exports are the program's sliders, each with its default inside its range.
   A compile error names its line.
 
+**Phase 1** is done on the same branch: the dialog's **Listen** button hands the program to a **Faust** tab of
+the bottom dock, which plays it.
+
+- The tab: Play / Stop, the signal (sine with its frequency, logarithmic sweep 20 Hz to 20 kHz in 4 s, noise,
+  two impulses a second) and its peak level in volts, the inputs that get it, the outputs on the left and the
+  right, the monitor level in dB per volt, the program's sliders and the outputs' peak in volts. The level and
+  frequency start at those of the circuit's own first source (`amp`, `freq` of a `vsin`). It shows up beside
+  Console and Diagnostics once Listen was pressed, and Close releases the audio device.
+- Play: a `dk` program is exported again at the device's rate. The worker compiles it, then renders it offline
+  for one second on the input it is about to get (`ui/src/faust/render.ts`, `FaustOfflineProcessor`) and refuses
+  a value that is not a number or one beyond 1 kV. Then `ui/src/faust/player.ts` builds the graph of point 3:
+  input gain in volts, per-input switch, the Faust node, splitter to the two channels, meters, monitor gain
+  faded in over 50 ms, WaveShaper clamp at ±1. The meters mute the output if a value that is not a number
+  shows up while it plays.
+- `blob:` is in `script-src` in `web/_headers` and `src-tauri/tauri.conf.json`, with a comment in the first
+  and in the test that pins the second (`src-tauri/src/tests.rs`).
+- `ui/tests/faust-play.test.mjs`: the test signals and the safety render in Node (NaN refused, 3 kV refused,
+  sliders applied). In Chrome with puppeteer-core, on an `OfflineAudioContext`: the overdrive golden through
+  the player's AudioWorklet matches `FaustOfflineProcessor` to within 1e-6 of its peak, and the clamp holds a
+  13 V output at ±1 with the fade-in. The Chrome cases are skipped when no Chrome is found (`CHROME`).
+- Checked in a browser on 13 December 2026, the web build under the headers of `web/_headers` and under the CSP
+  of `src-tauri/tauri.conf.json`: the overdrive stage and the Baxandall play at 48 kHz within 2 s of Play,
+  compile included, the sliders change the sound as it plays, and the console shows no CSP violation. Not
+  checked yet: the desktop app on Windows, macOS and Linux (point 7), and listening on real speakers.
+- The viewer builds (`--mode viewer`, `single`, `mcp`) leave the Faust tab, player and worker out through
+  `VIEWER_STUBS` of `ui/vite.config.ts`. That plugin took only relative and `@/` imports, but Vite 8 hands it
+  `@/` imports with the alias already applied, so the existing stubs (the AI bridge, the symbol editor) let
+  through what came by `@/` too. It now takes absolute paths as well: `viewer-single.html` goes from 7.60 MB to
+  7.09 MB, and `tools/qa/viewer-features.mjs` gives the same results as before the change.
+- Differences from the plan: the panel is a tab of the dock, shown once Listen was pressed. The safety render
+  runs in the compile worker, not in the page. Sliders set in the tab are kept by label, so a new export with the
+  same controls keeps them.
+
 ## The idea
 
 Today the Export Faust dialog shows the program and saves it as a `.dsp` file. To hear it, the user has to
@@ -280,7 +313,7 @@ Each phase ends with its tests and can be merged on its own.
 - Test (`ui/tests/faust-compile.test.mjs`, Node): every golden compiles with `-double`, and its JSON
   has the inputs, outputs and sliders the header announces.
 
-### Phase 1: Listen with a test signal (3 to 4 days)
+### Phase 1: Listen with a test signal (3 to 4 days, done)
 
 - `player.ts` with a sine, noise, sweep and impulse input, the gains, the clamp, the meter and the safety
   render; the export again at `context.sampleRate` for `dk`.

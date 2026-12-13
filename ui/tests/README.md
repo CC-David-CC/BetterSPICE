@@ -67,6 +67,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `export-bom.test.mjs` | The bill of materials dialog turns the desktop BOM answer into shown columns, left-out counts and one warning line. |
 | `export-schematic.test.mjs` | The file name the EasyEDA Pro and KiCad export offers. |
 | `failure-setup.test.mjs` | The Failure estimate tab reads and writes sim.failure, and Reset tab gives the defaults. |
+| `faust-play.test.mjs` | The Faust tab's audio: the test signals, the safety render that refuses a value that is not a number or beyond 1 kV, and in Chrome the player's AudioWorklet matching `FaustOfflineProcessor` and the clamp at ±1 (skipped without Chrome, `CHROME`). |
 | `faust-compile.test.mjs` | The page's Faust compiler (`src/faust`) is the version the export is tested with, compiles every golden export with `-double` with the inputs and outputs its header announces, gives the export's live controls as sliders, and names the line of a compile error. |
 | `live-fault.test.mjs` | Fail this part in the live view: the modes a part offers and the circuit the live engine runs. |
 | `fail-rates.test.mjs` | The failure estimate's rates table: groups, share and rate edits, CSV import, Property, Fails at and hours. |
@@ -258,6 +259,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `trace-stats-uneven.test.mjs` | The mean of a fast logic signal in the scope statistics is time-weighted and independent of step spacing. |
 | `tran-all-big.test.mjs` | A full transient past the JSON text limit (about 28 million values) gives every signal at every step, and `tranArrays` matches `tran` bit for bit. |
 | `tran-frame.test.mjs` | The readouts' frame out of a finished transient: interpolated at the playhead, NaN when not saved. |
+| `faust-node.mjs` | Loads libfaust in node for the Faust tests, as the Faust worker loads it. |
 | `ts-hooks.mjs` | Module hook for the tests: lets plain node load `src/*.ts` files whose imports have no extension. |
 | `turn-four.test.mjs` | Four quarter turns of a whole selection put every part, wire and label back where it was. |
 | `ui-text-rules.test.mjs` | Scans every UI source file's text for the writing rules (no em dash, semicolon between words, exclamation mark). |

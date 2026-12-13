@@ -1,8 +1,10 @@
 // The page side of the Faust worker (compiler.worker.ts): compileFaust sends a program and resolves with the compiled
-// module, cancelFaust stops the compile in flight by terminating the worker. The worker starts on the first call and
+// module, checkFaust runs the safety render of a compiled program, cancelFaust stops what is in flight by terminating
+// the worker. The worker starts on the first call and
 // stops after a minute without work, which frees libfaust's memory.
 import type { FaustCompiled } from './compile';
-import type { FaustReply, FaustRequest, FaustStage } from './protocol';
+import type { SafetyResult } from './render';
+import type { CheckRequest, FaustReply, FaustRequest, FaustStage } from './protocol';
 
 const IDLE_MS = 60_000;
 
@@ -20,7 +22,7 @@ export class FaustError extends Error {
 let worker: Worker | null = null;
 let idle: ReturnType<typeof setTimeout> | null = null;
 let seq = 0;
-const pending = new Map<number, { res: (r: FaustCompiled) => void; rej: (e: FaustError) => void; stage?: (s: FaustStage) => void }>();
+const pending = new Map<number, { res: (r: any) => void; rej: (e: FaustError) => void; stage?: (s: FaustStage) => void }>();
 
 function stop() {
   worker?.terminate(); worker = null;
@@ -37,6 +39,7 @@ function start(): Worker {
     if ('stage' in m) { p.stage?.(m.stage); return; }
     pending.delete(m.id);
     if ('result' in m) p.res(m.result);
+    else if ('checked' in m) p.res(m.checked);
     else p.rej(new FaustError(m.error, m.compile, m.line));
     if (!pending.size) armIdle();
   };
@@ -56,19 +59,27 @@ function armIdle() {
   idle = setTimeout(() => { if (!pending.size) stop(); }, IDLE_MS);
 }
 
-/** Compiles `text` under `name` with libfaust in the worker (`-double` unless `args` says otherwise). `onStage` hears
- *  'loading' (the first time: libfaust downloads) and 'compiling'. */
-export function compileFaust(text: string, name = 'dsp', opts: { args?: string; onStage?: (s: FaustStage) => void } = {}): Promise<FaustCompiled> {
+function send<T>(make: (id: number) => FaustRequest, stage?: (s: FaustStage) => void): Promise<T> {
   if (idle) { clearTimeout(idle); idle = null; }
   return new Promise((res, rej) => {
     let w: Worker;
     try { w = start(); }
     catch (e) { rej(new FaustError(`The Faust worker could not start: ${(e as Error).message}`, false)); return; }
     const id = ++seq;
-    pending.set(id, { res, rej, stage: opts.onStage });
-    const req: FaustRequest = { id, name, text, ...(opts.args !== undefined ? { args: opts.args } : {}) };
-    w.postMessage(req);
+    pending.set(id, { res, rej, stage });
+    w.postMessage(make(id));
   });
+}
+
+/** Compiles `text` under `name` with libfaust in the worker (`-double` unless `args` says otherwise). `onStage` hears
+ *  'loading' (the first time: libfaust downloads) and 'compiling'. */
+export function compileFaust(text: string, name = 'dsp', opts: { args?: string; onStage?: (s: FaustStage) => void } = {}): Promise<FaustCompiled> {
+  return send(id => ({ id, kind: 'compile', name, text, ...(opts.args !== undefined ? { args: opts.args } : {}) }), opts.onStage);
+}
+
+/** The safety render (render.ts safetyCheck) of a compiled program in the worker: one second on these inputs. */
+export function checkFaust(p: FaustCompiled, sr: number, inputs: Float32Array[], controls: Record<string, number>, outputNames: string[]): Promise<SafetyResult> {
+  return send(id => ({ id, kind: 'check', module: p.module, json: p.json, sr, inputs, controls, outputNames } satisfies CheckRequest));
 }
 
 /** Stops every compile in flight; they reject with a cancelled FaustError. False when nothing was running. */

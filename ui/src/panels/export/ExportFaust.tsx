@@ -1,6 +1,6 @@
 // File -> Export Faust: the circuit as a Faust program (.dsp), from the WASM engine's exportFaust. The options are the
 // ones of `bspice export-faust` and of the MCP tool export_faust: method, inputs, outputs, live controls, sample rates.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { closeDialog, showToast, logActivity } from '@/state/ui';
 import { downloadText } from '@/shell/files';
 import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
@@ -106,8 +106,9 @@ export function ExportFaust() {
     return () => { gone = true; };
   }, [iface, method, inputs.join(), outputs.join(), live.join(), rates.join(), os, opamps, solver]);
 
-  // closing the dialog stops a compile in flight (only this dialog compiles)
-  useEffect(() => () => { void import('@/faust/client').then(F => F.cancelFaust()); }, []);
+  // closing the dialog stops its own compile in flight (not the Faust tab's)
+  const compiling = useRef(false);
+  useEffect(() => () => { if (compiling.current) void import('@/faust/client').then(F => F.cancelFaust()); }, []);
 
   // Compile: the program through libfaust in the Faust worker, loaded on the first click (proposals/faust-web)
   const compile = async () => {
@@ -116,13 +117,28 @@ export function ExportFaust() {
     if (!prog) return;
     const text = prog.text;
     setCheck({ state: 'busy', stage: 'Loading the Faust compiler…' });
+    compiling.current = true;
     try {
       const r = await F.compileFaust(text, base, { onStage: s => setCheck({ state: 'busy', stage: s === 'loading' ? 'Loading the Faust compiler…' : 'Compiling…' }) });
       setCheck(c => (c?.state === 'busy' ? { state: 'ok', r } : c));
     } catch (e) {
       const fe = e as { message: string; line?: number | null; cancelled?: boolean };
       setCheck(fe.cancelled ? null : { state: 'err', message: fe.line ? `Faust compile error at line ${fe.line}: ${fe.message}` : fe.message });
-    }
+    } finally { compiling.current = false; }
+  };
+
+  // Listen: the program goes to the Faust tab of the dock, which plays it (state/faust.ts, proposals/faust-web)
+  const listen = async () => {
+    if (!prog || !iface) return;
+    const def = (ps: { name: string; default: boolean }[]) => ps.filter(p => p.default).map(p => p.name);
+    const { listenTo } = await import('@/state/faust');
+    await listenTo({
+      doc, opts: opts(), method: prog.method, text: prog.text, base,
+      inputNames: inputs.length ? inputs : def(iface.inputs),
+      outputNames: outputs.length ? outputs : def(iface.outputs),
+    });
+    logActivity('user', `Listened to the Faust program ${base}.dsp`);
+    closeDialog();
   };
 
   const save = async () => {
@@ -172,7 +188,7 @@ export function ExportFaust() {
             {check && <p class={check.state === 'err' ? 'badtxt fx-check' : 'muted fx-check'} role="status">{check.state === 'busy' ? check.stage : check.state === 'ok' ? checkLine(check.r) : check.message}</p>}
           </div>
         </div>
-        <div class="dlg-f"><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2" disabled={!prog} onClick={() => void compile()} title="Compile the program with the Faust compiler, in the app">{check?.state === 'busy' ? 'Stop' : 'Compile'}</button><button class="btn2" disabled={!prog} onClick={copy}>Copy</button><button class="btn2 pri" disabled={!prog} onClick={save}>Export .dsp</button></div>
+        <div class="dlg-f"><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2" disabled={!prog} onClick={() => void compile()} title="Compile the program with the Faust compiler, in the app">{check?.state === 'busy' ? 'Stop' : 'Compile'}</button><button class="btn2" disabled={!prog} onClick={() => void listen()} title="Play the program in the app, in the Faust tab of the dock">Listen</button><button class="btn2" disabled={!prog} onClick={copy}>Copy</button><button class="btn2 pri" disabled={!prog} onClick={save}>Export .dsp</button></div>
       </div>
     </div>
   );

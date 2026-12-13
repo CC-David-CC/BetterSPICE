@@ -1,0 +1,165 @@
+// The Faust tab's audio (src/faust: signals.ts, render.ts, player.ts; proposals/faust-web/PROPOSAL.md, phase 1).
+// In Node: the test signals, and the safety render that runs before a program may play, which refuses a program that
+// gives a value that is not a number or goes beyond 1 kV. In Chrome (puppeteer-core, an OfflineAudioContext, the
+// modules served by Vite): the overdrive golden rendered through faustwasm's AudioWorklet in the player's graph
+// matches FaustOfflineProcessor on the same input within float32 rounding, and the clamp holds a 13 V output at ±1.
+// Run: node --test ui/tests/faust-play.test.mjs   (the Chrome cases need Chrome: CHROME=/path/to/chrome, else the
+// usual install places; they are skipped without it)
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { register } from 'node:module';
+register('./ts-hooks.mjs', import.meta.url);
+const { faustCompiler } = await import('./faust-node.mjs');
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.join(here, '..', '..');
+const S = await import('../src/faust/signals.ts');
+const R = await import('../src/faust/render.ts');
+const { C, compiler } = await faustCompiler();
+const golden = n => fs.readFileSync(path.join(repo, 'crates', 'bs-engine', 'tests', 'data', 'faust', n), 'utf8');
+const peakOf = a => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+
+test('the test signals have peak 1, and the looped ones repeat their loop', () => {
+  const sr = 48000;
+  const sine = S.signalSamples('sine', sr, sr, 1000);
+  assert.ok(Math.abs(peakOf(sine) - 1) < 1e-6);
+  assert.ok(Math.abs(sine[12] - 1) < 1e-6, 'a 1 kHz sine at 48 kHz peaks at sample 12');
+  const imp = S.signalSamples('impulse', sr, sr);
+  assert.deepEqual([...imp.keys()].filter(i => imp[i] !== 0), [0, sr / S.IMPULSE_RATE]);
+  for (const kind of ['sweep', 'noise']) {
+    const n = S.loopFrames(kind, sr);
+    const a = S.signalSamples(kind, sr, n + 100);
+    assert.ok(peakOf(a) <= 1 && peakOf(a) > 0.9, `${kind}: peak ${peakOf(a)}`);
+    assert.deepEqual([...a.subarray(n, n + 100)], [...a.subarray(0, 100)], `${kind}: the loop repeats`);
+  }
+  assert.deepEqual([...S.signalSamples('noise', sr, 64)], [...S.signalSamples('noise', sr, 64)], 'the noise is the same each time');
+});
+
+const volts = (kind, v, sr, freq = 1000) => S.signalSamples(kind, sr, sr, freq).map(x => x * v);
+
+test('the safety render passes the overdrive golden on its own input, 0.3 V at 1 kHz', async () => {
+  const p = await C.compileProgram(compiler, 'overdrive', golden('dk-overdrive-48000.dsp'));
+  const r = await R.safetyCheck(p, 48000, [volts('sine', 0.3, 48000)]);
+  assert.ok(r.ok, r.reason);
+  assert.ok(r.peak[0] > 0.01 && r.peak[0] < 20, `peak ${r.peak[0]} V`);
+});
+
+test('the safety render refuses a program that gives a value that is not a number', async () => {
+  const p = await C.compileProgram(compiler, 'nan', 'process = log;');
+  const r = await R.safetyCheck(p, 48000, [volts('sine', 0.1, 48000)], {}, ['VOUT']);
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /^VOUT gives a value that is not a number/);
+});
+
+test('the safety render refuses a program that goes beyond 1 kV', async () => {
+  const p = await C.compileProgram(compiler, 'loud', 'process = *(10000);');
+  const r = await R.safetyCheck(p, 48000, [volts('sine', 0.3, 48000)]);
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /^Output 1 reaches 3\.00e\+3 V/);
+});
+
+test('the safety render applies the sliders it is given', async () => {
+  const p = await C.compileProgram(compiler, 'gain', 'process = *(hslider("P1", 1, 0, 2, 0.01));');
+  const r = await R.renderOffline(p, 48000, [volts('sine', 1, 48000)], 4800, { '/gain/P1': 0.5 });
+  assert.ok(Math.abs(r.peak[0] - 0.5) < 1e-3, `peak ${r.peak[0]}`);
+});
+
+// --- in Chrome ---
+
+function findChrome() {
+  if (process.env.CHROME) return process.env.CHROME;
+  const places = {
+    darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium'],
+    win32: ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'],
+    linux: ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'],
+  }[process.platform] ?? [];
+  return places.find(p => fs.existsSync(p)) ?? null;
+}
+const chrome = findChrome();
+
+/** A page of the Vite dev server (the app's own config: libfaust, the @ alias), blank, that imports src/faust. */
+async function page() {
+  const { createServer } = await import('vite');
+  const vite = await createServer({
+    root: path.join(here, '..'), configFile: path.join(here, '..', 'vite.config.ts'), logLevel: 'silent',
+    server: { port: 0, host: '127.0.0.1', hmr: false },
+    plugins: [{ name: 'faust-play-test', configureServer(s) { s.middlewares.use('/__faust-play', (_q, res) => { res.setHeader('content-type', 'text/html'); res.end('<!doctype html><title>faust-play</title>'); }); } }],
+  });
+  await vite.listen();
+  cleanup.push(() => vite.close());
+  const { default: puppeteer } = await import('puppeteer-core');
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-first-run', '--autoplay-policy=no-user-gesture-required'] });
+  cleanup.push(() => browser.close());
+  const pg = await browser.newPage();
+  const errors = [];
+  pg.on('pageerror', e => errors.push(String(e)));
+  await pg.goto(`http://127.0.0.1:${vite.httpServer.address().port}/__faust-play`);
+  // the page's own compiler: libfaust in the page (the worker is not needed here)
+  await pg.evaluate(async () => {
+    const [L, C, R, P, S] = await Promise.all(['/src/faust/libfaust.ts', '/src/faust/compile.ts', '/src/faust/render.ts', '/src/faust/player.ts', '/src/faust/signals.ts'].map(m => import(m)));
+    window.__f = { compiler: await L.loadCompiler(), C, R, P, S };
+  });
+  return { pg, errors };
+}
+
+// closed when the file's tests are over (an after() inside a test runs when that test ends)
+const cleanup = [];
+after(async () => { for (const f of cleanup.reverse()) await f(); });
+
+const browserCase = { skip: chrome ? false : 'no Chrome (set CHROME)', timeout: 120_000 };
+let shared;
+const getPage = async () => (shared ??= page());
+
+test('in Chrome, the overdrive golden through the player\'s AudioWorklet matches FaustOfflineProcessor', browserCase, async () => {
+  const { pg, errors } = await getPage();
+  const text = golden('dk-overdrive-48000.dsp');
+  const r = await pg.evaluate(async text => {
+    const { compiler, C, R, P, S } = window.__f;
+    const sr = 48000, frames = sr / 2;
+    const p = await C.compileProgram(compiler, 'overdrive', text);
+    const input = S.signalSamples('sine', sr, frames, 1000).map(x => x * 0.3);
+    const want = (await R.renderOffline(p, sr, [input], frames)).outputs[0];
+    const ctx = new OfflineAudioContext({ numberOfChannels: 1, length: frames, sampleRate: sr });
+    const g = await P.FaustGraph.create(ctx, p, 'overdrive');
+    // the program's node alone: the test's own source in, the node out to the destination (the monitor stays at 0)
+    const b = ctx.createBuffer(1, frames, sr);
+    b.copyToChannel(input, 0);
+    const src = ctx.createBufferSource();
+    src.buffer = b;
+    src.connect(g.node);
+    g.node.connect(ctx.destination);
+    src.start(0);
+    const got = (await ctx.startRendering()).getChannelData(0);
+    let err = 0, peak = 0;
+    for (let n = 0; n < frames; n++) { err = Math.max(err, Math.abs(got[n] - want[n])); peak = Math.max(peak, Math.abs(want[n])); }
+    return { err, peak };
+  }, text);
+  assert.deepEqual(errors, []);
+  assert.ok(r.peak > 0.01, `the output peak is ${r.peak} V`);
+  assert.ok(r.err <= r.peak * 1e-6, `largest difference ${r.err} V for a peak of ${r.peak} V`);
+});
+
+test('in Chrome, the clamp holds a 13 V output at ±1 on the speakers', browserCase, async () => {
+  const { pg, errors } = await getPage();
+  const r = await pg.evaluate(async () => {
+    const { compiler, C, P } = window.__f;
+    const sr = 48000, frames = sr / 2;
+    const p = await C.compileProgram(compiler, 'opamp', 'process = *(130);');
+    const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: frames, sampleRate: sr });
+    const g = await P.FaustGraph.create(ctx, p, 'opamp');
+    g.setMonitor(0); // 0 dB: full scale per volt, so 13 V asks for 13 times full scale
+    g.setSignal({ kind: 'sine', freq: 1000, volts: 0.1 });
+    g.start(0);
+    const out = await ctx.startRendering();
+    const peak = c => out.getChannelData(c).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    const head = out.getChannelData(0).subarray(0, 48).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    return { left: peak(0), right: peak(1), head };
+  });
+  assert.deepEqual(errors, []);
+  assert.equal(r.left, 1);
+  assert.equal(r.right, 1);
+  assert.ok(r.head < 0.2, `the fade-in starts low: ${r.head} in the first millisecond`);
+});
