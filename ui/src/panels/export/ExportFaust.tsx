@@ -1,13 +1,14 @@
 // File -> Export Faust: the circuit as a Faust program (.dsp), from the WASM engine's exportFaust. The options are the
 // ones of `bspice export-faust` and of the MCP tool export_faust: method, inputs, outputs, live controls, sample rates.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { closeDialog, showToast, logActivity } from '@/state/ui';
 import { downloadText } from '@/shell/files';
-import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
+import { faustExportDoc } from '@/state/faust';
 import * as C from '@/state/circuit';
 import * as D from '@/agent/desktop';
 import type { BscDoc } from '@/engine/types';
 import type { FaustInterface, FaustOptions, FaustProgram } from '@/engine/wasm';
+import type { FaustCompiled } from '@/faust/compile';
 
 type Method = 'auto' | 'sos' | 'dk' | 'wdf';
 const RATES = [44_100, 48_000, 88_200, 96_000, 192_000];
@@ -34,17 +35,30 @@ function Checks({ label, names, on, set, title }: { label: string; names: string
   );
 }
 
-/** The circuit the export reads: sheets flattened, like the SPICE netlist export. */
-function exportDoc(): { doc: BscDoc; missing: string[] } {
-  const r = C.root.peek();
-  const fl = hasSheets(r) ? flatten(r) : null;
-  return { doc: fl ? fl.doc : withAuxLabels(r), missing: fl?.missing ?? [] };
+/** What Compile found: the program compiled by libfaust (src/faust, in a worker), or its error. */
+type Check = { state: 'busy'; stage: string } | { state: 'ok'; r: FaustCompiled } | { state: 'err'; message: string };
+
+function checkLine(r: FaustCompiled): string {
+  const s = r.summary, n = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  const sliders = s.controls.filter(c => c.kind === 'hslider' || c.kind === 'vslider' || c.kind === 'nentry').map(c => c.label);
+  return `Compiles with Faust ${r.version} in ${Math.round(r.ms)} ms: ${n(s.inputs, 'input')}, ${n(s.outputs, 'output')}${sliders.length ? `, sliders ${sliders.join(', ')}` : ''}.`;
 }
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
 
+// The engine is called after its import, not in the import's .then: Vite runs the callback of
+// `import(x).then(m => m.f())` inside its preload helper, which reports an error of f as a file that did not load.
+async function engineInterface(doc: BscDoc): Promise<FaustInterface> {
+  const m = await import('@/engine/wasm');
+  return m.faustInterface(doc);
+}
+async function engineProgram(doc: BscDoc, opts: FaustOptions): Promise<FaustProgram> {
+  const m = await import('@/engine/wasm');
+  return m.exportFaustProgram(doc, opts);
+}
+
 export function ExportFaust() {
-  const [{ doc, missing }] = useState(exportDoc);
+  const [{ doc, missing }] = useState(faustExportDoc);
   const [iface, setIface] = useState<FaustInterface | null>(null);
   const [method, setMethod] = useState<Method>('auto');
   const [inputs, setInputs] = useState<string[]>([]);
@@ -56,10 +70,11 @@ export function ExportFaust() {
   const [solver, setSolver] = useState<'newton' | 'table' | 'omega'>('newton');
   const [prog, setProg] = useState<FaustProgram | null>(null);
   const [err, setErr] = useState('');
+  const [check, setCheck] = useState<Check | null>(null);
   const base = C.exportBase();
 
   useEffect(() => {
-    void import('@/engine/wasm').then(m => m.faustInterface(doc)).then(i => {
+    void engineInterface(doc).then(i => {
       setIface(i);
       setInputs(i.inputs.filter(p => p.default).map(p => p.name));
       setOutputs(i.outputs.filter(p => p.default).map(p => p.name));
@@ -89,11 +104,46 @@ export function ExportFaust() {
   useEffect(() => {
     if (!iface) return;
     let gone = false;
-    void import('@/engine/wasm').then(m => m.exportFaustProgram(doc, opts())).then(
-      p => { if (!gone) { setProg(p); setErr(''); } },
+    void engineProgram(doc, opts()).then(
+      p => { if (!gone) { setProg(p); setErr(''); setCheck(null); } },
       e => { if (!gone) { setProg(null); setErr((e as Error).message); } });
     return () => { gone = true; };
   }, [iface, method, inputs.join(), outputs.join(), live.join(), rates.join(), os, opamps, solver]);
+
+  // closing the dialog stops its own compile in flight (not the Faust tab's)
+  const compiling = useRef(false);
+  useEffect(() => () => { if (compiling.current) void import('@/faust/client').then(F => F.cancelFaust()); }, []);
+
+  // Compile: the program through libfaust in the Faust worker, loaded on the first click (proposals/faust-web)
+  const compile = async () => {
+    const F = await import('@/faust/client');
+    if (check?.state === 'busy') { F.cancelFaust(); return; }
+    if (!prog) return;
+    const text = prog.text;
+    setCheck({ state: 'busy', stage: 'Loading the Faust compiler…' });
+    compiling.current = true;
+    try {
+      const r = await F.compileFaust(text, base, { onStage: s => setCheck({ state: 'busy', stage: s === 'loading' ? 'Loading the Faust compiler…' : 'Compiling…' }) });
+      setCheck(c => (c?.state === 'busy' ? { state: 'ok', r } : c));
+    } catch (e) {
+      const fe = e as { message: string; line?: number | null; cancelled?: boolean };
+      setCheck(fe.cancelled ? null : { state: 'err', message: fe.line ? `Faust compile error at line ${fe.line}: ${fe.message}` : fe.message });
+    } finally { compiling.current = false; }
+  };
+
+  // Listen: the program goes to the Faust tab of the dock, which plays it (state/faust.ts, proposals/faust-web)
+  const listen = async () => {
+    if (!prog || !iface) return;
+    const def = (ps: { name: string; default: boolean }[]) => ps.filter(p => p.default).map(p => p.name);
+    const { listenTo } = await import('@/state/faust');
+    await listenTo({
+      doc, opts: opts(), method: prog.method, text: prog.text, base,
+      inputNames: inputs.length ? inputs : def(iface.inputs),
+      outputNames: outputs.length ? outputs : def(iface.outputs),
+    });
+    logActivity('user', `Listened to the Faust program ${base}.dsp`);
+    closeDialog();
+  };
 
   const save = async () => {
     if (!prog) return;
@@ -139,9 +189,10 @@ export function ExportFaust() {
           <div class="exp-prev fx-prev">
             {err ? <p class="badtxt">{err}</p> : prog ? <pre aria-label="Faust program">{prog.text}</pre> : <p class="muted">Exporting…</p>}
             {prog && prog.notes.length > 0 && <ul class="fx-notes">{prog.notes.map((d, i) => <li key={i}>{d.message}{d.fix ? ` ${d.fix}` : ''}</li>)}</ul>}
+            {check && <p class={check.state === 'err' ? 'badtxt fx-check' : 'muted fx-check'} role="status">{check.state === 'busy' ? check.stage : check.state === 'ok' ? checkLine(check.r) : check.message}</p>}
           </div>
         </div>
-        <div class="dlg-f"><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2" disabled={!prog} onClick={copy}>Copy</button><button class="btn2 pri" disabled={!prog} onClick={save}>Export .dsp</button></div>
+        <div class="dlg-f"><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2" disabled={!prog} onClick={() => void compile()} title="Compile the program with the Faust compiler, in the app">{check?.state === 'busy' ? 'Stop' : 'Compile'}</button><button class="btn2" disabled={!prog} onClick={() => void listen()} title="Play the program in the app, in the Faust tab of the dock">Listen</button><button class="btn2" disabled={!prog} onClick={copy}>Copy</button><button class="btn2 pri" disabled={!prog} onClick={save}>Export .dsp</button></div>
       </div>
     </div>
   );

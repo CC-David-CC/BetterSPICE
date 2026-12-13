@@ -3,11 +3,12 @@
 //   - /version.json is read at the start, every 30 minutes and when the tab comes back into view.
 //   - A different build than this page's own shows one toast with a Reload button and a What's new link.
 //   - A lazy chunk that no longer exists (vite:preloadError, after a deploy) shows the same toast instead of an error.
+//     Only a file that did not load (isLoadFailure): any other error the event carries goes on to its caller.
 // Reloading loses nothing: autosaveNow() writes every unsaved circuit to browser storage first and the start-up recovery
 // (state/autosave.ts, state/session.ts) reopens them.
 import { showToast } from '@/state/ui';
 import { autosaveNow } from '@/state/autosave';
-import { parseVersionInfo, isOutdated, type VersionInfo } from './versionCheck';
+import { parseVersionInfo, isOutdated, isLoadFailure, type VersionInfo } from './versionCheck';
 
 const OWN: { version: string; commit: string } | null = import.meta.env?.VITE_BS_VERSION
   ? { version: String(import.meta.env.VITE_BS_VERSION), commit: String(import.meta.env.VITE_BS_COMMIT ?? '') } : null;
@@ -53,8 +54,11 @@ export function startUpdateWatch() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && Date.now() - lastCheck > FOCUS_GAP_MS) void check();
   });
-  // a deploy replaced the files this tab still points at: say so instead of failing
+  // a deploy replaced the files this tab still points at: say so instead of failing. Vite also sends here what the
+  // callback of `import(x).then(m => m.f())` throws (it runs inside its preload helper): that error is not prevented,
+  // so the import's promise rejects with it as it would without Vite.
   window.addEventListener('vite:preloadError', e => {
+    if (!isLoadFailure(e.payload)) return;
     e.preventDefault();
     if (shown !== 'preload') { shown = 'preload'; notice('Part of BetterSPICE could not load, maybe a new version is out. Reload to continue.'); }
   });

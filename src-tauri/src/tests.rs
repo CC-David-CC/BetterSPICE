@@ -985,6 +985,35 @@ fn the_webview_security_settings_are_pinned() {
         assert!(csp.contains(needed), "the page policy lost {needed}: {csp}");
     }
     assert!(!csp.contains("'unsafe-eval'") && !csp.contains("connect-src *"), "the page policy allows inline script or any address: {csp}");
+    // no blob: scripts, in the app or the web app: the Faust tab loads libfaust and faustwasm's AudioWorklet module from
+    // the app's own files (ui/src/faust/libfaust.ts, player.ts), not from blob: URLs
+    let script = csp.split(';').map(str::trim).find(|d| d.starts_with("script-src")).unwrap_or("");
+    assert_eq!(script, "script-src 'self' 'wasm-unsafe-eval'", "the script policy changed: {csp}");
+    let web = std::fs::read_to_string(root.join("../web/_headers")).unwrap();
+    let web_csp = web.lines().map(str::trim).find(|l| l.starts_with("Content-Security-Policy:")).expect("a web page policy");
+    let web_script = web_csp.trim_start_matches("Content-Security-Policy:").split(';').map(str::trim).find(|d| d.starts_with("script-src")).unwrap_or("");
+    assert_eq!(web_script, "script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com", "the web script policy changed: {web_csp}");
+}
+
+/// The Faust tab's live input (ui/src/faust/live.ts): the main window may use the microphone and nothing else is
+/// granted; the Mac app declares why it asks (macOS refuses an app that records without a usage string) and holds the
+/// audio-input entitlement (the hardened runtime refuses the input without it, without asking); the web app's
+/// permissions policy lets its own pages, and no other, ask for the microphone.
+#[test]
+fn only_the_main_window_may_use_the_microphone() {
+    use tauri::webview::{PermissionKind, PermissionResponse};
+    assert_eq!(crate::permission_for("main", PermissionKind::Microphone), PermissionResponse::Allow);
+    for (label, kind) in [("main", PermissionKind::Camera), ("main", PermissionKind::Geolocation), ("main", PermissionKind::DisplayCapture), ("popout-1", PermissionKind::Microphone), ("other", PermissionKind::Microphone)] {
+        assert_eq!(crate::permission_for(label, kind), PermissionResponse::Default, "{label} {kind:?}");
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let plist = std::fs::read_to_string(root.join("Info.plist")).unwrap();
+    assert!(plist.contains("<key>NSMicrophoneUsageDescription</key>"), "no microphone usage string: {plist}");
+    let ent = std::fs::read_to_string(root.join("macos.entitlements")).unwrap();
+    assert!(ent.contains("<key>com.apple.security.device.audio-input</key>"), "no audio-input entitlement: {ent}");
+    let headers = std::fs::read_to_string(root.join("../web/_headers")).unwrap();
+    let policy = headers.lines().map(str::trim).find(|l| l.starts_with("Permissions-Policy:")).expect("a permissions policy");
+    assert_eq!(policy, "Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()", "the permissions policy changed");
 }
 
 /// P28: the `import_model` command reads a maker's model and its .asy (the bs-cli fixtures) into the card's JSON,

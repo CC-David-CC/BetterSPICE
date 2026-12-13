@@ -1113,6 +1113,20 @@ pub fn export_faust(bsc_json: &str, opts_json: &str) -> Result<JsValue, JsValue>
     Ok(to_js(&x.to_json()))
 }
 
+/// What the app's Faust tab plays and renders a program against (bs_engine::export_faust::drive): the circuit's own input
+/// sources at `sr` over its simulation time less their operating-point values, the export's model run on them, and with
+/// `with_tran` the transient analysis. `opts_json` as for exportFaust. Returns `{method, sr, inputs, outputs, u, sine,
+/// uOp, yOp, model, tran, lag, from, modelVsTran, noTran}`. Throws EngineError when the circuit cannot be exported.
+#[cfg(feature = "engine")]
+#[wasm_bindgen(js_name = faustDrive)]
+pub fn faust_drive(bsc_json: &str, opts_json: &str, sr: f64, with_tran: bool) -> Result<JsValue, JsValue> {
+    let c = bs_engine::load(bsc_json).map_err(|d| imp::throw(&d))?;
+    let v: serde_json::Value = if opts_json.trim().is_empty() { serde_json::Value::Null } else { serde_json::from_str(opts_json).map_err(|e| imp::throw(&[bs_engine::Diag::error(bs_engine::diag::codes::E_PARAM, format!("The Faust export options are not JSON: {e}."), "Pass an object such as {\"method\": \"dk\"}.")]))? };
+    let o = bs_engine::export_faust::FaustOpts::from_json(&v).map_err(|d| imp::throw(&d))?;
+    let d = bs_engine::export_faust::drive::drive(&c, &o, sr, with_tran).map_err(|d| imp::throw(&d))?;
+    Ok(to_js(&d))
+}
+
 /// What a Faust program of the circuit can take and give (the Export Faust dialog): `{inputs, outputs, controls,
 /// linearized, ports, method}`, each input and output with `default`, each control with `live` (bs_engine::export_faust::
 /// interface). Throws EngineError when the circuit does not load.

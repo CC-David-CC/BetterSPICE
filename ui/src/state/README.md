@@ -16,6 +16,7 @@ Every mutation goes through a function that records `{ author: 'user' | 'ai:<nam
 | `crashCore.ts` | Pure part of that recovery: what is set aside and what reopens. |
 | `dragRamp.ts` | How a dragged slider value reaches the live engine as a ramp. |
 | `energy.ts` | Drives the energy meter and publishes the ledger at 10 Hz. |
+| `faust.ts` | The Faust tab: the program Listen handed over, the test signal or file and levels, its sliders, and Play: export at the device's rate, compile, safety render, then the audio graph. It follows the circuit: linked sliders, and a new program swapped in when the circuit changes. The circuit's own sources as an input (faustDrive), Render and Save WAV. The live input: opened only while a program plays, on a low-latency AudioContext. |
 | `liveFault.ts` | Failed parts of the live view: the fault per part and the circuit copy the live engine runs. |
 | `liveKick.ts` | The start-up kick of the live view for circuits that could oscillate. |
 | `modelDiags.ts` | Notices about the models of the open sheet's parts. |

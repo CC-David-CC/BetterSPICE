@@ -19,6 +19,7 @@ The folders depend on each other in layers. `state/` holds the shared signals (`
 | `calc/` | Calculator window with the simple calculators and their Advanced views. |
 | `editor/` | Schematic canvas, editing operations and symbols. |
 | `engine/` | Simulation engines, WASM bridge, live view and engine-side helpers. |
+| `faust/` | The Faust compiler (libfaust from faustwasm) in a worker, for the Faust export's programs. |
 | `guide/` | In-app guide viewer and its context help. |
 | `i18n/` | Language packs: the loader, the lookup and the page swap. |
 | `import/` | Entry point for importing circuits from other tools. |

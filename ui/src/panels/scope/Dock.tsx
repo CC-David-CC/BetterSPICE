@@ -1,4 +1,4 @@
-// Bottom dock: Scope / Bode / FFT / Console / Diagnostics / Activity.
+// Bottom dock: Scope / Bode / FFT / Console / Diagnostics / Activity (and Guide, Faust when open).
 import { Resizer } from '@/shell/Resizer';
 import { ScrollTabs } from '@/shell/ScrollTabs';
 import { computed } from '@preact/signals';
@@ -18,6 +18,8 @@ import { FftPanel } from './FftPanel';
 import { analysisResult, analysisResults } from '@/panels/analysis/state';
 import { NO_PROBES_HINT } from '@/panels/analysis/probed';
 import { dockExtra } from '@/panels/dock-state';
+import { faustSession } from '@/state/faust';
+import { lazyComponent } from '@/shell/lazy';
 import { runCommand, hotkeyParen } from '@/shell/commands';
 import { Diagnostics } from '@/panels/diagnostics/Diagnostics';
 import { Activity } from '@/panels/activity/Activity';
@@ -404,6 +406,9 @@ function paneGroup(i: number): string {
   return typeof g === 'string' && g && ps.every(p => p.group === g) ? g : '';
 }
 
+// the Faust tab (File > Export Faust > Listen): loaded when first shown
+const FaustPanelLazy = lazyComponent(() => import('@/panels/faust/FaustPanel').then(m => m.FaustPanel));
+
 /** the Math panel of the live scope: a child, so only it re-renders with each scope frame */
 function LiveMathPanel() {
   const sc = scope.value;
@@ -421,7 +426,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
   const tabBtn = (id: 'scope' | 'bode' | 'fft', label: string) => (
     <button class={isWave && tab === id ? 'on' : ''} role="tab" aria-selected={isWave && tab === id} title={key(id)} onClick={() => { scopeTab.value = id; dockExtra.value = 'none'; }}>{label}</button>
   );
-  const extraBtn = (id: 'logic' | 'console' | 'diagnostics' | 'activity' | 'modules' | 'guide', label: string, badge?: preact.JSX.Element | null) => (
+  const extraBtn = (id: 'logic' | 'console' | 'diagnostics' | 'activity' | 'modules' | 'guide' | 'faust', label: string, badge?: preact.JSX.Element | null) => (
     <button class={extra === id ? 'on' : ''} role="tab" aria-selected={extra === id} title={key(id)} onClick={() => { dockExtra.value = id; }}>{label}{badge}</button>
   );
   return (
@@ -436,6 +441,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
           {extraBtn('activity', 'Activity', null)}
           {extraBtn('modules', 'Modules', null)}
           {(guideMode.value === 'dock' || extra === 'guide') && extraBtn('guide', 'Guide', null)}
+          {(faustSession.value || extra === 'faust') && extraBtn('faust', 'Faust', null)}
         </ScrollTabs>
         <span class="legend" />
         {isWave && (
@@ -467,7 +473,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
       </div>
       {isWave && tab === 'scope' && liveMathStore.open.value && <LiveMathPanel />}
       <div class="dock-body">
-        {extra === 'logic' ? <div class="logic-host"><LogicAnalyzer /></div> : extra === 'diagnostics' ? <Diagnostics /> : extra === 'activity' ? <Activity /> : extra === 'modules' ? <ModulePins /> : extra === 'guide' ? <GuideLazy place="dock" onClose={() => { dockExtra.value = 'none'; }} /> : extra === 'console' ? <Console /> :
+        {extra === 'faust' ? <FaustPanelLazy /> : extra === 'logic' ? <div class="logic-host"><LogicAnalyzer /></div> : extra === 'diagnostics' ? <Diagnostics /> : extra === 'activity' ? <Activity /> : extra === 'modules' ? <ModulePins /> : extra === 'guide' ? <GuideLazy place="dock" onClose={() => { dockExtra.value = 'none'; }} /> : extra === 'console' ? <Console /> :
           tab === 'bode' ? <BodeBody /> : tab === 'fft' ? <FftBody /> : <ScopeStack />}
       </div>
     </section>

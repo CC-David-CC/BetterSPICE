@@ -1970,6 +1970,18 @@ edits the same document you see, with the same operations as your own clicks.
      the rails for the op-amps, and turn on oversampling (2×, 4× or 8×) when clipping gives aliases.
   5. The right pane shows the program as you change the options, with its notes under it. Long lines wrap.
   6. Copy puts the program on the clipboard; Export .dsp saves it as `<circuit name>.dsp`.
+  7. Compile compiles the program in the app with the Faust compiler. Listen opens the **Faust** tab of the bottom
+     dock. Play compiles the program and checks it offline for one second, then plays it with a sine, a sweep, noise,
+     impulses, an audio file or **Circuit** (the circuit's own input sources), at a level in volts. The speakers
+     start at −20 dB per volt and are clamped at full scale. The program's sliders move the circuit's pots, and a
+     change of the circuit swaps in the new program while it plays. **Render** draws the program, rendered on the
+     circuit's own sources, against the export's model and the transient analysis, with their differences. **Save
+     WAV** saves the program's outputs as a 32-bit float WAV file (1.0 = 1 V).
+  8. **Live** plays a microphone or an audio interface through the program, a guitar for instance. Pick the input
+     and, for a two-channel interface, the channel; set the full scale in volts (the voltage the input gives at its
+     loudest). The browser or the system asks once for the microphone. Use headphones: speakers near a microphone
+     feed the program back into itself. The tab shows the latency and the input's peak, and says when the input
+     clips. The input is released when you press Stop.
 - **Share link** (File > Share link…) puts the open circuit into a web address and copies it. The circuit travels
   inside the address, after the `#`, compressed: nothing is uploaded and no server is involved. Whoever opens the
   link in a browser sees the circuit running in the [viewer](#15-the-browser-viewer-share-links-and-interactive-html),

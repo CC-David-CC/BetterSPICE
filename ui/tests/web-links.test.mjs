@@ -1,7 +1,7 @@
 // Web app: the update check and the short share links (ui/src/web). Run: node --test ui/tests/web-links.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseVersionInfo, isOutdated } from '../src/web/versionCheck.ts';
+import { parseVersionInfo, isOutdated, isLoadFailure } from '../src/web/versionCheck.ts';
 import { createShortLink, fetchShortLink, shortLinkUrl, parseWebHash, ShortLinkError } from '../src/web/shortLink.ts';
 
 test('version.json is read, anything else is not a version', () => {
@@ -21,6 +21,23 @@ test('a different version or commit is outdated, the same build is not', () => {
   assert.equal(isOutdated({ version: '0.8.3', commit: 'a' }, { version: '0.8.4', commit: 'a' }), true);
   assert.equal(isOutdated({ version: '0.8.3', commit: '' }, { version: '0.8.3', commit: 'b' }), false);
   assert.equal(isOutdated({ version: '0.8.3', commit: '' }, { version: '0.8.4', commit: 'b' }), true);
+});
+
+test('only a file that did not load is a load failure, an error of the code is not', () => {
+  // what import() of a gone chunk rejects with (Chrome 158 and Firefox 162 measured, Safari from WebKit's texts)
+  assert.equal(isLoadFailure(new TypeError('Failed to fetch dynamically imported module: https://app.bspicesim.com/assets/wasm-B1a2.js')), true);
+  assert.equal(isLoadFailure(new TypeError('error loading dynamically imported module: https://app.bspicesim.com/assets/wasm-B1a2.js')), true);
+  assert.equal(isLoadFailure(new TypeError('Importing a module script failed.')), true);
+  assert.equal(isLoadFailure(new TypeError("'text/html' is not a valid JavaScript MIME type.")), true);
+  // Vite's preload helper, a stylesheet
+  assert.equal(isLoadFailure(new Error('Unable to preload CSS for https://app.bspicesim.com/assets/ExportFaust-C3d4.css')), true);
+  // thrown in the callback of import(x).then(m => m.f()), which Vite runs inside its preload helper
+  assert.equal(isLoadFailure(new Error("The circuit's matrix is singular at the sample rate: a node nothing sets, or a loop of voltage sources.")), false);
+  assert.equal(isLoadFailure(new TypeError("Cannot read properties of undefined (reading 'inputs')")), false);
+  assert.equal(isLoadFailure(new TypeError('can\'t access property "inputs", i is undefined')), false);
+  assert.equal(isLoadFailure(new Error('Failed to fetch dynamically imported module, said a plain Error')), false);
+  assert.equal(isLoadFailure('Failed to fetch dynamically imported module'), false);
+  assert.equal(isLoadFailure(undefined), false);
 });
 
 const res = (status, body, json = true) => new Response(json ? JSON.stringify(body) : body, { status });

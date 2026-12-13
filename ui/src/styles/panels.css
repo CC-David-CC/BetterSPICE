@@ -655,6 +655,45 @@ table.meas.spec td.m-id { white-space: nowrap; overflow-wrap: normal; width: 1%;
 .fx-checks label { display: inline-flex; align-items: center; gap: 4px; }
 .fx-notes { flex: none; margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
 .logic-host { position: absolute; inset: 0; }
+/* the Faust tab of the dock (panels/faust/FaustPanel.tsx) */
+.fxp { display: flex; flex-direction: column; gap: 8px; height: 100%; overflow: auto; padding: 6px 12px 10px; font-size: 12px; background: var(--surface); }
+.fxp-bar { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fxp-bar > [role=status] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fxp-bar .grow { flex: 1; }
+.fxp-msg { margin: 0; }
+.fxp-grid { display: flex; flex-direction: column; gap: 6px; }
+.fxp-row { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.fxp-k { width: 64px; color: var(--muted); }
+.fxp-num { display: inline-flex; align-items: center; gap: 4px; }
+.fxp-num .input { width: 84px; height: 26px; }
+.fxp-num select.input { width: auto; min-width: 84px; }
+.fxp-close { flex: none; }
+.fxp-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fxp-val { min-width: 72px; font-variant-numeric: tabular-nums; }
+.fxp-meter { color: var(--muted); font-variant-numeric: tabular-nums; }
+.fxp-file { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fxp-warn { color: var(--warn); }
+.fxp-ctls { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 18px; }
+.fxp-ctl { display: grid; grid-template-columns: 56px minmax(0, 1fr) 80px; align-items: center; gap: 8px; }
+.fxp-name { font-weight: 600; }
+.fxp-scope { display: flex; flex-direction: column; gap: 4px; }
+.fxp-scope .grow { flex: 1; }
+.fxp-plot { position: relative; height: 170px; min-height: 120px; background: var(--scope-bg); border: 1px solid var(--rule); border-radius: var(--radius-surface); overflow: hidden; }
+.fxp-plot svg { display: block; width: 100%; height: 100%; }
+.fxp-plot path, .fxp-plot line { fill: none; vector-effect: non-scaling-stroke; }
+.fxp-zero { stroke: var(--rule); stroke-width: 1; }
+.fxp-tr-tran { stroke: var(--tr2); stroke-width: 5; opacity: 0.45; stroke-linejoin: round; }
+.fxp-tr-model { stroke: var(--tr4); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.fxp-tr-prog { stroke: var(--tr1); stroke-width: 1.2; stroke-linejoin: round; }
+.fxp-axis { position: absolute; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; }
+.fxp-ax-top { top: 2px; left: 4px; }
+.fxp-ax-bot { bottom: 2px; left: 4px; }
+.fxp-ax-end { bottom: 2px; right: 4px; }
+.fxp-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.fxp-sw { display: inline-block; width: 16px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 2px solid; }
+.fxp-sw-prog { border-color: var(--tr1); }
+.fxp-sw-model { border-top-style: dashed; border-color: var(--tr4); }
+.fxp-sw-tran { border-top-width: 4px; border-color: var(--tr2); opacity: 0.6; }
 .prow .btn2 { justify-self: start; }
 
 .an-margins { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 8px 14px; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 12px; }

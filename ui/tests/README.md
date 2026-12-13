@@ -67,6 +67,10 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `export-bom.test.mjs` | The bill of materials dialog turns the desktop BOM answer into shown columns, left-out counts and one warning line. |
 | `export-schematic.test.mjs` | The file name the EasyEDA Pro and KiCad export offers. |
 | `failure-setup.test.mjs` | The Failure estimate tab reads and writes sim.failure, and Reset tab gives the defaults. |
+| `faust-link.test.mjs` | The Faust tab's link to the circuit: a slider follows its part and no other change, `circuitKey` sees every other change, and the Baxandall with P1 at 0.25 renders as `faustprobe --set P1=0.25` does (skipped without the WASM package or faustprobe, `FAUSTPROBE`). |
+| `faust-play.test.mjs` | The Faust tab's audio: the test signals and a file's loop, the safety render that refuses a value that is not a number or beyond 1 kV, and in Chrome, on a page whose script policy refuses `blob:` modules, the player's AudioWorklet (faustwasm's shared module) matching `FaustOfflineProcessor`, the clamp at ±1, the swap of a program in place with its slider set by message, a file source and the circuit's sources one channel per input, and a live input: opened without the browser's voice processing, at its full scale, one channel or their mean, with Chrome's fake microphone (skipped without Chrome, `CHROME`). |
+| `faust-render.test.mjs` | The Faust tab's Render: the relative RMS difference as `verify-faust` measures it, and every audio example `verify-faust` checks with its defaults, compiled by libfaust and rendered by faustwasm on the circuit's own sources (bs-wasm `faustDrive`), within 1e-6 of the export's model run in Rust. Against the transient analysis, the program is as far from it as the model (skipped without the WASM package). |
+| `faust-compile.test.mjs` | The page's Faust compiler (`src/faust`) is the version the export is tested with, compiles every golden export with `-double` with the inputs and outputs its header announces, gives the export's live controls as sliders, and names the line of a compile error. |
 | `live-fault.test.mjs` | Fail this part in the live view: the modes a part offers and the circuit the live engine runs. |
 | `fail-rates.test.mjs` | The failure estimate's rates table: groups, share and rate edits, CSV import, Property, Fails at and hours. |
 | `failure.test.mjs` | The Failure estimate views read the engine's FMEA report: table, filters, estimate per measurement, cascade chain. |
@@ -257,6 +261,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `trace-stats-uneven.test.mjs` | The mean of a fast logic signal in the scope statistics is time-weighted and independent of step spacing. |
 | `tran-all-big.test.mjs` | A full transient past the JSON text limit (about 28 million values) gives every signal at every step, and `tranArrays` matches `tran` bit for bit. |
 | `tran-frame.test.mjs` | The readouts' frame out of a finished transient: interpolated at the playhead, NaN when not saved. |
+| `faust-node.mjs` | Loads libfaust in node for the Faust tests, as the Faust worker loads it. |
 | `ts-hooks.mjs` | Module hook for the tests: lets plain node load `src/*.ts` files whose imports have no extension. |
 | `turn-four.test.mjs` | Four quarter turns of a whole selection put every part, wire and label back where it was. |
 | `ui-text-rules.test.mjs` | Scans every UI source file's text for the writing rules (no em dash, semicolon between words, exclamation mark). |
@@ -280,7 +285,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `web-catalog.test.mjs` | The web build's catalog filter keeps allowed sources only and drops encrypted models. |
 | `web-claude.test.mjs` | Connect Claude: pairing codes and relay logic of the Worker side, and the tab side's result shaping. |
 | `web-files.test.mjs` | The web app's file handle store and its rules: recent list, tab handles and reload. |
-| `web-links.test.mjs` | The web app's update check and short share links: version reading and the What's new link restriction. |
+| `web-links.test.mjs` | The web app's update check and short share links: version reading, the What's new link restriction, and which `vite:preloadError` payloads are a file that did not load. |
 | `web-models-cards.test.mjs` | My models: which `.MODEL` cards become engine parts, with which parameters, and which are refused. |
 | `web-models-parse.test.mjs` | The reader of the user's own model files: continuation lines, comments, encrypted blocks and a very long line. |
 | `web-report-worker.test.mjs` | The bug report Worker run offline against a real SQLite database: what is stored and what is left out. |

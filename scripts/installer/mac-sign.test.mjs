@@ -3,7 +3,8 @@
 // - every library and code model of the ngspice folder (as build-ngspice-macos.sh lays it out) is in the signing plan,
 //   once, inside out, with the app's identity;
 // - the app keeps the hardened runtime and has the disable-library-validation entitlement (needed while it is signed
-//   ad hoc: an ad-hoc signature has no Team ID, so library validation refuses every library that is not Apple's);
+//   ad hoc: an ad-hoc signature has no Team ID, so library validation refuses every library that is not Apple's), and
+//   only the audio-input entitlement besides (the Faust tab's live input: the hardened runtime refuses it without);
 // - prepare-bundle.mjs signs them on a Mac, and it runs before Tauri signs the app.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -90,9 +91,11 @@ test('the app keeps the hardened runtime and may load the bundled libraries', ()
     // ad hoc: no Team ID, so library validation must be off for ngspice to load
     assert.match(xml, /<key>com\.apple\.security\.cs\.disable-library-validation<\/key>\s*<true\/>/);
   }
-  // nothing else is loosened
+  // nothing else is loosened. The microphone, for the Faust tab's live input (ui/src/faust/live.ts): the hardened
+  // runtime refuses it without this entitlement, and macOS still asks the user once (Info.plist's usage string)
   const keys = [...xml.matchAll(/<key>([^<]+)<\/key>/g)].map(m => m[1]);
-  assert.deepEqual(keys, ['com.apple.security.cs.disable-library-validation']);
+  assert.deepEqual(keys, ['com.apple.security.cs.disable-library-validation', 'com.apple.security.device.audio-input']);
+  assert.match(xml, /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/);
 });
 
 test('prepare-bundle signs the ngspice folder on a Mac, before Tauri signs the app', () => {
