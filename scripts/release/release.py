@@ -297,6 +297,14 @@ def check_verification_run(version, root=None):
     print(f'verification figure: {version} matches verification/runs/{version}.txt')
 
 
+def check_lang_packs(version, commit):
+    """The language pack gate (tools/release/lang_gate.py): every shipped pack complete and made for this version."""
+    root = pathlib.Path(__file__).resolve().parents[2]
+    r = subprocess.run([sys.executable, '-I', str(root / 'tools' / 'release' / 'lang_gate.py'), 'check', version, '--commit', commit], timeout=900)
+    if r.returncode != 0:
+        sys.exit('language packs of ' + version + ' are not ready: python tools/release/lang_gate.py update ' + version)
+
+
 def cmd_publish(a):
     notes = open(a.notes_file, encoding='utf-8').read().strip() if a.notes_file else a.notes
     check_no_mentions(notes)
@@ -310,6 +318,7 @@ def cmd_publish(a):
     r = subprocess.run([sys.executable, '-I', str(root / 'tools' / 'release' / 'tracker_check.py'), a.version], timeout=60)
     if r.returncode != 0:
         sys.exit('tracker items of ' + a.version + ' are open: finish them before publishing')
+    check_lang_packs(a.version, a.commit)
     check_verification_run(a.version)
     m = manifest(a.version, a.commit[:8], a.dir, notes, a.min_from)
     check_no_token(m, a.dir)

@@ -19,6 +19,7 @@ in the release, not later.
 ## 1. Before the build
 
 - [ ] Tracker: every item of <version> Done (`python tools/release/tracker_check.py <version>`; every build script and `release.py publish` refuse otherwise)
+- [ ] Language packs: `python tools/release/lang_gate.py update <version>`, translate `target/lang-missing/*.json` (every pack), `lang_gate.py merge <id> <file>`, update again, commit; `lang_gate.py check <version>` passes (every build script, `release.py publish` and the web deploy refuse otherwise)
 - [ ] Full weekly test run green: every failure triaged, real bugs fixed, the entries rerun
 - [ ] Mutation gate: every planted engine bug caught
 - [ ] Readiness PDF for the owner (branded)

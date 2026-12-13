@@ -31,6 +31,11 @@ if [ "$mode" != check ] && grep -q '00000000-0000-0000-0000-000000000000' "$here
   echo "web/wrangler.jsonc still has the placeholder D1 database id"; exit 1
 fi
 
+# a new web build ships the language packs too: they must pass the release gate (deploy-packs.sh, SKIP_BUILD, does not build)
+if [ "$mode" != check ] && [ "${SKIP_BUILD:-0}" != 1 ]; then
+  python -I "$repo/tools/release/lang_gate.py" check "$version" || { echo "language packs of $version are not ready"; exit 1; }
+fi
+
 # 1. build (the page learns its own version from VITE_BS_VERSION / VITE_BS_COMMIT, to compare with version.json)
 if [ "${SKIP_BUILD:-0}" != 1 ]; then
   ( cd "$repo/ui" || exit 1

@@ -22,6 +22,8 @@ args_version_commit() {
   mkdir -p "$BS_WORK/out" "$BS_WORK/tmp"
   # no installer is built while a tracker item of this release is open (tools/release/tracker_check.py)
   python -I "$BS_REPO/tools/release/tracker_check.py" "$VERSION" || die "tracker items of $VERSION are open"
+  # nor while a shipped language pack is incomplete or made for another version (tools/release/lang_gate.py)
+  python -I "$BS_REPO/tools/release/lang_gate.py" check "$VERSION" --commit "$COMMIT" || die "language packs of $VERSION are not ready"
 }
 # the notes of this release: $BS_WORK/notes-<version>.txt (own changes only)
 notes_file() { echo "$BS_WORK/notes-$VERSION.txt"; }
