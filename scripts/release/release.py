@@ -116,20 +116,21 @@ def manifest(version, commit, folder, notes, min_from, date=''):
 def check_no_token(m, folder):
     """Refuse a release whose files carry a GitHub token: the read-only update token (when this PC has one) or anything that looks
     like one. A packed file (the setup) can hide it, so the builds also ship an update.json with an empty token (build scripts)."""
-    needles = [b'github_pat_', b'ghp_']
+    # the full token shape, so a chance "ghp_" in compressed bytes (1 in ~4 GB) does not stop a release
+    shapes = re.compile(rb'ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}')
+    own = b''
     if os.path.exists(TOKEN):
         t = open(TOKEN, encoding='utf-8').read().strip().encode()
         if len(t) > 12:
-            needles.append(t)
-    keep = max(len(n) for n in needles)
+            own = t
+    keep = max(120, len(own))
     for p in m['packages']:
         tail = b''
         with open(os.path.join(folder, p['asset']), 'rb') as f:
             for blk in iter(lambda: f.read(1 << 22), b''):
                 data = tail + blk
-                for n in needles:
-                    if n in data:
-                        sys.exit(f"{p['asset']} holds something that looks like a GitHub token: not published")
+                if shapes.search(data) or (own and own in data):
+                    sys.exit(f"{p['asset']} holds something that looks like a GitHub token: not published")
                 tail = data[-keep:]
 
 
