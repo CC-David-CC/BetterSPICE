@@ -203,33 +203,31 @@ def page_main(index):
     <p class="eyebrow">Languages</p>
     <h1 class="h1-sm">Language packs</h1>
     <div class="art">
-      <p class="lede">Download a pack. The app lists it under Languages.</p>
+      <p class="lede">Download a language pack.</p>
     </div>
   </div>
 </section>
 <section class="art-sec">
   <div class="wrap">
     <div class="lp-wrap"><table class="lp-table">
-      <thead><tr><th>Language</th><th>Done</th><th>Author</th><th>Version</th><th>Size</th><th></th></tr></thead>
+      <thead><tr><th>Language</th><th>Translated</th><th>Author</th><th>Version</th><th>Size</th><th></th></tr></thead>
       <tbody>
 {chr(10).join(rows)}
       </tbody>
     </table></div>
-    <p class="ct-note">Done is the share of the app's {index["english_texts"]} texts the pack has. The rest stays English.</p>
     <div class="ct-grid lp-install">
-      <div class="ct"><h2>Windows</h2><p>PowerShell. All packs:</p>
+      <div class="ct"><h2>Windows</h2><p>All packs:</p>
         <pre class="lp-cmd"><code>{ps}</code></pre>
-        <p>One pack (here Polish):</p>
+        <p>One pack:</p>
         <pre class="lp-cmd"><code>{ps1}</code></pre></div>
-      <div class="ct"><h2>macOS and Linux</h2><p>Terminal. All packs:</p>
+      <div class="ct"><h2>macOS and Linux</h2><p>All packs:</p>
         <pre class="lp-cmd"><code>{sh}</code></pre>
-        <p>One pack (here Polish):</p>
+        <p>One pack:</p>
         <pre class="lp-cmd"><code>{sh1}</code></pre></div>
-      <div class="ct"><h2>Without a script</h2><p>Download the file. In the app, open Languages, then Open packs folder, and drop the file in.</p></div>
-      <div class="ct"><h2>Then</h2><p>Open Languages again. The pack is in the list. No restart.</p>
-        <p class="alt">No admin rights needed. A pack in the folder wins over a built-in one with the same name.</p></div>
+      <div class="ct"><h2>Without a script</h2><p>Download the file. In the app: Languages, Open packs folder. Drop it in.</p></div>
+      <div class="ct"><h2>Then</h2><p>Open Languages. The pack is listed.</p></div>
     </div>
-    <p class="ct-note">Packs are on <a href="https://github.com/{REPO}/releases/tag/{TAG}" rel="noopener">GitHub</a>. Make your own: Languages, Make a new pack. Send it to <a href="mailto:collab@bspicesim.com">collab@bspicesim.com</a>.</p>
+    <p class="ct-note">All packs on <a href="https://github.com/{REPO}/releases/tag/{TAG}" rel="noopener">GitHub</a>. Made a pack? <a href="mailto:collab@bspicesim.com">collab@bspicesim.com</a></p>
   </div>
 </section>
 </main>'''
@@ -258,7 +256,7 @@ def site(site_dir, out):
         t = f.read()
     head, rest = t.split('<main id="top">', 1)
     tail = rest.split('</main>', 1)[1]
-    title, desc = 'Language packs - BetterSPICE', 'Download language packs for the BetterSPICE desktop apps and install them with one line.'
+    title, desc = 'Language packs - BetterSPICE', 'Language packs for the BetterSPICE desktop apps.'
     head = head.replace('Contact BetterSPICE', title)
     head = re.sub(r'(name="description" content=")[^"]*', r'\g<1>' + desc, head)
     head = re.sub(r'(og:description" content=")[^"]*', r'\g<1>' + desc, head)
