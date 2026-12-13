@@ -28,6 +28,7 @@ Writing uses the login Git Credential Manager keeps for github.com (the same as 
 The signing key is ~/.betterspice/release_signing.key (or the file named by BETTERSPICE_KEY_FILE): keep a copy (docs/RELEASING.md); a new key means older copies refuse new patches.
 """
 import argparse, datetime, hashlib, json, os, pathlib, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
+import tempfile, tarfile, shutil
 
 try:  # Windows' own certificate store: Python's fails on some PCs with "unable to get issuer certificate"
     import truststore
@@ -297,6 +298,44 @@ def check_verification_run(version, root=None):
     print(f'verification figure: {version} matches verification/runs/{version}.txt')
 
 
+def check_commit_sweep(version, commit, reason):
+    """The version sweep on the release commit itself (a git archive of it), not the working tree: the files people get
+    from GitHub. 1.2.0 went out with a README naming 1.1.0 because only the working tree was swept."""
+    root = pathlib.Path(__file__).resolve().parents[2]
+    have = lambda: subprocess.run(['git', '-C', str(root), 'cat-file', '-e', commit + '^{commit}'], capture_output=True, timeout=30).returncode == 0
+    if not have():
+        repo = os.environ.get('BS_GITHUB_REPO', 'arwidcool/BetterSPICE')
+        subprocess.run(['git', '-C', str(root), 'fetch', '-q', f'https://github.com/{repo}.git', '+refs/heads/main:refs/gh/main'], timeout=300)
+    if not have():
+        sys.exit(f'release commit {commit} is not here: fetch it, then publish again')
+    tmp = tempfile.mkdtemp(prefix='bs-sweep-')
+    try:
+        tar = os.path.join(tmp, 'src.tar')
+        subprocess.run(['git', '-C', str(root), 'archive', '--format=tar', '-o', tar, commit], check=True, timeout=600)
+        src = os.path.join(tmp, 'src')
+        with tarfile.open(tar) as t:
+            t.extractall(src, filter='data')
+        # the export has no tags: the old version is the newest release tag before this one
+        tags = subprocess.run(['git', '-C', str(root), 'tag', '-l', 'betterspice-v*'], capture_output=True, text=True, timeout=30).stdout.split()
+        key = lambda v: tuple(int(x) for x in re.findall(r'\d+', v)[:3])
+        older = sorted((t[len('betterspice-v'):] for t in tags if re.fullmatch(r'betterspice-v\d+\.\d+\.\d+', t) and key(t[len('betterspice-v'):]) < key(version)), key=key)
+        cmd = [sys.executable, '-I', str(root / 'tools' / 'release' / 'version_sweep.py'), '--to', version, '--root', src, '--no-site-tools']
+        if older:
+            cmd += ['--from', older[-1]]
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600, stdin=subprocess.DEVNULL, cwd=root)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if r.returncode == 0:
+        print(f'version sweep of {commit[:9]}: ' + r.stdout.strip().splitlines()[-1])
+        return
+    if reason:
+        print(f'version sweep of {commit[:9]}: failed, going on because of --allow-stale-version ({reason})')
+        return
+    tail = chr(10).join((r.stdout + r.stderr).strip().splitlines()[-12:])
+    sys.exit(f'version sweep of the release commit {commit[:9]} failed: GitHub would show an old version' + chr(10) + tail +
+             chr(10) + 'Push the fixes, publish from the new commit, or go on with --allow-stale-version "<reason>".')
+
+
 def check_lang_packs(version, commit):
     """The language pack gate (tools/release/lang_gate.py): every shipped pack complete and made for this version."""
     root = pathlib.Path(__file__).resolve().parents[2]
@@ -314,6 +353,7 @@ def cmd_publish(a):
     if a.dry_run:
         print('dry run: running the same checks as a publish; nothing will be uploaded or signed')
     check_version_sweep(a.version, a.allow_stale_version)
+    check_commit_sweep(a.version, a.commit, a.allow_stale_version)
     root = pathlib.Path(__file__).resolve().parents[2]
     r = subprocess.run([sys.executable, '-I', str(root / 'tools' / 'release' / 'tracker_check.py'), a.version], timeout=60)
     if r.returncode != 0:

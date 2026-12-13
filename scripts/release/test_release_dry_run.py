@@ -50,13 +50,14 @@ def dry_run(root, sweep_rc=0):
     remote, wrote = [], []
     real_verify, real_run = R.check_verification_run, R.subprocess.run
     saved = {n: getattr(R, n) for n in ('call', 'write_token', 'sign', 'write_latest', 'check_no_token',
-                                        'check_notices', 'check_verification_run')}
+                                        'check_notices', 'check_commit_sweep', 'check_verification_run')}
     R.call = lambda method, url, tok, *a, **k: (remote.append((method, url)) or {'id': 7, 'size': 1, 'state': 'uploaded'})
     R.write_token = lambda: (wrote.append('token') or 't')
     R.sign = lambda bs, path: (wrote.append('sign') or 'sig')
     R.write_latest = lambda *a, **k: wrote.append('site-update')
     R.check_no_token = lambda *a, **k: None
     R.check_notices = lambda *a, **k: None
+    R.check_commit_sweep = lambda *a, **k: None
     R.check_verification_run = lambda v: real_verify(v, root)
     R.subprocess.run = lambda *a, **k: types.SimpleNamespace(returncode=sweep_rc, stdout=SWEEP_PASS if sweep_rc == 0 else SWEEP_HITS, stderr='')
     d = tempfile.mkdtemp()
@@ -129,7 +130,7 @@ class DryRun(unittest.TestCase):
         events = []
         real_run = R.subprocess.run
         saved = {n: getattr(R, n) for n in ('call', 'write_token', 'sign', 'write_latest', 'manifest', 'check_no_token',
-                                            'check_notices', 'check_version_sweep', 'check_verification_run')}
+                                            'check_notices', 'check_version_sweep', 'check_commit_sweep', 'check_verification_run')}
         R.call = lambda method, url, tok, *a, **k: (events.append(('remote', method)) or {'id': 7})
         R.write_token = lambda: 't'
         R.sign = lambda bs, path: 'sig'
@@ -137,6 +138,7 @@ class DryRun(unittest.TestCase):
         R.manifest = lambda *a, **k: {'packages': [{'asset': 'pkg.exe', 'size': 1, 'sha256': 'x', 'platform': 'p', 'kind': 'k'}]}
         R.check_no_token = R.check_notices = lambda *a, **k: None
         R.check_version_sweep = lambda v, reason: events.append('version-sweep')
+        R.check_commit_sweep = lambda v, c, reason: events.append('commit-sweep')
         R.check_verification_run = lambda v: events.append('verification')
         R.subprocess.run = lambda *a, **k: types.SimpleNamespace(returncode=0, stdout='abc\n', stderr='')
         d = tempfile.mkdtemp()
@@ -149,10 +151,10 @@ class DryRun(unittest.TestCase):
             for n, f in saved.items():
                 setattr(R, n, f)
             R.subprocess.run = real_run
-        self.assertEqual(events[:2], ['version-sweep', 'verification'], 'both checks run before anything is uploaded')
+        self.assertEqual(events[:3], ['version-sweep', 'commit-sweep', 'verification'], 'the checks run before anything is uploaded')
         first_remote = [i for i, e in enumerate(events) if isinstance(e, tuple) and e[0] == 'remote']
         self.assertTrue(first_remote, 'a real publish still calls the remote')
-        self.assertEqual(first_remote[0], 2)
+        self.assertEqual(first_remote[0], 3)
 
 
 if __name__ == '__main__':
