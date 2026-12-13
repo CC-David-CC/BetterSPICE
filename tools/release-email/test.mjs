@@ -42,6 +42,15 @@ const IMAGES_120 = ['wordmark-on-dark.png', 'hero-pinned-values.jpg', 'waveform-
 const v120 = { version: '1.2.0', items: ['x'], releaseUrl: 'https://github.com/arwidcool/BetterSPICE/releases/tag/betterspice-v1.2.0', unsubUrl: 'https://signup.bspicesim.com/api/unsubscribe?t=PERSON1' };
 const srcs = h => [...h.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/g)].map(m => m[1]);
 const imgDir = path.join(here, 'releases', '1.2.0', 'img');
+// Webmail drops padding on links and paints link text: a button's padding sits on its cell, its text colour on a span.
+t('1.2.0 buttons survive webmail: no link has padding, every button text has its own colour', () => {
+  const h = S.designFor('1.2.0').html;
+  const links = [...h.matchAll(/<a\b[^>]*style="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)];
+  assert.deepEqual(links.filter(m => /padding/.test(m[1])).map(m => m[2].replace(/<[^>]+>/g, '')), []);
+  const buttons = links.filter(m => /text-transform:uppercase/.test(m[1]));
+  assert.ok(buttons.length >= 6, 'buttons found: ' + buttons.length);
+  for (const m of buttons) assert.match(m[2], /^<span style="color:#[0-9A-F]{6};">[^<]+<\/span>$/, m[2]);
+});
 t('1.2.0 uses releases/1.2.0/email.html and email.txt, not template.html', () => {
   const d = S.designFor('1.2.0');
   assert.equal(d.source, 'releases/1.2.0/email.html'); assert.ok(d.text && d.text.startsWith('BetterSPICE 1.2.0 is out'));
