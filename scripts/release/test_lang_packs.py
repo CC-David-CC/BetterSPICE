@@ -78,6 +78,7 @@ def test_build(scripts):
     for name, body, why in [
         ('placeholder', {'{x} of {x}': '{x}'}, 'a placeholder dropped'),
         ('numbered', {'{x} of {x}': '{1} z {3}'}, 'numbers not 1..n'),
+        ('twice', {'{x} of {x}': '{1} z {1}'}, 'a number used twice'),
         ('mixed', {'{x} of {x}': '{x} z {1}'}, 'mixed placeholders'),
         ('notstr', {'File': 5}, 'a value that is not a string'),
     ]:
@@ -85,6 +86,10 @@ def test_build(scripts):
         write(os.path.join(s, 'xt.json'), body)
         rc = lp.build(s, os.path.join(W, 'out-bad-' + name))
         check(f'build: refuses {why}', rc == 1 and not os.path.exists(os.path.join(W, 'out-bad-' + name)))
+    # numbered fills may leave one out (a plural ending), as the app and pack-check.mjs read them
+    s = make_src('src-drop')
+    write(os.path.join(s, 'xt.json'), {'{x} of {x}': 'z {2}'})
+    check('build: a numbered fill left out builds', lp.build(s, os.path.join(W, 'out-drop')) == 0)
     s = make_src('src-bad-id')
     write(os.path.join(s, 'bad name.json'), {'File': 'x'})
     check('build: refuses a pack id with a space', lp.build(s, os.path.join(W, 'out-bad-id')) == 1)

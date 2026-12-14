@@ -29,17 +29,20 @@ def placeholders(text):
 
 
 def check_value(key, val):
-    """None when the translation keeps the key's {x} count (as {x}, or numbered {1}..{n}), else the problem."""
+    """None when the translation keeps the key's fills as the app reads them, else the problem: {x} keeps the count;
+    numbered {1}..{n} may change the order and leave a fill out (a plural ending), each number at most once
+    (as tools/text/pack-check.mjs and ui/src/i18n/translate.ts)."""
     want = placeholders(key)
     got = placeholders(val)
+    if got and all(g.isdigit() for g in got):
+        nums = [int(g) for g in got]
+        if len(set(nums)) == len(nums) and all(1 <= n <= len(want) for n in nums):
+            return None
+        return 'numbered placeholders must be in {1}..{n}, each at most once'
     if len(want) != len(got):
         return f'{len(want)} placeholder(s) in the English text, {len(got)} in the translation'
     if got and all(g == 'x' for g in got):
         return None
-    if got and all(g.isdigit() for g in got):
-        if sorted(int(g) for g in got) == list(range(1, len(want) + 1)):
-            return None
-        return 'numbered placeholders must be {1}..{n}, each once'
     if got:
         return 'mixes {x} and numbered placeholders'
     return None
