@@ -25,3 +25,45 @@ WEBOS_VIEWER_ORIGIN=http://127.0.0.1:8080 node tests/analog_workbench_browser.mj
 ```
 
 The browser test opens a QA circuit from Files, edits it in the Inspector, runs the standard AC analysis, exports CSV, and checks that a fresh session can reopen the saved circuit. The test registers a disposable account. The signed-in window exposes the general `inspect` and `save` commands.
+
+## Testing the tiled editor
+
+In WebOS windows with an editor viewport from 580 to 824 CSS pixels wide,
+the Library sits above the Inspector. Hide either panel in View to give the
+other the full height. Hide both to use the entire width for the schematic.
+The usual three columns and saved widths return above 824 pixels. Below 580
+pixels the editor still scrolls horizontally.
+
+For a layout regression check, use Playwright for Python in a guest Desktop
+at 1366 × 810. Launch Analog Workbench, select Window layout → Left half,
+then pass the Desktop page to the following code from this repository root.
+
+```python
+from webos.qualification.layout import check_layout
+
+frame = page.frame_locator('iframe[title="Analog Workbench schematic editor"]')
+check_layout(frame)
+for command, library, inspector in [
+    ("Library", False, True),
+    ("Inspector", False, False),
+    ("Library", True, False),
+    ("Inspector", True, True),
+]:
+    frame.locator('.menu [data-menu="View"]').click()
+    frame.locator(f'.menu [data-cmd="view.hide{command}"]').click()
+    check_layout(frame, library=library, inspector=inspector)
+```
+
+Maximize and run `check_layout(frame, narrow=False)`. Run an AC sweep on
+the sample circuit, restore the window to its left half and call
+`check_layout(frame)` again. Confirm the graph and Inspector remain visible.
+
+### Browser preview on December 15, 2026
+
+The CSS change passed in Chromium with NVIDIA graphics and with explicitly
+enabled SwiftShader software rendering. In a 647-pixel window, the Library
+and Inspector shared one column beside the circuit. Toggling both panels,
+running an AC sweep, exporting CSV and reopening the guest file worked in
+both modes. Below 580 pixels the editor still scrolls horizontally. The
+preview used the deployed application with the new stylesheet. Touch input,
+Intel graphics and automatic software fallback still need checks.

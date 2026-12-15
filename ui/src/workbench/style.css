@@ -2,6 +2,19 @@ html,body {width:100%;height:100%;min-width:0;overflow:hidden}
 body {margin:0;color:var(--text,#ddd);background:var(--ground,#222)}
 #app {width:100%;height:100%;overflow:auto}
 #app>.app {height:100%;min-height:220px}
-@media (max-width:720px),(pointer:coarse) {
-  #app>.app {min-width:800px}
+
+/* A tiled WebOS window cannot fit both sidebars and a useful canvas in one row.
+   Share one rail, independent of the dock split, without changing saved pane sizes. */
+@media (max-width:824px) {
+  #app>.app {
+    min-width:580px;
+    grid-template-columns:minmax(0,1fr) 268px;
+    grid-template-areas:"menu menu" "tool tool" "canvas rail" "scope rail" "status status";
+  }
+  #app>.app.hide-lib.hide-side {grid-template-columns:minmax(0,1fr) 0}
+  #app>.app>:is(.lib,.side) {grid-area:rail;min-width:0}
+  #app>.app>.lib {border-left:1px solid var(--rule);border-right:0;overflow:auto}
+  #app>.app:not(.hide-side)>.lib {align-self:start;height:50%;border-bottom:1px solid var(--rule)}
+  #app>.app:not(.hide-lib)>.side {align-self:end;height:50%}
+  #app>.app>:is(.lib,.side)>.rsz {display:none}
 }
